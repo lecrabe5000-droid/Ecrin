@@ -365,9 +365,14 @@ async function offerBio() {
 async function refresh() {
   try {
     const e = await eng(), net = S.net, acct = ACCT;
-    const [bal, vault] = await Promise.all([e.balances(), e.vault().catch((err) => (console.warn(err), null))]);
+    // A Safe that can't be read right now is not a Safe that doesn't exist: keep the last reading (never count it as
+    // empty, never offer to open a new one) and read it again shortly.
+    const FAIL = {}, [bal, vault] = await Promise.all([e.balances(), e.vault().catch((err) => (console.warn(err), FAIL))]);
     if (S.net !== net || ACCT !== acct) return; // switched network or account while this was loading
-    S.bal = bal; S.vault = vault; S.err = null; autoProtect(bal); queueMicrotask(checkIncoming);
+    S.bal = bal; S.err = null;
+    if (vault === FAIL) { if (S.vault === undefined) { const r = (S.all || []).find((x) => x.k === net && x.ok); if (r && (r.v || r.sv)) S.vault = r.v || r.sv; } setTimeout(() => { if (S.net === net) refresh(); }, 8000); }
+    else S.vault = vault;
+    autoProtect(bal); queueMicrotask(checkIncoming);
   } catch (err) { console.warn(err); S.err = `Can't reach ${NETS[S.net].name} right now. Retrying…`; setTimeout(refresh, 6000); }
   // Redraw only when something you can see changed: a rebuild every 15s for nothing makes the page jolt.
   let sig = Math.random(); try { sig = JSON.stringify([S.bal, S.vault, S.err, S.net, S.sel], (k, v) => (typeof v === "bigint" ? v.toString() : v && v.toBase58 ? v.toBase58() : v)); } catch (_) {}
@@ -514,7 +519,8 @@ async function loadSeriesFor(cg) {
 function worth() {
   // Until the current network's live balance arrives, its row from the last visit stands in (no empty home on open).
   const rows = (S.all || []).filter((r) => r.ok && (r.k !== S.net || (!S.bal && r.snap)));
-  if (S.bal) rows.push({ k: S.net, b: S.bal, v: S.vault, ok: true });
+  // the current network's Safe: its live reading, or (until that arrives) the sweep's
+  if (S.bal) { const r = (S.all || []).find((x) => x.k === S.net && x.ok); rows.push({ k: S.net, b: S.bal, v: S.vault !== undefined ? S.vault : r?.v || r?.sv || null, ok: true }); }
   const items = [], coins = {}; let usdc = 0, chq = 0, sav = 0, leaving = 0, vaults = 0; const leaveAmt = {};
   for (const r of rows) {
     // Staked coins are still yours and still in your Safe: they count in the Safe's share and in every total.
@@ -1355,6 +1361,14 @@ function lozShares(w) {
   const tot = Object.values(by).reduce((a, b) => a + b, 0);
   return tot ? Object.entries(by).sort((a, b) => b[1] - a[1]).map(([u, v]) => ({ u, f: v / tot })) : [];
 }
+/** The Safe's share as the inner edge: exactly that fraction of it. The line's rounded ends add a little length at each
+ *  end (half the line's width; about 0.25 of the 100 units around), taken back off so a small share isn't drawn bigger
+ *  than it is. An empty Safe draws nothing (a zero-length line would still show its round end as a dot). */
+function safeArc(safe) {
+  if (!(safe > 0.003)) return "";
+  const len = safe >= 0.999 ? 100 : Math.max(0.2, safe * 100 - 0.51);
+  return `<rect class="lz-safe" x="51" y="51" width="118" height="118" rx="24" pathLength="100" style="stroke-dasharray:${len.toFixed(2)} ${(100 - len).toFixed(2)}"/>`;
+}
 function lozenge(w, loading) {
   const sh = loading ? [] : lozShares(w), safe = !loading && w.total ? w.sav / w.total : 0, G = sh.length > 1 ? 0.9 : 0;
   let at = 0;
@@ -1368,7 +1382,7 @@ function lozenge(w, loading) {
     <g transform="rotate(45 110 110)">
     <rect class="lz-base" x="38" y="38" width="144" height="144" rx="30"/>${segs}${wait}
     <rect class="lz-base in" x="51" y="51" width="118" height="118" rx="24"/>
-    <rect class="lz-safe" x="51" y="51" width="118" height="118" rx="24" pathLength="100" style="stroke-dasharray:${(safe * 100).toFixed(2)} 100"/>
+    ${safeArc(safe)}
     <rect class="lz-sheen" x="38" y="38" width="144" height="144" rx="30"/><rect class="lz-sheen in" x="51" y="51" width="118" height="118" rx="24"/></g></svg>`;
 }
 /** The balance always sits inside the diamond's inner edge, cents included: when a number is too wide for it, it
@@ -1545,8 +1559,10 @@ async function loadAll() {
   const rows = await Promise.all(netKeys().map(async (k) => {
     try {
       const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
-      const [b, v, st] = await Promise.all([e.balances(), e.vault().catch(() => null), e.staking && stakeable(k) ? e.staking.fetch().catch(() => null) : null]);
+      const FAIL = {}, [b, v0, st] = await Promise.all([e.balances(), e.vault().catch(() => FAIL), e.staking && stakeable(k) ? e.staking.fetch().catch(() => null) : null]);
       if (st) (S.stakes ||= {})[k] = st;
+      // a Safe that couldn't be read this time keeps its last reading (it would otherwise count as empty)
+      const prev = (S.all || []).find((r) => r.k === k && r.ok), v = v0 === FAIL ? prev?.v || prev?.sv || (k === S.net ? S.vault : null) || null : v0;
       return { k, b, v, st, ok: true };
     } catch (_) { return { k, ok: false }; }
   }));
