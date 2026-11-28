@@ -15,9 +15,18 @@ export const SUI_SAFE = {
     ]
   },
   "mainnet": {
-    "package": "0xd22a40381899f83fdac18f34f1364815de3e9ee72841f921b0847ad488a94154",
-    "registry": "0x9631f324655f93db8b12f683082493b450eb5943e9f27527e06bc542523f235a",
-    "digest": "B7U1yiw6fjtfHRiwSfboJSFZiSo9aReAAvkepum2QaTe",
-    "upgradeCap": "0xd3f123e3e4718445a58e180fc26d916e97cf1963c489b2ba1a9e6121e602d9d2"
+    "package": "0xf7596108666540ce411c4f50d077f395dfd267ba02c2af065f6e92ee3a0f8d55",
+    "registry": "0x80e1fdf281e4c87aea159ceebc297da1f24d05f2f7776c0fdc234740d8a5b8ba",
+    "digest": "7QjyJbqLFT7Bt62Zgzj8NPEiSY4PD4PYPWeujgbtAbwj",
+    "upgradeCap": "0xc79e0fcfcc779fa731e0502ec94b12c38487cb326030b5e7ad016a244fdce00f",
+    "strict": true,
+    "older": [
+      {
+        "package": "0xd22a40381899f83fdac18f34f1364815de3e9ee72841f921b0847ad488a94154",
+        "registry": "0x9631f324655f93db8b12f683082493b450eb5943e9f27527e06bc542523f235a",
+        "digest": "B7U1yiw6fjtfHRiwSfboJSFZiSo9aReAAvkepum2QaTe",
+        "upgradeCap": "0xd3f123e3e4718445a58e180fc26d916e97cf1963c489b2ba1a9e6121e602d9d2"
+      }
+    ]
   }
 };
