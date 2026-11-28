@@ -18,9 +18,30 @@
   // fetched as you move, so the whole film never has to come down over mobile data
   const near = new Set();
   const nearby = (set = hi, dir = "hi") => { const c = Math.round(cur); for (let i = Math.max(0, c - 10); i <= Math.min(N - 1, c + 14); i++) if (!set[i] && !near.has(dir + i)) { near.add(dir + i); load(set, dir, i); } };
+  // phones: every frame is kept compressed (small); only the frames near the playhead are decoded, off the main
+  // thread, straight to the canvas's own size, and released as you move on. Holding the whole film decoded would
+  // take around a gigabyte on a phone, and the browser would keep throwing frames out and decoding them mid-scroll.
+  const PB = phone && typeof createImageBitmap === "function";
+  const blobs = new Array(N), sharp = new Array(N), bmps = new Map(), busy = new Set();
+  let lastDir = 1;
+  const fetchBlob = (url) => fetch(url).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+  async function bitmap(blob) { const w = cv.width || 512;
+    try { return await createImageBitmap(blob, { resizeWidth: w, resizeHeight: w, resizeQuality: "high" }); } catch (e) { return createImageBitmap(blob); } }
+  async function decodeInto(map, key, blob, tag) { const id = (map === bmps ? "f" : "l") + key; if (busy.has(id) || busy.size > 3) return; busy.add(id);
+    try { const b = await bitmap(blob); b.tag = tag; b.w = cv.width; const old = map.get(key); map.set(key, b); if (old) old.close?.(); if (map === bmps && Math.abs(key - Math.round(cur)) < 2) draw(true); } catch (e) {}
+    busy.delete(id); }
+  // keep decoded: a few frames behind, more ahead in the direction of travel; the sharp version once it is in
+  function keepNear() { const c = Math.round(cur), ahead = lastDir > 0, lo0 = Math.max(0, c - (ahead ? 4 : 12)), hi0 = Math.min(N - 1, c + (ahead ? 12 : 4));
+    const order = []; for (let d = 0; d <= 12; d++) for (const i of [c + d * lastDir, c - d * lastDir]) if (i >= lo0 && i <= hi0 && !order.includes(i)) order.push(i);
+    for (const i of order) { const src = sharp[i] || blobs[i], tag = sharp[i] ? "hi" : "lo", have = bmps.get(i); if (src && (!have || have.w !== cv.width || (tag === "hi" && have.tag !== "hi"))) decodeInto(bmps, i, src, tag); }
+    for (const [i, b] of bmps) if (i < c - 16 || i > c + 16) { b.close?.(); bmps.delete(i); } }
   // big sharp desktop screens: the extra-sharp set too, around where you are (the whole set would be heavy)
   const wantXl = () => !phone && size * dpr > 1700;
-  (async () => { await load(lo, "lo", 0);
+  if (PB) { const order = around(0), q2 = async (set, dir, ord) => { let k = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (k < ord.length) { const i = ord[k++]; set[i] = await fetchBlob(`/preview/seat/${dir}/f-${pad(i)}.webp?v=9`); } })); };
+    (async () => { await q2(blobs, "lo", order.slice(0, 1)); keepNear(); await q2(blobs, "lo", order.slice(1));
+      // sharp screens: the sharp frames around where you are, fetched as you move
+      if ((devicePixelRatio || 1) > 1.5) setInterval(() => { const c = Math.round(cur), want = []; for (let i = Math.max(0, c - 8); i <= Math.min(N - 1, c + 12); i++) if (!sharp[i] && !near.has("p" + i)) { near.add("p" + i); want.push(i); } if (want.length) q2(sharp, "hi", want); }, 500); })(); }
+  else (async () => { await load(lo, "lo", 0);
     // desktop: the sharp frames of the opening scene come before the rest of the light set, so the first
     // thing anyone sees is sharp (the light set only covers fast scrubbing until the sharp one is in)
     if (!phone) { const c = Math.round(cur); await queue(hi, "hi", around(c).slice(0, 24), 6); }
@@ -38,18 +59,18 @@
   const lerpStops = (L, p) => { for (let i = 1; i < L.length; i++) if (p <= L[i][0]) { const [a, ca] = L[i - 1], [b, cb] = L[i], k = (p - a) / Math.max(1e-6, b - a); return ca.map((v, j) => v + (cb[j] - v) * k); } return L[L.length - 1][1]; };
   const colourAt = (p) => lerpStops(STOPS, p).map(Math.round);
   const WORDS = [[0, "ECRIN"], [0.11, "WAIT"], [0.29, "CANCEL"], [0.48, "SLEEP"], [0.63, "LOCKED"], [0.8, "EVERY"]];
-  let lastDark = null, lastWord = "";
+  let lastDark = null, lastWord = "", lastBg = "";
   const paint = (p) => {
     const [r, gg, b] = colourAt(p), L = (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255, dark = L < 0.45;
-    const bg = `rgb(${r},${gg},${b})`; root.style.setProperty("--bg", bg); root.style.background = bg; document.body.style.background = bg;
-    const [sr, sg, sb, sa] = lerpStops(SPOTS, p); stage.style.setProperty("--spot", `${Math.round(sr)},${Math.round(sg)},${Math.round(sb)}`); stage.style.setProperty("--spotA", sa.toFixed(3));
+    const bg = `rgb(${r},${gg},${b})`; if (bg !== lastBg) { lastBg = bg; root.style.setProperty("--bg", bg); root.style.background = bg; document.body.style.background = bg; }
+    const [sr, sg, sb, sa] = lerpStops(SPOTS, p); put(stage, "--spot", `${Math.round(sr)},${Math.round(sg)},${Math.round(sb)}`); put(stage, "--spotA", sa.toFixed(2));
     if (dark !== lastDark) { lastDark = dark; root.classList.toggle("dark", dark);
       root.style.setProperty("--ink", dark ? "#f4f1ea" : "#0b0d14"); root.style.setProperty("--soft", dark ? "rgba(244,241,234,.7)" : "rgba(11,13,20,.62)");
       root.style.setProperty("--line", dark ? "rgba(244,241,234,.22)" : "rgba(11,13,20,.12)"); root.style.setProperty("--giant", dark ? "rgba(255,255,255,.07)" : "rgba(11,13,20,.055)"); root.style.setProperty("--giantS", dark ? "rgba(255,255,255,.14)" : "rgba(11,13,20,.1)");
       root.style.color = dark ? "#f4f1ea" : "#0b0d14"; document.querySelector('meta[name="theme-color"]').content = bg; }
     const w = [...WORDS].reverse().find(([a]) => p >= a)[1]; if (w !== lastWord) { lastWord = w; giant.textContent = w; }
     // the giant word fades out just before it changes and back in after, never a cut
-    const near = Math.min(...WORDS.slice(1).map(([a]) => Math.abs(p - a))); giant.style.opacity = Math.min(1, near / 0.03).toFixed(3);
+    const near = Math.min(...WORDS.slice(1).map(([a]) => Math.abs(p - a))); put(giant, "opacity", Math.min(1, near / 0.03).toFixed(2));
   };
 
   // ---- drawing: between two frames, blended, so slow scrolling stays smooth
@@ -72,24 +93,30 @@
       const s = Math.max(240, Math.min((innerWidth / 2 - 12) / Math.max(0.5 - x0, x1 - 0.5), avail / (y1 - y0)));
       return { q, s, cy: navH + avail / 2 + (0.5 - (y0 + y1) / 2) * s }; });
     return Math.max(...fits.map((f) => f.s)); };
-  const placePhone = (p) => { const f = fitAt(p); if (!f) return; cv.style.setProperty("--cv", f.s.toFixed(1) + "px"); stage.style.setProperty("--cy", f.cy.toFixed(1) + "px"); };
-  const resize = () => { dpr = Math.min(2, devicePixelRatio || 1); size = Math.round(phone ? phoneFit() : Math.min(innerHeight * 1.08, innerWidth * 0.68)); cv.style.setProperty("--cv", size + "px"); cv.width = cv.height = Math.round(size * dpr); if (phone) placePhone(scroll()); drawn = -1; draw(true); };
-  function pick(i) { return (wantXl() && xl[i]) || hi[i] || lo[i]; }
+  // placed with transforms only (the GPU moves and scales it; nothing is laid out again)
+  let giantShift = 0;
+  const placePhone = (p) => { const f = fitAt(p); if (!f) return; put(cv, "translate", `-50% ${(f.cy - size / 2).toFixed(1)}px`); put(cv, "scale", (f.s / size).toFixed(4));
+    giantShift = f.cy - innerWidth * 0.124; };
+  const resize = () => { dpr = Math.min(phone ? 1.75 : 2, devicePixelRatio || 1); size = Math.round(phone ? phoneFit() : Math.min(innerHeight * 1.08, innerWidth * 0.68)); cv.style.setProperty("--cv", size + "px"); cv.width = cv.height = Math.round(size * dpr); measure(); memo.clear(); lastP = -1; if (phone) placePhone(scroll()); drawn = -1; draw(true); };
+  function pick(i) { if (PB) { const b = bmps.get(i); if (b) return b; for (let d = 1; d < 8; d++) { const x = bmps.get(i - d) || bmps.get(i + d); if (x) return x; } return null; }
+    return (wantXl() && xl[i]) || hi[i] || lo[i]; }
   // layers are mixed exactly ("lighter" adds the weighted images, weights summing to 1): no thickened edges or ghost
   // halos where two frames overlap, as plain stacking would give
   function mixDraw(layers) {
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.clearRect(0, 0, cv.width, cv.height);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = PB ? "low" : "high"; g.clearRect(0, 0, cv.width, cv.height);
     let first = true;
-    for (const [img, w] of layers) { if (!img || w < 0.004) continue; g.globalAlpha = Math.min(1, w); g.globalCompositeOperation = first ? "source-over" : "lighter"; g.drawImage(img, 0, 0, cv.width, cv.height); first = false; }
+    for (const [img, w] of layers) { if (!img || w < 0.004 || !img.width) continue; g.globalAlpha = Math.min(1, w); g.globalCompositeOperation = first ? "source-over" : "lighter"; g.drawImage(img, 0, 0, cv.width, cv.height); first = false; }
     g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
   }
   function draw(force) {
     const f = clamp(cur, 0, N - 1), i = Math.floor(f), k = f - i, key = Math.round(f * 40);
     if (!force && !live && key === drawn) return; drawn = key;
-    const a = pick(i), b = pick(Math.min(N - 1, i + 1)); if (!a) return;
+    const a = pick(i), b0 = pick(Math.min(N - 1, i + 1)), b = b0 === a ? null : b0; if (!a) { drawn = -1; return; }
     const fw = 1 - liveA, layers = b && k > 0.01 ? [[a, (1 - k) * fw], [b, k * fw]] : [[a, fw]];
     if (live && liveA > 0) { const t = ((performance.now() - liveStart) / 1000) * live.fps % live.n, j = Math.floor(t), kk = t - j;
-      layers.push([live.frames[j], (1 - kk) * liveA], [live.frames[(j + 1) % live.n], kk * liveA]); }
+      const fa = loopFrame(live, j), fb = loopFrame(live, (j + 1) % live.n);
+      // a loop frame not decoded yet: show the film's own frame instead of nothing
+      if (!fa) { layers[0][1] += liveA; } else layers.push([fa, (1 - kk) * liveA], [fb === fa ? null : fb, kk * liveA]); }
     mixDraw(layers);
   }
 
@@ -98,40 +125,60 @@
   const LOOPS = [{ at: 0, dir: "loop-hero", n: 108, fps: 24 }, { at: 80, dir: "loop-cancel", n: 108, fps: 24 }].map((L) => ({ ...L, frames: new Array(L.n), got: 0, asked: false }));
   let live = null, liveA = 0, liveStart = 0, idleSince = 0, lastTarget = -1, lastT = 0;
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
-  function ask(L) { if (L.asked) return; L.asked = true; const set = loopSet();
+  function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
+    if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); for (let i = 0; i < L.n; i++) fetchBlob(`/preview/seat/${L.dir}/lo/f-${pad(i)}.webp?v=1`).then((b) => { L.blobs[i] = b; if (b) L.got++; }); return; }
     for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=1`; } }
+  // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
+  // holds the last one rather than stalling
+  function loopFrame(L, j) { if (!PB) return L.frames[j];
+    for (let d = 0; d < 10; d++) { const k = (j + d) % L.n; if (!L.bm.has(k) && L.blobs[k]) decodeInto(L.bm, k, L.blobs[k], "lo"); }
+    for (const [k, b] of L.bm) { const back = (j - k + L.n) % L.n; if (back > 2 && back < L.n - 10) { b.close?.(); L.bm.delete(k); } }
+    for (let d = 0; d < 6; d++) { const b = L.bm.get((j - d + L.n) % L.n); if (b) return b; } return null; }
   function loops(now) {
     const dt = Math.min(100, now - (lastT || now)); lastT = now;
     if (Math.abs(target - lastTarget) > 0.001) { lastTarget = target; idleSince = now; }
     const L = still ? null : LOOPS.find((l) => Math.abs(cur - l.at) < 40); if (L) ask(L);
-    const rest = L && L.got === L.n && Math.abs(target - L.at) < 0.03 && Math.abs(cur - L.at) < 0.03 && now - idleSince > 140;
+    if (PB && L && L.got === L.n && !live) loopFrame(L, 0);
+    const rest = L && L.got === L.n && (!PB || L.bm.has(0)) && Math.abs(target - L.at) < 0.03 && Math.abs(cur - L.at) < 0.03 && now - idleSince > 140;
     // it starts on the resting frame itself, so it can come in at once; leaving, it fades back into the film
     if (rest && !live) { live = L; liveStart = now; liveA = 1; }
-    if (live && !(rest && live === L)) { liveA -= dt / 240; if (liveA <= 0) { live = null; liveA = 0; draw(true); } }
+    if (live && !(rest && live === L)) { liveA -= dt / 240; if (liveA <= 0) { if (PB) { for (const b of live.bm.values()) b.close?.(); live.bm.clear(); } live = null; liveA = 0; draw(true); } }
   }
 
   // ---- the words: each beat fades and rises in its own stretch of the film
   const fade = (p, [a, b]) => { const e = 0.035; return clamp(Math.min((p - a) / e, (b - p) / e)); };
-  const scroll = () => { const r = film.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
-  const frame = () => {
+  // the film's position, measured once per resize (reading layout every frame, after writing styles, forces the
+  // browser to lay the page out again each time)
+  let filmTop = 0, filmSpan = 1;
+  const measure = () => { filmTop = film.offsetTop; filmSpan = Math.max(1, film.offsetHeight - (stage.clientHeight || innerHeight)); };
+  const scroll = () => clamp((scrollY - filmTop) / filmSpan);
+  // style writes only when a value really changes
+  const memo = new Map(), put = (el, prop, v) => { const k = el, m = memo.get(k) || {}; if (m[prop] === v) return; m[prop] = v; memo.set(k, m); if (prop[0] === "-") el.style.setProperty(prop, v); else if (prop === "textContent" || prop === "className") el[prop] = v; else el.style[prop] = v; };
+  let lastP = -1, lastSnap = null;
+  const frame = () => { try { step(); } catch (e) { console.warn(e); } requestAnimationFrame(frame); };
+  const step = () => {
     const p = scroll(); target = p * (N - 1);
+    if (target !== cur) lastDir = target > cur ? 1 : -1;
+    if (PB) keepNear();
+    // still and nothing playing: nothing to do this frame
+    if (p === lastP && cur === target && !live && !(glider && glider.busy())) { loops(performance.now()); return; }
+    lastP = p;
     // desktop: the smooth scroller already eases, so the film follows it exactly (one motion, not two layered)
     cur += (target - cur) * (still || glider ? 1 : 0.22); if (Math.abs(target - cur) < 0.01) cur = target;
     loops(performance.now()); draw(false); paint(p); if (phone) placePhone(p);
     for (const { el, r } of beats) { const lin = r[0] <= 0 && p < r[1] ? clamp((r[1] - p) / 0.035) : r[1] > 1 ? clamp((p - r[0]) / 0.035) : fade(p, r), o = lin * lin * (3 - 2 * lin);
-      el.style.opacity = o.toFixed(3); el.style.setProperty("--y", ((1 - o) * 26).toFixed(1)); el.classList.toggle("on", o > 0.5); }
-    for (const { el, r } of counts) { const [from, to, a, b] = r; el.textContent = Math.round(from + (to - from) * clamp((p - a) / (b - a))); }
+      put(el, "opacity", o.toFixed(2)); put(el, "--y", ((1 - o) * 26).toFixed(0)); put(el, "className", el.className.replace(/ ?\bon\b/g, "") + (o > 0.5 ? " on" : "")); }
+    for (const { el, r } of counts) { const [from, to, a, b] = r; put(el, "textContent", String(Math.round(from + (to - from) * clamp((p - a) / (b - a))))); }
     // desktop: the object steps aside (right) while words sit on the left, and takes the centre for the blue scene
     if (!phone) { const side = innerWidth * (p < 0.08 ? 0.21 : p < 0.16 ? 0.21 - (p - 0.08) / 0.08 * 0.04 : p < 0.78 ? 0.17 : p < 0.84 ? 0.17 - (p - 0.78) / 0.06 * 0.05 : 0.12);
       const k = p < 0.28 ? 1 : p < 0.33 ? 1 - (p - 0.28) / 0.05 : p < 0.45 ? 0 : p < 0.5 ? (p - 0.45) / 0.05 : 1;
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; stage.style.setProperty("--cx", (side * e).toFixed(1) + "px"); }
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; put(stage, "--cx", (side * e).toFixed(1) + "px"); }
     // the giant word drifts slowly within its scene; the drift restarts only when the word changes (it is faded out then)
-    const wStart = [...WORDS].reverse().find(([a]) => p >= a)[0]; giant.style.setProperty("--gy", (-(p - wStart) * 520).toFixed(1));
-    if (prog) prog.style.scale = `1 ${p.toFixed(4)}`;
+    const wStart = [...WORDS].reverse().find(([a]) => p >= a)[0]; put(giant, "--gy", (-(p - wStart) * 520 + (phone ? giantShift : 0)).toFixed(0));
+    if (prog) put(prog, "scale", `1 ${p.toFixed(3)}`);
     // the scenes snap one by one; the reading section below scrolls freely
-    if (snaps.length) root.classList.toggle("snap-on", scrollY < learnTop() - 4);
+    if (snaps.length) { const on = scrollY < learnTop() - 4; if (on !== lastSnap) { lastSnap = on; root.classList.toggle("snap-on", on); } }
     if (glider) glider.tick();
-    requestAnimationFrame(frame);
   };
 
   // ---- smooth wheel on desktop, native scroll on phones
@@ -169,7 +216,7 @@
     });
     addEventListener("mousedown", () => { held = true; }); addEventListener("mouseup", () => { held = false; movedAt = performance.now(); });
     // wherever the page comes to rest inside the film (the scrollbar, a link), it settles on the nearest scene
-    glider = { tick() { const now = performance.now(), y = lenis.scroll;
+    glider = { busy: () => gliding || performance.now() - movedAt < 400, tick() { const now = performance.now(), y = lenis.scroll;
       if (Math.abs(y - lastY) > 0.5) { lastY = y; movedAt = now; return; }
       if (gliding || held || now - movedAt < 280 || now - lastWheel < 280 || y >= restY(1) - 2) return;
       const p = pNow(), q = rests.reduce((b, x) => (Math.abs(x - p) < Math.abs(b - p) ? x : b), 0);
