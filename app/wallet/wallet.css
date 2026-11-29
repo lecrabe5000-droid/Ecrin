@@ -4584,6 +4584,10 @@ html:root[data-theme] .lk2.ok .lk-ic.lk-gem { animation: lk-pop .45s cubic-bezie
 /* the gem keeps its own colours inside the case everywhere the logo appears (tab bar, footer, cards) */
 .logo .gem-f, .wm-mark .gem-f { stroke-width: .2; }
 
+/* The little bar on top of a sheet: a finger-sized area around it (the bar itself is only 5 px tall) */
+.sheet-grab::before { content: ""; position: absolute; left: -70px; right: -70px; top: -16px; bottom: -18px; }
+.pane-grab { touch-action: none; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

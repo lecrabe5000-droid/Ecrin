@@ -4006,11 +4006,19 @@ document.addEventListener("input", (e) => {
   document.addEventListener("touchstart", (e) => {
     g = null; if (e.touches.length !== 1) return; const t = e.touches[0], panel = document.getElementById("panel");
     const grab = e.target.closest?.("[data-sheet-grab]"); if (grab) { const el = grab.closest(".sheet") || grab.closest(".pane"); g = { kind: "sheet", el, pane: grab.closest(".pane"), y0: t.clientY, x0: t.clientX, t0: performance.now(), dy: 0 }; return; }
+    // Like iOS: a sheet also follows a pull down from anywhere on it, as long as what's under the finger is scrolled to
+    // the top (otherwise the pull scrolls the list back up, as usual). Fields, sliders and charts keep their own gestures.
+    const sh = e.target.closest?.("#panel .sheet, #panel .pane.as-sheet");
+    if (sh && !e.target.closest("input, textarea, select, .slide, .tk-chart, .hold")) {
+      let n = e.target, top = true; while (n && n !== sh.parentElement) { if (n.scrollTop > 0) { top = false; break; } n = n.parentElement; }
+      if (top) { g = { kind: "pull", el: sh, pane: sh.closest(".pane"), y0: t.clientY, x0: t.clientX, t0: performance.now(), dy: 0 }; return; }
+    }
     if (S.panel && panel?.classList.contains("in") && t.clientX < 26 && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0 }; return; }
     if (S.screen === "home" && !S.panel && e.target.closest(".home .tab-body, .home .tabs") && !e.target.closest(".bx-nets, .slide, .tk-chart, input, .spark")) g = { kind: "tabs", x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0 };
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!g) return; const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+    if (g.kind === "pull") { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; if (dy > 0 && dy > Math.abs(dx) * 1.2) { g.kind = "sheet"; g.t0 = performance.now(); } else { g = null; return; } }
     if (g.kind === "sheet") { g.dy = Math.max(0, dy); g.el.style.transition = "none"; g.el.style.transform = `translate3d(0, ${g.dy}px, 0)`; return; }
     if (!g.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"; if (g.lock === "y") { g = null; return; } }
     g.dx = dx;
