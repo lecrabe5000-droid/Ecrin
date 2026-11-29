@@ -128,7 +128,7 @@
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
     if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); for (let i = 0; i < L.n; i++) fetchBlob(`/preview/seat/${L.dir}/lo/f-${pad(i)}.webp?v=2`).then((b) => { L.blobs[i] = b; if (b) L.got++; }); return; }
-    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=2`; } }
+    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=2`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
   function loopFrame(L, j) { if (!PB) return L.frames[j];
@@ -138,7 +138,7 @@
   function loops(now) {
     const dt = Math.min(100, now - (lastT || now)); lastT = now;
     if (Math.abs(target - lastTarget) > 0.001) { lastTarget = target; idleSince = now; }
-    const L = still ? null : LOOPS.find((l) => Math.abs(cur - l.at) < 40); if (L) ask(L);
+    const L = still ? null : LOOPS.reduce((a, l) => (Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null); if (L) ask(L);
     if (PB && L && L.got === L.n && !live) loopFrame(L, 0);
     const rest = L && L.got === L.n && (!PB || L.bm.has(0)) && Math.abs(target - L.at) < 0.03 && Math.abs(cur - L.at) < 0.03 && now - idleSince > 140;
     // it starts on the resting frame itself, so it can come in at once; leaving, it fades back into the film
