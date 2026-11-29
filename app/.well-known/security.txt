@@ -1,0 +1,5 @@
+Contact: https://github.com/lecrabe5000-droid/Solana-Vault/security/advisories/new
+Policy: https://ecrinprotocol.app/security/#report
+Preferred-Languages: en, fr
+Canonical: https://ecrinprotocol.app/.well-known/security.txt
+Expires: 2027-11-30T00:00:00.000Z

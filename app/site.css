@@ -990,3 +990,5 @@ a.get-card:hover { transform: translateY(-4px); }
   .wot .hero-k { display: none; }
   .lede-more { display: none; }
 }
+.doc-sec h3 { margin: 26px 0 10px; font-size: 18px; }
+.doc-sec .table-card + .muted-s { margin-top: 14px; }

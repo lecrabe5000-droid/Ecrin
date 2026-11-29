@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Security · Ecrin</title>
-  <meta name="description" content="How Ecrin keeps your money safe, what is tested, what is still missing, and how to report a flaw." />
+  <meta name="description" content="How Ecrin keeps your money safe, what is tested, what is still missing, and its bug bounty: how to report a flaw." />
   <meta name="theme-color" content="#0c0d0f" />
   <meta property="og:title" content="Security · Ecrin" />
   <meta property="og:description" content="An on-chain Safe for Solana and Ethereum. Every way out takes time, and you can cancel any time." />
@@ -35,8 +35,8 @@
 <body class="site sec-page">
   <header class="nav"><div class="progress" aria-hidden="true"><i></i></div>
     <div class="nav-in">
-      <a class="logo" href="/" aria-label="Ecrin"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="#2F5BFF"/></svg>Ecrin</a>
-      <nav class="nav-pill" aria-label="Sections"><a href="#status">Status</a><a href="#rules">The rules</a><a href="#tests">Tests</a><a href="#addresses">Addresses</a><a href="#report">Report a flaw</a></nav>
+      <a class="logo" href="/" aria-label="Ecrin"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>Ecrin</a>
+      <nav class="nav-pill" aria-label="Sections"><a href="#status">Status</a><a href="#rules">The rules</a><a href="#tests">Tests</a><a href="#addresses">Addresses</a><a href="#report">Bug bounty</a></nav>
       <div class="nav-cta"><a class="lang" href="/fr/securite/" hreflang="fr" lang="fr">FR</a><button class="theme" data-theme-toggle aria-label="Switch theme"><svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button><a class="btn blue" href="/app">Open app</a></div>
     </div>
   </header>
@@ -44,7 +44,7 @@
     <section class="doc-hero">
       <span class="kicker">Security</span>
       <h1>How Ecrin keeps your money safe, and what's still missing.</h1>
-      <p>Ecrin is a beta on test networks. This page says plainly what protects you today, what has been tested, and what has to happen before real money.</p>
+      <p>Ecrin is in beta. The Safe runs on test networks, and in early access on a few mainnets for people who turn it on. This page says plainly what protects you today, what has been tested, what is still missing, and how to report a flaw.</p>
       <p><a href="/how-it-works/">How it works on-chain: who can do what →</a></p>
     </section>
 
@@ -55,8 +55,8 @@
         <div class="scell"><span class="sdot ok"></span><b>Rules on the chain</b><p>Delays, the lock, the guardian and limits are enforced by the Solana program and the Ethereum contract, not by this website.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Open source</b><p>Every line is public on <a href="https://github.com/lecrabe5000-droid/Solana-Vault" target="_blank" rel="noopener">GitHub</a>.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Tested on every change</b><p>Rule tests, on-chain tests on a real Solana validator, contract tests and browser tests run on every push.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Not audited yet</b><p>No independent firm has reviewed the code. Test coins only until that's done and fixed.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Upgradeable on testnet</b><p>The program can still be upgraded by one key while it's tested. Before mainnet that key moves to a multisig, and later the program is made immutable.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>Not audited yet</b><p>No independent firm has reviewed the code. On mainnet the Safe is early access only, hidden unless you turn it on: keep amounts small until the audit is done.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>One key, for now</b><p>The deposit brake (it can only stop new deposits, never touch money) is held by one key today. It moves to a 2-of-3 multisig next. The Ethereum-style contract has no upgrade path at all.</p></div>
       </div>
     </section>
 
@@ -110,13 +110,34 @@
     </section>
 
     <section id="report" class="doc-sec">
-      <h2>Found a flaw?</h2>
-      <p>Please tell us privately before telling anyone else, so it can be fixed first. Describe what you found and how to reproduce it; never test against other people's Safes.</p>
+      <h2>Bug bounty: found a flaw?</h2>
+      <p>Please tell us privately before telling anyone else, so it can be fixed first. A clear report of a real flaw is the most useful thing anyone can give Ecrin.</p>
       <p><a class="btn primary" href="https://github.com/lecrabe5000-droid/Solana-Vault/security/advisories/new" target="_blank" rel="noopener">Report privately on GitHub</a></p>
-      <p class="muted-s">A paid bug bounty starts with the mainnet launch.</p>
+
+      <h3>What counts</h3>
+      <div class="table-card"><table>
+        <thead><tr><th>In scope</th><th>Examples</th></tr></thead>
+        <tbody>
+          <tr><td>The Safe contracts</td><td>The Solana program, the Ethereum-style contract and the Sui package: any way to move money out of a Safe without its delay, skip a guardian, loosen a rule early, or lock someone out of their own money.</td></tr>
+          <tr><td>The wallet</td><td>The Chrome extension and the phone wallet: leaking a recovery phrase or key, signing something other than what was shown, a website reading or draining a wallet without approval.</td></tr>
+          <tr><td>The website and its servers</td><td>ecrinprotocol.app and its private network servers: anything that could show a fake address, change what the app signs, or expose people's data.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted-s">Out of scope: attacks that need an already infected device or a stolen password; social engineering and phishing of the team; spam or volume attacks; missing best-practice headers with no real impact; bugs in other projects (blockchains, bridges, swap providers) unless Ecrin makes them worse.</p>
+
+      <h3>How to test</h3>
+      <ul class="doc-list">
+        <li><b>Use the test networks</b> (Solana devnet, Sepolia, Sui testnet…) or your own Safe with a small amount. Never touch anyone else's Safe or money.</li>
+        <li><b>Include the steps</b> to reproduce it, what you expected, and what happened. A short script or transaction id helps most.</li>
+        <li><b>Give us time</b>: keep it private until it's fixed, and up to 90 days. We aim to reply within 3 business days and keep you updated until it's fixed.</li>
+        <li><b>Good-faith research is welcome.</b> If you follow these rules, Ecrin won't pursue legal action against you, and will credit you on this page if you'd like.</li>
+      </ul>
+
+      <h3>Rewards</h3>
+      <p>While the Safe is in early access, rewards are paid at Ecrin's discretion, based on how serious the flaw is and how much money it could put at risk. A published reward table comes with the audit and the full mainnet launch.</p>
     </section>
   </main>
-  <footer class="foot-s"><div class="wrap"><div class="foot-card"><div class="foot-top"><a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="#2F5BFF"/></svg>Ecrin</a><div class="foot-links"><a href="/app">App</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a><a href="/roadmap/">Roadmap</a><a href="/demo">Demo</a><a href="https://github.com/lecrabe5000-droid/Solana-Vault" target="_blank" rel="noopener">GitHub</a></div></div><p>Open source · testnet beta · not audited: don't use real funds.</p></div></div></footer>
+  <footer class="foot-s"><div class="wrap"><div class="foot-card"><div class="foot-top"><a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>Ecrin</a><div class="foot-links"><a href="/app">App</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a><a href="/roadmap/">Roadmap</a><a href="/demo">Demo</a><a href="https://github.com/lecrabe5000-droid/Solana-Vault" target="_blank" rel="noopener">GitHub</a></div></div><p>Open source · beta · not audited: mainnet Safe in early access only, keep amounts small.</p></div></div></footer>
   <script type="module" src="/addresses.js"></script>
 </body>
 </html>
