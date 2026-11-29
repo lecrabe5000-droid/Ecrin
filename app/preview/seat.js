@@ -37,10 +37,26 @@
     for (const [i, b] of bmps) if (i < c - 16 || i > c + 16) { b.close?.(); bmps.delete(i); } }
   // big sharp desktop screens: the extra-sharp set too, around where you are (the whole set would be heavy)
   const wantXl = () => !phone && size * dpr > 1700;
-  if (PB) { const order = around(0), q2 = async (set, dir, ord) => { let k = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (k < ord.length) { const i = ord[k++]; set[i] = await fetchBlob(`/preview/seat/${dir}/f-${pad(i)}.webp?v=10`); } })); };
-    (async () => { await q2(blobs, "lo", order.slice(0, 1)); keepNear(); await q2(blobs, "lo", order.slice(1));
-      // sharp screens: the sharp frames around where you are, fetched as you move
-      if ((devicePixelRatio || 1) > 1.5) setInterval(() => { const c = Math.round(cur), want = []; for (let i = Math.max(0, c - 8); i <= Math.min(N - 1, c + 12); i++) if (!sharp[i] && !near.has("p" + i)) { near.add("p" + i); want.push(i); } if (want.length) q2(sharp, "hi", want); }, 500); })(); }
+  // phones: one download queue that always serves where you are first. Each free slot takes, in order: the light
+  // frames around the playhead (more ahead in the direction of travel), then their sharp versions on sharp screens,
+  // then the resting loop of the scene you're in, then the rest of the film. A fast scroll never waits behind
+  // frames far away, and a loop never crowds out the film. A failed download is tried again a few seconds later.
+  const jobs = new Set(), failed = new Map(), hiScreen = (devicePixelRatio || 1) > 1.5;
+  let pumping = 0;
+  const free = (id) => !jobs.has(id) && !((failed.get(id) || 0) > performance.now());
+  function nextJob() {
+    const c = Math.round(cur), dir = lastDir || 1;
+    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=10`, (b) => { blobs[i] = b; }];
+    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat/hi/f-${pad(i)}.webp?v=10`, (b) => { if (b) sharp[i] = b; }];
+    const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
+    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat/${L.dir}/lo/f-${pad(k)}.webp?v=2`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
+    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=10`, (b) => { blobs[i] = b; }];
+    return null;
+  }
+  function pump() {
+    while (pumping < 4) { const job = nextJob(); if (!job) return; const [id, url, done] = job; jobs.add(id); pumping++;
+      fetchBlob(url).then((b) => { if (b) done(b); else failed.set(id, performance.now() + 3000); }).finally(() => { jobs.delete(id); pumping--; pump(); }); } }
+  if (PB) setTimeout(pump, 0);
   else (async () => { await load(lo, "lo", 0);
     // desktop: the sharp frames of the opening scene come before the rest of the light set, so the first
     // thing anyone sees is sharp (the light set only covers fast scrubbing until the sharp one is in)
@@ -127,7 +143,7 @@
   let live = null, liveA = 0, liveStart = 0, idleSince = 0, lastTarget = -1, lastT = 0;
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
-    if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); for (let i = 0; i < L.n; i++) fetchBlob(`/preview/seat/${L.dir}/lo/f-${pad(i)}.webp?v=2`).then((b) => { L.blobs[i] = b; if (b) L.got++; }); return; }
+    if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); pump(); return; }
     for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=2`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
@@ -160,7 +176,7 @@
   const step = () => {
     const p = scroll(); target = p * (N - 1);
     if (target !== cur) lastDir = target > cur ? 1 : -1;
-    if (PB) keepNear();
+    if (PB) { keepNear(); pump(); }
     // still and nothing playing: nothing to do this frame
     if (p === lastP && cur === target && !live && !(glider && glider.busy())) { loops(performance.now()); return; }
     lastP = p;
