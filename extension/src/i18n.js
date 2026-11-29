@@ -192,6 +192,12 @@ const FR = {
   "Make sure your 12 words are written down correctly. It takes 20 seconds.": "Assurez-vous que vos 12 mots sont bien notés. Ça prend 20 secondes.",
   // onboarding
   "A wallet for spending.": "Un wallet pour dépenser.", "A safe nobody can rush.": "Un coffre que personne ne peut presser.",
+  "Your money,": "Votre argent,", "in its case.": "dans son écrin.", "A Wallet for spending. A Safe for everything else.": "Un Wallet pour dépenser. Un Safe pour tout le reste.",
+  "Every way out": "Chaque sortie", "waits.": "attend.", "A delay you choose, and a cancel button the whole time.": "Un délai que vous choisissez, et un bouton pour annuler tout du long.",
+  "Scams stopped": "Les arnaques bloquées", "before you sign.": "avant que vous signiez.", "Known scam sites are blocked, and every request is explained in plain words.": "Les sites d'arnaque connus sont bloqués, et chaque demande est expliquée en mots simples.",
+  "Every coin.": "Toutes vos cryptos.", "One place.": "Un seul endroit.", "Bitcoin, Ethereum, Solana and ten more networks, with one recovery phrase.": "Bitcoin, Ethereum, Solana et dix autres réseaux, avec une seule phrase de récupération.",
+  "spend now": "à dépenser", "protected": "protégé", "left before it leaves": "avant qu'il sorte", "Cancelled": "Annulé", "The money stays.": "L'argent reste.", "Blocked": "Bloqué", "known scam site": "site d'arnaque connu",
+  "Self-custody, with a": "L'autonomie, avec une", "seatbelt.": "ceinture.",
   "Create a new wallet": "Créer un nouveau wallet", "I have a recovery phrase": "J'ai une phrase de récupération", "Skip": "Passer", "Next": "Suivant", "Get started": "Commencer",
   "Your": "Votre", "is for spending, like any crypto wallet. Your": "sert à dépenser, comme n'importe quel wallet. Votre", "holds the rest, and nothing leaves it in a hurry.": "garde le reste, et rien n'en sort dans la précipitation.",
   "Your Safe is open on every network.": "Votre Coffre est ouvert sur tous les réseaux.", "Your Safe is open": "Votre Coffre est ouvert", "Waiting to leave": "En attente de sortie", "every network": "tous les réseaux",

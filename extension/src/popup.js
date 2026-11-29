@@ -1052,61 +1052,61 @@ function depth(scope) {
 }
 
 const TOUR = [
-  { k: "01", h: "Two places for <em>your money</em>", p: "Your <b>Wallet</b> spends instantly, like any wallet. Your <b>Safe</b> keeps the rest, and nothing leaves it in a hurry.", art: "split" },
-  { k: "02", h: "Every withdrawal <em>waits</em>", p: "A delay you choose, with a countdown you can stop. A thief, a scam or a 2 a.m. decision all hit the same wall: time.", art: "clock" },
-  { k: "03", h: "Swap anything, <em>anywhere</em>", p: "Trade any coin you hold, even from one network to another, in a single step. Ecrin checks every swap before you sign.", art: "swap" },
-  { k: "04", h: "Scams caught <em>before you sign</em>", p: "Ecrin blocks known scam sites, flags look-alikes, and shows exactly what would leave your wallet before you approve.", art: "shield" },
+  { h: "Your money, <em>in its case.</em>", p: "A Wallet for spending. A Safe for everything else.", art: "case", hue: "a" },
+  { h: "Every way out <em>waits.</em>", p: "A delay you choose, and a cancel button the whole time.", art: "wait", hue: "b" },
+  { h: "Scams stopped <em>before you sign.</em>", p: "Known scam sites are blocked, and every request is explained in plain words.", art: "shield", hue: "c" },
+  { h: "Every coin. <em>One place.</em>", p: "Bitcoin, Ethereum, Solana and ten more networks, with one recovery phrase.", art: "every", hue: "d" },
 ];
-/** Each slide shows a real Ecrin moment, drawn with the wallet's own pieces, instead of an icon. */
+// The Ecrin mark, drawn large: the case (an outlined diamond) and the gem inside it. Every welcome picture is built on it.
+const T3K = (r) => [[100, 100 - r * 1.18], [100 + r, 100], [100, 100 + r * 1.18], [100 - r, 100]].map((q) => q.join(",")).join(" ");
+const t3Mark = (extra = "") => `<svg class="t3-mark" viewBox="0 0 200 200" aria-hidden="true"><polygon class="t3-track" points="${T3K(62)}"/>${extra}<polygon class="t3-case" points="${T3K(62)}" pathLength="100"/><polygon class="t3-gem" points="${T3K(25)}"/></svg>`;
+/** One big moment per slide, all built from the mark: the case closes around the gem; the case becomes the countdown and
+ *  the withdrawal is cancelled; a scam site hits the case and is stopped; every network circles the gem. */
 function tourArt(k) {
-  if (k === "split") return `<div class="tv tv-split">
-    <div class="tv-lz"><svg viewBox="0 0 220 220" aria-hidden="true"><g transform="rotate(45 110 110)"><rect class="tl-b" x="38" y="38" width="144" height="144" rx="30"/><rect class="tl-w" x="38" y="38" width="144" height="144" rx="30" pathLength="100"/><rect class="tl-b in" x="54" y="54" width="112" height="112" rx="24"/><rect class="tl-s" x="54" y="54" width="112" height="112" rx="24" pathLength="100"/></g></svg>
-      <div class="tv-lz-in"><span>Net worth</span><b><i>$</i>8,989</b></div></div>
-    <div class="tv-cards"><div class="tv-card w"><span class="tv-k">${I.card}Wallet</span><b>$1,608</b><small>spend now</small></div><div class="tv-card s"><span class="tv-k">${I.lock}Safe</span><b>$7,381</b><small>72 h to leave</small></div></div></div>`;
-  if (k === "clock") return `<div class="tv tv-clock"><div class="tv-wd">
-    <div class="tv-wd-h"><span class="tv-dot"></span>Withdrawal requested<em>→ 9cRt…X2</em></div>
-    <div class="tv-wd-amt"><b>24.00</b><span>SOL</span></div>
-    <div class="tv-cd"><div><b data-tv-h>71</b><small>hours</small></div><i>:</i><div><b data-tv-m>59</b><small>min</small></div><i>:</i><div><b data-tv-s>48</b><small>sec</small></div></div>
-    <div class="tv-bar"><i></i></div>
-    <button class="tv-keep" tabindex="-1">${I.shield}Cancel and keep it</button>
-    <div class="tv-kept">${I.check}<b>Kept in your Safe</b><small>It never left.</small></div></div></div>`;
-  if (k === "swap") return `<div class="tv tv-swap"><div class="tv-sw">
-    <div class="tv-sw-r"><span class="tv-sw-k">You pay</span><div class="tv-sw-a">${coin("eth")}<b>0.50 <em>ETH</em></b></div><small>${coin("basem")}Base · $1,660</small></div>
-    <i class="tv-sw-x">${I.swap}</i>
-    <div class="tv-sw-r get"><span class="tv-sw-k">You get</span><div class="tv-sw-a">${coin("sol")}<b>22.9 <em>SOL</em></b></div><small>${coin("solm")}Solana · $1,648</small></div>
-    <div class="tv-sw-route"><span class="tv-sw-line"><i></i></span><span>Base → Solana · one step · about 40 s</span></div></div>
-    <div class="tv-sw-nets">${["btcm", "ethm", "solm", "basem", "arbm", "suim", "xrpm", "tronm", "bnbm", "avaxm"].filter((x) => NETS[x]).map((x, j) => `<span style="--d:${j * 70}ms">${coin(x)}</span>`).join("")}</div></div>`;
-  return `<div class="tv tv-shield"><div class="tv-ap">
-    <div class="tv-site"><span class="tv-fav">!</span><span><b>claim-sol-airdrop.app</b><small>wants you to sign a transaction</small></span></div>
-    <div class="tv-out"><span>Would leave your wallet</span><b>24.5 SOL · 1,250 USDC</b><small>everything you hold</small></div>
-    <div class="tv-flag">${I.shield}<span><b>Known scam site</b><small>Ecrin blocked this before you could sign.</small></span></div>
-    <div class="tv-ap-acts"><span class="tv-btn ghost">Reject</span><span class="tv-btn off">Approve</span></div></div></div>`;
+  if (k === "case") return `<div class="t3-art t3-case-art">${t3Mark()}<span class="t3-chip l">${I.card}<b>Wallet</b><small>spend now</small></span><span class="t3-chip r">${I.lock}<b>Safe</b><small>protected</small></span></div>`;
+  if (k === "wait") return `<div class="t3-art t3-wait">${t3Mark(`<polygon class="t3-left" points="${T3K(62)}" pathLength="100"/>`)}
+    <div class="t3-clock"><b data-tv-t>71:59:48</b><small>left before it leaves</small></div>
+    <div class="t3-kept">${I.check}<b>Cancelled</b><small>The money stays.</small></div>
+    <span class="t3-cancel">Cancel</span></div>`;
+  if (k === "shield") return `<div class="t3-art t3-shield">${t3Mark()}<span class="t3-site"><i>!</i><b>claim-airdrop.app</b></span><span class="t3-stop">${I.shield}<b>Blocked</b><small>known scam site</small></span></div>`;
+  const nets = ["btcm", "ethm", "solm", "basem", "suim", "xrpm", "tronm", "bnbm", "avaxm", "arbm"].filter((x) => NETS[x]);
+  return `<div class="t3-art t3-every">${t3Mark()}<div class="t3-orbit">${nets.map((x, j) => `<span style="--a:${(360 / nets.length) * j}deg">${coin(x)}</span>`).join("")}</div></div>`;
 }
 function tourView() {
   const i = S.tour || 0, t = TOUR[i], last = i === TOUR.length - 1;
-  return `<div class="onb tour tour2" data-tour="${i}">
-    <div class="tour-bars">${TOUR.map((_, j) => `<i class="${j < i ? "done" : j === i ? "on" : ""}"><b></b></i>`).join("")}</div>
-    <div class="tour-top"><span class="mv-mark">${LOGO}<b>ECRIN</b></span><button class="link" data-act="tour-skip">Skip</button></div>
+  return `<div class="onb tour tour2 t3" data-tour="${i}" data-hue="${t.hue}">
+    <div class="t3-bg" aria-hidden="true"></div>
+    <div class="tour-bars t3-bars">${TOUR.map((_, j) => `<i class="${j < i ? "done" : j === i ? "on" : ""}"><b></b></i>`).join("")}</div>
+    <div class="tour-top"><span class="t3-brand">Ecrin</span><button class="link" data-act="tour-skip">Skip</button></div>
     <div class="onb-art" data-i="${i}">${tourArt(t.art)}</div>
-    <div class="onb-copy"><span class="tour-k">${String(i + 1).padStart(2, "0")} / ${String(TOUR.length).padStart(2, "0")}</span><h1>${t.h}</h1><p>${t.p}</p></div>
-    <div class="onb-acts">${i ? `<button class="btn tour-back" data-act="tour-prev" aria-label="Back">${I.back}</button>` : ""}<button class="btn primary xl" data-act="tour-next">${last ? "Get started" : "Next"}</button></div>
+    <div class="onb-copy t3-copy"><h1>${t.h}</h1><p>${t.p}</p></div>
+    <div class="onb-acts">${i ? `<button class="btn tour-back" data-act="tour-prev" aria-label="Back">${I.back}</button>` : ""}<button class="btn primary xl" data-act="tour-next">${last ? "Get started" : "Continue"}</button></div>
   </div>`;
 }
-// The countdown on the second slide really counts; after a moment the button is "pressed" and the money is kept.
+// The slides play like stories: each one advances by itself after a few seconds (the bar on top fills meanwhile), a finger
+// on the screen holds it, and Continue, Back or a swipe move at once. The countdown on the second slide really counts,
+// and after a moment Cancel is pressed: the case refills and the money stays.
+const T3_MS = 6000;
 function tourLive(root) {
-  const c = root.querySelector(".tv-clock"); if (!c || c.__on) return; c.__on = true;
-  let left = 71 * 3600 + 59 * 60 + 48; const h = c.querySelector("[data-tv-h]"), m = c.querySelector("[data-tv-m]"), sec = c.querySelector("[data-tv-s]"), p = (n) => String(n).padStart(2, "0");
-  const tick = setInterval(() => { if (!c.isConnected) return clearInterval(tick); left--; h.textContent = p(Math.floor(left / 3600)); m.textContent = p(Math.floor((left % 3600) / 60)); sec.textContent = p(left % 60); }, 1000);
-  setTimeout(() => c.isConnected && c.classList.add("press"), 2600); setTimeout(() => c.isConnected && c.classList.add("kept"), 3000);
+  const tv = root.querySelector(".t3"); if (!tv) return;
+  clearTimeout(S.t3Timer); const at = S.tour;
+  const arm = (ms) => { clearTimeout(S.t3Timer); S.t3Timer = setTimeout(() => { if (!tv.isConnected || S.tour !== at) return; if (S.t3Hold) return arm(600); if ((S.tour || 0) < TOUR.length - 1) { S.tourDir = "fwd"; S.tour = (S.tour || 0) + 1; render(); } }, ms); };
+  if ((S.tour || 0) < TOUR.length - 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) arm(T3_MS); else tv.classList.add("t3-still");
+  const c = tv.querySelector(".t3-wait"); if (!c || c.__on) return; c.__on = true;
+  let left = 71 * 3600 + 59 * 60 + 48; const el = c.querySelector("[data-tv-t]"), p = (n) => String(n).padStart(2, "0");
+  const tick = setInterval(() => { if (!c.isConnected) return clearInterval(tick); left--; el.textContent = `${p(Math.floor(left / 3600))}:${p(Math.floor((left % 3600) / 60))}:${p(left % 60)}`; }, 1000);
+  setTimeout(() => c.isConnected && c.classList.add("press"), 2900); setTimeout(() => c.isConnected && c.classList.add("kept"), 3250);
 }
+for (const [ev, on] of [["pointerdown", true], ["pointerup", false], ["pointercancel", false]]) document.addEventListener(ev, (e) => { if (on ? e.target.closest?.(".t3 .onb-art, .t3 .t3-copy, .t3-bg") : S.t3Hold) { S.t3Hold = on; document.querySelector(".t3")?.classList.toggle("held", on); } }, { passive: true });
 // Swipe between slides on phones.
 document.addEventListener("touchstart", (e) => { const t = e.target.closest?.(".tour2"); S.tsx = t ? e.touches[0].clientX : null; }, { passive: true });
 document.addEventListener("touchend", (e) => { if (S.tsx == null) return; const dx = e.changedTouches[0].clientX - S.tsx; S.tsx = null; if (Math.abs(dx) < 50) return; const b = document.querySelector(dx < 0 ? '[data-act="tour-next"]' : '[data-act="tour-prev"]'); b?.click(); }, { passive: true });
 // One question after the tour: it decides which safety steps the wallet suggests first. Nothing is turned on by itself.
 const GOALS = [["savings", "Protect my savings", "From scams, drainers and stolen keys.", "shield"], ["discipline", "Help me stay in control", "Limits and pauses against impulsive trading or gambling.", "clock"], ["both", "Both", "Protection from others, and from myself.", "lock"]];
 function goalView() {
-  return `<div class="onb tour tour2 goal">
-    <div class="tour-top"><span class="mv-mark">${LOGO}<b>ECRIN</b></span><button class="link" data-act="goal" data-v="skip">Skip</button></div>
+  return `<div class="onb tour tour2 goal t3" data-hue="a">
+    <div class="t3-bg" aria-hidden="true"></div>
+    <div class="tour-top"><span class="t3-brand">Ecrin</span><button class="link" data-act="goal" data-v="skip">Skip</button></div>
     <div class="onb-copy"><span class="tour-k">One question</span><h1>What brings you to <em>Ecrin</em>?</h1><p>We'll suggest the right protections first. You can change everything later.</p></div>
     <div class="goal-l">${GOALS.map(([k, t, d, ic]) => `<button class="goal-o" data-act="goal" data-v="${k}"><span class="goal-ic">${I[ic]}</span><span><b>${t}</b><small>${d}</small></span>${I.arrow}</button>`).join("")}</div>
   </div>`;
@@ -1128,16 +1128,16 @@ function welcomeArt() {
   </div>`;
 }
 function welcome() {
-  if (IS_EXT && !FULL && !S.stayPopup) return `<div class="onb onb-w fp-invite"><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-    <div class="onb-art">${welcomeArt()}</div>
-    <div class="onb-copy"><h1 class="onb-wm">${WORDMARK("lg")}<span class="sr-only">Ecrin Wallet</span></h1><p>Set up takes a minute, in a full tab with room for your recovery phrase.</p></div>
+  if (IS_EXT && !FULL && !S.stayPopup) return `<div class="onb onb-w fp-invite t3w"><div class="t3-bg" aria-hidden="true"></div>
+    <div class="onb-art"><div class="t3-art t3-hello">${t3Mark()}</div></div>
+    <div class="onb-copy"><h1 class="t3-name">Ecrin</h1><p>Set up takes a minute, in a full tab with room for your recovery phrase.</p></div>
     <div class="onb-acts"><button class="btn primary xl" data-act="open-full">Set up in a new tab</button><button class="link center" data-act="stay-popup">Continue here instead</button></div>
     <p class="fine">Beta · not audited · starts on test networks</p></div>`;
   if (S.tour != null && S.tour < TOUR.length) return tourView();
   if (S.tour === TOUR.length && S.askGoal) return goalView();
-  return `<div class="onb onb-w"><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-    <div class="onb-art">${welcomeArt()}</div>
-    <div class="onb-copy"><h1 class="onb-wm">${WORDMARK("lg")}<span class="sr-only">Ecrin Wallet</span></h1><p>A wallet for spending.<br/>A safe nobody can rush.</p></div>
+  return `<div class="onb onb-w t3w"><div class="t3-bg" aria-hidden="true"></div>
+    <div class="onb-art"><div class="t3-art t3-hello">${t3Mark()}</div></div>
+    <div class="onb-copy"><h1 class="t3-name">Ecrin</h1><p>Self-custody, with a <em>seatbelt.</em></p></div>
     <div class="onb-acts">
       <button class="btn primary xl" data-act="start-create">Create a new wallet</button>
       <button class="btn ghost xl" data-act="start-import">I have a recovery phrase</button>

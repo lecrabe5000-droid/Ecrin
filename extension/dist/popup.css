@@ -4587,3 +4587,125 @@ html:root[data-theme] .lk2.ok .lk-ic.lk-gem { animation: lk-pop .45s cubic-bezie
 /* The little bar on top of a sheet: a finger-sized area around it (the bar itself is only 5 px tall) */
 .sheet-grab::before { content: ""; position: absolute; left: -70px; right: -70px; top: -16px; bottom: -18px; }
 .pane-grab { touch-action: none; }
+
+/* ================================================================== welcome, redone
+   Four story slides and the start screen, each built on the Ecrin mark drawn large (an outlined diamond, the case,
+   with the gem inside). One picture, one headline, one line. Each slide has its own blue; the bar on top fills while
+   it plays and a finger on the screen holds it. */
+html:root .t3, html:root .t3w { --t3-ink: #f4f6ff; --t3-mut: rgba(222, 229, 255, .62); --t3-line: #ffffff; --t3-soft: #9fb3ff; --t3-amber: #ffb547;
+  position: relative; isolation: isolate; overflow: hidden; color: var(--t3-ink); background: #070a18; }
+html:root .t3-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; transition: background .7s ease;
+  background: radial-gradient(120% 70% at 50% 30%, #1b2f8f 0%, #0d1546 45%, #070a18 80%); }
+html:root .t3[data-hue="b"] .t3-bg { background: radial-gradient(120% 70% at 50% 30%, #23237a 0%, #11103f 45%, #08081a 80%); }
+html:root .t3[data-hue="c"] .t3-bg { background: radial-gradient(120% 70% at 50% 30%, #123a6e 0%, #0a1d3b 45%, #060c18 80%); }
+html:root .t3[data-hue="d"] .t3-bg { background: radial-gradient(120% 70% at 50% 30%, #2f5bff 0%, #13247a 42%, #070a18 80%); }
+html:root .t3w .t3-bg { background: radial-gradient(110% 60% at 50% 32%, #2f5bff 0%, #14257d 40%, #070a18 78%); }
+
+/* the frame: bars, brand and Skip on top; the picture fills the middle; words and the button at the bottom */
+html:root .t3 { display: flex; flex-direction: column; min-height: 100%; padding: 12px 22px calc(18px + env(safe-area-inset-bottom, 0px)); }
+html:root .t3 .t3-bars i { background: rgba(255, 255, 255, .18); }
+html:root .t3 .t3-bars i.on b { animation: t3-fill 6s linear forwards; }
+html:root .t3.held .t3-bars i.on b { animation-play-state: paused; }
+html:root .t3.t3-still .t3-bars i.on b { animation: none; width: 100%; }
+@keyframes t3-fill { from { width: 0; } to { width: 100%; } }
+html:root .t3 .tour-top { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+html:root .t3-brand { font: 500 17px/1 "Unbounded", var(--font); letter-spacing: -.02em; color: #fff; }
+html:root .t3 .tour-top .link { color: var(--t3-mut); font-size: 16px; }
+html:root .t3 .onb-art { flex: 1; display: grid; place-items: center; min-height: 0; perspective: none; }
+html:root .t3-copy { text-align: left; margin: 0 0 22px; }
+html:root .t3-copy h1 { font: 700 clamp(28px, 8.4vw, 36px)/1.06 var(--font); letter-spacing: -.035em; color: var(--t3-ink); background: none; -webkit-text-fill-color: currentColor; text-wrap: balance; }
+html:root .t3-copy h1 em { font-style: normal; color: var(--t3-soft); }
+html:root .t3-copy p { margin-top: 12px; color: var(--t3-mut); font-size: 16.5px; line-height: 1.45; max-width: 34ch; }
+html:root .t3 .onb-acts { display: flex; gap: 10px; margin: 0; }
+html:root .t3 .onb-acts .btn.primary { flex: 1; background: #fff; color: #0b1030; border: 0; }
+html:root .t3 .tour-back { width: 54px; min-width: 54px; height: 54px; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #fff; border: 0; }
+
+/* the picture and the words arrive with each slide (from the side you swiped from) */
+html:root .t3 .t3-art { animation: t3-art .6s cubic-bezier(.2, .8, .2, 1) both; }
+html:root .t3 .t3-copy h1 { animation: t3-up .55s cubic-bezier(.2, .8, .2, 1) .06s both; }
+html:root .t3 .t3-copy p { animation: t3-up .55s cubic-bezier(.2, .8, .2, 1) .14s both; }
+html:root .t3[data-dir="back"] .t3-art { animation-name: t3-art-back; }
+@keyframes t3-art { from { opacity: 0; transform: translateX(28px) scale(.96); } }
+@keyframes t3-art-back { from { opacity: 0; transform: translateX(-28px) scale(.96); } }
+@keyframes t3-up { from { opacity: 0; transform: translateY(12px); } }
+
+/* the mark */
+html:root .t3-art { position: relative; width: min(72vw, 290px); aspect-ratio: 1 / 1.22; }
+html:root .t3-mark { position: absolute; left: 0; top: 0; width: 100%; height: auto; aspect-ratio: 1; overflow: visible; }
+html:root .t3-mark polygon { stroke-linejoin: round; }
+html:root .t3-track { fill: none; stroke: rgba(255, 255, 255, .12); stroke-width: 2.2; }
+html:root .t3-case { fill: none; stroke: var(--t3-line); stroke-width: 2.6; stroke-dasharray: 100; stroke-dashoffset: 100; animation: t3-draw 1.2s cubic-bezier(.6, 0, .2, 1) .15s forwards; }
+html:root .t3-gem { fill: #fff; transform-box: fill-box; transform-origin: center; transform: scale(0); animation: t3-gem .7s cubic-bezier(.2, 1.4, .3, 1) 1s forwards; }
+@keyframes t3-draw { to { stroke-dashoffset: 0; } }
+@keyframes t3-gem { to { transform: scale(1); } }
+
+/* 1 · the case closes around the gem, then Wallet and Safe come in on either side */
+html:root .t3-chip { position: absolute; bottom: 0; white-space: nowrap; display: grid; grid-template-columns: auto 1fr; column-gap: 7px; align-items: center; padding: 9px 13px; border-radius: 14px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; }
+html:root .t3-chip svg { grid-row: span 2; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+html:root .t3-chip b { font-size: 15px; } html:root .t3-chip small { color: var(--t3-mut); font-size: 13px; }
+html:root .t3-chip.l { right: calc(50% + 6px); transform: translateY(8px); animation: t3-chip-l .6s ease-out 1.6s forwards; }
+html:root .t3-chip.r { left: calc(50% + 6px); transform: translateY(8px); animation: t3-chip-r .6s ease-out 1.8s forwards; color: #dfe6ff; }
+@keyframes t3-chip-l { to { opacity: 1; transform: none; } }
+@keyframes t3-chip-r { to { opacity: 1; transform: none; } }
+
+/* 2 · the case is the countdown; Cancel is pressed, the case fills back up and the gem returns */
+html:root .t3-wait .t3-case { animation: none; stroke-dashoffset: 0; opacity: 0; }
+html:root .t3-wait .t3-left { fill: none; stroke: var(--t3-soft); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 100 100; animation: t3-drain 3.2s linear forwards; }
+html:root .t3-wait .t3-gem { animation: none; transform: scale(0); }
+@keyframes t3-drain { from { stroke-dasharray: 100 100; } to { stroke-dasharray: 72 100; } }
+html:root .t3-clock, html:root .t3-kept { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; display: grid; place-content: center; text-align: center; gap: 4px; transition: opacity .3s, transform .3s; }
+html:root .t3-clock b { font: 600 clamp(26px, 8vw, 34px)/1 var(--mono, ui-monospace), monospace; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+html:root .t3-clock small, html:root .t3-kept small { color: var(--t3-mut); font-size: 13.5px; }
+html:root .t3-kept { opacity: 0; transform: translateY(6px); top: auto; bottom: 0; aspect-ratio: auto; }
+html:root .t3-kept svg { display: none; } html:root .t3-kept b { font-size: 17px; }
+html:root .t3-cancel { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 10px 26px; border-radius: 999px; background: #fff; color: #0b1030; font-weight: 700; font-size: 16px; transition: transform .15s, opacity .3s; }
+html:root .t3-wait.press .t3-cancel { transform: translateX(-50%) scale(.92); }
+html:root .t3-wait.kept .t3-cancel { opacity: 0; }
+html:root .t3-wait.kept .t3-left { animation: none; stroke: #fff; stroke-dasharray: 100 100; transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1), stroke .3s; }
+html:root .t3-wait.kept .t3-clock { opacity: 0; transform: scale(.85); }
+html:root .t3-wait.kept .t3-gem { animation: t3-gem .6s cubic-bezier(.2, 1.4, .3, 1) .15s forwards; }
+html:root .t3-wait.kept .t3-kept { opacity: 1; transform: none; transition-delay: .25s; }
+
+/* 3 · a scam site flies at the case, hits it, turns amber and is sent back */
+html:root .t3-site { position: absolute; top: 14%; left: 40%; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: 12px; white-space: nowrap; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .16); font-size: 14px; transform: translate(40px, -30px); opacity: 0; animation: t3-site 2.4s cubic-bezier(.4, 0, .2, 1) .9s forwards; }
+html:root .t3-site i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font-style: normal; font-weight: 800; background: rgba(255, 255, 255, .16); }
+@keyframes t3-site { 0% { opacity: 0; transform: translate(40px, -30px); } 15% { opacity: 1; } 45% { transform: translate(-14px, 12px); background: rgba(255, 255, 255, .1); } 52% { transform: translate(-4px, 4px); background: rgba(255, 181, 71, .22); border-color: rgba(255, 181, 71, .6); color: #ffd79a; } 100% { opacity: .92; transform: translate(26px, -22px); background: rgba(255, 181, 71, .16); border-color: rgba(255, 181, 71, .5); color: #ffd79a; } }
+html:root .t3-shield .t3-case { animation: t3-draw 1s cubic-bezier(.6, 0, .2, 1) .1s forwards, t3-hit .9s ease-out 1.95s; }
+@keyframes t3-hit { 0%, 100% { stroke: #fff; } 20% { stroke: var(--t3-amber); } }
+html:root .t3-stop { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 6px); display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; opacity: 0; animation: t3-stop .5s ease-out 2.2s forwards; color: #ffd79a; white-space: nowrap; }
+html:root .t3-stop svg { grid-row: span 2; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+html:root .t3-stop b { font-size: 16px; } html:root .t3-stop small { color: var(--t3-mut); font-size: 13px; }
+@keyframes t3-stop { to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* 4 · every network circles the gem */
+html:root .t3-orbit { position: absolute; left: -8%; top: -8%; width: 116%; aspect-ratio: 1; opacity: 0; animation: t3-spin 40s linear infinite, t3-fade .8s ease-out 1.2s forwards; }
+html:root .t3-orbit span { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; transform: rotate(var(--a)) translateY(calc(min(72vw, 290px) * -.55)); }
+html:root .t3-orbit .coin { width: 34px; height: 34px; transform: rotate(calc(-1 * var(--a))); animation: t3-spin 40s linear infinite reverse; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .6); border-radius: 50%; }
+@keyframes t3-spin { to { rotate: 360deg; } }
+@keyframes t3-fade { to { opacity: 1; } }
+
+/* the start screen: the mark draws itself on Ecrin blue, then the name */
+html:root .t3w { display: flex; flex-direction: column; min-height: 100%; }
+html:root .t3w .onb-art { flex: 1; display: grid; place-items: center; }
+html:root .t3w .t3-art { width: min(52vw, 220px); }
+html:root .t3w .t3-copy, html:root .t3w .onb-copy { text-align: center; }
+html:root .t3w .t3-name { font: 500 clamp(40px, 12vw, 52px)/1 "Unbounded", var(--font); letter-spacing: -.03em; color: #fff; background: none; -webkit-text-fill-color: currentColor; animation: t3-up .6s cubic-bezier(.2, .8, .2, 1) 1.1s both; }
+html:root .t3w .onb-copy p { margin-top: 14px; font-size: 17px; color: var(--t3-mut); animation: t3-up .6s cubic-bezier(.2, .8, .2, 1) 1.25s both; }
+html:root .t3w .onb-copy p em { font-style: normal; color: #fff; }
+html:root .t3w .onb-acts { animation: t3-up .6s cubic-bezier(.2, .8, .2, 1) 1.4s both; }
+html:root .t3w .onb-acts .btn.primary { background: #fff; color: #0b1030; border: 0; }
+html:root .t3w .onb-acts .btn.ghost { background: rgba(255, 255, 255, .1); color: #fff; border: 0; }
+html:root .t3w .fine { color: rgba(222, 229, 255, .45); }
+
+/* the one question after the tour, in the same world */
+html:root .t3.goal .goal-o { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); color: #fff; }
+html:root .t3.goal .goal-o small { color: var(--t3-mut); }
+html:root .t3.goal .goal-ic { background: rgba(255, 255, 255, .1); color: #fff; }
+html:root .t3.goal .onb-copy { text-align: left; margin-top: 28px; }
+html:root .t3.goal .onb-copy h1 { font: 700 30px/1.08 var(--font); letter-spacing: -.03em; color: #fff; background: none; -webkit-text-fill-color: currentColor; }
+html:root .t3.goal .onb-copy h1 em { font-style: normal; color: var(--t3-soft); }
+html:root .t3.goal .onb-copy p { color: var(--t3-mut); }
+
+/* the Chrome popup is shorter: a smaller picture */
+@media (max-height: 640px) { html:root .t3-art { width: min(56vw, 196px); } html:root .t3-orbit span { transform: rotate(var(--a)) translateY(calc(min(56vw, 196px) * -.55)); } html:root .t3-copy h1 { font-size: 26px; } html:root .t3-copy p { font-size: 15.5px; margin-top: 8px; } html:root .t3w .t3-art { width: 150px; } html:root .t3w .t3-name { font-size: 36px; } }
+@media (prefers-reduced-motion: reduce) { html:root .t3 *, html:root .t3w * { animation-duration: .01ms !important; animation-delay: 0s !important; } }
