@@ -11,7 +11,7 @@
 
   // ---- frames: the light set first (everything playable fast), then the sharp set, nearest the current frame first
   const lo = new Array(N), hi = new Array(N), xl = new Array(N);
-  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat/${dir}/f-${pad(i)}.webp?v=9`; });
+  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat/${dir}/f-${pad(i)}.webp?v=10`; });
   const queue = async (set, dir, order, par = 6) => { let k = 0; await Promise.all(Array.from({ length: par }, async () => { while (k < order.length) await load(set, dir, order[k++]); })); };
   const around = (c) => Array.from({ length: N }, (_, i) => i).sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
   // desktop: every sharp frame, nearest first. Phones (sharp screens): only the sharp frames around where you are,
@@ -37,7 +37,7 @@
     for (const [i, b] of bmps) if (i < c - 16 || i > c + 16) { b.close?.(); bmps.delete(i); } }
   // big sharp desktop screens: the extra-sharp set too, around where you are (the whole set would be heavy)
   const wantXl = () => !phone && size * dpr > 1700;
-  if (PB) { const order = around(0), q2 = async (set, dir, ord) => { let k = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (k < ord.length) { const i = ord[k++]; set[i] = await fetchBlob(`/preview/seat/${dir}/f-${pad(i)}.webp?v=9`); } })); };
+  if (PB) { const order = around(0), q2 = async (set, dir, ord) => { let k = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (k < ord.length) { const i = ord[k++]; set[i] = await fetchBlob(`/preview/seat/${dir}/f-${pad(i)}.webp?v=10`); } })); };
     (async () => { await q2(blobs, "lo", order.slice(0, 1)); keepNear(); await q2(blobs, "lo", order.slice(1));
       // sharp screens: the sharp frames around where you are, fetched as you move
       if ((devicePixelRatio || 1) > 1.5) setInterval(() => { const c = Math.round(cur), want = []; for (let i = Math.max(0, c - 8); i <= Math.min(N - 1, c + 12); i++) if (!sharp[i] && !near.has("p" + i)) { near.add("p" + i); want.push(i); } if (want.length) q2(sharp, "hi", want); }, 500); })(); }
@@ -123,12 +123,12 @@
 
   // ---- resting loops: where a scene comes to rest, it stays alive (rendered loops that start on the resting frame
   // itself and repeat without a seam); fetched only as you come near, played only once complete
-  const LOOPS = [{ at: 0, dir: "loop-hero", n: 108, fps: 24 }, { at: 80, dir: "loop-cancel", n: 108, fps: 24 }].map((L) => ({ ...L, frames: new Array(L.n), got: 0, asked: false }));
+  const LOOPS = [[0, "hero"], [41, "delay"], [80, "cancel"], [117, "sleep"], [149, "lock"], [209, "every"]].map(([at, name]) => ({ at, dir: "loop-" + name, n: 108, fps: 24 })).map((L) => ({ ...L, frames: new Array(L.n), got: 0, asked: false }));
   let live = null, liveA = 0, liveStart = 0, idleSince = 0, lastTarget = -1, lastT = 0;
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
-    if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); for (let i = 0; i < L.n; i++) fetchBlob(`/preview/seat/${L.dir}/lo/f-${pad(i)}.webp?v=1`).then((b) => { L.blobs[i] = b; if (b) L.got++; }); return; }
-    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=1`; } }
+    if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); for (let i = 0; i < L.n; i++) fetchBlob(`/preview/seat/${L.dir}/lo/f-${pad(i)}.webp?v=2`).then((b) => { L.blobs[i] = b; if (b) L.got++; }); return; }
+    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=2`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
   function loopFrame(L, j) { if (!PB) return L.frames[j];
