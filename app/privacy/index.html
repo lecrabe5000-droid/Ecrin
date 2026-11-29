@@ -42,18 +42,23 @@
     <section class="doc-hero">
       <span class="kicker">Privacy</span>
       <h1>Your keys stay with you. So does almost everything else.</h1>
-      <p>Last updated November 2, 2026. This covers the Ecrin Wallet browser extension, the website at ecrinprotocol.app and the Ecrin alerts.</p>
+      <p>Last updated November 29, 2026. This covers Ecrin Wallet (the Chrome extension, the phone wallet at ecrinprotocol.app/wallet and the iPhone and Android apps), the website at ecrinprotocol.app and the Ecrin alerts.</p>
     </section>
 
     <section id="wallet" class="doc-sec">
-      <h2>Ecrin Wallet (browser extension)</h2>
+      <h2>Ecrin Wallet</h2>
       <ul class="doc-list">
-        <li><b>Your recovery phrase never leaves your computer.</b> It is stored only encrypted with your password (PBKDF2-SHA256, then AES-256-GCM), in the browser's own extension storage. While the wallet is unlocked it sits in memory only, and auto-lock wipes it. Ecrin has no copy and can't recover it.</li>
-        <li><b>No account, no analytics, no tracking.</b> The extension doesn't collect your name, email, browsing history or any usage data, and it has no advertising.</li>
-        <li><b>What it stores on your computer:</b> the encrypted phrase, your settings (network, theme, auto-lock, number style) and the addresses you have sent to, so it can warn you the first time you send somewhere new. Nothing of this is sent to us.</li>
-        <li><b>Websites you visit.</b> So sites can find the wallet and so scam sites can be blocked, Ecrin runs a small script on web pages. The phishing check happens on your computer against public lists (MetaMask and ScamSniffer) downloaded once a day from GitHub. Ecrin doesn't record or send the sites you visit. A site only sees your address after you approve "Connect", and you can disconnect it in Settings → Connected sites.</li>
-        <li><b>Who it talks to.</b> To show balances and send transactions, it connects to public blockchain servers: Solana's devnet server and PublicNode's servers for Ethereum-style networks. For prices it asks CoinGecko, and Binance or Coinbase if CoinGecko is unavailable. Like any website, those services see your IP address and the public wallet address being looked up. Your transactions are public on the blockchain by nature.</li>
-        <li><b>Permissions.</b> <i>storage</i> keeps the encrypted wallet and settings; <i>alarms</i> runs auto-lock; <i>clipboardWrite</i> copies your address when you ask. It can read no web page.</li>
+        <li><b>Your recovery phrase never leaves your device.</b> It is stored only encrypted with your password (PBKDF2-SHA256 with 600,000 rounds, then AES-256-GCM), on your device: in the browser's extension storage, in the phone wallet's storage, or inside the app. While the wallet is unlocked it sits in memory only, and auto-lock wipes it. Ecrin has no copy and can't recover it.</li>
+        <li><b>Face ID and fingerprint unlock</b> are optional. In the apps, turning them on keeps a copy of your phrase in your phone's own secure storage (the iPhone Keychain or the Android Keystore), opened only after Face ID, your fingerprint or your phone's passcode. On the phone wallet in the browser, a passkey on your phone does the same job. Your face and fingerprint never reach Ecrin or the app: your phone checks them itself.</li>
+        <li><b>No account, no analytics, no tracking, no advertising.</b> The wallet doesn't collect your name, email, contacts, location, browsing history or any usage data.</li>
+        <li><b>What it keeps on your device:</b> the encrypted phrase, your settings (network, theme, language, auto-lock, currency), the names you give to addresses and the addresses you have sent to, so it can warn you the first time you send somewhere new. None of this is sent to us. In the Android app it is excluded from Google's cloud backup and from copying to a new phone.</li>
+        <li><b>The camera</b> is used only to scan QR codes (addresses, payment requests, WalletConnect), when you tap Scan. Nothing is recorded or sent.</li>
+        <li><b>Websites you visit (Chrome extension).</b> So sites can find the wallet and so scam sites can be blocked, the extension runs a small script on web pages. The scam check happens on your computer against public lists (MetaMask and ScamSniffer) downloaded once a day from GitHub. Ecrin doesn't record or send the sites you visit. A site only sees your address after you approve "Connect", and you can disconnect it in Settings → Connected sites.</li>
+        <li><b>Who it talks to.</b> To show balances and send transactions, the wallet talks to blockchain servers: public ones (such as Solana's, PublicNode's, Sui's and TronGrid's) and Ecrin's own server at ecrinprotocol.app, which passes requests on to network providers so their keys stay private. Prices come from Ecrin's server, which gets them from CoinGecko, Coinbase or Kraken. Like any website, these services see your IP address and the public addresses being looked up. Your transactions are public on the blockchain by nature.</li>
+        <li><b>Swaps and moving coins between networks</b> are quoted by Jupiter (on Solana) and LI.FI (everything else) through Ecrin's server. They see the coins, the amount and your public address, which they need to build the transaction. You sign it in the wallet; nobody else can.</li>
+        <li><b>Buying crypto with a card</b> opens MoonPay with your address filled in. MoonPay handles the payment and its own identity checks under its own privacy policy; Ecrin never sees your card or identity documents.</li>
+        <li><b>Connecting to a website with WalletConnect</b> goes through WalletConnect's relay (Reown), which passes encrypted messages between the site and your wallet.</li>
+        <li><b>Chrome extension permissions.</b> <i>storage</i> and <i>unlimitedStorage</i> keep the encrypted wallet and settings; <i>alarms</i> runs auto-lock; <i>notifications</i> tells you when money arrives; <i>clipboardWrite</i> copies an address when you ask; <i>sidePanel</i> lets the wallet open beside the page. It can read no web page.</li>
       </ul>
     </section>
 
@@ -61,7 +66,7 @@
       <h2>Website and alerts</h2>
       <ul class="doc-list">
         <li><b>Connecting a wallet</b> happens in your wallet app. The website never sees your keys. Names you give to addresses are kept in your browser only.</li>
-        <li><b>Alerts are optional.</b> If you turn them on, we keep what's needed to send them: the public Safe address you follow, plus your Telegram chat ID, your email address (only after you confirm it) or your browser's push subscription, and your language.</li>
+        <li><b>Alerts are optional.</b> If you turn them on, we keep what's needed to send them: the public Safe address you follow, plus your Telegram chat ID, your email address (only after you confirm it) or your browser's push subscription, and your language. Price alerts keep the coins and the price moves you asked about, with that device's push subscription.</li>
         <li><b>Ecrin Wallet waitlist:</b> your email and language, only after you confirm.</li>
         <li><b>Providers:</b> Cloudflare hosts the site and stores alert subscriptions; Resend sends email; Telegram delivers Telegram messages; your browser's push service (Google, Apple, Mozilla or Microsoft) delivers notifications.</li>
         <li>We don't sell or share any of it, and we don't use it for anything but the alerts or the waitlist you asked for.</li>
@@ -71,17 +76,18 @@
     <section id="delete" class="doc-sec">
       <h2>Deleting your data</h2>
       <ul class="doc-list">
-        <li><b>Wallet:</b> Settings → Remove wallet from this browser, or uninstall the extension. Your money stays on the blockchain; your recovery phrase brings it back.</li>
+        <li><b>Wallet:</b> Settings → Remove wallet from this browser (in the apps: from this device), or uninstall the extension or the app. Your money stays on the blockchain; your recovery phrase brings it back.</li>
         <li><b>Email alerts and waitlist:</b> every email has an unsubscribe link, which deletes your address.</li>
         <li><b>Telegram:</b> send /stop to the Ecrin bot. <b>This device:</b> Alerts → This device → Turn off.</li>
+        <li><b>Anything else:</b> ask us (below) and we'll delete it.</li>
       </ul>
     </section>
 
     <section id="contact" class="doc-sec">
       <h2>Contact</h2>
-      <p>Questions or a deletion request: open an issue on <a href="https://github.com/lecrabe5000-droid/Solana-Vault/issues" target="_blank" rel="noopener">GitHub</a>. Ecrin is a beta on test networks and isn't audited yet: use test coins only.</p>
+      <p>Questions or a deletion request: write to us from the <a href="/support/">Support</a> page, or open an issue on <a href="https://github.com/lecrabe5000-droid/Solana-Vault/issues" target="_blank" rel="noopener">GitHub</a>. Ecrin is in beta and isn't audited yet: on mainnet the Safe is early access only, so keep amounts small.</p>
     </section>
   </main>
-  <footer class="foot-s"><div class="wrap"><div class="foot-card"><div class="foot-top"><a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>Ecrin</a><div class="foot-links"><a href="/app">App</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a><a href="/roadmap/">Roadmap</a><a href="/demo">Demo</a><a href="https://github.com/lecrabe5000-droid/Solana-Vault" target="_blank" rel="noopener">GitHub</a></div></div><p>Open source · testnet beta · not audited: don't use real funds.</p></div></div></footer>
+  <footer class="foot-s"><div class="wrap"><div class="foot-card"><div class="foot-top"><a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>Ecrin</a><div class="foot-links"><a href="/app">App</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a><a href="/roadmap/">Roadmap</a><a href="/demo">Demo</a><a href="https://github.com/lecrabe5000-droid/Solana-Vault" target="_blank" rel="noopener">GitHub</a></div></div><p>Open source · beta · not audited: mainnet Safe in early access only, keep amounts small.</p></div></div></footer>
 </body>
 </html>

@@ -654,7 +654,7 @@ addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && (S.scr
 addEventListener("deviceorientation", (e) => { if (e.gamma == null || (S.screen !== "home" && S.screen !== "welcome")) return; setLit(e.gamma / 30, (e.beta - 45) / 30); });
 // iPhone asks once for motion access; we ask only when the lozenge itself is tapped.
 document.addEventListener("click", (e) => {
-  if (!e.target.closest?.(".lz-wrap, .onb-w") || S.motionAsked || typeof DeviceOrientationEvent?.requestPermission !== "function") return;
+  if (!e.target.closest?.(".lz-wrap, .onb-w") || S.motionAsked || typeof globalThis.DeviceOrientationEvent?.requestPermission !== "function") return;
   S.motionAsked = true; DeviceOrientationEvent.requestPermission().catch(() => {});
 });
 

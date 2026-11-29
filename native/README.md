@@ -50,7 +50,7 @@ The apps take the wallet's version automatically (`sync-version.mjs`): 0.30.19 b
 1. In Xcode, open `ios/App/App.xcodeproj` → target **App** → *Signing & Capabilities* → choose your team.
 2. *Product → Archive*, then *Distribute App → App Store Connect → Upload*.
 3. In App Store Connect: create the app (bundle id above), paste the listing from `../store/listing-en.md` and
-   `listing-fr.md`, upload the screenshots from `../store/screenshots/ios/`, answer privacy from `../store/privacy.md`
+   `listing-fr.md`, upload the screenshots from `../store/screenshots/ios-6.9/` and `ios-6.5/`, answer privacy from `../store/privacy.md`
    and paste the review notes from `../store/review-notes.md`. Submit.
 
 **Android (a personal Google Play account works now; a company one needs the D-U-N-S number):**
