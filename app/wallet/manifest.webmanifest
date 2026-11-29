@@ -1,7 +1,7 @@
 {
   "id": "/wallet/",
   "name": "Ecrin Wallet",
-  "short_name": "Ecrin Wallet",
+  "short_name": "Ecrin",
   "description": "A Wallet for spending, a Safe nobody can rush. Testnet beta.",
   "start_url": "/wallet/?source=homescreen",
   "scope": "/wallet/",
