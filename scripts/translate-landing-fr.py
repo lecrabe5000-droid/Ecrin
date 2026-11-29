@@ -1,4 +1,4 @@
-# Regenerates app/fr/index.html from app/tour.html (the full tour; the home page is the film) with the French strings below. Run after editing the English page:
+# Regenerates app/fr/visite/index.html from app/tour.html (the full tour; the home page is the film) with the French strings below. Run after editing the English page:
 #   python3 scripts/translate-landing-fr.py
 # It prints any English string it couldn't find; add or fix those pairs. A few strings are patched after the run (see the end).
 import re, html, os
@@ -151,5 +151,5 @@ for en, fr in [('&nbsp;· 31.40 SOL to 9cRt…X2pa', '&nbsp;· 31,40 SOL vers 9c
                ('href="/security/"', 'href="/fr/securite/"'),
                ('<b class="mi-big">24.00 <small>SOL</small></b>', '<b class="mi-big">24,00 <small>SOL</small></b>'), ('<b class="num" data-pl-amt>24.00</b>', '<b class="num" data-pl-amt>24,00</b>')]:
     s = s.replace(en, fr)
-open(os.path.join(ROOT, 'app/fr/index.html'), 'w').write(s)
+open(os.path.join(ROOT, 'app/fr/visite/index.html'), 'w').write(s)
 print("missing:", missing)

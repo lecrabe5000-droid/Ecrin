@@ -147,3 +147,17 @@ html, body, .nav { transition: color .25s linear; }
 .studio .grain { position: absolute; inset: 0; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 html:not(.dark) .studio .grain { opacity: .05; mix-blend-mode: multiply; }
 @media (max-width: 860px) { .studio .spot { background: radial-gradient(ellipse 60% 34% at 50% 38%, rgba(var(--spot, 255,255,255), var(--spotA, .8)) 0%, rgba(var(--spot, 255,255,255), calc(var(--spotA, .8) * .35)) 40%, transparent 75%); } .b5.left, .b6.left { top: auto; translate: 0 calc(var(--y, 0) * 1px); } .chip { margin-top: 14px; } }
+
+/* the French home: the "read everything" rows link to the French pages instead of opening in place */
+.r-link { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.25fr) 28px; align-items: center; gap: 18px; padding: 24px 0; color: inherit; text-decoration: none; }
+.r-link b { font-weight: 600; font-size: clamp(20px, 1.9vw, 28px); letter-spacing: -.02em; }
+.r-link:hover b { color: #8fa6ff; }
+.r-link .pm::before { content: "→"; position: static; height: auto; margin: 0; background: none; font-size: 18px; line-height: 18px; }
+.r-link .pm::after { display: none; }
+.nav nav a.lang { font-size: 13px; letter-spacing: .06em; }
+@media (max-width: 860px) {
+  .r-link { grid-template-columns: 34px minmax(0, 1fr) 22px; gap: 12px; padding: 20px 0; }
+  .r-link .line { display: none; }
+}
+html { overflow-x: clip; }
+.foot nav { flex-wrap: wrap; row-gap: 10px; } .foot p { max-width: 100%; }

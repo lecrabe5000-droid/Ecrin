@@ -58,7 +58,8 @@
   const SPOTS = [[0, [255, 255, 255, 0.95]], [0.1, [255, 255, 255, 0.85]], [0.27, [255, 255, 255, 0.85]], [0.31, [120, 150, 255, 0.62]], [0.45, [120, 150, 255, 0.62]], [0.5, [255, 168, 80, 0.32]], [0.61, [255, 168, 80, 0.32]], [0.65, [170, 182, 210, 0.22]], [0.78, [170, 182, 210, 0.22]], [0.82, [80, 110, 255, 0.22]], [1, [80, 110, 255, 0.22]]];
   const lerpStops = (L, p) => { for (let i = 1; i < L.length; i++) if (p <= L[i][0]) { const [a, ca] = L[i - 1], [b, cb] = L[i], k = (p - a) / Math.max(1e-6, b - a); return ca.map((v, j) => v + (cb[j] - v) * k); } return L[L.length - 1][1]; };
   const colourAt = (p) => lerpStops(STOPS, p).map(Math.round);
-  const WORDS = [[0, "ECRIN"], [0.11, "WAIT"], [0.29, "CANCEL"], [0.48, "SLEEP"], [0.63, "LOCKED"], [0.8, "EVERY"]];
+  const FR = document.documentElement.lang === "fr";
+  const WORDS = FR ? [[0, "ECRIN"], [0.11, "PAUSE"], [0.29, "ANNULE"], [0.48, "NUIT"], [0.63, "VERROU"], [0.8, "TOUT"]] : [[0, "ECRIN"], [0.11, "WAIT"], [0.29, "CANCEL"], [0.48, "SLEEP"], [0.63, "LOCKED"], [0.8, "EVERY"]];
   let lastDark = null, lastWord = "", lastBg = "";
   const paint = (p) => {
     const [r, gg, b] = colourAt(p), L = (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255, dark = L < 0.45;
@@ -239,10 +240,10 @@
     const show = () => { const b = text.querySelector("b"); if (paused || !b) return; const left = 86399 - (Math.floor((Date.now() - t0) / 1000) % 86400);
       b.textContent = `${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`; };
     show(); setInterval(show, 1000);
-    chip.querySelector("[data-live-cancel]").addEventListener("click", () => { paused = true; chip.classList.add("done"); text.textContent = "Cancelled. The money stays.";
-      setTimeout(() => { text.innerHTML = "Leaving your Safe in <b></b>"; chip.classList.remove("done"); paused = false; show(); }, 2600); }); }
+    chip.querySelector("[data-live-cancel]").addEventListener("click", () => { paused = true; chip.classList.add("done"); text.textContent = FR ? "Annulé. L'argent reste." : "Cancelled. The money stays.";
+      setTimeout(() => { text.innerHTML = FR ? "Sort de votre Safe dans <b></b>" : "Leaving your Safe in <b></b>"; chip.classList.remove("done"); paused = false; show(); }, 2600); }); }
   // the lock's date: a month from today, written the way people say it
-  const ld = document.querySelector("[data-lockdate]"); if (ld) ld.textContent = new Date(Date.now() + 30 * 864e5).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  const ld = document.querySelector("[data-lockdate]"); if (ld) ld.textContent = new Date(Date.now() + 30 * 864e5).toLocaleDateString(FR ? "fr-CA" : "en-US", { month: "long", day: "numeric" });
   resize(); requestAnimationFrame(frame);
 
   // ---- read everything: the subjects and their chapters, taken from the home page so both always say the same
