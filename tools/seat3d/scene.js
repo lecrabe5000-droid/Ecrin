@@ -189,7 +189,7 @@ window.seat = {
   rest(t, u) {
     this.pose(t); const P = Math.PI * 2, w = (ph) => Math.sin(P * (u + ph)) - Math.sin(P * ph);
     tile.position.y += 0.03 * w(0); tile.rotation.y += 0.045 * w(0.3);
-    const still = t > 0.15 && t < 0.25 ? 0.3 : 1; tile.userData.diamond.rotation.y += 0.3 * w(0.1); coins.forEach((c, i) => { const ph = i / coins.length; c.position.y += 0.1 * still * w(ph); c.rotation.y += 0.48 * still * w(ph + 0.25); c.rotation.x += 0.13 * still * w(ph + 0.5); });
+    const still = t > 0.15 && t < 0.25 ? 0.3 : 1; coins.forEach((c, i) => { const ph = i / coins.length; c.position.y += 0.1 * still * w(ph); c.rotation.y += 0.48 * still * w(ph + 0.25); c.rotation.x += 0.13 * still * w(ph + 0.5); });
     // the band slides round by one phrase per loop, the way it was already turning
     if (band?.visible) band.material.map.offset.x = REST_DIR * 0.5 * u;
   },
@@ -202,7 +202,7 @@ window.seat = {
     const turn = kf(t, [[0, -0.62], [0.07, -0.62], [0.26, 0], [0.31, 0], [0.45, 0.42], [0.5, 0], [0.58, -0.2], [0.64, 0], [0.8, 0], [0.97, -0.32]]);
     tile.rotation.set(kf(t, [[0, 0.06], [0.8, 0.06], [1, 0]]), turn, 0);
     tile.position.set(0, 0.28 + lift + kf(t, [[0, 0], [0.8, 0], [0.94, 0.32]]), 0);
-    tile.userData.diamond.rotation.set(Math.sin(t * Math.PI * 4) * 0.22, Math.sin(t * Math.PI * 6) * 0.42, 0);
+    tile.userData.diamond.rotation.set(0, 0, 0); // the gem faces forward and moves only with the tile: turned on its own, its flat table read as a skewed cube
 
     const pull = out(seg(t, 0.07, 0.24)), freeze = ease(seg(t, 0.21, 0.27));
     const wide = ease(seg(t, 0.28, 0.34)) * (1 - ease(seg(t, 0.43, 0.48)));
