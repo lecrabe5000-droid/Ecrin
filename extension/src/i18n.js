@@ -169,6 +169,7 @@ const FR = {
   "Connected": "Connectées",
   "Disconnect": "Déconnecter",
   "Request a payment": "Demander un paiement",
+  "Copy the 12 words": "Copier les 12 mots", "Copied · clears in 60 s": "Copiés · effacés dans 60 s", "Copied. Paste it only into a password manager or wallet you trust.": "Copiés. Collez-les seulement dans un gestionnaire de mots de passe ou un portefeuille de confiance.",
   "Copy link": "Copier le lien",
   "Share": "Partager",
   "What it's for (optional)": "Pour quoi (facultatif)",

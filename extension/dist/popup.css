@@ -3148,7 +3148,7 @@ html:root[data-skin="ecrin"] .brand-sig.real i { color: #ffd27a !important; back
 .set-note { margin: 0; padding: 2px 16px 12px 48px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 
 /* ---------- lock screen ("Welcome back") ---------- */
-.lock.lk2 { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 100%; padding: 28px 22px 16px; text-align: center; }
+.lock.lk2 { position: relative; isolation: isolate; overflow: hidden; overflow: clip; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 100%; padding: 28px 22px 16px; text-align: center; }
 .lk2 .aura { height: 100%; }
 .lk2 .lk-top { display: flex; flex-direction: column; align-items: center; margin-top: auto; }
 .lk-hero { position: relative; width: 148px; height: 148px; display: grid; place-items: center; margin-bottom: 6px; animation: lk-in .6s cubic-bezier(.2, .9, .2, 1.1) both; }
@@ -3167,10 +3167,10 @@ html:root[data-skin="ecrin"] .brand-sig.real i { color: #ffd27a !important; back
 .lk-acct span { display: flex; flex-direction: column; line-height: 1.2; } .lk-acct b { font-size: 15px; } .lk-acct small { font-size: 12px; color: var(--muted); }
 .lk-form { width: 100%; max-width: 380px; margin: 26px auto 0; text-align: left; }
 .lk-form .stack { margin-top: 0; gap: 10px; }
-.lk-fld { position: relative; display: flex; align-items: center; height: 54px; border-radius: 16px; background: rgba(127, 127, 127, .1); box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .18); transition: box-shadow .2s, background .2s; }
+.lk-fld { position: relative; box-sizing: border-box; min-width: 0; max-width: 100%; display: flex; align-items: center; height: 54px; border-radius: 16px; background: rgba(127, 127, 127, .1); box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .18); transition: box-shadow .2s, background .2s; }
 .lk-fld:focus-within { box-shadow: inset 0 0 0 1.5px #5b7cff, 0 0 0 4px rgba(91, 124, 255, .15); }
 .lk-fi { display: grid; place-items: center; width: 46px; color: var(--muted); } .lk-fi svg { width: 18px; height: 18px; }
-.lk2 .lk-fld input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 16.5px; letter-spacing: .02em; box-shadow: none !important; }
+.lk2 .lk-fld input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 16.5px; letter-spacing: .02em; box-shadow: none !important; }
 .lk-fld input::placeholder { color: var(--muted); letter-spacing: 0; }
 .lk-eye { display: grid; place-items: center; width: 46px; height: 100%; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 0 16px 16px 0; }
 .lk-eye svg { width: 19px; height: 19px; } .lk-eye:hover { color: var(--text); }
@@ -4320,7 +4320,7 @@ html:root[data-theme] .ern-mid small.ern-est { font-size: 10.5px; letter-spacing
 .acc-move .ib:disabled { opacity: .3; }
 
 /* In Chrome's side panel: fill the panel (its width is the user's choice), not the 360 × 600 popup */
-html[data-side], html[data-side] body { width: 100%; height: 100vh; min-width: 320px; }
+html[data-side], html[data-side] body { width: 100%; height: 100vh; min-width: 0; }
 
 /* Coin page: price alert (phone app) */
 .tk-pa { margin: 12px 0 0; border-radius: 18px; background: var(--card-bg, rgba(255, 255, 255, .04)); box-shadow: var(--card-sh, inset 0 0 0 1px rgba(255, 255, 255, .06)); overflow: hidden; }
@@ -4558,3 +4558,9 @@ html[data-fp-dash="1"] .home > footer.home-end:not(.aura):not(.dk-side):not(.aur
 .st-opt > b { font-size: 15px; }
 .st-opt .sub { margin: 0; text-align: left; }
 .st-opt .btn { justify-self: start; }
+
+/* Copy the 12 words (under the phrase grid) */
+.ph-copy { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 10px; min-height: 42px; font-size: 14.5px; }
+.ph-copy svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ph-copy.ok { color: #2fd07f; }
+.pad > .phrase + .ph-copy, .phrase + .ph-copy { margin-bottom: 2px; } .flow > .ph-copy { margin-top: -2px; }

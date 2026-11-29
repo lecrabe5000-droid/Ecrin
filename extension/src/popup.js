@@ -1166,6 +1166,7 @@ function createPhrase() {
     <h2>Your recovery phrase</h2><p class="sub">These 12 words are your wallet. Write them on paper, in order. Anyone who has them can spend your Wallet at once; your Safe still makes them wait.</p>
     <div class="phrase ${S.revealed ? "shown" : ""}">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
       ${S.revealed ? "" : `<button class="reveal" data-act="reveal">${I.eye}<b>Tap to reveal</b><small>Make sure nobody can see your screen</small></button>`}</div>
+    ${S.revealed ? `<button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="new">${I.copy}<span>Copy the 12 words</span></button>` : ""}
     <label class="tick"><input type="checkbox" data-tick ${S.wrote ? "checked" : ""}/><span>I wrote it down somewhere safe, offline</span></label>
     <button class="btn primary xl" data-act="to-verify" ${S.revealed && S.wrote ? "" : "disabled"}>Continue</button>
   </div>`;
@@ -2551,6 +2552,7 @@ function acctNewView() {
       <p class="fine">A new wallet with its own 12 words, separate from your Ecrin recovery phrase. Useful to keep money apart. It gets an account on every network.</p>
       <div class="phrase np-words ${P.shown ? "shown" : ""}">${P.ph.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
         ${P.shown ? "" : `<button class="reveal" data-act="np-reveal">${I.eye}<b>Tap to reveal</b><small>Make sure nobody can see your screen</small></button>`}</div>
+      ${P.shown ? `<button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="np">${I.copy}<span>Copy the 12 words</span></button>` : ""}
       <label class="tick"><input type="checkbox" data-npwrote ${P.wrote ? "checked" : ""} ${P.shown ? "" : "disabled"}/><span>I wrote these 12 words on paper, in order</span></label>
       <label class="fld"><span>Name</span><input data-pkname maxlength="24" value="${esc(P.nm || "")}" placeholder="Wallet ${list.filter((a) => a.kind === "phrase").length + 2}"/></label>
       <div class="note warn">${I.shield}<span>Your Ecrin recovery phrase does not cover this wallet. Lose these 12 words and this device, and its money is gone. You can see them again in Settings → Recovery phrase while this wallet is open.</span></div>
@@ -3064,7 +3066,7 @@ async function phraseOfOpenWallet(main) {
 }
 function revealView() {
   const P = S.panel, a = curAcct(), own = a?.kind === "phrase", key = a?.kind === "key";
-  if (P.words) return `${phead(own ? `Recovery phrase of ${esc(a.name)}` : "Recovery phrase")}<p class="sub pad">${own ? `These 12 words are ${esc(a.name)}'s own, separate from your Ecrin recovery phrase${a.i ? ` (it is account ${a.i + 1} of this phrase)` : ""}. ` : key ? `${esc(a.name)} is an imported private key: it is not in this phrase. Its backup is the key itself (Export private key). ` : ""}Never type these anywhere but a wallet you trust. Ecrin will never ask for them.</p><div class="phrase shown">${P.words.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div>`;
+  if (P.words) return `${phead(own ? `Recovery phrase of ${esc(a.name)}` : "Recovery phrase")}<p class="sub pad">${own ? `These 12 words are ${esc(a.name)}'s own, separate from your Ecrin recovery phrase${a.i ? ` (it is account ${a.i + 1} of this phrase)` : ""}. ` : key ? `${esc(a.name)} is an imported private key: it is not in this phrase. Its backup is the key itself (Export private key). ` : ""}Never type these anywhere but a wallet you trust. Ecrin will never ask for them.</p><div class="phrase shown">${P.words.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div><button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="panel">${I.copy}<span>Copy the 12 words</span></button>`;
   return `${phead("Recovery phrase")}<form class="stack pad" data-form="reveal"><p class="sub">Enter your password to see your 12 words. Make sure nobody can see your screen.</p>${S.bio ? `<button type="button" class="btn primary bio-btn" data-act="reveal-bio">${I.face}Show with ${bioName()}</button><p class="or">or use your password</p>` : ""}<label class="fld"><span>Password</span><input name="pw" type="password" autofocus required/></label><p class="err" data-err></p><button class="btn primary xl">Show</button></form>`;
 }
 
@@ -3618,6 +3620,16 @@ const actions = {
   // Skipping the check: the wallet opens now, and the "Check your backup" card comes back tomorrow until it's done.
   "verify-later": async () => { S.busy = true; render(); await saveWallet(S.phrase, S.pw); await local.set({ backup: { at: Date.now() - (BK_DAYS - 1) * 86400_000, done: false } }); S.busy = false; S.phrase = S.pw = null; S.offerBio = true; home(); },
   forgot: async () => { if (await ask("Without the password, the only way back in is your recovery phrase. Remove this wallet from this device and import it again?", { title: "Forgot your password?", ok: "Remove and re-import", danger: true })) forget(); },
+  // Copying the 12 words: some people keep an encrypted copy in a password manager. The clipboard is emptied after
+  // 60 s (if it still holds the phrase and Ecrin is still open), so the words don't linger for other apps to read.
+  "copy-phrase": async (el) => {
+    const src = el.dataset.src, w = src === "new" ? S.phrase : src === "np" ? S.panel?.ph : S.panel?.words;
+    if (!w) return;
+    try { await navigator.clipboard.writeText(w); } catch (_) { return toast("Couldn't copy", "err"); }
+    const t = el.querySelector("span"); el.classList.add("ok"); t.textContent = "Copied · clears in 60 s"; navigator.vibrate?.(8);
+    toast("Copied. Paste it only into a password manager or wallet you trust.", "win");
+    clearTimeout(S.phClip); S.phClip = setTimeout(async () => { try { if ((await navigator.clipboard.readText().catch(() => w)) === w) await navigator.clipboard.writeText(""); } catch (_) {} if (el.isConnected) { el.classList.remove("ok"); t.textContent = "Copy the 12 words"; } }, 60_000);
+  },
   copy: async (el) => {
     await navigator.clipboard.writeText(el.dataset.v);
     if (!el.classList.contains("ad-copy") && copied(el)) return;
