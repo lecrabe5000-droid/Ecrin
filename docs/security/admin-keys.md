@@ -37,7 +37,7 @@ Handover is two steps on both chains (the new holder must accept), so a typo can
 |---|---|---|---|
 | Ethereum, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, Base | `0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2` (same address on each) | Deposit brake (`pauser`) | The mainnet deployer (`MAINNET_DEPLOYER_KEY`), one key |
 | Sui | package `0xd22a40381899f83fdac18f34f1364815de3e9ee72841f921b0847ad488a94154` | UpgradeCap `0xd3f123e3e4718445a58e180fc26d916e97cf1963c489b2ba1a9e6121e602d9d2` | The Sui mainnet deployer (`SUI_MAINNET_DEPLOYER_KEY`), one key |
-| Solana | not on mainnet | n/a | n/a |
+| Solana | not on mainnet yet: Actions → **deploy-solana-mainnet** (`status` shows the deployer and what it needs; `deploy` with `SOLANA` to confirm) | Upgrade authority and deposit brake | The Solana mainnet deployer (`SOL_MAINNET_DEPLOYER_KEY`), one key, until Squads |
 
 Live state at any time: run the **evm-pauser** and **sui-cap** workflows with `status` (read only, no key used).
 
