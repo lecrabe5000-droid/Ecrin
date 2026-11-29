@@ -45,7 +45,21 @@ const TW = 2.3, TD = 0.56;
   const ring = rr(0.68, 0.24); ring.holes.push(rr(0.56, 0.16));
   const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 6, curveSegments: 40 }), ivory);
   frame.position.z = TD / 2 - 0.005; frame.castShadow = true; tile.add(frame);
-  const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), crystal); d.scale.set(0.82, 1.12, 0.42); d.position.z = TD / 2 + 0.07; d.castShadow = true; tile.add(d);
+  // the case's bed: dark velvet inside the frame, so the gem reads the way it does in the app
+  const velvet = new THREE.MeshPhysicalMaterial({ color: 0x0d1232, metalness: 0, roughness: 0.55, sheen: 1, sheenColor: 0x3550c0, sheenRoughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.4 });
+  const bed = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(0.565, 0.165), { depth: 0.01, bevelEnabled: false, curveSegments: 40 }), velvet);
+  bed.position.z = TD / 2 - 0.004; bed.receiveShadow = true; tile.add(bed);
+  // the Ecrin gem: a kite cut (four-sided girdle, a flat table on top, eight crown facets, a short pavilion behind),
+  // the same drawing as the logo, so the 3D tile and the mark are one object
+  const gemGeo = (() => {
+    const r = 0.3, k = 0.46, hT = 0.15, hP = 0.08, O = [[0, r * 1.18, 0], [r, 0, 0], [0, -r * 1.18, 0], [-r, 0, 0]], T = O.map(([x, y]) => [x * k, y * k, hT]), B = [0, 0, -hP], v = [];
+    const tri = (a, b, c) => v.push(...a, ...b, ...c);
+    for (let i = 0; i < 4; i++) { const n = (i + 1) % 4; tri(O[i], O[n], T[i]); tri(O[n], T[n], T[i]); tri(O[n], O[i], B); }
+    tri(T[0], T[1], T[2]); tri(T[0], T[2], T[3]);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g;
+  })();
+  const gemMat = new THREE.MeshPhysicalMaterial({ color: 0x93aaff, metalness: 0.2, roughness: 0.12, flatShading: true, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.25, iridescenceIOR: 1.4, envMapIntensity: 1.7, side: THREE.DoubleSide });
+  const d = new THREE.Mesh(gemGeo, gemMat); d.position.z = TD / 2 + 0.05; d.castShadow = true; tile.add(d);
   tile.userData.diamond = d;
 }
 
@@ -175,7 +189,7 @@ window.seat = {
   rest(t, u) {
     this.pose(t); const P = Math.PI * 2, w = (ph) => Math.sin(P * (u + ph)) - Math.sin(P * ph);
     tile.position.y += 0.03 * w(0); tile.rotation.y += 0.045 * w(0.3);
-    coins.forEach((c, i) => { const ph = i / coins.length; c.position.y += 0.1 * w(ph); c.rotation.y += 0.48 * w(ph + 0.25); c.rotation.x += 0.13 * w(ph + 0.5); });
+    const still = t > 0.15 && t < 0.25 ? 0.3 : 1; tile.userData.diamond.rotation.y += 0.3 * w(0.1); coins.forEach((c, i) => { const ph = i / coins.length; c.position.y += 0.1 * still * w(ph); c.rotation.y += 0.48 * still * w(ph + 0.25); c.rotation.x += 0.13 * still * w(ph + 0.5); });
     // the band slides round by one phrase per loop, the way it was already turning
     if (band?.visible) band.material.map.offset.x = REST_DIR * 0.5 * u;
   },
@@ -188,7 +202,7 @@ window.seat = {
     const turn = kf(t, [[0, -0.62], [0.07, -0.62], [0.26, 0], [0.31, 0], [0.45, 0.42], [0.5, 0], [0.58, -0.2], [0.64, 0], [0.8, 0], [0.97, -0.32]]);
     tile.rotation.set(kf(t, [[0, 0.06], [0.8, 0.06], [1, 0]]), turn, 0);
     tile.position.set(0, 0.28 + lift + kf(t, [[0, 0], [0.8, 0], [0.94, 0.32]]), 0);
-    tile.userData.diamond.rotation.y = t * Math.PI * 2.4;
+    tile.userData.diamond.rotation.set(Math.sin(t * Math.PI * 4) * 0.22, Math.sin(t * Math.PI * 6) * 0.42, 0);
 
     const pull = out(seg(t, 0.07, 0.24)), freeze = ease(seg(t, 0.21, 0.27));
     const wide = ease(seg(t, 0.28, 0.34)) * (1 - ease(seg(t, 0.43, 0.48)));
