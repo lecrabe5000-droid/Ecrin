@@ -123,9 +123,20 @@ const I = {
   moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
 };
 // The website's lockup: the blue outlined mark and "Ecrin" in Unbounded (the curved E).
-const MARK = '<svg viewBox="0 0 32 32" class="wm-mark" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="#2F5BFF"/></svg>';
+// The Ecrin gem: a faceted kite cut lit from the top left, sitting in its case (the rounded square). "Écrin" is the
+// case that holds a jewel: the gem is what the Safe protects. One drawing for every size; facets read from 24 px up.
+const GEM_FILL = ["#c9d5ff", "#3b55c9", "#6f8dff", "#1d2c86", "#3f62f0", "#14206a", "#8ea6ff", "#2a3fa8", "#e8eeff"];
+function gemPolys(cx, cy, r, k = 0.46) {
+  const O = [[cx, cy - r * 1.18], [cx + r, cy], [cx, cy + r * 1.18], [cx - r, cy]], T = O.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]), P = (a) => a.map((q) => q.map((v) => +v.toFixed(2)).join(",")).join(" ");
+  let f = 0, out = "";
+  for (let i = 0; i < 4; i++) { const n = (i + 1) % 4; out += `<polygon points="${P([O[i], O[n], T[i]])}" fill="${GEM_FILL[f++]}"/><polygon points="${P([O[n], T[n], T[i]])}" fill="${GEM_FILL[f++]}"/>`; }
+  return `<g class="gem-f" stroke="rgba(214,226,255,.35)" stroke-width="${(r / 40).toFixed(2)}" stroke-linejoin="round">${out}<polygon class="gem-t" points="${P(T)}" fill="${GEM_FILL[8]}"/></g>`;
+}
+const GEM = (cls = "") => `<svg viewBox="-100 -100 200 200" class="gem ${cls}" aria-hidden="true"><defs><radialGradient id="gemg"><stop offset="0" stop-color="#4b74ff" stop-opacity=".55"/><stop offset="1" stop-color="#4b74ff" stop-opacity="0"/></radialGradient></defs><circle class="gem-halo" r="96" fill="url(#gemg)"/>${gemPolys(0, 0, 58)}<polygon class="gem-glint" points="-40,-80 -16,-80 -56,80 -80,80" fill="#fff" opacity="0"/></svg>`;
+// The website's lockup: the blue case with the gem, and "Ecrin" in Unbounded (the curved E).
+const MARK = `<svg viewBox="0 0 32 32" class="wm-mark" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/>${gemPolys(16, 16, 6.4)}</svg>`;
 const WORDMARK = (cls = "") => `<span class="wm ${cls}">${MARK}<b>Ecrin</b></span>`;
-const LOGO = '<svg viewBox="0 0 32 32" class="logo"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="currentColor"/></svg>';
+const LOGO = `<svg viewBox="0 0 32 32" class="logo"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="2.2"/>${gemPolys(16, 16, 6.4)}</svg>`;
 const SOLP = "M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z";
 let gid = 0;
 // A network's logo: mainnet keys are the test key plus "m" (solm, basem…) and share its logo.
@@ -858,7 +869,7 @@ function bootMorph(svg, r, root) {
     end = `translate(${h.left + h.width / 2 - (r.left + r.width / 2)}px, ${h.top + h.height / 2 - (r.top + r.height / 2)}px) rotate(45deg) scale(${k})`;
     (hero.closest(".lk-hero, .bs-stage") || hero).animate([{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 480, delay: 260, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
   }
-  fly.querySelector("path")?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" });
+  fly.querySelectorAll("path, .gem-f").forEach((e) => e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }));
   const a = fly.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: end, opacity: 0 }], { duration: 640, easing: "cubic-bezier(.55, 0, .2, 1)", fill: "forwards" });
   a.onfinish = a.oncancel = () => fly.remove(); setTimeout(() => fly.remove(), 4000); // (safety net if the tab sleeps mid-way)
 }
@@ -1225,7 +1236,7 @@ function unlock() {
     <div class="lk-top">
       <div class="lk-hero" aria-hidden="true"><svg class="lk-lz" viewBox="0 0 220 220"><defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
         <g transform="rotate(45 110 110)">${R("lk-base", 38, 30)}${R("lk-in", 51, 24)}${R("lk-run", 38, 30)}${R("lk-run2", 51, 24)}${R("lk-full", 38, 30)}</g></svg>
-        <span class="lk-ic"><span class="lk-l">${I.lock}</span><svg class="lk-ok" viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg></span></div>
+        <span class="lk-ic lk-gem">${GEM()}</span></div>
       <h1>Welcome back</h1>
       ${la ? `<div class="lk-acct">${acctIc(la)}<span><b>${esc(la.name)}</b>${addr ? `<small class="mono">${esc(short(addr))}</small>` : ""}</span></div>` : `<p class="sub">Unlock Ecrin Wallet</p>`}
     </div>

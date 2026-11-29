@@ -85,7 +85,7 @@ function start() {
 
 function logo(size = 26) {
   // Ecrin mark: a jewel case (rounded frame) holding a gem.
-  return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg${size}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2F5BFF"/><stop offset="1" stop-color="#2F5BFF"/></linearGradient></defs><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="url(#lg${size})" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="url(#lg${size})"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg${size}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2F5BFF"/><stop offset="1" stop-color="#2F5BFF"/></linearGradient></defs><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="url(#lg${size})" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>`;
 }
 
 function render() {

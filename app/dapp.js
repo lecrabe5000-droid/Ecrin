@@ -26,7 +26,7 @@ const when = (t) => new Date(t * 1000).toLocaleString(LOCALE, { weekday: "short"
 const dur = (s) => { if (s <= 0) return "ready"; const d = Math.floor(s / DAY), h = Math.floor((s % DAY) / HOUR), m = Math.floor((s % HOUR) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${Math.max(1, m)}m`; };
 const delayWords = (s) => (s % DAY === 0 ? `${s / DAY} day${s === DAY ? "" : "s"}` : `${Math.round(s / HOUR)} h`);
 const explorer = (kind, id) => C.explorer(kind, id);
-const logo = `<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="#2F5BFF"/></svg>`;
+const logo = `<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>`;
 
 const connection = new web3.Connection(CONFIG.rpc, "confirmed");
 const client = CONFIG.programId ? createClient({ web3, connection, programId: CONFIG.programId }) : null;
@@ -240,7 +240,7 @@ function ecrinSol() {
   return ad;
 }
 const ECRIN_GET = "https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd", ECRIN_PHONE = "/wallet/";
-const ECRIN_MARK = '<svg class="ec-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="currentColor"/></svg>';
+const ECRIN_MARK = '<svg class="ec-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>';
 // The same live numbers as the landing page: how much is sitting in Ecrin Safes on the test networks right now.
 function loadProtected() {
   if (S.protAsked) return; S.protAsked = true;
@@ -912,7 +912,7 @@ function cardEmblem(st) {
   if (st.emblem === "none") return "";
   if (st.emblem === "coin") return coin(S.net);
   if (st.emblem === "initial") return `<i class="cz-ini">${esc((st.name || "E").trim().charAt(0).toUpperCase() || "E")}</i>`;
-  return `<svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 9.5l5.5 6.5L16 22.5 10.5 16z" fill="currentColor"/></svg>`;
+  return `<svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="2.2"/><polygon points="16,8.45 22.4,16 16.0,12.53" fill="#c9d5ff"/><polygon points="22.4,16 18.94,16.0 16.0,12.53" fill="#3b55c9"/><polygon points="22.4,16 16,23.55 18.94,16.0" fill="#6f8dff"/><polygon points="16,23.55 16.0,19.47 18.94,16.0" fill="#1d2c86"/><polygon points="16,23.55 9.6,16 16.0,19.47" fill="#3f62f0"/><polygon points="9.6,16 13.06,16.0 16.0,19.47" fill="#14206a"/><polygon points="9.6,16 16,8.45 13.06,16.0" fill="#8ea6ff"/><polygon points="16,8.45 16.0,12.53 13.06,16.0" fill="#2a3fa8"/><polygon points="16.0,12.53 18.94,16.0 16.0,19.47 13.06,16.0" fill="#e8eeff"/></svg>`;
 }
 
 /** The Safe as an object: a card with the protected balance and its state, dressed the owner's way. With `total`,

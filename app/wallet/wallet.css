@@ -4565,6 +4565,25 @@ html[data-fp-dash="1"] .home > footer.home-end:not(.aura):not(.dk-side):not(.aur
 .ph-copy.ok { color: #2fd07f; }
 .pad > .phrase + .ph-copy, .phrase + .ph-copy { margin-bottom: 2px; } .flow > .ph-copy { margin-top: -2px; }
 
+/* The Ecrin gem on the lock screen: it replaces the lock tile, breathes while waiting, catches the light while the
+   password is checked, and gives one bright pulse as the case closes and the wallet opens. */
+html:root[data-theme] .lk-ic.lk-gem { width: 92px; height: 92px; border-radius: 0; background: none !important; box-shadow: none !important; }
+.lk-gem .gem { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 24px rgba(47, 91, 255, .45)); }
+.lk-gem .gem-f { transform-origin: 0 0; animation: gem-breathe 5s ease-in-out infinite; }
+.lk-gem .gem-halo { animation: gem-halo 5s ease-in-out infinite; }
+.lk2.run .lk-gem .gem-glint { animation: gem-glint 1.1s ease-in-out infinite; }
+html:root[data-theme] .lk2.ok .lk-ic.lk-gem { animation: lk-pop .45s cubic-bezier(.2, .9, .2, 1.3) both; }
+.lk2.ok .lk-gem .gem-f { animation: gem-flash .6s ease-out both; }
+.lk2.lk-bad .lk-gem .gem-f { animation: gem-shiver .4s ease-out; filter: saturate(.6) brightness(.85); }
+@keyframes gem-breathe { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.03); filter: brightness(1.08); } }
+@keyframes gem-halo { 0%, 100% { opacity: .55; } 50% { opacity: .85; } }
+@keyframes gem-glint { 0% { opacity: 0; transform: translateX(-60px); } 40% { opacity: .35; } 100% { opacity: 0; transform: translateX(150px); } }
+@keyframes gem-flash { 0% { filter: brightness(1); } 35% { filter: brightness(1.6); } 100% { filter: brightness(1.1); } }
+@keyframes gem-shiver { 0%, 100% { transform: none; } 20% { transform: translateX(-5px); } 45% { transform: translateX(4px); } 70% { transform: translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) { .lk-gem .gem-f, .lk-gem .gem-halo, .lk-gem .gem-glint { animation: none !important; } }
+/* the gem keeps its own colours inside the case everywhere the logo appears (tab bar, footer, cards) */
+.logo .gem-f, .wm-mark .gem-f { stroke-width: .2; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
