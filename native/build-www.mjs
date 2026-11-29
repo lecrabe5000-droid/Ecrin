@@ -11,5 +11,5 @@ fs.writeFileSync(`${W}/wallet/sw-reg.js`, "/* native app: no service worker */\n
 // Native: the app owns the whole screen, so use the see-through status bar layout (content behind the clock).
 let html = fs.readFileSync(`${W}/wallet/index.html`, "utf8").replace('<meta name="apple-mobile-web-app-status-bar-style" content="black" />', '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />');
 fs.writeFileSync(`${W}/wallet/index.html`, html);
-fs.writeFileSync(`${W}/index.html`, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/wallet/"><title>Ecrin Wallet</title><style>html{background:#0c0d0f}</style>`);
+fs.writeFileSync(`${W}/index.html`, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/wallet/"><title>Ecrin</title><style>html{background:#0c0d0f}</style>`);
 console.log("www/ ready");

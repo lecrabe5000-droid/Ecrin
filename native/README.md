@@ -1,49 +1,71 @@
-# Ecrin Wallet: native iPhone app
+# Ecrin: the native iPhone and Android apps
 
-The phone wallet (the same code as ecrinprotocol.app/wallet) wrapped as a real iPhone app with Capacitor. The wallet is
+The phone wallet (the same code as ecrinprotocol.app/wallet) wrapped as real apps with Capacitor. The wallet is
 **bundled inside the app**: nothing is loaded from the website at run time, so a problem with the website can never
-change the code that holds your keys.
+change the code that holds your keys. The app only talks to Ecrin's servers for prices, network access and alerts,
+exactly like the website does.
 
-What the native app gets that the home-screen web app can't: the whole screen (no bands at the top or bottom), a real
-launch screen, its own storage that isn't tied to Safari, and an App Store listing.
+Store listings, screenshots and the privacy and review answers are in `../store/`.
 
-## What you need
+## Every change is built automatically
 
-- A Mac with **Xcode** (free from the Mac App Store).
-- An **Apple Developer account** ($99 a year) at developer.apple.com. For a crypto wallet Apple expects an
-  **organisation** account (a company with a D-U-N-S number), not an individual one.
-- Node.js 22 or newer.
+GitHub builds both apps whenever the wallet changes (Actions → **native**):
 
-## Build and run
+- **Android**: a debug APK under the run's *Artifacts* (`ecrin-android-debug`). Unzip it and open the `.apk` on an
+  Android phone to install it (allow installs from your browser or Files when Android asks).
+- **iPhone**: a simulator build, which proves the app compiles. Builds for the App Store are signed in Xcode.
+
+## Build it yourself
+
+Needs Node.js 22+. iPhone: a Mac with **Xcode**. Android: **Android Studio**.
 
 ```sh
 cd extension && npm install && node build.mjs     # builds the phone wallet into app/wallet
 cd ../native && npm install
 npm run ios                                       # copies the wallet in, syncs, opens Xcode
+npm run android                                   # same, opens Android Studio
 ```
 
-In Xcode: select the **App** target, then **Signing & Capabilities**: choose your team. Pick your iPhone (plugged in)
-or a simulator and press Run.
-
 After any change to the wallet: `cd extension && node build.mjs`, then `cd ../native && npm run sync`.
+The apps take the wallet's version automatically (`sync-version.mjs`): 0.30.19 becomes version 0.30.19, build 3019.
 
-## Before submitting to the App Store
+## What's set up
 
-1. **Bundle id**: `app.ecrinprotocol.wallet` (in `capacitor.config.json` and Xcode). Change it if you prefer.
-2. **Version**: set the version and build number in Xcode to match the wallet (`extension/manifest.json`).
-3. **Icon and launch screen** are already in `ios/App/App/Assets.xcassets` (Ecrin icon, dark launch screen with no logo).
-4. **Privacy**: the camera is only used for QR codes (the reason is already in `Info.plist`). In App Store Connect,
-   the privacy answers are: no data collected, no tracking.
-5. **Review notes**: explain that it's a self-custody wallet (the keys never leave the phone), that it runs on test
-   networks during the beta, and give a test recovery phrase with test coins so the reviewer can try Send and the Safe.
+| | iPhone | Android |
+|---|---|---|
+| App id | `app.ecrinprotocol.wallet` | `app.ecrinprotocol.wallet` |
+| Name under the icon | Ecrin | Ecrin |
+| Icon | White diamond on Ecrin blue (`brand/app-icon.svg`) | The same, as an adaptive icon |
+| Launch screen | Plain Ecrin dark | Plain Ecrin dark, the icon in the system splash |
+| Face ID / fingerprint | iOS Keychain, after Face ID or the passcode | Android Keystore, after the fingerprint or face |
+| Camera | QR codes only (reason shown by iOS) | QR codes only |
+| Orientation | Portrait | Portrait |
+| Backups | The wallet's storage stays on the phone | Excluded from Google backup and device transfer |
+| Encryption export | Standard only (`ITSAppUsesNonExemptEncryption` = NO) | n/a |
 
-## Known limits in this first version
+## Publishing
 
-- **Face ID** uses iOS directly in the native app (plugin `@capgo/capacitor-native-biometric`): turning it on stores the
-  recovery phrase in the iPhone's Keychain (encrypted by the phone, this device only), and unlocking asks Face ID or the
-  passcode first. Turning it off deletes the Keychain copy. Run `npm install` in `native/` before `npm run ios` so the
-  plugin is included. It has not been tried on a real iPhone yet: test turning it on, unlocking, and turning it off.
-- **WalletConnect** needs the app's origin allowed on cloud.reown.com (project settings → allowed domains). If
-  connecting to a site fails in the native app, add it there.
-- **Push notifications** (money arriving, something leaving the Safe while the app is closed) need the Push plugin and
-  an Apple push key: a follow-up.
+**iPhone (needs the Apple organisation account, which needs the D-U-N-S number):**
+
+1. In Xcode, open `ios/App/App.xcodeproj` → target **App** → *Signing & Capabilities* → choose your team.
+2. *Product → Archive*, then *Distribute App → App Store Connect → Upload*.
+3. In App Store Connect: create the app (bundle id above), paste the listing from `../store/listing-en.md` and
+   `listing-fr.md`, upload the screenshots from `../store/screenshots/ios/`, answer privacy from `../store/privacy.md`
+   and paste the review notes from `../store/review-notes.md`. Submit.
+
+**Android (a personal Google Play account works now; a company one needs the D-U-N-S number):**
+
+1. In Android Studio: *Build → Generate Signed App Bundle* → create an upload key (keep it safe: losing it means
+   asking Google to reset it) → `app-release.aab`.
+2. In Play Console: create the app, fill the listing from `../store/`, upload the screenshots from
+   `../store/screenshots/android/` and the feature graphic, answer *Data safety* from `../store/privacy.md`.
+3. New personal accounts must run a closed test with 12 testers for 14 days before the public release.
+
+## Known limits
+
+- **Phone notifications** (money arriving, something leaving the Safe while the app is closed) use Web Push on the
+  website, which apps can't use. In the app they need Apple and Google push keys: a follow-up.
+- **WalletConnect** needs the app allowed on cloud.reown.com (project settings → allowed domains) if connecting to a
+  site fails in the app.
+- Face ID and fingerprint unlock have been built but not yet tried on a real device: test turning them on, unlocking,
+  and turning them off before the first release.

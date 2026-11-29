@@ -44,7 +44,16 @@ export default {
     if (url.pathname === "/api/buy" || url.pathname === "/api/buy/status") return handleBuy(request, env);
     if (url.pathname.startsWith("/api/bridge/")) return handleBridge(request, env);
     const route = { "/api/faucet": "/faucet", "/api/alerts/start": "/start", "/api/alerts/status": "/status", "/api/alerts/email": "/email", "/api/alerts/confirm": "/confirm", "/api/alerts/unsub": "/unsub", "/api/telegram": "/telegram", "/api/waitlist": "/waitlist", "/api/waitlist/confirm": "/wconfirm", "/api/stats": "/stats", "/api/price-alert": "/pricealert", "/api/price-alert/remove": "/pricealertdel", "/api/price-alerts": "/pricealerts", "/api/push/key": "/pushkey", "/api/push/subscribe": "/pushsub", "/api/push/unsubscribe": "/pushunsub", "/api/report": "/report" }[url.pathname];
-    if (route) return hub(env).fetch(new Request("https://hub" + route + url.search, request));
+    if (route) {
+      // The native iPhone and Android apps run the wallet from inside the app, so their requests come from another
+      // origin: answer those two (and only those) with the headers a browser needs to let the app read the reply.
+      const o = request.headers.get("origin"), app = o === "capacitor://localhost" || o === "https://localhost";
+      const cors = app ? { "access-control-allow-origin": o, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type", vary: "origin" } : null;
+      if (cors && request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+      const res = await hub(env).fetch(new Request("https://hub" + route + url.search, request));
+      if (!cors) return res;
+      const out = new Response(res.body, res); for (const [k, v] of Object.entries(cors)) out.headers.set(k, v); return out;
+    }
     // Pages, scripts and styles change with every deploy: browsers and Cloudflare must check for a newer copy each
     // time (a quick 304 when nothing changed). Fonts and images can stay cached.
     const res = await env.ASSETS.fetch(request);

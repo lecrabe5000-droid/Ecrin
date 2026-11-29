@@ -14,6 +14,12 @@ const pick = (o, k) => (k == null ? o : Object.fromEntries((Array.isArray(k) ? k
 let mem = {}, timer = 0;
 const lockNow = () => { const had = !!mem.phrase; mem = {}; clearTimeout(timer); if (had) location.reload(); };
 globalThis.ECRIN_WEB = true;
+// Inside the native iPhone/Android app the wallet runs from the app itself (capacitor://localhost), not from the
+// website, so its short server addresses ("/api/…") are sent to ecrinprotocol.app in full.
+if (globalThis.Capacitor?.isNativePlatform?.()) {
+  const f0 = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (u, o) => f0(typeof u === "string" && u.startsWith("/api/") ? "https://ecrinprotocol.app" + u : u, o);
+}
 // Keep the app upright when the phone turns sideways (see the phone stylesheet). Phones only, never a computer.
 const keepUpright = () => {
   // The phone's real orientation (its angle), not the page's shape: on Android the keyboard shrinks the page until it is

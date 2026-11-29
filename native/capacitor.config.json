@@ -1,6 +1,6 @@
 {
   "appId": "app.ecrinprotocol.wallet",
-  "appName": "Ecrin Wallet",
+  "appName": "Ecrin",
   "webDir": "www",
   "backgroundColor": "#0c0d0f",
   "ios": {
@@ -9,5 +9,15 @@
     "scrollEnabled": false,
     "limitsNavigationsToAppBoundDomains": true
   },
-  "server": { "iosScheme": "capacitor", "allowNavigation": [] }
+  "server": {
+    "iosScheme": "capacitor",
+    "allowNavigation": []
+  },
+  "android": {
+    "backgroundColor": "#0c0d0f",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false,
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
 }
