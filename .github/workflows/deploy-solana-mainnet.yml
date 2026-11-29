@@ -1,0 +1,151 @@
+name: deploy-solana-mainnet
+# Run by hand: Actions → deploy-solana-mainnet → Run workflow.
+# - status: shows the mainnet deployer's address and balance, and how much SOL the deploy needs. Deploys nothing.
+# - deploy: puts the Ecrin Safe program on Solana mainnet (early access, not audited). Type SOLANA to confirm.
+# Needs the repository secret SOL_MAINNET_DEPLOYER_KEY: the base58 private key of a Solana account used only for this
+# (as a wallet's "Export private key" shows it). It pays the program's deposit (about 2.9 SOL, which comes back if the
+# program is ever closed) and becomes the program's upgrade authority and deposit brake, until both move to a multisig.
+# Never the devnet key. The program's own address is made fresh at deploy time; only its public address is kept.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: status (read only) or deploy
+        required: true
+        type: choice
+        options: [status, deploy]
+        default: status
+      confirm:
+        description: Type SOLANA to confirm a deploy
+        required: false
+
+permissions:
+  contents: write
+
+concurrency: deploy-solana-mainnet
+
+jobs:
+  mainnet:
+    runs-on: ubuntu-latest
+    env:
+      RPC: ${{ secrets.SOL_MAINNET_RPC_URL || 'https://api.mainnet-beta.solana.com' }}
+    steps:
+      - name: Check the confirmation
+        if: inputs.action == 'deploy'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: '[ "$CONFIRM" = "SOLANA" ] || { echo "::error::To deploy on Solana mainnet, type SOLANA in the confirm box. Nothing was deployed."; exit 1; }'
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Install Solana
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v2.1.21/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Deployer key from the secret
+        env:
+          DEPLOYER_KEY: ${{ secrets.SOL_MAINNET_DEPLOYER_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$DEPLOYER_KEY" ] || { echo "::error::Add the SOL_MAINNET_DEPLOYER_KEY secret first (Settings → Secrets and variables → Actions)."; exit 1; }
+          mkdir -p ~/.config/solana
+          node scripts/b58-keypair.mjs "$DEPLOYER_KEY" > ~/.config/solana/id.json
+          solana config set --url "$RPC" >/dev/null
+          echo "DEPLOYER=$(solana address)" >> "$GITHUB_ENV"
+      - name: Status
+        run: |
+          set -euo pipefail
+          have=$(solana balance | awk '{print $1}')
+          pid=$(node -e 'import("./app/config-mainnet.js").then((m) => console.log(m.SOL_MAINNET.programId || ""))')
+          {
+            echo "### Solana mainnet deployer"
+            echo ""
+            echo "Address (send SOL here): \`$DEPLOYER\`"
+            echo ""
+            echo "Balance: $have SOL. The deploy needs about 3.1 SOL: 2.9 for the program's deposit, the rest for fees."
+            echo ""
+            if [ -n "$pid" ]; then echo "Already on mainnet: [\`$pid\`](https://solscan.io/account/$pid)"; else echo "Not deployed yet."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "deployer $DEPLOYER holds $have SOL"
+      - name: Refuse a second deploy
+        if: inputs.action == 'deploy'
+        run: |
+          pid=$(node -e 'import("./app/config-mainnet.js").then((m) => console.log(m.SOL_MAINNET.programId || ""))')
+          [ -z "$pid" ] || { echo "::error::The program is already on mainnet ($pid). Upgrades go through its upgrade authority, not this workflow."; exit 1; }
+      - uses: actions/cache@v4
+        if: inputs.action == 'deploy'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/solana
+            target
+          key: anchor-${{ hashFiles('Cargo.lock') }}
+      - name: Install Anchor
+        if: inputs.action == 'deploy'
+        run: |
+          mkdir -p "$HOME/.local/bin" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          curl -fsSL -o "$HOME/.local/bin/anchor" https://github.com/coral-xyz/anchor/releases/download/v0.31.1/anchor-0.31.1-x86_64-unknown-linux-gnu
+          chmod +x "$HOME/.local/bin/anchor"
+      - name: A fresh address for the program
+        if: inputs.action == 'deploy'
+        run: |
+          set -euo pipefail
+          mkdir -p target/deploy
+          solana-keygen new --no-bip39-passphrase --silent --force -o target/deploy/cooldown_vault-keypair.json
+          PROGRAM_ID=$(solana address -k target/deploy/cooldown_vault-keypair.json)
+          echo "PROGRAM_ID=$PROGRAM_ID" >> "$GITHUB_ENV"
+          sed -i "s/declare_id!(\"[A-Za-z0-9]*\");/declare_id!(\"$PROGRAM_ID\");/" programs/cooldown-vault/src/lib.rs
+          grep -q "declare_id!(\"$PROGRAM_ID\")" programs/cooldown-vault/src/lib.rs
+      - run: npm install
+        if: inputs.action == 'deploy'
+      - name: Build
+        if: inputs.action == 'deploy'
+        run: anchor build
+      - name: Check the deployer has enough SOL
+        if: inputs.action == 'deploy'
+        run: |
+          set -euo pipefail
+          size=$(stat -c%s target/deploy/cooldown_vault.so)
+          # The upload buffer's deposit is handed back just before the program's is paid, so one deposit is enough.
+          need=$(solana rent $((size + 45)) | awk '/Rent-exempt minimum/ {print $3}')
+          have=$(solana balance | awk '{print $1}')
+          echo "program $size bytes; deposit $need SOL; deployer $DEPLOYER holds $have SOL"
+          python3 -c "import sys; sys.exit(0 if float('$have') >= float('$need') + 0.08 else 1)" || { echo "::error::Not enough SOL: the deploy needs about $need SOL plus 0.08 for fees. Send SOL to $DEPLOYER and run again."; exit 1; }
+      - name: Deploy
+        if: inputs.action == 'deploy'
+        # A failed try leaves a half-written upload buffer holding SOL: it is closed (refunded) before retrying.
+        run: |
+          for i in 1 2 3; do
+            solana program deploy target/deploy/cooldown_vault.so --program-id target/deploy/cooldown_vault-keypair.json --max-sign-attempts 60 --with-compute-unit-price 20000 --use-rpc && exit 0
+            echo "deploy try $i failed; refunding leftover buffers and retrying"
+            solana program close --buffers --bypass-warning || true
+            sleep 20
+          done
+          solana program close --buffers --bypass-warning || true
+          exit 1
+      - name: Set up the deposit brake (held by the deployer until the multisig takes it)
+        if: inputs.action == 'deploy'
+        timeout-minutes: 5
+        run: node scripts/init-config.mjs
+      - name: Record the address
+        if: inputs.action == 'deploy'
+        run: |
+          set -euo pipefail
+          git checkout -- programs/cooldown-vault/src/lib.rs
+          cat > app/config-mainnet.js <<JS
+          // Written by the deploy-solana-mainnet workflow after the mainnet deploy. programId null = not on mainnet yet.
+          export const SOL_MAINNET = { programId: "$PROGRAM_ID" };
+          JS
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/config-mainnet.js
+          git commit -m "Solana mainnet program: $PROGRAM_ID"; git pull --rebase --autostash origin main && git push
+          {
+            echo "### Ecrin is on Solana mainnet"
+            echo ""
+            echo "Program: [\`$PROGRAM_ID\`](https://solscan.io/account/$PROGRAM_ID)"
+            echo ""
+            echo "Upgrade authority and deposit brake: \`$DEPLOYER\` (move both to a Squads multisig next)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          solana program show "$PROGRAM_ID"

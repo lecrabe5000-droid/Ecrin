@@ -5,6 +5,7 @@ import { createClient } from "../../app/chain.js";
 import { createEvmClient, explainEvmError } from "../../app/evm.js";
 import { explainError } from "../../app/chain.js";
 import { CONFIG } from "../../app/config.js";
+import { SOL_MAINNET } from "../../app/config-mainnet.js";
 import { SOL_USDC } from "../../app/config-tokens.js";
 import { EVM_NETS, EVM_MAIN } from "../../app/config-evm.js";
 import { TRON, TRON_MAIN, tronEngine } from "./tron.js";
@@ -62,7 +63,7 @@ export function evmProvider(ethers, E, rpcOverride) {
 const evmNet = (E, test) => [E.key, { key: E.key, fam: "evm", name: E.name, net: E.net, test, real: !test, unit: E.unit, cg: E.cg, explorer: (k, id) => (E.explorer ? `${E.explorer}/${k}/${id}` : null), usdc: E.usdc, contract: E.address, rpc: E.rpc, faucet: E.faucet, E, tokens: E.v >= 2, staking: !!(E.address && E.staking) }];
 export const NETS = {
   sol: { key: "sol", fam: "sol", name: "Solana", net: "Devnet", test: true, unit: "SOL", cg: "solana", explorer: (k, id) => `https://explorer.solana.com/${k}/${id}?cluster=devnet`, usdc: SOL_USDC.devnet, contract: CONFIG.programId, rpc: CONFIG.rpc, faucet: "https://faucet.solana.com", staking: CONFIG.staking === true },
-  solm: { key: "solm", fam: "sol", name: "Solana", net: "Mainnet", test: false, real: true, unit: "SOL", cg: "solana", explorer: (k, id) => `https://solscan.io/${k === "address" ? "account" : k}/${id}`, usdc: SOL_USDC.mainnet, contract: null, rpc: "https://ecrinprotocol.app/api/rpc/solm", faucet: null },
+  solm: { key: "solm", fam: "sol", name: "Solana", net: "Mainnet", test: false, real: true, unit: "SOL", cg: "solana", explorer: (k, id) => `https://solscan.io/${k === "address" ? "account" : k}/${id}`, usdc: SOL_USDC.mainnet, contract: SOL_MAINNET.programId, rpc: "https://ecrinprotocol.app/api/rpc/solm", faucet: null },
   ...Object.fromEntries(Object.values(EVM_MAIN).map((E) => evmNet(E, false))),
   ...Object.fromEntries(Object.values(EVM_NETS).map((E) => evmNet(E, true))),
   tron: { ...TRON, test: true }, tronm: { ...TRON_MAIN, test: false },
