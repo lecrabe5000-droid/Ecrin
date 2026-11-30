@@ -905,7 +905,7 @@ function render() {
   const f = root.querySelector("[autofocus]"); if (f) f.focus();
   bindHolds(root);
   depth(root);
-  bindChart(root);
+  bindChart(root); if (S.screen === "home") bindAcctSwipe();
   if (S.screen === "welcome") mountVault3d(root);
   if (S.screen === "home") { scrollWatch(); S.prevPx = Object.fromEntries(Object.entries(S.prices).map(([k, v]) => [k, v?.usd])); }
   // The home arrives in a cascade once per unlock.
@@ -1023,6 +1023,37 @@ function countUp(el, from = 0) {
   const t0 = performance.now();
   const step = (t) => { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 4); el.innerHTML = fig(money(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
+}
+
+/** With more than one account: swipe the balance sideways to go to the next or previous account (the dots under the
+ *  change line say where you are). The diamond follows your finger a little, then the next account slides in. */
+function bindAcctSwipe() {
+  if (S.swBound) return; S.swBound = true; // one set of listeners for the page: a home redraw mid-swipe can't drop it
+  const SW = { x0: null, y0: 0, dx: 0, lock: null };
+  const list = () => S.accts || DEF_ACCTS, idx = () => Math.max(0, list().findIndex((a) => a.id === S.sel)), mover = () => document.querySelector(".home .hero .lz-wrap");
+  const reset = () => { const m = mover(); if (m) { m.style.transition = "transform .35s cubic-bezier(.2, .9, .2, 1), opacity .35s"; m.style.transform = ""; m.style.opacity = ""; } SW.x0 = null; SW.lock = null; };
+  document.addEventListener("pointerdown", (e) => {
+    if (S.screen !== "home" || S.panel || list().length < 2 || !e.target.closest?.(".home .hero") || (e.pointerType === "mouse" && e.button !== 0)) return;
+    Object.assign(SW, { x0: e.clientX, y0: e.clientY, dx: 0, lock: null }); const m = mover(); if (m) m.style.transition = "none";
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (SW.x0 == null) return; SW.dx = e.clientX - SW.x0; const dy = e.clientY - SW.y0, i0 = idx(), n = list().length;
+    if (!SW.lock && Math.hypot(SW.dx, dy) > 8) SW.lock = Math.abs(SW.dx) > Math.abs(dy) * 1.3 ? "x" : "y";
+    if (SW.lock !== "x") return;
+    const edge = (SW.dx > 0 && i0 === 0) || (SW.dx < 0 && i0 === n - 1), d = edge ? SW.dx * 0.25 : SW.dx * 0.6; // rubber band at either end
+    const m = mover(); if (m) { m.style.transition = "none"; m.style.transform = `translateX(${d.toFixed(1)}px) rotate(${(d / 40).toFixed(2)}deg)`; m.style.opacity = String(Math.max(0.35, 1 - Math.abs(d) / 260)); }
+  });
+  const up = () => {
+    if (SW.x0 == null) return; const go = SW.lock === "x" && Math.abs(SW.dx) > 64 ? (SW.dx < 0 ? 1 : -1) : 0, next = list()[idx() + go];
+    if (SW.lock === "x") S.swipeClick = Date.now();
+    if (!go || !next) { if (SW.lock === "x" && go) haptic("edge"); return reset(); }
+    haptic("select");
+    const m = mover(); if (m) { m.style.transition = "transform .22s cubic-bezier(.4, 0, 1, 1), opacity .22s"; m.style.transform = `translateX(${go * -120}%)`; m.style.opacity = "0"; }
+    S.acctIn = go; SW.x0 = null; SW.lock = null; setTimeout(() => switchAccount(next.id), 200);
+  };
+  document.addEventListener("pointerup", up); document.addEventListener("pointercancel", reset);
+  // a swipe is not a tap: the balance under your finger doesn't open Net worth
+  document.addEventListener("click", (e) => { if (Date.now() - (S.swipeClick || 0) < 450 && e.target.closest?.(".home .hero")) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
 /** Moving along the chart shows the value at that moment in the big total, like a trading app. */
@@ -1335,7 +1366,8 @@ function homeView() {
   const N = NETS[S.net], e = ENG, w = worth(), loading = !w.ready;
   const pct = w.total ? Math.round((w.sav / w.total) * 100) : 0;
   const addr = e?.address || "";
-  return `<div class="home${introCls()}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
+  const acIn = S.acctIn ? ` acct-in${S.acctIn > 0 ? " from-r" : " from-l"}` : ""; S.acctIn = 0;
+  return `<div class="home${introCls()}${acIn}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
     <header class="top">
       <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(curAcct().name)}</span><span class="top-total">${loading ? "" : mask(money(w.total))}</span>${I.chev}</button>
       <div class="top-r">
@@ -1349,12 +1381,13 @@ function homeView() {
     ${isMain() ? "" : `<div class="brand-sig" title="Test networks: these coins have no value"><i>Testnet</i></div>`}
     <section class="hero"><svg class="hero-g" viewBox="0 0 360 230" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<ellipse cx="${180 + Math.sin(i / 2.6) * 6}" cy="${-10 + Math.cos(i / 2.6) * 4}" rx="${40 + i * 9}" ry="${22 + i * 6.2}"/>`).join("")}</svg>
       <div class="lz-wrap">${lozenge(w, loading)}
-        <div class="lz-in">
+        <div class="lz-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
           <div class="hero-l"><span class="lbl">Net worth</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
           <div class="big ${loading ? "sk" : ""}${(() => { const n = String(money(w.total ?? 0)).length; return n > 13 ? " xs" : n > 10 ? " sm" : ""; })()}">${loading ? "&nbsp;" : mask(fig(money(w.total)))}</div>
         </div>
       </div>
       <button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>
+      ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
     <section class="wsplit" style="--s:${pct}%">
       <button class="sp-w" data-act="panel" data-p="assets"><span>Wallet</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.chq)))}</b></button>
@@ -1517,8 +1550,8 @@ function chartData() {
   return { times, vals, coinOnly: !cgs.length && !w.usdc };
 }
 
-function chartView() {
-  const c = chartData(), W = 328, H = 78;
+function chartView(H = 78) {
+  const c = chartData(), W = 328;
   const ranges = `<div class="ranges">${[["1", "1D"], ["7", "1W"], ["30", "1M"], ["365", "1Y"]].map(([d, l]) => `<button data-act="range" data-d="${d}" aria-pressed="${S.range === d}">${l}</button>`).join("")}</div>`;
   if (!c) return `<div class="chart empty-c"><div class="ch-sk"></div>${ranges}</div>`;
   const lo = Math.min(...c.vals), hi = Math.max(...c.vals), span = hi - lo || 1;
@@ -1535,7 +1568,7 @@ function chartView() {
   const up = c.vals[c.vals.length - 1] >= c.vals[0], last = xy[xy.length - 1], draw = S.drawChart ? " draw" : "";
   S.drawChart = false;
   S.chart = { c, xy, W };
-  return `<div class="chart ${up ? "up" : "dn"}${draw}" data-chart>
+  return `<div class="chart ${up ? "up" : "dn"}${draw}" data-chart style="--chh:${H}px">
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${c.coinOnly ? NETS[S.net].unit + " price" : "Portfolio value"}">
       <defs><linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cf0"/><stop offset="1" class="cf1"/></linearGradient><linearGradient id="cl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9b7bff"/><stop offset=".55" stop-color="#6d8bff"/><stop offset="1" stop-color="#4fc3ff"/></linearGradient></defs>
       <path class="ch-area" d="${d}L${W},${H}L0,${H}Z" fill="url(#cf)"/>
@@ -1545,6 +1578,21 @@ function chartView() {
     <i class="ch-pin"></i><span class="ch-tip"></span>
     ${ranges}
   </div>`;
+}
+
+/** Your net worth in full (tap the balance on home): the number, its line over 1D–1Y that you can drag along, the
+ *  Wallet / Safe split, and every coin's share. */
+function worthView() {
+  const w = worth(), sh = lozShares(w), safe = w.total ? Math.round((w.sav / w.total) * 100) : 0;
+  const LK = { SOL: "sol", ETH: "eth", USDC: "usdc", USDT: "usdt", BNB: "bnb", AVAX: "avax", TRX: "tron", POL: "pol", HYPE: "hype", SUI: "sui", BTC: "btc", XRP: "xrp" };
+  const by = {}; for (const i of w.items) if (i.usd) by[i.unit] = (by[i.unit] || 0) + i.usd;
+  return `${phead("Net worth")}
+    <div class="nw">
+      <div class="nw-hero"><div class="big">${w.ready ? mask(fig(money(w.total))) : "&nbsp;"}</div>${chip()}</div>
+      ${chartView(150)}
+      <div class="nw-split" style="--s:${safe}%"><div><span>Wallet</span><b>${mask(money(w.chq))}</b></div><div><span>${I.lock}Safe</span><b>${mask(money(w.sav))}</b></div><i><i></i></i><small>${safe}% of your money is in your Safe</small></div>
+      ${sh.length ? `<p class="who-h">By coin</p><section class="list nw-coins">${sh.map(({ u, f }) => `<div class="arow"><span class="cstack">${LK[u] ? coin(LK[u]) : `<i class="lp-d"></i>`}</span><span class="ar-t"><b>${COIN_NAME[u] || u}</b><small><i class="nw-bar" style="--cc:${COIN_COL[u] || "#9aa0b4"};--f:${(f * 100).toFixed(1)}%"></i></small></span><span class="ar-r"><b>${mask(money(by[u] || 0))}</b><small>${(f * 100).toFixed(f < 0.1 ? 1 : 0)}%</small></span></div>`).join("")}</section>` : ""}
+    </div>`;
 }
 
 const COIN_NAME = { SOL: "Solana", ETH: "Ethereum", POL: "Polygon", BNB: "BNB", AVAX: "Avalanche", TRX: "TRON", HYPE: "Hyperliquid", SUI: "Sui", BTC: "Bitcoin", XRP: "XRP", USDC: "USD Coin" };
@@ -2165,7 +2213,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -2178,7 +2226,7 @@ function renderPanel(enter = false) {
   if (enter) document.body.classList.toggle("grow-open", !!grow);
   P.fresh = false;
   if (enter) requestAnimationFrame(() => { el.classList.add("in"); document.body.classList.add("stacked"); });
-  bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el);
+  bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el);
   // the top bar turns frosted once the page scrolls under it
   const pane = el.querySelector(".pane"); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); sync(); }
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus(), 200);
@@ -2580,11 +2628,10 @@ function acctsView() {
   const P = S.panel, list = S.accts || DEF_ACCTS;
   if (S.totsK !== totKey()) { loadTots().then(() => { if (S.panel?.p === "accts") patchPanel(); }); }
   const tots = S.totsK === totKey() ? S.tots || {} : {}, known = list.filter((a) => tots[a.id]), sum = known.reduce((t, a) => t + tots[a.id].usd, 0);
-  const valOf = (a) => (tots[a.id] ? ` · ${mask(money(tots[a.id].usd))}` : "");
   return `${phead("Accounts")}
     ${known.length > 1 ? `<div class="acc-sum"><span>All wallets</span><b>${mask(money(sum))}</b><small>${known.length < list.length ? `${known.length} of ${list.length} accounts · ` : ""}as last seen on each account</small></div>` : ""}
     <section class="list accts-l">${list.map((a) => `<div class="arow acc-row${a.id === S.sel ? " on" : ""}">
-      <button class="acc-main" data-act="acct-switch" data-id="${a.id}">${acctIc(a)}<span class="ar-t"><b>${esc(a.name)}</b><small class="mono">${short(acctAddr(a))}${valOf(a)}${a.kind === "key" ? ` · <span class="tagk">${a.fam === "sol" ? "Solana key" : "Ethereum key"}</span>` : a.kind === "phrase" ? ` · <span class="tagk">Other phrase</span>` : ""}</small></span>${a.id === S.sel ? `<span class="acc-ok">${I.check}</span>` : ""}</button>
+      <button class="acc-main" data-act="acct-switch" data-id="${a.id}">${acctIc(a)}<span class="ar-t"><b>${esc(a.name)}</b><small class="mono">${short(acctAddr(a))}${a.kind === "key" ? ` · <span class="tagk">${a.fam === "sol" ? "Solana key" : "Ethereum key"}</span>` : a.kind === "phrase" ? ` · <span class="tagk">Other phrase</span>` : ""}</small></span>${tots[a.id] ? `<span class="acc-v">${mask(money(tots[a.id].usd))}</span>` : ""}${a.id === S.sel ? `<span class="acc-ok">${I.check}</span>` : `<span class="acc-ok off" aria-hidden="true"></span>`}</button>
       <button class="ib sm" data-act="acct-edit" data-id="${a.id}" aria-label="Rename ${esc(a.name)}">${I.pen}</button></div>
       ${P.edit === a.id ? `<div class="acc-edit"><input data-acct-name value="${esc(a.name)}" maxlength="24" aria-label="Account name"/><button class="btn sm primary" data-act="acct-save" data-id="${a.id}">Save</button>
         <span class="acc-move"><button class="ib sm" data-act="acct-move" data-id="${a.id}" data-d="-1" aria-label="Move up" ${list.indexOf(a) === 0 ? "disabled" : ""}>${I.arrow}</button><button class="ib sm dn" data-act="acct-move" data-id="${a.id}" data-d="1" aria-label="Move down" ${list.indexOf(a) === list.length - 1 ? "disabled" : ""}>${I.arrow}</button></span>${logoPick(a)}
@@ -3901,7 +3948,7 @@ const actions = {
   "net-go": async (el) => { if (el.dataset.n !== S.net) await actions.net(el); else closePanel(); },
   tab: async (el) => { if (S.tab !== el.dataset.t) { S.tabT0 = performance.now(); S.tabSynced = false; } S.tab = el.dataset.t; render(); if (S.tab === "activity") loadActivity(); },
   "range-next": async () => { const o = ["1", "7", "30", "365"]; S.range = o[(o.indexOf(S.range) + 1) % o.length]; await local.set({ range: S.range }); render(); loadSeries(); },
-  range: async (el) => { S.range = el.dataset.d; await local.set({ range: S.range }); S.drawChart = true; render(); if (S.panel?.p === "tok") { renderPanel(); loadSeriesFor(S.panel.cg).then(() => S.panel?.p === "tok" && renderPanel()); } else loadSeries(); },
+  range: async (el) => { S.range = el.dataset.d; await local.set({ range: S.range }); S.drawChart = true; render(); if (S.panel?.p === "tok") { renderPanel(); loadSeriesFor(S.panel.cg).then(() => S.panel?.p === "tok" && renderPanel()); } else if (S.panel?.p === "worth") { renderPanel(); loadSeries().then(() => S.panel?.p === "worth" && (S.drawChart = true, renderPanel())); } else loadSeries(); },
   num: async (el) => { S.nums[el.dataset.k] = el.dataset.v; applyNums(); await local.set({ nums: S.nums }); renderPanel(); render(); },
   autolock: async (el) => { S.autolock = Number(el.dataset.v); await local.set({ autolock: S.autolock }); await touch(); renderPanel(); },
   theme: async (el) => { S.theme = el.dataset.v; applyTheme(); await local.set({ theme: S.theme }); render(); renderPanel(); },
