@@ -50,7 +50,7 @@ if (FULL) {
     <p class="fp-lead">Spend from your Wallet like any other. Keep the rest in your Safe, where every withdrawal waits for a delay you choose, and you can stop it.</p>
     <div class="fp-feat">${tiles.map(([ic, h, t], i) => `<button class="fp-ft" data-act="tour-go" data-v="${i}" data-ti="${i}"><i>${FI[ic]}</i><span><b>${h}</b>${t}</span></button>`).join("")}</div>
     <div class="fp-nets"><span class="fp-logos">${mainNets.map((k) => coin(k)).join("")}</span><span><b>${mainNets.length} networks</b>Bitcoin, Ethereum, Solana, Sui, XRP and more</span></div>
-    <p class="fp-fine">The Safe is in early access on ${safeNets.length} networks and not audited yet. Start with small amounts.</p></aside>`);
+    <p class="fp-fine">The Safe is in early access on ${safeNets.length} networks and not audited yet.</p></aside>`);
   document.body.insertAdjacentHTML("afterbegin", `<header class="fp-h">${WORDMARK("md")}<b class="fp-sub">Wallet</b><span class="fp-tag">Beta</span><nav><a href="https://ecrinprotocol.app/how-it-works/" target="_blank">How it works</a><a href="https://ecrinprotocol.app/security/" target="_blank">Security</a><a href="https://ecrinprotocol.app/" target="_blank">ecrinprotocol.app</a></nav></header>`);
   });
 }
@@ -858,18 +858,19 @@ function bootMorph(svg, r, root) {
   const fly = svg.cloneNode(true); fly.removeAttribute("class");
   Object.assign(fly.style, { position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: 90, pointerEvents: "none", overflow: "visible", filter: "drop-shadow(0 0 18px rgba(47, 91, 255, .55))" });
   document.body.append(fly);
-  const hero = root.querySelector(".lk-lz, .bs-lz"); // the password screen's diamond, or the Face ID one
+  const tile = root.querySelector(".lk-logo"), hero = tile || root.querySelector(".bs-lz"); // the password screen's logo, or the Face ID diamond
   let end = "scale(1.35)";
   if (hero) {
     const h = hero.getBoundingClientRect();
     // the words and the password field glide in as the mark lands, so nothing crowds its flight
     for (const el of root.querySelectorAll(".lk-top > :not(.lk-hero), .lk-form, .lk-foot, .bs-t")) el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 460, delay: 400, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
     // the diamond's square is 144/220 of the hero; the mark's square is 26/32 of the mark
-    const k = ((144 / 220) * h.width) / ((26 / 32) * r.width);
-    end = `translate(${h.left + h.width / 2 - (r.left + r.width / 2)}px, ${h.top + h.height / 2 - (r.top + r.height / 2)}px) rotate(45deg) scale(${k})`;
+    // the opening screen's logo flies into the password screen's logo (the same tile); the Face ID diamond is turned
+    const k = tile ? h.width / r.width : ((144 / 220) * h.width) / ((26 / 32) * r.width);
+    end = `translate(${h.left + h.width / 2 - (r.left + r.width / 2)}px, ${h.top + h.height / 2 - (r.top + r.height / 2)}px)${tile ? "" : " rotate(45deg)"} scale(${k})`;
     (hero.closest(".lk-hero, .bs-stage") || hero).animate([{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 480, delay: 260, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
   }
-  fly.querySelectorAll("path, .gem-f").forEach((e) => e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }));
+  if (!tile) fly.querySelectorAll("path, .gem-f").forEach((e) => e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }));
   const a = fly.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: end, opacity: 0 }], { duration: 640, easing: "cubic-bezier(.55, 0, .2, 1)", fill: "forwards" });
   a.onfinish = a.oncancel = () => fly.remove(); setTimeout(() => fly.remove(), 4000); // (safety net if the tab sleeps mid-way)
 }
@@ -1235,8 +1236,8 @@ function unlock() {
     <div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
     <div class="lk-top">
       <div class="lk-hero" aria-hidden="true"><svg class="lk-lz" viewBox="0 0 220 220"><defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
-        <g transform="rotate(45 110 110)">${R("lk-base", 38, 30)}${R("lk-in", 51, 24)}${R("lk-run", 38, 30)}${R("lk-run2", 51, 24)}${R("lk-full", 38, 30)}</g></svg>
-        <span class="lk-ic lk-gem">${GEM()}</span></div>
+        <g>${R("lk-base", 38, 30)}${R("lk-in", 51, 24)}${R("lk-run", 38, 30)}${R("lk-run2", 51, 24)}${R("lk-full", 38, 30)}</g></svg>
+        <span class="lk-ic lk-tile">${LOGO.replace('class="logo"', 'class="lk-logo"')}</span></div>
       <h1>Welcome back</h1>
       ${la ? `<div class="lk-acct">${acctIc(la)}<span><b>${esc(la.name)}</b>${addr ? `<small class="mono">${esc(short(addr))}</small>` : ""}</span></div>` : `<p class="sub">Unlock Ecrin Wallet</p>`}
     </div>
@@ -2631,7 +2632,7 @@ function safeSoonView(title) {
   const early = isMain() && Object.values(NETS).some((N) => N.real && N.contract); // the early-access Safe, one tap away
   return `${phead(title)}<div class="cv"><div class="cv-art">${I.lock}</div><h2>${early ? "The Safe is in early access" : "The Safe comes to mainnet after its audit"}</h2>
     <p class="sub">${early ? `Your Safe already works on ${earlyList()}, with USDC and each network's own coin.` : "Your Wallet works on mainnet today: send, receive and swap. The Safe, which makes every withdrawal wait, opens on mainnet once an independent security audit is done."}</p>
-    ${early ? `<div class="note early-n">${I.lock}<span><b>Not audited yet.</b> Only use amounts you could lose. The other networks get the Safe after Ecrin's independent security audit.</span></div>` : `<div class="note">${I.shield}<span>Want to try it now? It runs on Testnet with free test coins, exactly as it will on mainnet.</span></div>`}</div>
+    ${early ? `<div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The other networks get the Safe after Ecrin's independent security audit.</span></div>` : `<div class="note">${I.shield}<span>Want to try it now? It runs on Testnet with free test coins, exactly as it will on mainnet.</span></div>`}</div>
     <div class="pfoot">${early ? `<button class="btn primary xl" data-act="early-on">Use the Safe</button><button class="btn ghost" data-act="net-mode" data-v="test">Try it on Testnet instead</button>` : `<button class="btn xl" data-act="net-mode" data-v="test">Try the Safe on Testnet</button>`}</div>`;
 }
 /** The mainnets where the early-access Safe is live, by name ("Base, Ethereum … and Avalanche"). */
@@ -2921,7 +2922,7 @@ function settingsView() {
     ${sec("Networks", `
       <div class="srow"><span>${I.nodes}Networks</span><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span></div>
       ${isMain() && Object.values(NETS).some((N) => N.real && N.contract) ? row("tog", I.lock, "Safe on mainnet · early access", onOff(S.earlySafe), 'data-k="earlySafe"') : ""}
-      <p class="set-note">${isMain() ? (S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet, so keep amounts small.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p>`)}
+      <p class="set-note">${isMain() ? (S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p>`)}
     ${sec("Wallet", `
       ${row("panel", I.users, "Contacts", `${Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0) || ""} ${I.arrow}`, 'data-p="contacts"')}
       ${row("report", I.bars, "Monthly report")}`)}
@@ -2999,7 +3000,7 @@ const NEWS = [
   ["Price alerts that reach you", "On your phone, open a coin and set a price: Ecrin tells you when it goes above or below, even when the app is closed. Daily-move alerts now reach you closed too."],
   ["Safer sending", "A look-alike of an address you used gets a red warning, and an address you've never sent to gets a gentle check. Your contacts and your own accounts don't."],
   ["Several wallets, tidy", "Create a new wallet with its own 12 words (with its own backup check), see all wallets' total, and reorder your accounts. In Chrome, Ecrin can stay open in the side panel."],
-  ["The Safe on Sui", "With early access on, the Safe now runs on Sui mainnet too, next to Base, Ethereum, Arbitrum, Optimism, Polygon, BNB Chain and Avalanche. It hasn't been audited yet: keep amounts small."],
+  ["The Safe on Sui", "With early access on, the Safe now runs on Sui mainnet too, next to Base, Ethereum, Arbitrum, Optimism, Polygon, BNB Chain and Avalanche. It hasn't been audited yet."],
   ["Small fixes", "Searching \"bit\" puts Bitcoin first, an address with spaces around it is accepted, typing an address from another network no longer loses letters, and the Accounts sheet stays centred."],
   ["Feels like an app", "Swipe from the left edge to go back, swipe between Tokens and Activity, pickers slide up as sheets, and everything you tap answers with a soft press."],
   ["A keypad for amounts", "On your phone, Send and Swap have their own number keypad. In Swap, type what you pay or what you want to get."],
@@ -3163,6 +3164,7 @@ async function discoverMain(manual = false) {
 }
 const actions = {
   "tb-home": () => { if (S.panel) return closePanel(); $("#root").scrollTo({ top: 0, behavior: "smooth" }); },
+  "bx-more": () => { const P = S.panel; if (!P) return; P.qOpen = !P.qOpen; renderPanel(); },
   "tb-go": (el) => { if (S.panel?.p === el.dataset.p) return; if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; } openPanel(el.dataset.p); },
   speed: (el) => { S.panel.speed = el.dataset.v; renderPanel(); },
   palert: async (el) => { S.palerts = { ...(S.palerts || {}), [el.dataset.cg]: Number(el.dataset.v) }; await local.set({ palerts: S.palerts }); paSyncMove(el.dataset.cg, Number(el.dataset.v)); renderPanel(); checkPriceAlerts(); },
@@ -3438,7 +3440,7 @@ const actions = {
   // Early-access Safe on Base: turn it on (once, with the warning), then go to Base with your coins there.
   "early-on": async () => {
     if (!S.earlySafe) {
-      if (!confirm("Turn on the Safe on mainnet?\n\nIt holds real coins and has not been audited yet. A bug could lock what you put in. Only use amounts you could lose.")) return;
+      if (!confirm("Turn on the Safe on mainnet?\n\nIt holds real coins and has not been audited yet.")) return;
       S.earlySafe = true; await local.set({ earlySafe: true }); S.all = null; loadAll();
     }
     const safeNets = netKeys().filter(canSafe);
@@ -3470,7 +3472,7 @@ const actions = {
         if (perm !== "granted") { S.recvNotify = false; toast("Notifications are blocked for Ecrin. Allow them in your phone's settings, then try again.", "err"); }
       }
     }
-    else if (k === "earlySafe" && !S.earlySafe && !confirm("Turn on the Safe on mainnet?\n\nIt holds real coins and has not been audited yet. A bug could lock what you put in. Only use amounts you could lose.")) { renderPanel(); return; }
+    else if (k === "earlySafe" && !S.earlySafe && !confirm("Turn on the Safe on mainnet?\n\nIt holds real coins and has not been audited yet.")) { renderPanel(); return; }
     else S[k] = !S[k];
     if (k === "earlySafe") {
       S.all = null; loadAll();
@@ -5138,10 +5140,10 @@ function bridgeView() {
 
   // ---- review: what you pay, what you get, what it costs; hold to confirm like every send
   if (P.step === "review" && q) return `${phead("Review swap")}
-    <div class="br bx-rv">
+    <div class="br bx-rv sx3">
       <div class="bx-pair">
         <div class="bx-side"><span class="bx-k">You pay</span><div class="bx-amt">${brIcon(fa)}<b>${esc(P.amount)} <em>${sym}</em></b></div><small class="bx-usd">${inUsd != null ? money(inUsd) : ""}</small>${netTag(fa)}</div>
-        <i class="bx-arrow">${I.arrow}</i>
+        <i class="bx-arrow bx-gem" aria-hidden="true"><svg viewBox="0 0 32 32"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="currentColor"/></svg></i>
         <div class="bx-side"><span class="bx-k">You get</span><div class="bx-amt">${brIcon(ta)}<b>≈ ${nf(outN, ta)} <em>${tsym}</em></b></div><small class="bx-usd">${outUsd != null ? money(outUsd) : ""}</small>${netTag(ta)}</div>
       </div>
       <div class="sx-kv bx-kv">
@@ -5159,7 +5161,7 @@ function bridgeView() {
   const quoting = P.quoting && raw && !over;
   const btn = !BRIDGE.on ? "Swaps open soon" : !raw ? "Enter an amount" : over ? `Not enough ${sym}` : gas ? `Not enough ${gas.unit} for the network fee` : P.qErr ? "No route right now" : !q ? "Getting the best price…" : "Review swap";
   return `${phead("Swap")}
-    <div class="sx br bx${usePad() && P.kf ? " kp-open" : ""}">
+    <div class="sx br bx sx3${usePad() && P.kf ? " kp-open" : ""}">
       <div class="sx-card br-card">
         <div class="sx-top"><span class="sx-k">You pay</span><button class="sx-bal link" data-act="br-pct" data-v="100">Balance ${nf(brHeld(fa), fa)} ${sym}</button></div>
         <div class="sx-row">${assetBtn("from", fa)}${usePad() ? `<button class="sx-in sx-pad${P.kf === "in" ? " on" : ""}${P.amount ? "" : " zero"}" data-act="br-kf" data-v="in" aria-label="Amount you pay">${esc(P.amount || "0")}</button>` : `<input class="sx-in" data-bramt inputmode="decimal" placeholder="0" value="${esc(P.amount || "")}" autocomplete="off"/>`}</div>
@@ -5173,7 +5175,8 @@ function bridgeView() {
         ${bxNets("to", ta, all)}
         <div class="sx-foot"><span></span><span class="sx-usd${outUsd && raw ? "" : " zero"}">${money(outUsd && raw ? outUsd : 0)}</span></div>
       </div>
-      ${raw && !over ? (q ? `<div class="bx-q in">
+      ${raw && !over ? (q ? `<button class="bx-sum${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}"><span class="bx-sum-r">${rateTxt}</span><span class="bx-sum-m">${fees > 0 ? `≈ ${fees < 0.01 ? "< " + money(0.01) : money(fees)}` : ""}${q.seconds ? ` · ${brSecs(q.seconds)}` : ""}</span>${I.chev}</button>
+        <div class="bx-q in${P.qOpen ? " open" : ""}">
           <div><span>Rate</span><b>${rateTxt}</b></div>
           <div><span>Network fee</span><b>${q.gasUSD > 0 ? `≈ ${q.gasUSD < 0.01 ? "< " + money(0.01) : money(q.gasUSD)}` : "included"}</b></div>
           ${q.feesUSD > 0.004 ? `<div><span>${cross ? "Bridge fee" : "Route fee"}</span><b>≈ ${money(q.feesUSD)}</b></div>` : ""}

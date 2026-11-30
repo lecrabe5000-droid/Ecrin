@@ -35,7 +35,7 @@ GARDEZ LE CONTRÔLE
 Des limites, un verrou jusqu'à la date de votre choix et une pause avant les gros envois aident contre les transactions impulsives. Décidez un bon jour; Ecrin vous y tient.
 
 BON À SAVOIR
-- Ecrin est en bêta. Le Safe fonctionne sur des réseaux de test, et en accès anticipé sur plusieurs mainnets pour qui l'active. Il n'a pas encore été audité : gardez de petits montants.
+- Ecrin est en bêta. Le Safe fonctionne sur des réseaux de test, et en accès anticipé sur plusieurs mainnets pour qui l'active. Il n’a pas encore été audité.
 - Les échanges et les transferts entre réseaux incluent des frais Ecrin de 0,875 %, toujours affichés avant de confirmer. Les frais de réseau vont au réseau.
 - L'achat de crypto par carte est assuré par MoonPay.
 

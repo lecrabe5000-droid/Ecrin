@@ -35,7 +35,7 @@ STAY IN CONTROL
 Limits, a lock until a date you pick and a pause before big sends help against impulsive trading. Decide on a good day; Ecrin holds you to it.
 
 GOOD TO KNOW
-- Ecrin is in beta. The Safe runs on test networks, and in early access on several mainnets for people who turn it on. It has not been audited yet: keep amounts small.
+- Ecrin is in beta. The Safe runs on test networks, and in early access on several mainnets for people who turn it on. It has not been audited yet.
 - Swaps and moves between networks include a 0.875% Ecrin fee, always shown before you confirm. Network fees go to the network.
 - Buying crypto with a card is handled by MoonPay.
 

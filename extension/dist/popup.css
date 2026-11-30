@@ -4710,3 +4710,61 @@ html:root .t3.goal .onb-copy p { color: var(--t3-mut); }
 /* the Chrome popup is shorter: a smaller picture */
 @media (max-height: 640px) { html:root .t3-art { width: min(56vw, 196px); } html:root .t3-orbit span { transform: rotate(var(--a)) translateY(calc(min(56vw, 196px) * -.55)); } html:root .t3-copy h1 { font-size: 26px; } html:root .t3-copy p { font-size: 15.5px; margin-top: 8px; } html:root .t3w .t3-art { width: 150px; } html:root .t3w .t3-name { font-size: 36px; } }
 @media (prefers-reduced-motion: reduce) { html:root .t3 *, html:root .t3w * { animation-duration: .01ms !important; animation-delay: 0s !important; } }
+
+/* The lock screen wears the Ecrin logo: the blue tile with the white diamond, a point of light circling it, a breath
+   while it waits, a pulse while the password is checked, a flash as it opens, a small shake on a wrong password. */
+html:root[data-theme] .lk-ic.lk-tile { width: 84px; height: 84px; border-radius: 0; background: none !important; box-shadow: none !important; }
+html:root .lk-tile .lk-logo { stroke: none; stroke-width: 0; color: inherit; }
+.lk-tile .lk-logo { display: block; width: 100%; height: 100%; filter: drop-shadow(0 12px 28px rgba(47, 91, 255, .5)); animation: lk-tile-breathe 5s ease-in-out infinite; }
+.lk2.run .lk-tile .lk-logo { animation: lk-tile-pulse 1s ease-in-out infinite; }
+html:root[data-theme] .lk2.ok .lk-ic.lk-tile { animation: lk-pop .45s cubic-bezier(.2, .9, .2, 1.3) both; background: none !important; }
+.lk2.ok .lk-tile .lk-logo { animation: gem-flash .6s ease-out both; }
+.lk2.lk-bad .lk-tile .lk-logo { animation: gem-shiver .4s ease-out; filter: saturate(.7) brightness(.9); }
+@keyframes lk-tile-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+@keyframes lk-tile-pulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 12px 28px rgba(47, 91, 255, .5)) brightness(1); } 50% { transform: scale(.96); filter: drop-shadow(0 8px 34px rgba(47, 91, 255, .8)) brightness(1.12); } }
+@media (prefers-reduced-motion: reduce) { .lk-tile .lk-logo { animation: none !important; } }
+
+/* ================================================================== swap, redone in the new look
+   A soft Ecrin-blue light behind it, big amounts, the coin as a pill, "You get" tinted blue, the flip in Ecrin blue,
+   the quote folded into one line, and the main button in Ecrin blue. */
+html:root .sx3 { --sx-card: rgba(255, 255, 255, .045); --sx-line: rgba(255, 255, 255, .08); --sx-get: linear-gradient(180deg, rgba(47, 91, 255, .3), rgba(47, 91, 255, .1)); --sx-get-line: rgba(122, 150, 255, .36); --sx-chip: rgba(255, 255, 255, .08); --sx-mut: rgba(214, 222, 255, .58); position: relative; isolation: isolate; }
+html:root[data-theme="light"] .sx3 { --sx-card: #fff; --sx-line: rgba(16, 17, 20, .08); --sx-get: linear-gradient(180deg, rgba(47, 91, 255, .1), rgba(47, 91, 255, .03)); --sx-get-line: rgba(47, 91, 255, .25); --sx-chip: rgba(16, 17, 20, .06); --sx-mut: rgba(16, 17, 20, .55); }
+html:root .sx3::before { content: ""; position: absolute; z-index: -1; left: -20px; right: -20px; top: -70px; height: 360px; pointer-events: none; background: radial-gradient(70% 100% at 50% 0%, rgba(47, 91, 255, .3), transparent 72%); }
+html:root[data-theme="light"] .sx3::before { background: radial-gradient(70% 100% at 50% 0%, rgba(47, 91, 255, .14), transparent 72%); }
+
+html:root[data-theme] #panel .sx3 .sx-card { background: var(--sx-card) !important; border: 1px solid var(--sx-line) !important; border-radius: 26px !important; box-shadow: none !important; }
+html:root[data-theme] #panel .sx3 .sx-card.to { background: var(--sx-get) !important; border-color: var(--sx-get-line) !important; }
+html:root[data-theme] #panel .sx3 .sx-k { letter-spacing: .08em; font-size: 12px; color: var(--sx-mut); }
+html:root[data-theme] #panel .sx3 .sx-in { font-weight: 650 !important; font-size: clamp(34px, 10vw, 46px) !important; letter-spacing: -.035em !important; }
+html:root[data-theme] #panel .sx3 .sx-in.zero, html:root[data-theme] #panel .sx3 .sx-in::placeholder { opacity: .35; }
+html:root[data-theme] #panel .sx3 .bx-coin { background: var(--sx-chip) !important; border: 0 !important; border-radius: 999px !important; padding: 6px 12px 6px 6px !important; box-shadow: none !important; }
+html:root[data-theme] #panel .sx3 .bx-coin b { font-size: 17px; font-weight: 700; }
+html:root[data-theme] #panel .sx3 .sx-pcts button { border-radius: 999px; background: var(--sx-chip); border: 0; }
+html:root[data-theme] #panel .sx3 .sx-pcts button.on { background: #2f5bff !important; color: #fff !important; }
+html:root[data-theme] #panel .sx3 .bx-nets .chip.on { background: rgba(47, 91, 255, .22) !important; box-shadow: inset 0 0 0 1px rgba(122, 150, 255, .55) !important; }
+
+/* the flip: an Ecrin-blue tile with white arrows, which turns when you tap it */
+html:root[data-theme] #panel .sx.sx3 .sx-flip.sx-flip { left: 50% !important; right: auto !important; transform: none !important; width: 50px !important; height: 50px !important; margin: -25px 0 0 -25px !important; border-radius: 17px !important; background: #2f5bff !important; color: #fff !important; box-shadow: 0 0 0 5px var(--bg), 0 10px 26px -8px rgba(47, 91, 255, .75) !important; transition: transform .45s cubic-bezier(.2, .9, .2, 1.2), background .2s !important; }
+html:root[data-theme] #panel .sx.sx3 .sx-flip.sx-flip svg { transform: none !important; width: 22px; height: 22px; stroke: #fff; }
+html:root[data-theme] #panel .sx.sx3 .sx-flip.sx-flip:active { transform: rotate(180deg) scale(.94) !important; background: #2550f0 !important; }
+
+/* the quote in one line: the rate, then fees and time; tap for every detail */
+html:root .sx3 .bx-sum { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--sx-card); border: 1px solid var(--sx-line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+html:root .sx3 .bx-sum-r { font-weight: 650; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html:root .sx3 .bx-sum-m { margin-left: auto; color: var(--sx-mut); font-size: 14px; white-space: nowrap; }
+html:root .sx3 .bx-sum svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .6; transform: none !important; transition: transform .25s; }
+html:root .sx3 .bx-sum.open svg { transform: rotate(180deg) !important; }
+html:root .sx3 .bx-sum-m { flex: none; }
+html:root[data-theme] #panel .sx3 .bx-q.in { display: none; }
+html:root[data-theme] #panel .sx3 .bx-q.in.open { display: grid; margin-top: 8px; background: var(--sx-card) !important; border: 1px solid var(--sx-line) !important; border-radius: 18px !important; animation: sx3-open .25s ease-out; }
+@keyframes sx3-open { from { opacity: 0; transform: translateY(-6px); } }
+
+/* the main button: Ecrin blue once there's something to do */
+html:root[data-theme] #panel .pane:has(.sx3) .pfoot .btn.primary:not(:disabled) { background: #2f5bff !important; color: #fff !important; box-shadow: 0 12px 30px -12px rgba(47, 91, 255, .8) !important; }
+
+/* the review: the Ecrin diamond between what you pay and what you get */
+html:root[data-theme] #panel .sx3 .bx-side { background: var(--sx-card) !important; border: 1px solid var(--sx-line) !important; border-radius: 24px !important; }
+html:root[data-theme] #panel .sx3 .bx-side + .bx-gem + .bx-side, html:root[data-theme] #panel .sx3 .bx-pair .bx-side:last-child { background: var(--sx-get) !important; border-color: var(--sx-get-line) !important; }
+html:root[data-theme] #panel .sx3 .bx-gem { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: #2f5bff !important; color: #fff !important; box-shadow: 0 0 0 5px var(--bg), 0 10px 24px -8px rgba(47, 91, 255, .7) !important; }
+html:root[data-theme] #panel .sx3 .bx-gem svg { width: 26px; height: 26px; transform: none !important; }
+html:root[data-theme] #panel .sx3 .bx-amt b { font-weight: 650; letter-spacing: -.03em; }
