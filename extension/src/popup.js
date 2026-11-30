@@ -133,10 +133,10 @@ function gemPolys(cx, cy, r, k = 0.46) {
   return `<g class="gem-f" stroke="rgba(214,226,255,.35)" stroke-width="${(r / 40).toFixed(2)}" stroke-linejoin="round">${out}<polygon class="gem-t" points="${P(T)}" fill="${GEM_FILL[8]}"/></g>`;
 }
 const GEM = (cls = "") => `<svg viewBox="-100 -100 200 200" class="gem ${cls}" aria-hidden="true"><defs><radialGradient id="gemg"><stop offset="0" stop-color="#4b74ff" stop-opacity=".55"/><stop offset="1" stop-color="#4b74ff" stop-opacity="0"/></radialGradient></defs><circle class="gem-halo" r="96" fill="url(#gemg)"/>${gemPolys(0, 0, 58)}<polygon class="gem-glint" points="-40,-80 -16,-80 -56,80 -80,80" fill="#fff" opacity="0"/></svg>`;
-// The website's lockup: the blue case with the gem, and "Ecrin" in Unbounded (the curved E).
-const MARK = `<svg viewBox="0 0 32 32" class="wm-mark" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="#2F5BFF" stroke-width="2.2"/>${gemPolys(16, 16, 6.4)}</svg>`;
+// The Ecrin logo: the white line diamond (the case, with the gem inside) on an Ecrin-blue tile, the same as the app icon.
+const MARK = `<svg viewBox="0 0 32 32" class="wm-mark" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7.5" fill="#2F5BFF"/><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="#fff"/></svg>`;
 const WORDMARK = (cls = "") => `<span class="wm ${cls}">${MARK}<b>Ecrin</b></span>`;
-const LOGO = `<svg viewBox="0 0 32 32" class="logo"><rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="2.2"/>${gemPolys(16, 16, 6.4)}</svg>`;
+const LOGO = `<svg viewBox="0 0 32 32" class="logo" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7.5" fill="#2F5BFF"/><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="#fff"/></svg>`;
 const SOLP = "M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z";
 let gid = 0;
 // A network's logo: mainnet keys are the test key plus "m" (solm, basem…) and share its logo.
