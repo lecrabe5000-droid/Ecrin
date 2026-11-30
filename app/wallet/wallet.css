@@ -4978,6 +4978,48 @@ html:root[data-theme="light"] .home .acc-dots i { color: #2f5bff; }
 @media (prefers-reduced-motion: reduce) { .home.acct-in .lz-wrap { animation: none; } }
 #panel .acc-main .acc-ok.off { visibility: hidden; }
 
+/* ================================================================== Search (the magnifier in the bar at the bottom)
+   The field sits where the title would be; results come in groups: actions, coins, people, networks, settings. */
+#panel .phead.srch-h { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+#panel .srch-in { flex: 1; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border-radius: 14px; background: rgba(127, 140, 200, .14); box-shadow: inset 0 0 0 1px var(--line); }
+#panel .srch-in svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 2; }
+#panel .srch-in input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 500 17px var(--font); -webkit-appearance: none; appearance: none; }
+#panel .srch-in input::-webkit-search-cancel-button { display: none; }
+#panel .srch-in input::placeholder { color: var(--dim); }
+#panel .srch-x { flex: none; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: 600 16px var(--font); cursor: pointer; }
+#panel .srl { padding-bottom: 28px; }
+#panel .sr-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; }
+#panel .sr-q { display: grid; justify-items: center; gap: 7px; padding: 14px 4px 12px; border: 0; border-radius: 16px; background: var(--card-bg, rgba(127, 140, 200, .1)); box-shadow: var(--card-sh, inset 0 0 0 1px var(--line)); color: var(--ink); font: 600 14px var(--font); cursor: pointer; transition: transform .15s; }
+#panel .sr-q:active { transform: scale(.96); }
+#panel .sr-q span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(127, 150, 255, .16); }
+#panel .sr-q svg, #panel .sr-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+#panel .sr-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(127, 150, 255, .14); color: var(--ink); }
+#panel .srow-r > svg:last-child { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; margin-left: auto; }
+html:root[data-theme="light"] #panel .srch-in { background: #fff; box-shadow: inset 0 0 0 1px rgba(16, 17, 20, .1); }
+html:root[data-theme="light"] #panel :is(.sr-q span, .sr-ic) { background: rgba(47, 91, 255, .1); color: #2f5bff; }
+html:root[data-theme="light"] #panel .sr-q { background: #fff; box-shadow: 0 1px 0 rgba(16, 17, 20, .04), inset 0 0 0 1px rgba(16, 17, 20, .07); }
+html:root[data-theme] #panel .srch-in input[data-srch]:not(#z) { width: auto; height: 40px; margin: 0; padding: 0; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none !important; outline: 0; }
+
+/* ================================================================== Empty wallet: one clear way in
+   Until the first coins arrive, the Wallet / Safe card (both $0) gives way to Add money: Buy and Receive. */
+.home .addm { position: relative; z-index: 2; display: grid; justify-items: center; gap: 5px; margin: 2px 0 12px; padding: 14px 14px 14px; border-radius: 22px; text-align: center; background: var(--card-bg, rgba(127, 140, 200, .1)); box-shadow: var(--card-sh, inset 0 0 0 1px var(--line)); }
+.home .addm .am-art { width: 40px; height: 40px; margin-bottom: 0; overflow: visible; }
+.home .addm .am-art rect, .home .addm .am-art path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.home .addm .am-o { stroke-width: 2; color: var(--ink); opacity: .9; } .home .addm .am-i { stroke-width: 1.6; opacity: .35; } .home .addm .am-p { stroke-width: 2.2; }
+.home .addm .am-art { color: var(--ink); animation: am-float 4s ease-in-out infinite; }
+@keyframes am-float { 50% { transform: translateY(-3px); } }
+.home .addm > b { font: 600 18px var(--font); color: var(--ink); }
+.home .addm > span { max-width: 290px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.home .addm .am-b { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; margin-top: 8px; }
+html:root[data-theme] .home .addm .am-b .btn:not(#z) { display: flex; align-items: center; justify-content: center; gap: 7px; height: 44px; white-space: nowrap; margin: 0; border-radius: 14px; font: 600 16px var(--font); }
+.home .addm .am-b .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+html:root[data-theme="light"] .home .addm .am-art { color: #2f5bff; }
+.home .empty.art.quiet { padding-top: 18px; padding-bottom: 18px; }
+@media (prefers-reduced-motion: reduce) { .home .addm .am-art { animation: none; } }
+/* very short screens (iPhone SE): the keypad needs the room; the review still says when it arrives */
+@media (max-height: 590px) { html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta > div:nth-child(2):not(#z) { display: none; } }
+@media (max-height: 590px) { html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta:not(#z) { padding: 5px 12px !important; margin-top: 4px !important; } }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

@@ -588,6 +588,17 @@ document.addEventListener("scroll", (ev) => {
 // Test coins straight from Ecrin's faucet on Solana devnet; other networks link to their public faucet.
 const FAUCET_URL = "https://ecrinprotocol.app/api/faucet";
 const faucetBtn = (N, cls = "link", label = `Get free test ${N.unit}`) => N.real || !N.faucet && N.key !== "sol" ? "" : N.key === "sol" ? `<button class="${cls} fau-b" data-act="faucet">${label}</button>` : `<a class="${cls}" href="${N.faucet}" target="_blank">${label} ${I.ext}</a>`;
+/** Nothing in the wallet yet (balances loaded, every one zero): home leads with one clear way in. */
+const isEmpty = (w) => !!w.ready && !w.total && !(w.items || []).length && !(S.extra || []).length;
+function addMoney() {
+  const test = !isMain(), canBuy = buyOpen();
+  const art = `<svg class="am-art" viewBox="0 0 64 64" aria-hidden="true"><rect class="am-o" x="14" y="14" width="36" height="36" rx="9" transform="rotate(45 32 32)"/><rect class="am-i" x="25" y="25" width="14" height="14" rx="3.5" transform="rotate(45 32 32)"/><path class="am-p" d="M32 26v12M26 32h12"/></svg>`;
+  const a = test ? [S.net === "sol" ? ["Free test coins", I.spark, 'data-act="faucet"', true] : ["Get test coins", I.recv, 'data-act="panel" data-p="receive"', true], ["Receive", I.qr || I.recv, 'data-act="panel" data-p="receive"']]
+    : [...(canBuy ? [["Buy", I.card, 'data-act="panel" data-p="buy"', true]] : []), ["Receive", I.recv, 'data-act="panel" data-p="receive"', !canBuy]];
+  return `<section class="addm">${art}<b>${test ? "Get some test coins" : "Add money to get started"}</b>
+    <span>${test ? "Test coins are free and have no value. Use them to try sending and the Safe." : canBuy ? "Buy crypto with a card, or move coins in from an exchange or another wallet." : "Move coins in from an exchange or another wallet: share your address."}</span>
+    <div class="am-b">${a.map(([t, ic, at, pri]) => `<button class="btn${pri ? " primary" : ""}" ${at}>${ic}${t}</button>`).join("")}</div></section>`;
+}
 function startCard(w) {
   if (S.obHide || !w.ready || isMain()) return ""; // the guide walks through the Safe, which is on Testnet for now
   const acts = S.activity || [], did = (t) => acts.some((e) => t.includes(e.t));
@@ -892,6 +903,7 @@ const TABBAR = `<nav id="tabbar" class="tabbar" aria-label="Main">
       <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span class="tb-logo">${LOGO}</span><b>Wallet</b></button>
       <button data-tab="swap" data-act="tb-go" data-p="swap" aria-label="Swap"><span>${I.swap}</span><b>Swap</b></button>
       <button data-tab="vault" data-act="tb-go" data-p="vault" aria-label="Safe"><span>${I.lock}</span><b>Safe</b></button>
+      <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Search"><span>${I.search}</span><b>Search</b></button>
     </nav>`;
 /** Phone launch: the Ecrin mark from the opening screen turns a quarter-turn and grows into the unlock diamond,
  *  so opening the app is one continuous motion instead of a cut. Elsewhere (home after Face ID…) it simply fades up. */
@@ -1424,13 +1436,13 @@ function homeView() {
       <button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
-    <section class="wsplit" style="--s:${pct}%">
+    ${isEmpty(w) ? addMoney() : `<section class="wsplit" style="--s:${pct}%">
       <button class="sp-w" data-act="panel" data-p="assets"><span>Wallet</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.chq)))}</b></button>
       <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
       <i class="sp-bar"><i></i></i>
-    </section>
+    </section>`}
     ${stakedCard()}
-    ${startCard(w)}
+    ${isEmpty(w) ? "" : startCard(w)}
     <nav class="acts">
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ["swap", "Swap", I.swap], ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
@@ -1504,7 +1516,7 @@ function lozLegend(w, loading) {
 /** Every coin you hold on every network, biggest first. Tapping one opens Send on its network. */
 function tokenList(w) {
   if (!w.ready) return `<section class="list">${[1, 2, 3].map(() => `<div class="arow"><span class="coin sk"></span><span class="ar-t"><b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b><small class="sk">&nbsp;&nbsp;&nbsp;&nbsp;</small></span></div>`).join("")}</section>`;
-  if (!w.items.length && !(S.extra || []).length) return `<section class="list"><div class="empty art">${emptyArt("coins")}<b>Your wallet is empty</b><span>${isMain() ? "Receive coins from an exchange or another wallet to get started." : "Get free test coins to try Ecrin. They're not worth anything."}</span><button class="btn sm primary" data-act="panel" data-p="receive">${isMain() ? "Receive" : "Get test coins"}</button></div></section>`;
+  if (!w.items.length && !(S.extra || []).length) return `<section class="list"><div class="empty art quiet">${emptyArt("coins")}<b>No coins yet</b><span>Your coins show up here as soon as they arrive.</span></div></section>`;
   const n = (v, d) => v.toLocaleString("en-US", { maximumFractionDigits: d });
   // "Hide balances of $1 or less": network by network (dust on one network goes, the real balance stays); tap the note to peek.
   const small = (i) => i.usd != null && i.usd <= 1 && !i.sav;
@@ -1628,6 +1640,61 @@ function worthView() {
       <div class="nw-split" style="--s:${safe}%"><div><span>Wallet</span><b>${mask(money(w.chq))}</b></div><div><span>${I.lock}Safe</span><b>${mask(money(w.sav))}</b></div><i><i></i></i><small>${safe}% of your money is in your Safe</small></div>
       ${sh.length ? `<p class="who-h">By coin</p><section class="list nw-coins">${sh.map(({ u, f }) => `<div class="arow"><span class="cstack">${LK[u] ? coin(LK[u]) : `<i class="lp-d"></i>`}</span><span class="ar-t"><b>${COIN_NAME[u] || u}</b><small><i class="nw-bar" style="--cc:${COIN_COL[u] || "#9aa0b4"};--f:${(f * 100).toFixed(1)}%"></i></small></span><span class="ar-r"><b>${mask(money(by[u] || 0))}</b><small>${(f * 100).toFixed(f < 0.1 ? 1 : 0)}%</small></span></div>`).join("")}</section>` : ""}
     </div>`;
+}
+
+/** One search for everything (the magnifier in the bar at the bottom): your coins and the market, networks, people
+ *  and every action or setting, matched as you type. Empty, it offers the usual actions and your coins. */
+const SRCH_ACTS = () => [
+  ["Send", "send pay transfer", I.send, 'data-act="srch-go" data-x="panel" data-p="send"'], ["Receive", "receive deposit my address qr", I.recv, 'data-act="srch-go" data-x="panel" data-p="receive"'],
+  ["Swap", "swap exchange trade convert bridge", I.swap, 'data-act="srch-go" data-x="panel" data-p="swap"'], ["Buy", "buy card moonpay purchase", I.card, 'data-act="srch-go" data-x="panel" data-p="buy"'],
+  ["Protect", "protect move into safe savings", I.protect, 'data-act="srch-go" data-x="panel" data-p="protect"'], ["Safe", "safe vault withdraw countdown leaving cancel", I.lock, 'data-act="srch-go" data-x="panel" data-p="vault"'],
+  ...(stakeNets().length ? [["Earn", "earn stake staking yield rewards", I.spark, 'data-act="srch-go" data-x="panel" data-p="earn"']] : []),
+  ["Net worth", "net worth portfolio chart total balance", I.bars || I.spark, 'data-act="srch-go" data-x="panel" data-p="worth"'], ["Activity", "activity history transactions sent received", I.clock, 'data-act="srch-go" data-x="activity"'],
+  ["Monthly report", "monthly report summary month", I.spark, 'data-act="srch-go" data-x="report"'], ["Contacts", "contacts address book people names", I.users, 'data-act="srch-go" data-x="panel" data-p="contacts"'],
+  ["Accounts", "accounts wallets switch add import new wallet", I.key, 'data-act="srch-go" data-x="panel" data-p="accts"'], ["Networks", "networks mainnet testnet chains", I.globe, 'data-act="srch-go" data-x="panel" data-p="nets"'],
+];
+const SRCH_SETS = () => [
+  ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="reveal"'],
+  ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications telegram email", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'],
+  ["Currency", "currency dollar euro cad pound yen fiat", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
+  ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="settings"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="settings"'],
+  ["Haptics and sounds", "haptics vibration sounds", I.sound, 'data-act="srch-go" data-x="settings"'], ["Token permissions", "token permissions approvals revoke allowance", I.ban, 'data-act="srch-go" data-x="perms"'],
+  ["Add a token", "add custom token contract", I.plus, 'data-act="srch-go" data-x="panel" data-p="addTok"'], ["Help", "help support questions faq", I.help, 'data-act="srch-go" data-x="panel" data-p="help"'],
+  ["Report a problem", "report bug problem issue", I.msg || I.help, 'data-act="srch-go" data-x="panel" data-p="bug"'], ["Lock now", "lock now sign out", I.lock, 'data-act="srch-go" data-x="lock"'],
+];
+function searchView() {
+  const q = S.panel.q || "";
+  return `<header class="phead srch-h"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" autofocus/></label><button class="srch-x" data-act="close">Cancel</button></header>
+    <div id="srl" class="srl">${searchRows(q)}</div>`;
+}
+function searchRows(raw) {
+  const q = raw.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), w = worth();
+  const hit = (title, keys) => { const t = title.toLowerCase(), h = `${t} ${keys}`.toLowerCase(); if (!words.every((x) => h.includes(x))) return -1; return t.startsWith(q) ? 3 : t.includes(q) ? 2 : 1; };
+  const row = (ic, title, sub, attrs, right = "") => `<button class="arow srow-r" ${attrs}>${ic}<span class="ar-t"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right || I.arrow}</button>`;
+  const icn = (svg) => `<span class="sr-ic">${svg}</span>`;
+  const sec = (h, rows) => (rows.length ? `<p class="who-h">${h}</p><section class="list">${rows.join("")}</section>` : "");
+  // coins: what you hold first, then the market
+  const held = {}; for (const i of w.items) if (i.usd) held[i.unit] = (held[i.unit] || 0) + i.usd;
+  const coins = MARKET.map(([cg, unit, logo, name]) => ({ cg, unit, logo, name, usd: held[unit] || 0 }));
+  if (held.USDC && !coins.some((c) => c.unit === "USDC")) coins.unshift({ cg: "usdc", unit: "USDC", logo: "usdc", name: "USD Coin", usd: held.USDC });
+  const coinRow = (c) => row(coin(c.logo), c.name, c.usd ? `${c.unit} · you have ${mask(money(c.usd))}` : `${c.unit}${S.prices[c.cg]?.usd != null ? ` · ${money(S.prices[c.cg].usd)}` : ""}`, `data-act="srch-go" data-x="tok" data-u="${c.unit}"`);
+  if (!q) {
+    const quick = SRCH_ACTS().slice(0, 6);
+    return `<div class="sr-quick">${quick.map(([t, , ic, a]) => `<button class="sr-q" ${a}><span>${ic}</span>${t}</button>`).join("")}</div>
+      ${sec("Your coins", coins.filter((c) => c.usd).sort((a, b) => b.usd - a.usd).slice(0, 5).map(coinRow))}
+      ${sec("Popular", coins.filter((c) => !c.usd).slice(0, 4).map(coinRow))}`;
+  }
+  const ranked = (list) => list.map((x) => [hit(x[0], x[1]), x]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
+  const cs = coins.map((c) => [hit(c.name, `${c.unit} ${c.cg}`), c]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0] || b[1].usd - a[1].usd).map(([, c]) => c).slice(0, 6);
+  const nets = netKeys().map((k) => [hit(NETS[k].name, `${NETS[k].net} ${NETS[k].unit} network chain`), k]).filter(([n]) => n >= 0).sort((a, b) => b[0] - a[0]).map(([, k]) => k).slice(0, 5);
+  const people = bookList().map(([ad, n]) => [hit(n, ad), ad, n]).filter(([k]) => k >= 0).slice(0, 5);
+  const acts = ranked(SRCH_ACTS()).slice(0, 6), sets = ranked(SRCH_SETS()).slice(0, 6);
+  const out = sec("Actions", acts.map(([t, , ic, a]) => row(icn(ic), t, "", a)))
+    + sec("Coins", cs.map(coinRow))
+    + sec("People", people.map(([, ad, n]) => row(personAv(ad, n), n, `<span class="mono">${esc(short(ad))}</span>`, `data-act="srch-go" data-x="send-to" data-a="${esc(ad)}"`)))
+    + sec("Networks", nets.map((k) => row(coin(k), NETS[k].name, `${NETS[k].net}${k === S.net ? " · current" : ""}`, `data-act="srch-go" data-x="net" data-n="${k}"`)))
+    + sec("Settings", sets.map(([t, , ic, a]) => row(icn(ic), t, "", a)));
+  return out || `<div class="empty art">${emptyArt("search")}<b>Nothing for “${esc(raw.trim())}”</b><span>Try a coin, a network, a contact's name or a setting.</span></div>`;
 }
 
 const COIN_NAME = { SOL: "Solana", ETH: "Ethereum", POL: "Polygon", BNB: "BNB", AVAX: "Avalanche", TRX: "TRON", HYPE: "Hyperliquid", SUI: "Sui", BTC: "Bitcoin", XRP: "XRP", USDC: "USD Coin" };
@@ -2248,7 +2315,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -3751,6 +3818,16 @@ const actions = {
   },
   // Web demo only: a ready wallet with pretend money, no setup.
   "mo-last": () => openMoLast(),
+  // a search result: leave the search, then do what the row says
+  "srch-go": async (el) => {
+    const d = el.dataset; S.srchQ = S.panel?.q || ""; if (S.panel) { S.panel = null; S.pstack = []; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); }
+    if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
+    if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
+    if (d.x === "tok") { render(); return requestAnimationFrame(() => actions.tok({ dataset: { u: d.u }, isConnected: false })); }
+    if (d.x === "send-to") { await actions.panel({ dataset: { p: "send" } }); return actions["send-to"]({ dataset: { a: d.a } }); }
+    if (d.x === "net") { render(); return actions["net-go"]({ dataset: { n: d.n } }); }
+    if (d.x === "report" || d.x === "perms" || d.x === "lock" || d.x === "settings") return actions[d.x]();
+  },
   "demo-quick": async () => { if (!globalThis.ECRIN_DEMO) return; S.busy = true; render(); await saveWallet(newPhrase(), "demo-wallet-1"); S.busy = false; home(); },
   "to-welcome": () => go("welcome"),
   "to-pw": () => go("createPw"),
@@ -4113,6 +4190,7 @@ document.addEventListener("input", (e) => {
     function sync() { const ta = document.querySelector('textarea[name="phrase"]'); if (ta) ta.value = [...document.querySelectorAll("[data-w]")].map((b) => b.value.trim().toLowerCase()).filter(Boolean).join(" "); }
   }
   if (t.matches("[data-taddr]")) { S.panel.addr = t.value; S.panel.picked = null; clearTimeout(S.tokT); const v = t.value.trim(); S.tokT = setTimeout(previewTok, ethers.isAddress(v) ? 60 : /^0x/i.test(v) ? 450 : 280); return; }
+  if (t.matches("[data-srch]")) { if (S.panel?.p === "search") S.panel.q = t.value; const el = $("#srl"); if (el) { el.innerHTML = searchRows(t.value); translate(el, S.lang); } return; }
   if (t.matches("[data-actq]")) { S.actQ = t.value; const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); } return; }
   if (t.matches("[data-xtag]")) { const v = t.value.replace(/\D/g, "").slice(0, 10); if (v !== t.value) t.value = v; S.panel.tag = v; return; }
   if (t.matches("[data-amount]")) {
