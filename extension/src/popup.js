@@ -135,6 +135,8 @@ function gemPolys(cx, cy, r, k = 0.46) {
 const GEM = (cls = "") => `<svg viewBox="-100 -100 200 200" class="gem ${cls}" aria-hidden="true"><defs><radialGradient id="gemg"><stop offset="0" stop-color="#4b74ff" stop-opacity=".55"/><stop offset="1" stop-color="#4b74ff" stop-opacity="0"/></radialGradient></defs><circle class="gem-halo" r="96" fill="url(#gemg)"/>${gemPolys(0, 0, 58)}<polygon class="gem-glint" points="-40,-80 -16,-80 -56,80 -80,80" fill="#fff" opacity="0"/></svg>`;
 // The Ecrin logo: the white line diamond (the case, with the gem inside) on an Ecrin-blue tile, the same as the app icon.
 const MARK = `<svg viewBox="0 0 32 32" class="wm-mark" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7.5" fill="#2F5BFF"/><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="#fff"/></svg>`;
+// On loading screens the logo is the diamond alone (the outline and the gem, no blue tile), in the screen's ink colour.
+const BOOT_MARK = `<span class="wm lg"><svg viewBox="0 0 32 32" class="wm-mark boot-line" aria-hidden="true"><polygon points="16,3.02 27,16 16,28.98 5,16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><polygon points="16,10.57 20.6,16 16,21.43 11.4,16" fill="currentColor"/></svg><b>Ecrin</b></span>`;
 const WORDMARK = (cls = "") => `<span class="wm ${cls}">${MARK}<b>Ecrin</b></span>`;
 const LOGO = `<svg viewBox="0 0 32 32" class="logo" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7.5" fill="#2F5BFF"/><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="#fff"/></svg>`;
 const SOLP = "M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z";
@@ -858,7 +860,7 @@ function bootMorph(svg, r, root) {
   const fly = svg.cloneNode(true); fly.removeAttribute("class");
   Object.assign(fly.style, { position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: 90, pointerEvents: "none", overflow: "visible", filter: "drop-shadow(0 0 18px rgba(47, 91, 255, .55))" });
   document.body.append(fly);
-  const tile = root.querySelector(".lk-logo"), hero = tile || root.querySelector(".bs-lz"); // the password screen's logo, or the Face ID diamond
+  const tile = root.querySelector(".lk-dia"), hero = tile || root.querySelector(".bs-lz"); // the password screen's diamond, or the Face ID one
   let end = "scale(1.35)";
   if (hero) {
     const h = hero.getBoundingClientRect();
@@ -866,7 +868,8 @@ function bootMorph(svg, r, root) {
     for (const el of root.querySelectorAll(".lk-top > :not(.lk-hero), .lk-form, .lk-foot, .bs-t")) el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 460, delay: 400, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
     // the diamond's square is 144/220 of the hero; the mark's square is 26/32 of the mark
     // the opening screen's logo flies into the password screen's logo (the same tile); the Face ID diamond is turned
-    const k = tile ? h.width / r.width : ((144 / 220) * h.width) / ((26 / 32) * r.width);
+    // the opening screen's diamond (22/32 of its mark) grows into the password screen's (152/220 of its picture)
+    const k = tile ? (tile.closest("svg").getBoundingClientRect().width * 152 / 220) / ((22 / 32) * r.width) : ((144 / 220) * h.width) / ((26 / 32) * r.width);
     end = `translate(${h.left + h.width / 2 - (r.left + r.width / 2)}px, ${h.top + h.height / 2 - (r.top + r.height / 2)}px)${tile ? "" : " rotate(45deg)"} scale(${k})`;
     (hero.closest(".lk-hero, .bs-stage") || hero).animate([{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 480, delay: 260, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
   }
@@ -881,7 +884,7 @@ function render() {
   S.lastScreen = S.screen;
   if (FULL) document.documentElement.dataset.fpDash = S.screen === "home" && innerWidth >= 1100 ? "1" : "";
   if (FULL) document.documentElement.dataset.fpSetup = ["welcome", "createPw", "createPhrase", "createVerify", "importPhrase", "ready"].includes(S.screen) ? "1" : "";
-  const html = ({ ready: readyView, loading: () => `<div class="splash boot"><div class="boot-mark">${WORDMARK("lg")}</div><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div></div>`, welcome, createPw, createPhrase, createVerify, importPhrase, unlock, home: homeView, approve: approveView })[S.screen]();
+  const html = ({ ready: readyView, loading: () => `<div class="splash boot"><div class="boot-mark">${BOOT_MARK}</div><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div></div>`, welcome, createPw, createPhrase, createVerify, importPhrase, unlock, home: homeView, approve: approveView })[S.screen]();
   S.homeSig = S.screen === "home" ? viewSig(html) : null;
   const bootM = !IS_EXT && S.screen !== "loading" ? root.querySelector(".boot-mark .wm-mark") : null, bootR = bootM?.getBoundingClientRect();
   root.innerHTML = html;
@@ -1236,8 +1239,9 @@ function unlock() {
     <div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
     <div class="lk-top">
       <div class="lk-hero" aria-hidden="true"><svg class="lk-lz" viewBox="0 0 220 220"><defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
-        <g>${R("lk-base", 38, 30)}${R("lk-in", 51, 24)}${R("lk-run", 38, 30)}${R("lk-run2", 51, 24)}${R("lk-full", 38, 30)}</g></svg>
-        <span class="lk-ic lk-tile">${LOGO.replace('class="logo"', 'class="lk-logo"')}</span></div>
+        ${(() => { const K = (r) => [[110, 110 - r * 1.18], [110 + r, 110], [110, 110 + r * 1.18], [110 - r, 110]].map((q) => q.join(",")).join(" "), D = (c, r) => `<polygon class="${c}" points="${K(r)}" pathLength="100"/>`;
+          // the Ecrin diamond, large: its outline is the track the light runs on, the gem sits inside
+          return `<g class="lk-dia">${D("lk-base", 76)}${D("lk-in", 66)}${D("lk-run", 76)}${D("lk-run2", 66)}${D("lk-full", 76)}<polygon class="lk-gemc" points="${K(31)}"/></g>`; })()}</svg></div>
       <h1>Welcome back</h1>
       ${la ? `<div class="lk-acct">${acctIc(la)}<span><b>${esc(la.name)}</b>${addr ? `<small class="mono">${esc(short(addr))}</small>` : ""}</span></div>` : `<p class="sub">Unlock Ecrin Wallet</p>`}
     </div>

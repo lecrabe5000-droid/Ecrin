@@ -4768,3 +4768,24 @@ html:root[data-theme] #panel .sx3 .bx-side + .bx-gem + .bx-side, html:root[data-
 html:root[data-theme] #panel .sx3 .bx-gem { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: #2f5bff !important; color: #fff !important; box-shadow: 0 0 0 5px var(--bg), 0 10px 24px -8px rgba(47, 91, 255, .7) !important; }
 html:root[data-theme] #panel .sx3 .bx-gem svg { width: 26px; height: 26px; transform: none !important; }
 html:root[data-theme] #panel .sx3 .bx-amt b { font-weight: 650; letter-spacing: -.03em; }
+
+/* Loading screens: the diamond alone, in the screen's ink colour, with a soft blue light behind it */
+.boot-mark .wm-mark.boot-line { color: var(--ink, #f2f3f7); filter: drop-shadow(0 0 16px rgba(47, 91, 255, .55)) !important; }
+
+/* The lock screen's Ecrin diamond: the outline is the track the point of light runs on, the gem sits inside. The opening
+   screen's diamond grows straight into it. */
+.lk-lz polygon { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+html:root .lk-lz .lk-gemc { fill: var(--ink, #f2f3f7); stroke: none; transform-box: fill-box; transform-origin: center; animation: lk-gem-breathe 5s ease-in-out infinite; }
+html:root[data-theme="light"] .lk-lz .lk-gemc { fill: #2f5bff; }
+.lk2.run .lk-gemc { animation: lk-gem-pulse 1s ease-in-out infinite !important; }
+.lk2.ok .lk-gemc { animation: lk-gem-ok .5s cubic-bezier(.2, 1.4, .3, 1) both !important; }
+.lk2.lk-bad .lk-dia { animation: gem-shiver .4s ease-out; transform-box: fill-box; }
+@keyframes lk-gem-breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: .92; } }
+@keyframes lk-gem-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(.86); } }
+@keyframes lk-gem-ok { 0% { transform: scale(1); } 45% { transform: scale(1.25); } 100% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .lk-lz .lk-gemc { animation: none !important; } }
+html:root[data-theme] .lk-dia .lk-base { stroke: var(--ink, #f2f3f7) !important; stroke-opacity: .92; stroke-width: 5.5 !important; }
+html:root[data-theme] .lk-dia .lk-in, html:root[data-theme] .lk-dia .lk-run2 { display: none; }
+html:root[data-theme] .lk-dia .lk-run { stroke: #7d97ff !important; stroke-width: 7 !important; filter: drop-shadow(0 0 8px rgba(75, 116, 255, .95)) !important; }
+html:root[data-theme] .lk-dia .lk-full { stroke: #7d97ff !important; stroke-width: 6.5 !important; }
+html:root[data-theme="light"] .lk-dia .lk-run, html:root[data-theme="light"] .lk-dia .lk-full { stroke: #2f5bff !important; }
