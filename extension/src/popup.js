@@ -664,12 +664,7 @@ function setLit(x, y) {
   });
 }
 addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && (S.screen === "home" || S.screen === "welcome") && !S.panel) setLit((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
-addEventListener("deviceorientation", (e) => { if (e.gamma == null || (S.screen !== "home" && S.screen !== "welcome")) return; setLit(e.gamma / 30, (e.beta - 45) / 30); });
-// iPhone asks once for motion access; we ask only when the lozenge itself is tapped.
-document.addEventListener("click", (e) => {
-  if (!e.target.closest?.(".lz-wrap, .onb-w") || S.motionAsked || typeof globalThis.DeviceOrientationEvent?.requestPermission !== "function") return;
-  S.motionAsked = true; DeviceOrientationEvent.requestPermission().catch(() => {});
-});
+// No motion sensors: the wallet never asks for motion access and never moves with the phone.
 
 // ------------------------------------------------------------------ money moves
 // After protecting or withdrawing, a small diamond travels between the Wallet side and the Safe ring, and the ring beats.

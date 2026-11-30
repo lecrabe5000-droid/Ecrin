@@ -5020,6 +5020,13 @@ html:root[data-theme="light"] .home .addm .am-art { color: #2f5bff; }
 @media (max-height: 590px) { html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta > div:nth-child(2):not(#z) { display: none; } }
 @media (max-height: 590px) { html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta:not(#z) { padding: 5px 12px !important; margin-top: 4px !important; } }
 
+/* The bar at the top of a scrolled screen is solid (no frosted see-through): text slides cleanly under it instead of
+   showing through as a blur. */
+html:root[data-theme] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w), html:root[data-theme] #panel .pane.scrolled .tk-page .phead:not(#z):not(#y):not(#x):not(#w) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html:root[data-skin="ecrin"] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w), html:root[data-skin="ecrin"] #panel .pane.scrolled .tk-page .phead:not(#z):not(#y):not(#x):not(#w) { background: #1c37b4 !important; box-shadow: 0 1px 0 rgba(170, 190, 255, .28), -14px 0 0 #1c37b4, 14px 0 0 #1c37b4 !important; }
+html:root[data-theme="dark"]:not([data-skin]) #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w) { background: #000 !important; box-shadow: 0 1px 0 rgba(255, 255, 255, .1), -14px 0 0 #000, 14px 0 0 #000 !important; }
+html:root[data-theme="light"] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w) { background: #f3f2ee !important; box-shadow: 0 1px 0 rgba(16, 17, 20, .08), -14px 0 0 #f3f2ee, 14px 0 0 #f3f2ee !important; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
