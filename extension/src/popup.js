@@ -255,7 +255,7 @@ async function eng() {
 }
 
 async function boot() {
-  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "obHide", "earlySafe"]); S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
+  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe"]); S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
   const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode"]);
   S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
@@ -833,14 +833,49 @@ function rollDigits(el, prev) {
 }
 
 /** A small physical tap: "light" for keys, "medium" for confirms, "success" / "warning" for outcomes. */
+/** Ecrin's haptic language, the same everywhere. A "select" tick when you pick something (a tab, a range, a key on
+ *  the keypad, an account); "light" for opening and ordinary buttons; "medium" when you commit (Confirm, Cancel a
+ *  withdrawal); "heavy" when a hold-to-confirm completes; and the system's own success / warning / error patterns for
+ *  outcomes. In the app they're the phone's real haptics; on Android's browser, short tuned vibrations; on an iPhone
+ *  home-screen app (no vibration in Safari), the tick of a system switch. Settings → Haptics turns them off. */
+const HAPTIC = {
+  select: { sel: 1, imp: "LIGHT", web: 6 }, light: { imp: "LIGHT", web: 9 }, edge: { imp: "LIGHT", web: 5 },
+  medium: { imp: "MEDIUM", web: 16 }, heavy: { imp: "HEAVY", web: 26 },
+  success: { note: "SUCCESS", web: [10, 55, 18] }, warning: { note: "WARNING", web: [20, 80, 20] }, error: { note: "ERROR", web: [26, 50, 26, 50, 30] },
+};
+const HAPTIC_RANK = { select: 0, edge: 0, light: 1, medium: 2, heavy: 3, warning: 3, error: 4, success: 4 };
 function haptic(kind = "light") {
+  if (S.haptics === false) return;
+  const h = HAPTIC[kind] || HAPTIC.light, t = performance.now(), L = haptic.last;
+  // never two at once: a stronger one may follow a weaker one at once, otherwise wait a moment (no buzzing on fast taps)
+  if (L && t - L.t < (kind === "select" ? 35 : 60) && (HAPTIC_RANK[kind] ?? 1) <= (HAPTIC_RANK[L.k] ?? 1)) return;
+  haptic.last = { t, k: kind };
   if (kind === "success" || kind === "warning") chime(kind);
   try {
     const H = globalThis.Capacitor?.Plugins?.Haptics;
-    if (H) return kind === "success" || kind === "warning" ? H.notification({ type: kind.toUpperCase() }) : H.impact({ style: kind === "medium" ? "MEDIUM" : "LIGHT" });
-    navigator.vibrate?.({ light: 6, medium: 12, success: [10, 40, 14], warning: [20, 60, 20] }[kind] || 6);
+    if (H) { if (h.note) return H.notification({ type: h.note }); if (h.sel && H.selectionChanged) { H.selectionStart?.(); H.selectionChanged(); H.selectionEnd?.(); return; } return H.impact({ style: h.imp }); }
+    if (typeof navigator.vibrate === "function" && !IS_IOS) return navigator.vibrate(h.web);
+    if (IS_IOS) iosTick(h.note ? 2 : 1);
   } catch (_) {}
 }
+const IS_IOS = /iP(hone|ad|od)/.test(globalThis.navigator?.userAgent || "") || (globalThis.navigator?.platform === "MacIntel" && globalThis.navigator?.maxTouchPoints > 1);
+let IOS_SW = null;
+/** iPhone Safari has no vibration, but toggling a system switch gives a real tick (iOS 17.4 and later). Works inside a
+ *  tap; outcomes get a second tick a beat later, like the system's double tap. */
+function iosTick(n = 1) {
+  if (!IOS_SW) { const l = document.createElement("label"); l.setAttribute("aria-hidden", "true"); l.style.cssText = "position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
+    const i = document.createElement("input"); i.type = "checkbox"; i.setAttribute("switch", ""); i.tabIndex = -1; l.append(i); l.addEventListener("click", (e) => e.stopPropagation()); document.body.append(l); IOS_SW = l; }
+  IOS_SW.click(); if (n > 1) setTimeout(() => IOS_SW?.click(), 90);
+}
+document.addEventListener("click", (e) => {
+  const el = e.target.closest?.("[data-act]"); if (el?.disabled) return;
+  const k = el && ACT_HAPTIC[el.dataset.act];
+  if (k) haptic(k); else if (e.target.closest?.(".btn.primary, .acts button, .tk-acts button, #tabbar button, .sf-go, .sa-x, .sfl-x, .al-x")) haptic("light");
+}, true);
+/** Which buttons speak which way: picking is a tick, committing is firmer. Everything else that's a main action taps. */
+const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-coin": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
+  "send-confirm": "medium", "cancel-w": "medium", "freeze-now": "medium", "br-go": "medium", "swap-choose": "medium", "do-withdraw": "medium", "do-stake": "medium", "do-unstake": "medium", "execute": "medium", "revoke": "medium", "ap-ok": "medium", "create-vault": "medium", "ap-no": "light" };
+
 /** Optional sound (Settings → Sounds, off by default): two soft sine notes, quiet, no samples to load. */
 let AC = null;
 function chime(kind) {
@@ -3032,6 +3067,7 @@ function settingsView() {
       ${globalThis.ECRIN_WEB && pushPossible() ? row("push-toggle", I.bell, "Safe alerts on this phone", S.pushBusy ? `<i class="spin"></i>` : onOff(S.pushOn)) : ""}
       ${row("tog", I.inbox, "Notify when I receive coins", onOff(S.recvNotify !== false && !(globalThis.ECRIN_WEB && window.Notification && Notification.permission === "denied")), 'data-k="recvNotify"')}
       ${row("tog", I.sound, "Sounds", onOff(S.sounds), 'data-k="sounds"')}
+      ${row("tog", I.spark || I.sound, "Haptics", onOff(S.haptics !== false), 'data-k="haptics"')}
       ${sideOk() ? row("side-toggle", I.side, "Open in the side panel", onOff(S.sideOn), 'data-hint="side"') : ""}
       ${row("tog", I.img, "Show collectibles (NFTs)", onOff(S.showNfts), 'data-k="showNfts"')}
       ${row("tog", I.eyeOff, "Hide balances of $1 or less", onOff(S.hideSmall), 'data-k="hideSmall"')}
@@ -3186,7 +3222,7 @@ function revealView() {
 
 // ------------------------------------------------------------------ actions
 
-function toast(text, kind = "") { if (kind === "err") S.lastErr = { text: String(text).slice(0, 160), at: Date.now(), net: S.net }; const t = $("#toast"); t.innerHTML = `<i class="t-ic" aria-hidden="true"></i><span>${esc(trText(text, S.lang))}</span>`; t.className = "toast show " + kind; clearTimeout(t._t); t._t = setTimeout(() => (t.className = "toast " + kind), 2600); }
+function toast(text, kind = "") { if (kind === "err") { S.lastErr = { text: String(text).slice(0, 160), at: Date.now(), net: S.net }; haptic("error"); } const t = $("#toast"); t.innerHTML = `<i class="t-ic" aria-hidden="true"></i><span>${esc(trText(text, S.lang))}</span>`; t.className = "toast show " + kind; clearTimeout(t._t); t._t = setTimeout(() => (t.className = "toast " + kind), 2600); }
 const errText = (e, k = S.net) => { // k: the network the transaction was on (a swap from Polygon while Solana is selected)
   const raw = String(e?.shortMessage || e?.message || e);
   if (/429|too many requests|failed to fetch|fetch failed|networkerror|network error|timed? ?out|ECONN|\b50[234]\b|block height exceeded|blockhash not found|server error/i.test(raw)) return `The ${isMain() ? "" : "test "}network is busy right now. Check Activity in a minute, and try again if it didn't go through.`;
@@ -3433,7 +3469,7 @@ const actions = {
     } else toast(on ? "Ecrin now opens in the side panel." : SIDE ? "The Ecrin button opens the popup again. You can close this panel." : "Ecrin opens as a popup again.");
     renderPanel();
   },
-  "pa-open": () => { const P = S.panel; P.paOpen = !P.paOpen; haptic("light"); patchPanel(); },
+  "pa-open": () => { const P = S.panel; P.paOpen = !P.paOpen; haptic("select"); patchPanel(); },
   "pa-dir": (el) => { const P = S.panel; P.paDir = el.dataset.v; P.paPrice = undefined; patchPanel(); },
   "pa-set": async () => {
     const P = S.panel, price = Number(String($("#panel [data-pa-price]")?.value || "").replace(",", ".")), dir = P.paDir || "above", cg = P.cg;
@@ -3454,7 +3490,7 @@ const actions = {
       if (sub) await fetch("/api/price-alert/remove", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, cg, dir, price }) }); } catch (_) {}
     S.pxAl = (S.pxAl || []).filter((a) => !(a.cg === cg && a.dir === dir && a.price === price)); haptic("light"); patchPanel();
   },
-  "peek-small": () => { S.peekSmall = !S.peekSmall; haptic("light"); render(); },
+  "peek-small": () => { S.peekSmall = !S.peekSmall; haptic("select"); render(); },
   "imp-mode": (el) => { S.panel.mode = el.dataset.v; renderPanel(); },
   "acct-new-wallet": () => openPanel("acctNew", { mode: "new" }),
   "np-reveal": () => { const P = S.panel; P.nm = $("#panel [data-pkname]")?.value || P.nm; P.shown = true; renderPanel(); },
@@ -3631,10 +3667,10 @@ const actions = {
   },
   "swap-pct": (el) => { const P = S.panel, p = BigInt(el.dataset.v), m = swapMaxRaw(P.from), u = (m * p) / 100n; P.pct = Number(p); P.amount = u ? String(fromRaw(u, P.from.dec)) : ""; swapQuoteSoon(0); },
   "swap-review": () => { const P = S.panel; if (!P.quote) return; P.step = "review"; renderPanel(); },
-  "br-kf": (el) => { const P = S.panel; P.kf = el.dataset.v || null; haptic("light"); renderPanel(); },
+  "br-kf": (el) => { const P = S.panel; P.kf = el.dataset.v || null; haptic("select"); renderPanel(); },
   "br-key": (el) => {
     const P = S.panel, out = P.kf === "out", id = out ? P.ta : P.fa, v = kpApply(out ? (P.dir === "out" ? P.want : "") : P.amount, el.dataset.k, Math.min(brDec(id), 8));
-    if (v == null) return; haptic("light");
+    if (v == null) return; haptic("select");
     if (out) { P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); }
     else { P.amount = v; P.pct = null; P.dir = "in"; P.want = null; }
     patchPanel(); bridgeQuoteSoon();
@@ -3787,7 +3823,7 @@ const actions = {
   "fx-sw": () => {
     const P = S.panel, a = P.p === "earn" ? "native" : P.asset; if (!fiatOk(a)) return;
     P.fiat = !P.fiat; if (P.fiat) coinToFiat(P, a); else if (P.amount && !P.pct) P.amount = trimNum(Number(P.amount), A(a).dec); // back to the coin: its usual decimals
-    haptic("light"); renderPanel();
+    haptic("select"); renderPanel();
     const f = $("#panel [data-amount]"); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (_) {} }
   },
   key: (el) => {
@@ -3796,7 +3832,7 @@ const actions = {
     else if (k === ".") { if (!v.includes(".")) v = (v || "0") + "."; }
     else { const d = v.split(".")[1]; if (d != null && d.length >= Math.min(x.dec, 6)) return; v = v === "0" ? k : v + k; if (v.replace(".", "").length > 12) return; }
     if (fiat) { P.famt = v; fiatToCoin(P, a); } else P.amount = v;
-    P.pct = null; haptic("light"); patchPanel();
+    P.pct = null; haptic("select"); patchPanel();
   },
   pct: (el) => {
     const P = S.panel, p = Number(el.dataset.v), a = P.asset;
@@ -4185,7 +4221,7 @@ document.addEventListener("pointerdown", (e) => {
   const move = (ev) => { dx = Math.max(0, Math.min(max, ev.clientX - x0)); k.style.transform = `translateX(${dx}px)`; sl.style.setProperty("--p", (dx / max).toFixed(3)); };
   const up = () => {
     k.removeEventListener("pointermove", move); k.removeEventListener("pointerup", up); k.removeEventListener("pointercancel", up); sl.classList.remove("drag");
-    if (dx >= max * 0.9) { k.style.transform = `translateX(${max}px)`; sl.classList.add("done"); haptic("medium"); setTimeout(() => actions[act](), 160); }
+    if (dx >= max * 0.9) { k.style.transform = `translateX(${max}px)`; sl.classList.add("done"); haptic("heavy"); setTimeout(() => actions[act](), 160); }
     else { k.style.transform = ""; sl.style.setProperty("--p", 0); if (dx < 6) { sl.classList.remove("nudge"); void sl.offsetWidth; sl.classList.add("nudge"); } }
   };
   k.addEventListener("pointermove", move); k.addEventListener("pointerup", up); k.addEventListener("pointercancel", up);
@@ -5053,7 +5089,7 @@ if (globalThis.ECRIN_WEB) {
   document.addEventListener("touchmove", (e) => {
     if (y0 == null) return; d = Math.max(0, e.touches[0].clientY - y0);
     const p = Math.min(1.25, d / 110); ptr.classList.add("pull"); set(p);
-    if (p >= 1 && !ptr._tick) { ptr._tick = true; haptic("light"); } if (p < 1) ptr._tick = false;
+    if (p >= 1 && !ptr._tick) { ptr._tick = true; haptic("medium"); } if (p < 1) ptr._tick = false;
   }, { passive: true });
   document.addEventListener("touchend", async () => {
     if (y0 == null) return; y0 = null;
@@ -5064,7 +5100,6 @@ if (globalThis.ECRIN_WEB) {
     }
     ptr.classList.remove("pull"); set(0); ptr._tick = false;
   }, { passive: true });
-  document.addEventListener("click", (e) => { if (e.target.closest(".btn.primary, .acts button, .tk-acts button, #tabbar button, .sf-go, .sa-x, [data-act='ap-ok']")) haptic("light"); }, true);
 }
 
 function recvFx(label) {
@@ -5588,7 +5623,7 @@ function bindTokChart(el) {
     x.setAttribute("x1", xy[i][0]); x.setAttribute("x2", xy[i][0]);
     pin.style.left = `${(xy[i][0] / W) * 100}%`; pin.style.top = `${(xy[i][1] / H) * 100}%`;
     if (tip && tl) { tip.textContent = fmtT(tl[i]); tip.style.left = `${Math.min(88, Math.max(12, (xy[i][0] / W) * 100))}%`; }
-    if (Date.now() - tickAt > 90) { tickAt = Date.now(); haptic("light"); }
+    if (Date.now() - tickAt > 90) { tickAt = Date.now(); haptic("select"); }
     if (pxEl && !S.hide) pxEl.innerHTML = fig(money(v[i]));
     if (chEl) { const dd = v[i] - v[0], pc = (dd / (v[0] || 1)) * 100; chEl.className = `tk-ch ${dd >= 0 ? "up" : "dn"}`; chEl.innerHTML = `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${tl ? fmtT(tl[i]) : ""}</span>`; }
   };
