@@ -271,7 +271,7 @@ async function boot() {
   S.mock = !!st.dev?.mockPrices;
   applyNums();
   S.net = NETS[st.net] && netKeys().includes(st.net) ? st.net : netKeys()[0];
-  S.theme = ["light", "ecrin"].includes(st.theme) ? st.theme : "dark";
+  S.theme = ["auto", "ecrin", "dark", "light"].includes(st.theme) ? st.theme : "ecrin"; // Ecrin is the default look
   S.autolock = st.autolock ?? 15;
   try { chrome.runtime.connect?.({ name: "popup" }); } catch (_) {}
   S.hide = !!st.hide;
@@ -720,14 +720,19 @@ function ask(text, { ok = "Continue", danger = false, title = "" } = {}) {
 // ------------------------------------------------------------------ "Saved by Ecrin"
 // After a cancel: a card worth posting. Drawn on the spot in Ecrin's own type, nothing leaves the device unless you share.
 // Ecrin mode is built on dark mode (white text, same contrast rules) with its own skin on top.
+// Four appearances: Automatic (follows the phone or computer: Ecrin when it's dark, Light when it's light), Ecrin (deep
+// navy and Ecrin blue, the default), Dark (true black, easy on OLED screens) and Light.
+const SYS_LIGHT = globalThis.matchMedia?.("(prefers-color-scheme: light)");
+const look = () => (S.theme === "auto" ? (SYS_LIGHT?.matches ? "light" : "ecrin") : S.theme || "ecrin");
 function applyTheme() {
-  const r = document.documentElement; r.dataset.theme = S.theme === "light" ? "light" : "dark";
-  if (S.theme === "ecrin") r.dataset.skin = "ecrin"; else delete r.dataset.skin;
+  const r = document.documentElement, L = look(); r.dataset.theme = L === "light" ? "light" : "dark";
+  if (L === "ecrin") r.dataset.skin = "ecrin"; else delete r.dataset.skin;
   syncChrome();
 }
+SYS_LIGHT?.addEventListener?.("change", () => { if (S.theme === "auto") applyTheme(); });
 function syncChrome() {
   // keep the iPhone status-bar area and browser tint in step with the theme
-  const c = { light: "#f3f2ee", ecrin: "#070b1d" }[S.theme] || "#0c0d0f";
+  const c = { light: "#f3f2ee", ecrin: "#070b1d", dark: "#000000" }[look()] || "#070b1d";
   const bb = document.getElementById("boot-bg"); if (bb) bb.textContent = `html,body{background:${c};height:100%}`;
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", c));
   try { const raw = localStorage.getItem("ecrin-theme"); if (raw !== S.theme) localStorage.setItem("ecrin-theme", S.theme); } catch (_) {}
@@ -2921,7 +2926,8 @@ function settingsView() {
       ${row("panel", I.coinD, "Currency", `${S.cur || "USD"} ${I.arrow}`, 'data-p="currency"')}
       ${row("panel", I.spark, "Price alerts", `${Object.values(S.palerts || {}).filter(Boolean).length || "Off"} ${I.arrow}`, 'data-p="alerts"')}
       <div class="srow"><span>${I.globe}Language</span><span class="seg">${LANGS.map(([k, l]) => `<button data-act="lang" data-v="${k}" aria-pressed="${S.lang === k}">${l}</button>`).join("")}</span></div>
-      <div class="srow"><span>${S.theme === "light" ? I.sun : I.moon}Appearance</span><span class="seg">${["light", "dark", "ecrin"].map((t) => `<button data-act="theme" data-v="${t}" aria-pressed="${S.theme === t}">${{ light: "Light", dark: "Dark", ecrin: "Ecrin" }[t]}</button>`).join("")}</span></div>
+      <div class="srow th-row"><span>${look() === "light" ? I.sun : I.moon}Appearance</span></div>
+      <div class="th-pick" role="radiogroup" aria-label="Appearance">${[["auto", "Automatic"], ["ecrin", "Ecrin"], ["dark", "Dark"], ["light", "Light"]].map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div>
       ${row("panel", '<b class="nf-ico">1.2</b>', "Numbers", `${NUM_FACES.find(([k]) => k === S.nums.face)[1]} ${I.arrow}`, 'data-p="numbers"')}`)}
     ${sec("Networks", `
       <div class="srow"><span>${I.nodes}Networks</span><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span></div>
@@ -3778,7 +3784,7 @@ const actions = {
     const tab = globalThis.chrome?.tabs?.create, w = tab ? null : window.open("", "_blank"); // a blank tab first, so phones don't block it
     BUY.busy = true; renderPanel();
     try {
-      const N = NETS[S.net], sup = BUY.coins?.[S.net.replace(/m$/, "")] || { native: true, usdc: true }, q = new URLSearchParams({ net: S.net, addr: ENG.address, coin: N.usdc && sup.usdc && (BUY.coin === "usdc" || !sup.native) ? "usdc" : "native", lang: S.lang === "fr" ? "fr" : "en", theme: S.theme === "light" ? "light" : "dark" });
+      const N = NETS[S.net], sup = BUY.coins?.[S.net.replace(/m$/, "")] || { native: true, usdc: true }, q = new URLSearchParams({ net: S.net, addr: ENG.address, coin: N.usdc && sup.usdc && (BUY.coin === "usdc" || !sup.native) ? "usdc" : "native", lang: S.lang === "fr" ? "fr" : "en", theme: look() === "light" ? "light" : "dark" });
       const r = await fetch(`${BUY.api}?${q}`, { cache: "no-store" }), d = await r.json().catch(() => ({}));
       if (!r.ok || !/^https:\/\/buy(-sandbox)?\.moonpay\.com\//.test(d.url || "")) throw new Error(d.error || "MoonPay can't be reached right now. Try again in a moment.");
       if (tab) chrome.tabs.create({ url: d.url }); else if (w) w.location.href = d.url; else location.href = d.url;

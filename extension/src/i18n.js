@@ -279,7 +279,7 @@ const FR = {
   "Buying with a card is coming soon.": "L'achat par carte arrive bientôt.", "This network can't be bought on yet.": "On ne peut pas encore acheter sur ce réseau.",
   "That address doesn't match this network.": "Cette adresse ne correspond pas à ce réseau.", "MoonPay doesn't offer this coin on this network.": "MoonPay ne propose pas cette crypto sur ce réseau.",
   // settings
-  "Auto-lock": "Verrouillage auto", "Appearance": "Apparence", "Light": "Clair", "Dark": "Sombre", "Always": "Toujours", "Numbers": "Chiffres", "Language": "Langue",
+  "Auto-lock": "Verrouillage auto", "Appearance": "Apparence", "Light": "Clair", "Dark": "Sombre", "Automatic": "Automatique", "Always": "Toujours", "Numbers": "Chiffres", "Language": "Langue",
   "Connected sites": "Sites connectés", "Notify when I receive coins": "Me prévenir quand je reçois", "Hide balances under $1": "Masquer les soldes sous 1 $", "Show collectibles (NFTs)": "Afficher la collection (NFT)",
   "Order coins by": "Trier les jetons par", "Value": "Valeur", "Show recovery phrase": "Afficher la phrase de récupération", "Lock now": "Verrouiller",
   "Remove wallet from this browser": "Retirer le wallet de ce navigateur", "Safety: limits, auto-protect, freeze": "Sécurité : limites, protection auto, gel", "Limits, freeze": "Limites, gel",
