@@ -161,6 +161,3 @@ html:not(.dark) .studio .grain { opacity: .05; mix-blend-mode: multiply; }
 }
 html { overflow-x: clip; }
 .foot nav { flex-wrap: wrap; row-gap: 10px; } .foot p { max-width: 100%; }
-/* the logo, at the size wallets like to show theirs */
-.brand { gap: 12px; font-size: 24px; letter-spacing: -.02em; } .brand svg { width: 40px; height: 40px; }
-@media (max-width: 860px) { .brand { gap: 10px; font-size: 21px; } .brand svg { width: 34px; height: 34px; } }
