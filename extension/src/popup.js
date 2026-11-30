@@ -2084,9 +2084,10 @@ function actIco(e, cu, ic, cls) {
 function dayLabel(ms) {
   if (!ms) return "Earlier";
   const d = new Date(ms), t = new Date(), day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((day0(t) - day0(d)) / 86400_000);
-  if (n <= 0) return "Today"; if (n === 1) return "Yesterday";
-  if (n < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
-  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(d.getFullYear() !== t.getFullYear() ? { year: "numeric" } : {}) });
+  const fr = S.lang === "fr", loc = fr ? "fr-CA" : "en-US";
+  if (n <= 0) return fr ? "Aujourd'hui" : "Today"; if (n === 1) return fr ? "Hier" : "Yesterday";
+  if (n < 7) return d.toLocaleDateString(loc, { weekday: "long" });
+  return d.toLocaleDateString(loc, { month: "long", day: "numeric", ...(d.getFullYear() !== t.getFullYear() ? { year: "numeric" } : {}) });
 }
 /** What's happening right now, above the history: a transaction on its way, and money waiting to leave a Safe
  *  (with its countdown, and Cancel one tap away). */
@@ -2102,7 +2103,7 @@ function actLive() {
 }
 function actRows(only) {
   const q = only ? "" : (S.actQ || "").trim().toLowerCase(), all = only || S.activity || [];
-  const when = (ms) => (ms ? new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ""); // the day is the heading above
+  const when = (ms) => (ms ? new Date(ms).toLocaleTimeString(S.lang === "fr" ? "fr-CA" : "en-US", { hour: "numeric", minute: "2-digit" }) : ""); // the day is the heading above
   const rows = all.map((e) => { const [title, ic, cls] = (ACT_LBL[e.t] || (() => ["Transaction", I.arrow, ""]))(e); return { e, title, ic, cls }; })
     .filter((r) => !q || `${r.title} ${r.e.to || ""} ${r.e.from || ""} ${r.e.origin || ""} ${NETS[r.e.k]?.name || ""}`.toLowerCase().includes(q));
   if (!rows.length) return q ? `<div class="empty art">${emptyArt("search")}<b>Nothing matches “${esc(q)}”</b><span>Try a name, an address or a site.</span></div>` : only ? "" : actLive();

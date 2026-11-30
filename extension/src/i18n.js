@@ -584,3 +584,25 @@ export function translate(root, lang) {
   for (const n of nodes) { const v = tr(n.nodeValue); if (v != null) n.nodeValue = v; }
   root.querySelectorAll("[placeholder],[aria-label],[title]").forEach((el) => { for (const a of ["placeholder", "aria-label", "title"]) { const v = el.getAttribute(a); const t = v && tr(v); if (t != null) el.setAttribute(a, t); } });
 }
+
+// ---- 0.30.28–0.30.33: readable history, the Safe line, sending, net worth, accounts, haptics, search, add money
+Object.assign(FR, {
+  "In progress": "En cours", "leaves in": "part dans", "ready to leave": "prêt à partir", "Open your Safe": "Ouvrir votre Safe", "Cancel": "Annuler",
+  "Arrives": "Arrivée", "in a few seconds": "en quelques secondes", "in about a second": "en environ une seconde", "in about 15 seconds": "en environ 15 secondes", "in 10 to 60 minutes": "en 10 à 60 minutes",
+  "Arrives in a few seconds": "Arrive en quelques secondes", "Arrives in about a second": "Arrive en environ une seconde", "Arrives in about 15 seconds": "Arrive en environ 15 secondes", "Arrives in 10 to 60 minutes": "Arrive en 10 à 60 minutes",
+  "By coin": "Par crypto", "Net worth details": "Détails de la valeur totale",
+  "Coins, people, settings": "Cryptos, personnes, réglages", "Actions": "Actions", "Coins": "Cryptos", "People": "Personnes", "Networks": "Réseaux", "Settings": "Réglages", "Your coins": "Vos cryptos", "Popular": "Populaires",
+  "Price alerts": "Alertes de prix", "Appearance": "Apparence", "Auto-lock": "Verrouillage auto", "Haptics and sounds": "Vibrations et sons", "Haptics": "Vibrations", "Token permissions": "Autorisations des jetons",
+  "Report a problem": "Signaler un problème", "Lock now": "Verrouiller", "Try a coin, a network, a contact's name or a setting.": "Essayez une crypto, un réseau, le nom d'un contact ou un réglage.", "Search": "Rechercher",
+  "Get some test coins": "Obtenez des cryptos de test", "Add money to get started": "Ajoutez de l'argent pour commencer", "Free test coins": "Cryptos de test gratuites",
+  "Test coins are free and have no value. Use them to try sending and the Safe.": "Les cryptos de test sont gratuites et sans valeur. Servez-vous-en pour essayer les envois et le Safe.",
+  "Buy crypto with a card, or move coins in from an exchange or another wallet.": "Achetez des cryptos par carte, ou transférez-en depuis une plateforme d'échange ou un autre wallet.",
+  "Move coins in from an exchange or another wallet: share your address.": "Transférez des cryptos depuis une plateforme d'échange ou un autre wallet : partagez votre adresse.",
+  "No coins yet": "Aucune crypto pour l'instant", "Your coins show up here as soon as they arrive.": "Vos cryptos s'affichent ici dès leur arrivée.",
+});
+FR_RE.push(
+  [/^(.+) leaving your Safe$/, "$1 quittent votre Safe"], [/^to (.+) · confirming$/, "à $1 · confirmation"], [/^to (.+) ·$/, "à $1 ·"], [/^Sending (.+)$/, "Envoi de $1"],
+  [/^Swapped (.+) for (.+)$/, "Échangé $1 contre $2"], [/^(\d+)% of your money is in your Safe$/, "$1 % de votre argent est dans votre Safe"],
+  [/^(\S+) \+ network fee$/, "$1 + frais de réseau"], [/^\+ network fee$/, "+ frais de réseau"], [/^(\S+) · you have (.+)$/, "$1 · vous avez $2"], [/^(.+) · current$/, "$1 · actuel"],
+  [/^Nothing for “(.+)”$/, "Rien pour « $1 »"], [/^Account (\d+) of (\d+)\. Swipe the balance to change$/, "Compte $1 sur $2. Glissez le solde pour changer"],
+);

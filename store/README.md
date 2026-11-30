@@ -8,7 +8,7 @@ and upload them).
 | `listing-en.md`, `listing-fr.md` | Name, subtitle, keywords, promotional text, descriptions (App Store and Play), all within limits |
 | `privacy.md` | App Store privacy labels, Play Data safety, export compliance, age rating, financial-features declaration |
 | `review-notes.md` | The note for the reviewers, and answers to what Apple usually asks crypto wallets |
-| `screenshots/ios-6.9/` | App Store, 6.9" iPhone (1320×2868), English and French, six each |
+| `screenshots/ios-6.9/` | App Store, 6.9" iPhone (1320×2868), English and French, seven each |
 | `screenshots/ios-6.5/` | App Store, 6.5" iPhone (1284×2778), the same |
 | `screenshots/android/` | Google Play phone (1080×1920), the same |
 | `graphics/` | Play feature graphic (1024×500, EN and FR) and the 512 px store icon |
