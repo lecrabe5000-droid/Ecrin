@@ -1279,17 +1279,22 @@ function totals() {
 
 /** Home: whenever money is leaving a Safe, the next withdrawal with its countdown and a Cancel button right there
  *  (no need to open the Safe first: if it wasn't you, every second counts). */
+/** Every withdrawal waiting to leave a Safe, on every network, soonest first. The network you're on has the freshest
+ *  copy in S.vault; the others come from the last scan. */
+const safePend = () => openRows().flatMap((r) => { const v = r.k === S.net && S.vault ? S.vault : r.v; if (!v?.main) return [];
+  return [...v.main.withdrawals.map((x) => ({ ...x, a: "native", r })), ...(v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))]; }).sort((x, y) => x.readyAt - y.readyAt);
 function leaveBanner() {
-  // The network you're on has the freshest copy in S.vault; the others come from the last scan.
-  const pend = openRows().flatMap((r) => { const v = r.k === S.net && S.vault ? S.vault : r.v; if (!v?.main) return [];
-    return [...v.main.withdrawals.map((x) => ({ ...x, a: "native", r })), ...(v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))]; }).sort((x, y) => x.readyAt - y.readyAt);
-  const x = pend[0]; if (!x) return "";
-  const left = x.readyAt - (now() + (S.clockOff || 0)), unit = x.a === "usdc" ? "USDC" : NETS[x.r.k].unit;
-  const hms = clockTxt;
-  return `<section class="lv-ban" role="alert">
-    <span class="lv-ic">${I.clock}</span>
-    <span class="lv-t"><b>${amt(x.amount, x.a)} ${unit} leaving</b><small>→ ${esc(short(String(x.dest)))} · ${left > 0 ? `<b class="cd" data-until="${x.readyAt}">${hms(left)}</b>` : "ready to leave"}${pend.length > 1 ? ` · +${pend.length - 1} more` : ""}</small></span>
-    <button class="lv-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">${I.shield}Cancel</button>
+  // One quiet line under your account: what's leaving your Safe, when, and Cancel. The small diamond empties as the
+  // wait runs out (like the Safe's own ring). Tap the line for the Safe itself.
+  const pend = safePend(), x = pend[0]; if (!x) return "";
+  const t = now() + (S.clockOff || 0), left = x.readyAt - t, unit = x.a === "usdc" ? "USDC" : NETS[x.r.k].unit;
+  const v = x.r.k === S.net && S.vault ? S.vault : x.r.v, D = Number(v?.main?.withdrawDelay) || 86400, f = Math.max(0, Math.min(1, left / D));
+  return `<section class="sfl" role="alert">
+    <button class="sfl-main" data-act="panel" data-p="vault" aria-label="Open your Safe">
+      <svg class="sfl-d" viewBox="0 0 24 24" aria-hidden="true"><rect class="sfl-b" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)"/><rect class="sfl-p" data-hu="${x.readyAt}" data-hd="${D}" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)" pathLength="100" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
+      <span class="sfl-t"><b>${amt(x.amount, x.a)} ${unit}</b> ${left > 0 ? `leaves in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to leave"}${pend.length > 1 ? `<em class="sfl-more">+${pend.length - 1}</em>` : ""}</span>
+    </button>
+    <button class="sfl-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>
   </section>`;
 }
 
@@ -1930,15 +1935,35 @@ function actIco(e, cu, ic, cls) {
   if (!key) return `<span class="act-ico">${ic}${e.k ? `<span class="cmini">${coin(e.k)}</span>` : ""}</span>`;
   return `<span class="act-ico act-coin">${coin(key)}<span class="act-badge ${cls || ""} t-${e.t}">${ic}</span></span>`;
 }
+/** "Today", "Yesterday", "Tuesday" within the week, then "Nov 24" (with the year once it's not this year). */
+function dayLabel(ms) {
+  if (!ms) return "Earlier";
+  const d = new Date(ms), t = new Date(), day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((day0(t) - day0(d)) / 86400_000);
+  if (n <= 0) return "Today"; if (n === 1) return "Yesterday";
+  if (n < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
+  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(d.getFullYear() !== t.getFullYear() ? { year: "numeric" } : {}) });
+}
+/** What's happening right now, above the history: a transaction on its way, and money waiting to leave a Safe
+ *  (with its countdown, and Cancel one tap away). */
+function actLive() {
+  const run = S.inflight, pend = safePend(), t = now() + (S.clockOff || 0);
+  if (!run && !pend.length) return "";
+  const spin = `<svg class="al-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`;
+  return `<div class="act-day live"><i></i>In progress</div><div class="act-live">
+    ${run ? `<button class="arow al-row" data-act="mo-last" style="--cc:${COIN_COL[run.unit] || "#5b84ff"}"><span class="act-ico al-ic">${spin}</span><span class="ar-t"><b>${esc(run.title)}</b><small>${esc(run.sub || "")} · confirming</small></span></button>` : ""}
+    ${pend.slice(0, 3).map((x) => { const left = x.readyAt - t, unit = x.a === "usdc" ? "USDC" : NETS[x.r.k].unit, nm = nameFor(x.r.k, String(x.dest));
+      return `<div class="arow al-row al-safe"><span class="act-ico al-ic">${I.clock}</span><span class="ar-t"><b>${amt(x.amount, x.a)} ${unit} leaving your Safe</b><small>to ${esc(nm || short(String(x.dest)))} · ${left > 0 ? `<b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready"}</small></span>
+        <button class="al-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></div>`; }).join("")}</div>`;
+}
 function actRows(only) {
   const q = only ? "" : (S.actQ || "").trim().toLowerCase(), all = only || S.activity || [];
-  const when = (ms) => (ms ? new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+  const when = (ms) => (ms ? new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ""); // the day is the heading above
   const rows = all.map((e) => { const [title, ic, cls] = (ACT_LBL[e.t] || (() => ["Transaction", I.arrow, ""]))(e); return { e, title, ic, cls }; })
     .filter((r) => !q || `${r.title} ${r.e.to || ""} ${r.e.from || ""} ${r.e.origin || ""} ${NETS[r.e.k]?.name || ""}`.toLowerCase().includes(q));
-  if (!rows.length) return `<div class="empty art">${emptyArt("search")}<b>Nothing matches “${esc(q)}”</b><span>Try a name, an address or a site.</span></div>`;
+  if (!rows.length) return q ? `<div class="empty art">${emptyArt("search")}<b>Nothing matches “${esc(q)}”</b><span>Try a name, an address or a site.</span></div>` : only ? "" : actLive();
   let day = ""; S.actShown ||= {};
-  return rows.slice(0, 120).map((row) => { const { e, title, ic, cls } = row, ix = `${e.at || 0}:${e.t}:${e.sig || e.n || ""}`.replace(/"/g, ""); S.actShown[ix] = row;
-    const d = e.at ? new Date(e.at).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "Earlier", head = d !== day ? `<div class="act-day">${(day = d)}</div>` : "";
+  return (only ? "" : actLive()) + rows.slice(0, 120).map((row) => { const { e, title, ic, cls } = row, ix = `${e.at || 0}:${e.t}:${e.sig || e.n || ""}`.replace(/"/g, ""); S.actShown[ix] = row;
+    const d = dayLabel(e.at), head = d !== day ? `<div class="act-day">${(day = d)}</div>` : "";
     const N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit), val = e.n ? (e.a === "usdc" ? e.n / USDC_BASE : e.t === "tsend" ? e.n : e.n / BASE) : null;
     const sign = cls === "out" ? "−" : cls === "in" ? "+" : "";
     const tag = `button data-act="txd" data-i="${ix}"`;
@@ -2025,7 +2050,7 @@ function activityList() {
   // not loaded yet: shimmering rows, never "Nothing here yet" for someone who has history
   if (S.activity == null) return `<div class="sk-list">${[0, 1, 2, 3].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
   const list = S.activity || [];
-  if (!list.length) return `<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
+  if (!list.length) return `${actLive() ? `<section class="list">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
   return `<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" })} so far</small></span>${I.arrow}</button><label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label><section class="list" id="actl">${actRows()}</section>`;
 }
 function paintActivity() { const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); } else if (S.screen === "home" && !S.panel) render(); }
@@ -2467,7 +2492,7 @@ function addrsView() {
 
 /** A round account mark in the account's colour, with its first letter. */
 // Account logos: drawn from the account's own address, so every account has one nobody else has (like MetaMask's),
-// in Ecrin's shapes: Facets (a cut gem), Pixels (a mirrored 5×5 mark), Rings (the Safe's rounded rings). Or a letter.
+// in Ecrin's shapes: Facets (the Ecrin cut, in one of twelve stones), Pixels (a mirrored 5×5 mark), Rings (the Safe's rounded rings). Or a letter.
 const LOGO_STYLES = [["facets", "Facets"], ["pixels", "Pixels"], ["rings", "Rings"], ["letter", "Letter"]];
 const addrMemo = {};
 const acctSeedAddr = (a) => { if (addrMemo[a.id]) return addrMemo[a.id]; let x = null; try { x = acctAddr(a); } catch (_) {}
@@ -2478,26 +2503,29 @@ function logoRng(str) {
   let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   return () => { h = (h + 0x6d2b79f5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
+// Each account is a gemstone: the Ecrin cut (the logo's diamond) in one of twelve stones, lit from a side the address picks.
+const GEMS = [["Sapphire", 224, 88], ["Emerald", 152, 62], ["Ruby", 348, 74], ["Amethyst", 274, 58], ["Citrine", 40, 92], ["Aquamarine", 188, 72],
+  ["Rose quartz", 328, 62], ["Topaz", 24, 86], ["Jade", 164, 44], ["Tanzanite", 248, 60], ["Peridot", 82, 58], ["Garnet", 4, 68]];
 function logoSVG(style, seed) {
-  const r = logoRng(`${style}:${seed}`), id = "lg" + Math.floor(r() * 1e9).toString(36);
-  const h1 = Math.floor(r() * 360), h2 = (h1 + 40 + Math.floor(r() * 90)) % 360, h3 = (h1 + 150 + Math.floor(r() * 80)) % 360;
-  const c = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
+  const r = logoRng(`${style}:${seed}`), id = "ag" + Math.floor(r() * 1e9).toString(36);
+  const [, h, s] = GEMS[Math.floor(r() * GEMS.length)], c = (l, ss = s, hh = h) => `hsl(${hh} ${ss}% ${l}%)`;
+  const ground = `<defs><radialGradient id="${id}" cx=".5" cy=".28" r=".85"><stop offset="0" stop-color="${c(34, s * .8)}"/><stop offset="1" stop-color="${c(13, s * .7)}"/></radialGradient></defs><rect width="41" height="41" fill="url(#${id})"/>`;
   if (style === "pixels") {
-    let cells = ""; for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) { const v = r(); if (v < 0.45) continue; const col = v > 0.86 ? c(h3, 85, 66) : c(h1, 80, 62);
-      for (const xx of x === 2 ? [2] : [x, 4 - x]) cells += `<rect x="${5 + xx * 6.2}" y="${5 + y * 6.2}" width="5.4" height="5.4" rx="1.4" fill="${col}"/>`; }
-    return `<svg viewBox="0 0 41 41" aria-hidden="true"><rect width="41" height="41" fill="${c(h2, 45, 16)}"/>${cells}</svg>`;
+    let cells = ""; for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) { const v = r(); if (v < 0.45) continue; const col = v > 0.84 ? "#fff" : c(v > 0.65 ? 74 : 60);
+      for (const xx of x === 2 ? [2] : [x, 4 - x]) cells += `<rect x="${5 + xx * 6.2}" y="${5 + y * 6.2}" width="5.4" height="5.4" rx="1.6" fill="${col}"/>`; }
+    return `<svg viewBox="0 0 41 41" aria-hidden="true">${ground}${cells}</svg>`;
   }
   if (style === "rings") {
-    const ring = (i) => { const inset = 5 + i * 6, w = 41 - inset * 2, len = 35 + Math.floor(r() * 50), off = Math.floor(r() * 100);
-      return `<rect x="${inset}" y="${inset}" width="${w}" height="${w}" rx="${Math.max(3, 10 - i * 2.5)}" pathLength="100" fill="none" stroke="${[c(h1, 85, 64), c(h2, 85, 62), c(h3, 80, 66)][i]}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${off}"/>`; };
-    return `<svg viewBox="0 0 41 41" aria-hidden="true"><rect width="41" height="41" fill="${c(h1, 40, 14)}"/>${ring(0)}${ring(1)}${ring(2)}<rect x="18" y="18" width="5" height="5" rx="1.2" transform="rotate(45 20.5 20.5)" fill="${c(h2, 90, 72)}"/></svg>`;
+    const ring = (i) => { const inset = 6 + i * 6.5, w = 41 - inset * 2, len = 45 + Math.floor(r() * 40), off = Math.floor(r() * 100);
+      return `<rect x="${inset}" y="${inset}" width="${w}" height="${w}" rx="${10 - i * 3}" pathLength="100" fill="none" stroke="${[c(80), c(62)][i]}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${off}"/>`; };
+    return `<svg viewBox="0 0 41 41" aria-hidden="true">${ground}${ring(0)}${ring(1)}<polygon points="20.5,16.4 24,20.5 20.5,24.6 17,20.5" fill="#fff"/></svg>`;
   }
-  // facets: a cut stone on a two-tone ground; the cut moves a little with each address
-  const ang = Math.floor(r() * 360), cx = 20.5 + (r() - 0.5) * 4, cy = 20.5 + (r() - 0.5) * 4, R = 11 + r() * 3;
-  const T = [cx, cy - R], Rt = [cx + R, cy], B = [cx, cy + R], L = [cx - R, cy], M = [cx + (r() - 0.5) * 5, cy + (r() - 0.5) * 5];
-  const tri = (a, b, l) => `<path d="M${a.join(" ")}L${b.join(" ")}L${M.join(" ")}Z" fill="${c(h3, 80, l)}"/>`;
-  return `<svg viewBox="0 0 41 41" aria-hidden="true"><defs><linearGradient id="${id}" gradientTransform="rotate(${ang} .5 .5)"><stop offset="0" stop-color="${c(h1, 75, 52)}"/><stop offset="1" stop-color="${c(h2, 70, 30)}"/></linearGradient></defs>
-    <rect width="41" height="41" fill="url(#${id})"/>${tri(L, T, 82)}${tri(T, Rt, 68)}${tri(Rt, B, 50)}${tri(B, L, 60)}</svg>`;
+  // facets: the Ecrin cut, its four sides lit from one corner
+  const R = 11.5, H = R * 1.18, k = 0.42, cx = 20.5, cy = 20.5;
+  const O = [[cx, cy - H], [cx + R, cy], [cx, cy + H], [cx - R, cy]], I = O.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
+  const L = [86, 70, 46, 60], rot = Math.floor(r() * 4), p = (a) => a.map((q) => q.map((n) => +n.toFixed(2)).join(",")).join(" ");
+  let f = ""; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; f += `<polygon points="${p([O[i], O[j], I[j], I[i]])}" fill="${c(L[(i + rot) % 4], Math.min(100, s + 6))}"/>`; }
+  return `<svg viewBox="0 0 41 41" aria-hidden="true">${ground}${f}<polygon points="${p(I)}" fill="${c(95, 60)}"/><polygon points="${p(O)}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".7" stroke-linejoin="round"/></svg>`;
 }
 function acctIc(a, cls = "", over) {
   const lg = { s: "facets", v: 0, ...(a?.logo || {}), ...(over || {}) };
@@ -3622,6 +3650,7 @@ const actions = {
     catch (_) { toast("Click the Ecrin icon in your toolbar to open the popup.", "win"); }
   },
   // Web demo only: a ready wallet with pretend money, no setup.
+  "mo-last": () => openMoLast(),
   "demo-quick": async () => { if (!globalThis.ECRIN_DEMO) return; S.busy = true; render(); await saveWallet(newPhrase(), "demo-wallet-1"); S.busy = false; home(); },
   "to-welcome": () => go("welcome"),
   "to-pw": () => go("createPw"),
@@ -3949,6 +3978,7 @@ function openMoLast() {
   document.querySelector('.home .tabs button:nth-child(2)')?.click();
 }
 function txPill(state, title, sub, link, unit) {
+  S.inflight = state === "run" ? { title: trText(title, S.lang), sub: trText(sub || "", S.lang), unit } : null; if (S.tab === "activity" && S.screen === "home") paintActivity();
   let el = document.getElementById("txpill");
   if (!state) { el?.classList.remove("in"); return; }
   if (!el) { el = document.createElement("div"); el.id = "txpill"; el.className = "txpill"; el.setAttribute("role", "status"); (document.querySelector(".device") || document.body).append(el);
@@ -4159,6 +4189,7 @@ setInterval(() => {
   if (document.hidden) return; const t = now() + (S.clockOff || 0); let ended = false;
   document.querySelectorAll("[data-until]").forEach((n) => { const s = Math.floor(Number(n.dataset.until) - t); const txt = s <= 0 ? "Ready" : clockTxt(s); if (n.textContent !== txt) { n.textContent = txt; if (s <= 0) ended = true; } });
   if (ended) { if (S.panel) renderPanel(); else if (S.screen === "home") render(); }
+  document.querySelectorAll("[data-hu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.hu) - t - 1) / Number(c.dataset.hd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
   if (S.panel?.p !== "vault") return;
   // the ring drains a little each second; a one-second linear transition joins the steps into one smooth motion
   document.querySelectorAll("[data-ru]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.ru) - t - 1) / Number(c.dataset.rd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
