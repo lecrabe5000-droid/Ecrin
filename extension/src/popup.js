@@ -1358,7 +1358,7 @@ function homeView() {
     </section>
     <section class="wsplit" style="--s:${pct}%">
       <button class="sp-w" data-act="panel" data-p="assets"><span>Wallet</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.chq)))}</b></button>
-      <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe${w.leaving ? ` <em>· ${w.leaving} leaving</em>` : ""}</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
+      <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
       <i class="sp-bar"><i></i></i>
     </section>
     ${stakedCard()}
@@ -2239,7 +2239,21 @@ function sendFee(a) {
   const m = /([\d.]+)\s*([A-Z]+)/.exec(ENG?.feeText?.() || ""), px = S.prices[N.cg]?.usd;
   return m ? { coin: `≈ ${m[1]} ${m[2]}`, usd: px != null && m[2] === N.unit ? Number(m[1]) * px : null } : { coin: ENG?.feeText?.() || "", usd: null };
 }
-const feeLine = (a) => { const f = sendFee(a); return f ? `<div class="snd-fee"><span>Network fee</span><b>${f.coin}${f.usd != null ? ` <small>${f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)}</small>` : ""}</b></div>` : ""; };
+const feeLine = (a) => { const f = sendFee(a); return `<div class="snd-meta">${f ? `<div><span>Network fee</span><b>${f.coin}${f.usd != null ? ` <small>${f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)}</small>` : ""}</b></div>` : ""}<div><span>Arrives</span><b>${arrives()}</b></div></div>`; };
+/** How long a send takes to land, said plainly: the network's usual confirmation time. */
+function arrives(k = S.net) {
+  const N = NETS[k] || {};
+  if (N.fam === "btc") return "in 10 to 60 minutes";
+  if (N.fam === "sui") return "in about a second";
+  if (N.fam === "evm" && N.name === "Ethereum") return "in about 15 seconds";
+  return "in a few seconds";
+}
+/** A person: a round face with their initial, tinted with their address's stone (a gem when there's no name). */
+function personAv(addr, name) {
+  const r = logoRng(`p:${addr}`), [, h, sat] = GEMS[Math.floor(r() * GEMS.length)];
+  const ch = (name || "").trim().charAt(0).toUpperCase();
+  return ch ? `<span class="p-av" style="--ph:${h};--ps:${sat}%">${esc(ch)}</span>` : `<span class="p-av gem">${logoSVG("facets", `${addr}:0`)}</span>`;
+}
 function sendView() {
   const P = S.panel, e = ENG, a = P.asset, units = parseAmt(P.amount, a);
   if (P.whoDone === undefined) P.whoDone = !!P.to; // opened with a recipient (contact, payment link): straight to the amount
@@ -2255,10 +2269,10 @@ function sendView() {
       <div class="rev rev-card"><i class="sheet-h" aria-hidden="true"></i>
         <div class="rev-amt">${assetCoin(a, "lg")}<b>${fig(amt(units, a))}</b><span>${A(a).unit}</span><small>${usdOf(units, a) != null ? money(usdOf(units, a)) : ""}</small></div>
         <dl class="rev-l">
-          <div><dt>From</dt><dd>Wallet · ${short(e.address)}</dd></div>
+          <div><dt>From</dt><dd class="rev-from">${esc(curAcct().name)}<small class="rev-eta mono">${short(e.address)}</small></dd></div>
           <div><dt>To</dt><dd class="mono rev-to">${P.toName ? `<b class="to-name">${esc(P.toName)}</b>` : ""}${addrGroups(P.to.trim())}</dd></div>
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
-          <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}</dd></div>
+          <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}<small class="rev-eta">Arrives ${arrives()}</small></dd></div>
           ${(() => { const u = usdOf(units, a), f = sendFee(a); return u != null ? `<div class="rev-tot"><dt>Total</dt><dd>${money(u + (f?.usd || 0))}<small>${fig(amt(units, a))} ${A(a).unit} + network fee</small></dd></div>` : ""; })()}
           <div><dt>Network fee</dt><dd>${NETS[S.net].fam === "evm" ? `<span class="seg fee-seg">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => `<button data-act="speed" data-v="${k}" aria-pressed="${(P.speed || "normal") === k}">${l}</button>`).join("")}</span>` : e.feeText()}</dd></div>
         </dl>
@@ -2271,16 +2285,19 @@ function sendView() {
   // 1. Who: an address, a name, a contact or someone you sent to before (like MetaMask's "Send to").
   if (!P.whoDone) {
     const to = nmOk ? nm.addr : P.to.trim(), ok = !!to && e.isAddress(to), mine = String(e.address);
-    const recent = [...new Set((S.activity || []).filter((x) => (x.t === "send" || x.t === "tsend") && x.to && x.to !== mine && e.isAddress(x.to)).map((x) => x.to))].slice(0, 4);
-    const person = (addr, name, sub) => `<button class="arow who-r" data-act="send-to" data-a="${esc(addr)}"><span class="acct-ic gen">${logoSVG("facets", `${addr}:0`)}</span><span class="ar-t"><b>${name ? esc(name) : `<span class="mono">${esc(short(addr))}</span>`}</b><small>${sub}</small></span>${I.arrow}</button>`;
+    const recent = [...new Set((S.activity || []).filter((x) => (x.t === "send" || x.t === "tsend") && x.to && x.to !== mine && e.isAddress(x.to)).map((x) => x.to))].slice(0, 8);
+    // One tap to send again: the people you sent to most recently, then your contacts, as faces along the top.
+    const quick = recent.filter((ad) => e.isAddress(ad)).slice(0, 10), inQuick = new Set(quick);
+    const quickRow = quick.length ? `<p class="who-h">Recent</p><div class="qk" role="list">${quick.map((ad) => { const n = bookName(ad); return `<button class="qk-p" role="listitem" data-act="send-to" data-a="${esc(ad)}">${personAv(ad, n)}<span>${n ? esc(n.split(" ")[0]) : esc(short(ad).slice(0, 6))}</span></button>`; }).join("")}</div>` : "";
+    const person = (addr, name, sub) => `<button class="arow who-r" data-act="send-to" data-a="${esc(addr)}">${personAv(addr, name)}<span class="ar-t"><b>${name ? esc(name) : `<span class="mono">${esc(short(addr))}</span>`}</b><small>${sub}</small></span>${I.arrow}</button>`;
     return `${phead("Send")}
       ${fromRow()}${P.switched ? `<p class="sw-note">${I.check || ""}<span>That's ${esc(P.switched)} address, so Ecrin switched to ${esc(NETS[S.net].name)}. Tap the coin above to send another one.</span></p>` : ""}
       <label class="fld to who-in"><span>To</span><div class="in-btn"><input data-to placeholder="${addrHint(NETS[S.net])}" value="${esc(P.to)}" spellcheck="false" autocomplete="off" autofocus/><button type="button" class="ib sm" data-act="paste" aria-label="Paste">${I.paste}</button>${globalThis.ECRIN_WEB ? `<button type="button" class="ib sm" data-act="scan" aria-label="Scan a QR code">${I.qr || I.recv}</button>` : ""}</div></label>
       ${nm ? (nm.addr && !nmOk ? `<p class="err">${esc(nm.name)} is ${nm.fam === "sol" ? "a Solana" : "an Ethereum"} address. Switch to that network to send to it.</p>` : namedLine()) : P.to && !ok ? `<p class="err">${otherAddr(P.to.trim()) || `That isn't ${NETS[S.net].fam === "sol" ? "a Solana" : NETS[S.net].fam === "evm" ? "an Ethereum-style" : `a ${NETS[S.net].name}`} address.`}</p>` : ""}
       ${ok ? `<section class="list">${person(to, bookName(to) || (nmOk ? nm.name : ""), `${short(to)} · ${NETS[S.net].name}`)}</section>` : ""}
-      ${!ok && bookList().length ? `<p class="who-h">Contacts</p><section class="list">${bookList().map(([ad, n]) => person(ad, n, `${short(ad)}`)).join("")}</section>` : ""}
+      ${!ok && quickRow ? quickRow : ""}
+      ${!ok && bookList().filter(([ad]) => !inQuick.has(ad)).length ? `<p class="who-h">Contacts</p><section class="list">${bookList().filter(([ad]) => !inQuick.has(ad)).map(([ad, n]) => person(ad, n, `${short(ad)}`)).join("")}</section>` : ""}
       ${!ok && ownAccts().length ? `<p class="who-h">Your accounts</p><section class="list">${ownAccts().map((o) => `<button class="arow who-r" data-act="send-to" data-a="${esc(o.addr)}">${acctIc(o.a)}<span class="ar-t"><b>${esc(o.a.name)}</b><small class="mono">${esc(short(o.addr))}</small></span>${I.arrow}</button>`).join("")}</section>` : ""}
-      ${!ok && recent.length ? `<p class="who-h">Recent</p><section class="list">${recent.map((ad) => person(ad, bookName(ad), short(ad))).join("")}</section>` : ""}
       ${!ok && !P.to ? `<div class="who-go"><button class="btn xl" data-act="paste">${I.paste}Paste address</button>${globalThis.ECRIN_WEB ? `<button class="btn xl" data-act="scan">${I.qr}Scan QR code</button>` : ""}</div>` : ""}
       ${!ok && !bookList().length && !recent.length ? `<p class="who-empty">Paste a ${esc(NETS[S.net].name)} address${NETS[S.net].fam === "evm" || NETS[S.net].fam === "sol" ? " or a name (like alice.eth or alice.sol)" : ""}. Check the first and last characters before you send.</p>` : ""}`;
   }
@@ -2289,7 +2306,7 @@ function sendView() {
   const bn = bookName(P.to.trim()) || P.toName || "";
   return `${phead("Send")}
     ${P.payLabel ? `<p class="pay-for">${I.recv}<span>Payment request: <b>${esc(P.payLabel)}</b></span></p>` : ""}
-    <button class="who-chip" data-act="send-who"><span class="who-k">To</span><span class="acct-ic gen">${logoSVG("facets", `${P.to.trim()}:0`)}</span><span class="who-t"><b>${bn ? esc(bn) : `<span class="mono">${esc(short(P.to.trim()))}</span>`}</b>${bn ? `<small class="mono">${esc(short(P.to.trim()))}</small>` : ""}</span><span class="who-x">Change</span></button>
+    <button class="who-chip" data-act="send-who"><span class="who-k">To</span>${personAv(P.to.trim(), bookName(P.to.trim()) || P.toName || "")}<span class="who-t"><b>${bn ? esc(bn) : `<span class="mono">${esc(short(P.to.trim()))}</span>`}</b>${bn ? `<small class="mono">${esc(short(P.to.trim()))}</small>` : ""}</span><span class="who-x">Change</span></button>
     ${fromRow()}
     ${amountBlock(sendMax(), "Wallet")}
     ${NETS[S.net].fam === "xrp" ? `<label class="fld xtag"><span>Destination tag <small>(optional)</small></span><input data-xtag inputmode="numeric" maxlength="10" placeholder="Only if the exchange gave you one" value="${esc(P.tag || "")}" autocomplete="off"/></label>` : ""}

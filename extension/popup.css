@@ -4908,3 +4908,33 @@ html:root[data-theme] .home .sfl .sfl-d:not(#z) { display: block; }
 html:root[data-theme] .home .sfl:not(#z) { width: max-content; max-width: calc(100% - 4px); box-sizing: border-box; }
 html:root[data-theme] .home .sfl .sfl-t:not(#z) { white-space: nowrap; font-size: 13px; }
 html:root[data-theme] .home .sfl .sfl-main:not(#z) { min-width: 0; flex: 0 1 auto; }
+
+/* ================================================================== Send: people
+   A person is a round face with their initial, tinted with the stone of their address. The people you send to most
+   sit along the top of Send: one tap and you're on the amount. */
+.p-av { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; color: #fff; font: 600 15px/1 var(--font); letter-spacing: 0;
+  background: radial-gradient(120% 120% at 30% 20%, hsl(var(--ph) calc(var(--ps) * .9) 58%), hsl(var(--ph) calc(var(--ps) * .75) 34%)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+.p-av.gem { background: none; } .p-av.gem svg { width: 100%; height: 100%; display: block; }
+.qk { display: flex; gap: 6px; margin: 4px -16px 6px; padding: 6px 16px 10px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.qk::-webkit-scrollbar { display: none; }
+.qk-p { flex: none; display: grid; justify-items: center; gap: 7px; width: 66px; padding: 0; border: 0; background: none; color: var(--muted); font: 500 12px var(--font); cursor: pointer; scroll-snap-align: start; }
+.qk-p .p-av { width: 54px; height: 54px; font-size: 20px; transition: transform .18s cubic-bezier(.2, .9, .2, 1.4); }
+.qk-p:active .p-av { transform: scale(.92); }
+.qk-p span:last-child { max-width: 64px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
+.who-chip .p-av { width: 30px; height: 30px; font-size: 13px; }
+.snd-meta { display: grid; gap: 7px; margin: 14px 16px 0; padding: 11px 14px; border-radius: 14px; background: rgba(127, 127, 127, .07); font-size: 14px; }
+.snd-meta > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.snd-meta span { color: var(--muted); } .snd-meta b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); } .snd-meta small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta { margin: 8px 0 0 !important; padding: 8px 12px !important; gap: 5px; font-size: 13px !important; }
+.rev-l dd .rev-eta { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 500; }
+html:root[data-theme="light"] .act-live .al-ic { background: rgba(47, 91, 255, .1); color: #2f5bff; }
+html:root[data-theme="light"] .act-live .al-spin rect { stroke: #2f5bff; }
+html:root[data-theme="light"] .act-day.live i { background: #2f5bff; }
+html:root[data-theme="light"] .act-live .al-row::after { background: linear-gradient(100deg, transparent 30%, rgba(47, 91, 255, .06) 50%, transparent 70%); }
+
+/* Review on small phones: the details panel always fits its card, and the buttons' backdrop reaches the bottom edge so
+   nothing scrolls into view underneath them. */
+html:root[data-theme] #panel .rev-card .rev-l:not(#z) { min-width: 0; }
+html:root[data-theme] #panel .rev-card .rev-l > div:not(#z) { grid-template-columns: 78px minmax(0, 1fr); }
+html:root[data-theme] #panel .rev-card .rev-l dd:not(#z) { min-width: 0; overflow-wrap: anywhere; }
+html:root[data-theme] #panel .pane > .pfoot.snd-foot:not(#z)::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; background: var(--bg-deep, #000); pointer-events: none; }
