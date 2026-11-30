@@ -4811,7 +4811,7 @@ html:root[data-theme="dark"]:not([data-skin="ecrin"]) { --bg-deep: #000; --bg-pa
 .th-o:active .th-prev { transform: scale(.96); }
 .th-prev i { position: absolute; left: 14%; right: 14%; border-radius: 5px; }
 .th-prev .th-a { top: 14%; height: 22%; } .th-prev .th-b { top: 42%; height: 16%; right: 38%; } .th-prev .th-c { bottom: 12%; height: 12%; border-radius: 999px; background: #2f5bff; }
-.th-ecrin .th-prev { background: radial-gradient(120% 70% at 50% -10%, #3460ff 0%, #13247a 45%, #050a1e 80%); } .th-ecrin .th-prev :is(.th-a, .th-b) { background: rgba(170, 190, 255, .2); }
+.th-ecrin .th-prev { background: radial-gradient(120% 70% at 50% -10%, #3460ff 0%, #0c1a5a 45%, #071038 80%); } .th-ecrin .th-prev :is(.th-a, .th-b) { background: rgba(170, 190, 255, .2); }
 .th-dark .th-prev { background: #000; } .th-dark .th-prev :is(.th-a, .th-b) { background: rgba(255, 255, 255, .12); }
 .th-light .th-prev { background: #f2f1ed; } .th-light .th-prev :is(.th-a, .th-b) { background: #fff; box-shadow: 0 1px 3px rgba(16, 17, 20, .12); }
 .th-auto .th-prev { background: linear-gradient(135deg, #050a1e 0 50%, #f2f1ed 50% 100%); } .th-auto .th-prev :is(.th-a, .th-b) { background: linear-gradient(135deg, rgba(170, 190, 255, .22) 0 50%, #fff 50% 100%); }
@@ -4819,10 +4819,37 @@ html:root[data-theme="dark"]:not([data-skin="ecrin"]) { --bg-deep: #000; --bg-pa
 html:root[data-skin="ecrin"] body #tabbar#tabbar button.on:not(#z) { background: #2f5bff !important; color: #fff !important; box-shadow: 0 8px 20px -10px rgba(47, 91, 255, .9) !important; }
 html:root[data-skin="ecrin"] #root .home nav.acts button[data-p="protect"]:not(#z):not(#y) span, html:root[data-skin="ecrin"] #panel nav.acts.tk-acts button[data-p="protect"]:not(#z):not(#y) span { background: #2f5bff !important; box-shadow: 0 10px 24px -10px rgba(47, 91, 255, .8) !important; }
 html:root[data-skin="ecrin"] #root .home nav.acts button[data-p="protect"]:not(#z):not(#y) svg, html:root[data-skin="ecrin"] #panel nav.acts.tk-acts button[data-p="protect"]:not(#z):not(#y) svg { color: #fff !important; stroke: #fff !important; }
-html:root[data-skin="ecrin"] :is(.sf-go, .sx-go):not(:disabled):not(#z) { background: #2f5bff !important; color: #fff !important; }
-html:root[data-skin="ecrin"] :is(.sf-go, .sx-go):not(:disabled):not(#z) svg { stroke: #fff !important; }
+html:root[data-skin="ecrin"] :is(.sf-go, .sx-go):not(:disabled):not(#z) { background: #fff !important; color: #1f3fd6 !important; box-shadow: 0 10px 26px -14px rgba(0, 0, 0, .55) !important; }
+html:root[data-skin="ecrin"] :is(.sf-go, .sx-go):not(:disabled):not(#z) svg { stroke: #1f3fd6 !important; }
 /* chosen amount chips (25% · 50% · Max) in Ecrin blue in every theme */
 html:root[data-theme] #panel :is(.pcts, .mv-pcts, .sx-pcts) button.on:not(#z):not(#y) { background: #2f5bff !important; color: #fff !important; }
+
+/* ================================================================== the Ecrin theme, made for a wallet
+   Ecrin blue lights the top of every screen (behind the balance), then settles into a deep navy so amounts and lists
+   read clearly. Cards are solid with crisp edges. The action to take is always white with Ecrin-blue text. */
+html:root[data-skin="ecrin"] { --bg: #0a1545; --s1: #111f5c; --s2: #16276d; --s3: #1d307e; --line: rgba(150, 172, 255, .22); --line-2: rgba(160, 182, 255, .32); --ink: #ffffff; --muted: #c3cdf2; --dim: #8e9bd0;
+  --bg-deep: #071038;
+  --bg-paint: radial-gradient(120% 44% at 50% -8%, rgba(61, 104, 255, .95) 0%, rgba(47, 91, 255, .6) 30%, rgba(30, 62, 200, .18) 62%, transparent 82%), linear-gradient(180deg, #0c1a5a 0%, #08134a 40%, #071038 100%);
+  --card-bg: #101d58;
+  --card-sh: inset 0 0 0 1px rgba(140, 165, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .08); }
+html:root[data-skin="ecrin"] .sx3 { --sx-card: #101d58; --sx-line: rgba(140, 165, 255, .28); --sx-get: linear-gradient(180deg, #16287a, #101d58); --sx-get-line: rgba(160, 182, 255, .4); }
+html:root[data-skin="ecrin"] .aura, html:root[data-skin="ecrin"] .sf-aura { opacity: .3; }
+html:root[data-skin="ecrin"] :is(body, .device, #root, #panel .pane):not(#z) { background: var(--bg-paint) !important; background-color: var(--bg-deep) !important; background-attachment: scroll !important; }
+html:root[data-skin="ecrin"] { background: #071038 !important; }
+html:root[data-skin="ecrin"] #panel .mo { --mo-bg: #071038; }
+html:root[data-skin="ecrin"] .mo > .pfoot:not(#z), html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z) { background: linear-gradient(to bottom, rgba(7, 16, 56, 0), #071038 34%) !important; }
+html:root[data-skin="ecrin"] #panel .pfoot.mv-foot:not(#z):not(#y) { background: linear-gradient(to bottom, rgba(7, 16, 56, 0), #071038 22px) !important; }
+
+/* Ecrin: the action to take is white with Ecrin-blue text, so it never blends into the blue */
+html:root[data-skin="ecrin"] .btn.primary:not(:disabled):not(.danger):not(#z):not(#y), html:root[data-skin="ecrin"] #panel .pane:has(.sx3) .pfoot .btn.primary:not(:disabled):not(#z):not(#y), html:root[data-skin="ecrin"] .hold:not(#z):not(#y) { background: #fff !important; color: #1f3fd6 !important; box-shadow: 0 10px 26px -14px rgba(0, 0, 0, .55) !important; }
+html:root[data-skin="ecrin"] .btn.primary:not(:disabled):not(.danger):not(#z):not(#y):hover { background: #eef1ff !important; }
+html:root[data-skin="ecrin"] :is(.btn.primary:not(:disabled):not(.danger), .hold):not(#z):not(#y) svg { color: #1f3fd6 !important; stroke: #1f3fd6 !important; }
+html:root[data-skin="ecrin"] .hold .hold-fill:not(#z):not(#y) { background: rgba(47, 91, 255, .22) !important; }
+html:root[data-skin="ecrin"] :is(#root .home nav.acts, #panel nav.acts.tk-acts) button[data-p="protect"]:not(#z):not(#y):not(#x) span { background: #fff !important; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5) !important; }
+html:root[data-skin="ecrin"] :is(#root .home nav.acts, #panel nav.acts.tk-acts) button[data-p="protect"]:not(#z):not(#y):not(#x) svg { color: #1f3fd6 !important; stroke: #1f3fd6 !important; }
+html:root[data-skin="ecrin"] #panel .sx.sx3 .sx-flip.sx-flip.sx-flip { background: #fff !important; color: #1f3fd6 !important; box-shadow: 0 0 0 5px #0a1545, 0 10px 26px -10px rgba(0, 0, 0, .5) !important; }
+html:root[data-skin="ecrin"] #panel .sx.sx3 .sx-flip.sx-flip.sx-flip svg { stroke: #1f3fd6 !important; }
+html:root[data-skin="ecrin"] body #tabbar#tabbar button.on:not(#z):not(#y) { background: #fff !important; color: #1f3fd6 !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
@@ -4840,7 +4867,7 @@ html:root[data-theme], html:root[data-theme] body { background: var(--bg-paint, 
 #tabbar { bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) - 8px)) !important; }
 /* The see-through status bar: the app draws behind the clock. Where iPhone stops drawing the app near the bottom,
    it still paints the page's base colour, so the lowest part of every screen fades into that same colour. */
-html { background: #0c0d0f !important; } html[data-theme="light"] { background: #f3f2ee !important; } html[data-skin="ecrin"] { background: #070b1d !important; }
+html { background: #0c0d0f !important; } html[data-theme="light"] { background: #f3f2ee !important; } html[data-skin="ecrin"] { background: #071038 !important; }
 /* Dark is true black */
 html[data-theme="dark"]:not([data-skin]) { background: #000 !important; } html:root[data-theme="dark"]:not([data-skin]) :is(body, .device, #root, #panel .pane) { background: #000 !important; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .device, :root[data-theme="dark"] #root, :root[data-theme="dark"] #panel .pane { background: #0c0d0f !important; }
