@@ -11,7 +11,7 @@
 
   // ---- frames: the light set first (everything playable fast), then the sharp set, nearest the current frame first
   const lo = new Array(N), hi = new Array(N), xl = new Array(N);
-  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat/${dir}/f-${pad(i)}.webp?v=10`; });
+  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat/${dir}/f-${pad(i)}.webp?v=11`; });
   const queue = async (set, dir, order, par = 6) => { let k = 0; await Promise.all(Array.from({ length: par }, async () => { while (k < order.length) await load(set, dir, order[k++]); })); };
   const around = (c) => Array.from({ length: N }, (_, i) => i).sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
   // desktop: every sharp frame, nearest first. Phones (sharp screens): only the sharp frames around where you are,
@@ -46,11 +46,11 @@
   const free = (id) => !jobs.has(id) && !((failed.get(id) || 0) > performance.now());
   function nextJob() {
     const c = Math.round(cur), dir = lastDir || 1;
-    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=10`, (b) => { blobs[i] = b; }];
-    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat/hi/f-${pad(i)}.webp?v=10`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=11`, (b) => { blobs[i] = b; }];
+    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat/hi/f-${pad(i)}.webp?v=11`, (b) => { if (b) sharp[i] = b; }];
     const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
-    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat/${L.dir}/lo/f-${pad(k)}.webp?v=2`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
-    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=10`, (b) => { blobs[i] = b; }];
+    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat/${L.dir}/lo/f-${pad(k)}.webp?v=3`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
+    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=11`, (b) => { blobs[i] = b; }];
     return null;
   }
   function pump() {
@@ -144,7 +144,7 @@
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
     if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); pump(); return; }
-    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=2`; } }
+    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=3`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
   function loopFrame(L, j) { if (!PB) return L.frames[j];
