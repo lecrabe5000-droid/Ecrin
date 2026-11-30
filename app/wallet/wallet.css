@@ -4851,6 +4851,10 @@ html:root[data-skin="ecrin"] #panel .sx.sx3 .sx-flip.sx-flip.sx-flip { backgroun
 html:root[data-skin="ecrin"] #panel .sx.sx3 .sx-flip.sx-flip.sx-flip svg { stroke: #1f3fd6 !important; }
 html:root[data-skin="ecrin"] body #tabbar#tabbar button.on:not(#z):not(#y) { background: #fff !important; color: #1f3fd6 !important; }
 
+/* Ecrin: the bar that appears at the top when a screen scrolls is Ecrin blue, like the top of the screen (not black) */
+html:root[data-skin="ecrin"] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x), html:root[data-skin="ecrin"] #panel .pane.scrolled .tk-page .phead:not(#z):not(#y):not(#x) { background: rgba(31, 58, 190, .9) !important; -webkit-backdrop-filter: blur(18px) saturate(1.4) !important; backdrop-filter: blur(18px) saturate(1.4) !important; box-shadow: 0 1px 0 rgba(170, 190, 255, .28), -14px 0 0 rgba(31, 58, 190, .9), 14px 0 0 rgba(31, 58, 190, .9) !important; }
+html:root[data-skin="ecrin"] :is(.ask, .share-s):not(#z) { background: #101d58 !important; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
