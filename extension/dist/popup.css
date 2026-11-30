@@ -4654,7 +4654,8 @@ html:root .t3-wait .t3-left { fill: none; stroke: var(--t3-soft); stroke-width: 
 html:root .t3-wait .t3-gem { animation: none; transform: scale(0); }
 @keyframes t3-drain { from { stroke-dasharray: 100 100; } to { stroke-dasharray: 72 100; } }
 html:root .t3-clock, html:root .t3-kept { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; display: grid; place-content: center; text-align: center; gap: 4px; transition: opacity .3s, transform .3s; }
-html:root .t3-clock b { font: 600 clamp(26px, 8vw, 34px)/1 var(--mono, ui-monospace), monospace; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+html:root .t3-clock b { font: 600 calc(min(72vw, 290px) * .075)/1 var(--mono, ui-monospace), monospace; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+html:root .t3-clock small { font-size: calc(min(72vw, 290px) * .036) !important; }
 html:root .t3-clock small, html:root .t3-kept small { color: var(--t3-mut); font-size: 13.5px; }
 html:root .t3-kept { opacity: 0; transform: translateY(6px); top: auto; bottom: 0; aspect-ratio: auto; }
 html:root .t3-kept svg { display: none; } html:root .t3-kept b { font-size: 17px; }

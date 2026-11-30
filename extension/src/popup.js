@@ -1065,7 +1065,7 @@ const t3Mark = (extra = "") => `<svg class="t3-mark" viewBox="0 0 200 200" aria-
 function tourArt(k) {
   if (k === "case") return `<div class="t3-art t3-case-art">${t3Mark()}<span class="t3-chip l">${I.card}<b>Wallet</b><small>spend now</small></span><span class="t3-chip r">${I.lock}<b>Safe</b><small>protected</small></span></div>`;
   if (k === "wait") return `<div class="t3-art t3-wait">${t3Mark(`<polygon class="t3-left" points="${T3K(62)}" pathLength="100"/>`)}
-    <div class="t3-clock"><b data-tv-t>71:59:48</b><small>left before it leaves</small></div>
+    <div class="t3-clock"><b data-tv-t>71:59:48</b><small>until it leaves</small></div>
     <div class="t3-kept">${I.check}<b>Cancelled</b><small>The money stays.</small></div>
     <span class="t3-cancel">Cancel</span></div>`;
   if (k === "shield") return `<div class="t3-art t3-shield">${t3Mark()}<span class="t3-site"><i>!</i><b>claim-airdrop.app</b></span><span class="t3-stop">${I.shield}<b>Blocked</b><small>known scam site</small></span></div>`;

@@ -62,7 +62,10 @@ if (!process.argv.includes("--watch")) {
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
    and the page under it wears the same colours, so no strip can show either way. */
-@media (pointer: coarse) { html:not([data-rot]) .device { bottom: auto !important; height: max(100%, 100lvh) !important; } html, body { min-height: 100lvh; } }
+@media (pointer: coarse) and (display-mode: standalone) { html:not([data-rot]) .device { bottom: auto !important; height: max(100%, 100lvh) !important; } html, body { min-height: 100lvh; } }
+/* In a Safari or Chrome tab (not added to the home screen), the app is exactly as tall as what's visible, so the bottom
+   of each screen (its main button) never hides behind the browser's toolbar. */
+@media (pointer: coarse) and (display-mode: browser) { html:not([data-rot]) .device { bottom: auto !important; height: 100dvh !important; } }
 html:root[data-theme], html:root[data-theme] body { background: var(--bg-paint, var(--bg)) !important; background-color: var(--bg-deep, var(--bg)) !important; background-attachment: fixed !important; }
 /* Full screen, edge to edge: the app paints behind the clock and the home bar; only the content keeps clear of them. */
 #root, #panel { top: 0; bottom: 0; }

@@ -196,7 +196,7 @@ const FR = {
   "Every way out": "Chaque sortie", "waits.": "attend.", "A delay you choose, and a cancel button the whole time.": "Un délai que vous choisissez, et un bouton pour annuler tout du long.",
   "Scams stopped": "Les arnaques bloquées", "before you sign.": "avant que vous signiez.", "Known scam sites are blocked, and every request is explained in plain words.": "Les sites d'arnaque connus sont bloqués, et chaque demande est expliquée en mots simples.",
   "Every coin.": "Toutes vos cryptos.", "One place.": "Un seul endroit.", "Bitcoin, Ethereum, Solana and ten more networks, with one recovery phrase.": "Bitcoin, Ethereum, Solana et dix autres réseaux, avec une seule phrase de récupération.",
-  "spend now": "à dépenser", "protected": "protégé", "left before it leaves": "avant qu'il sorte", "Cancelled": "Annulé", "The money stays.": "L'argent reste.", "Blocked": "Bloqué", "known scam site": "site d'arnaque connu",
+  "spend now": "à dépenser", "protected": "protégé", "until it leaves": "avant qu'il sorte", "Cancelled": "Annulé", "The money stays.": "L'argent reste.", "Blocked": "Bloqué", "known scam site": "site d'arnaque connu",
   "Self-custody, with a": "L'autonomie, avec une", "seatbelt.": "ceinture.",
   "Create a new wallet": "Créer un nouveau wallet", "I have a recovery phrase": "J'ai une phrase de récupération", "Skip": "Passer", "Next": "Suivant", "Get started": "Commencer",
   "Your": "Votre", "is for spending, like any crypto wallet. Your": "sert à dépenser, comme n'importe quel wallet. Votre", "holds the rest, and nothing leaves it in a hurry.": "garde le reste, et rien n'en sort dans la précipitation.",
