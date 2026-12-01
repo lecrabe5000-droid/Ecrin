@@ -19,7 +19,7 @@ jobs:
       - name: Firebase config
         env:
           GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
-        run: if [ -n "$GSI" ]; then printf '%s\n' "$GSI" > native/ios/App/App/GoogleService-Info.plist; else echo "::error::Missing GOOGLE_SERVICE_INFO_PLIST"; exit 1; fi
+        run: if [ -n "$GSI" ]; then printf '%s\n' "$GSI" > native/ios/App/App/GoogleService-Info.plist; F=native/ios/App/App/GoogleService-Info.plist; echo "lines=$(wc -l < $F) bytes=$(wc -c < $F) starts-with-xml=$(head -c 5 $F | grep -c '<?xml') has-GOOGLE_APP_ID=$(grep -c GOOGLE_APP_ID $F) has-BUNDLE_ID=$(grep -c app.ecrinprotocol.wallet $F)"; plutil -lint $F || exit 1; else echo "::error::Missing GOOGLE_SERVICE_INFO_PLIST"; exit 1; fi
       - name: Build for the simulator
         working-directory: native/ios/App
         run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -5
