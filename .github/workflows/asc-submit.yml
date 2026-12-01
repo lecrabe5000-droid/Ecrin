@@ -38,6 +38,24 @@ jobs:
           const builds = (await api(`/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5&include=preReleaseVersion`));
           const pv = Object.fromEntries((builds.included || []).map((i) => [i.id, i.attributes.version]));
           for (const d of builds.data) console.log("BUILD", d.id, pv[d.relationships.preReleaseVersion.data.id], d.attributes.version, d.attributes.processingState);
+          if (process.env.MODE === "listing") {
+            const v = (await vers()).find((x) => x.attributes.appStoreState !== "READY_FOR_SALE") || (await vers())[0];
+            console.log("L version", v.attributes.versionString, "copyright:", v.attributes.copyright || "MISSING", "release:", v.attributes.releaseType);
+            const locs = (await api(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data;
+            for (const l of locs) { const a = l.attributes; console.log(`L loc ${a.locale}: desc ${a.description ? a.description.length + " chars" : "MISSING"}, keywords ${a.keywords ? "ok" : "MISSING"}, promo ${a.promotionalText ? "ok" : "-"}, support ${a.supportUrl || "MISSING"}, marketing ${a.marketingUrl || "-"}, whatsNew ${a.whatsNew ? "ok" : "-"}`);
+              const sets = (await api(`/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets`)).data;
+              for (const st of sets) { const n = (await api(`/v1/appScreenshotSets/${st.id}/appScreenshots`)).data; console.log(`L   screenshots ${st.attributes.screenshotDisplayType}: ${n.length} (${n.filter((x) => x.attributes.assetDeliveryState?.state === "COMPLETE").length} ready)`); }
+              if (!sets.length) console.log("L   screenshots: NONE"); }
+            const info = (await api(`/v1/apps/${app.id}/appInfos`)).data[0];
+            const il = (await api(`/v1/appInfos/${info.id}/appInfoLocalizations`)).data;
+            for (const l of il) console.log(`L info ${l.attributes.locale}: name ${l.attributes.name}, subtitle ${l.attributes.subtitle || "-"}, privacy ${l.attributes.privacyPolicyUrl || "MISSING"}`);
+            const cat = await api(`/v1/appInfos/${info.id}?include=primaryCategory,secondaryCategory`).catch(() => null);
+            console.log("L category", cat?.data?.relationships?.primaryCategory?.data?.id || "MISSING", cat?.data?.relationships?.secondaryCategory?.data?.id || "-", "| age rating", cat?.data?.attributes?.appStoreAgeRating || "?");
+            const rd = await api(`/v1/appStoreVersions/${v.id}/appStoreReviewDetail`).catch(() => null);
+            const r = rd?.data?.attributes; console.log("L review contact", r ? `${r.contactFirstName ? "name ok" : "NAME MISSING"}, ${r.contactPhone ? "phone ok" : "PHONE MISSING"}, ${r.contactEmail ? "email ok" : "EMAIL MISSING"}, sign-in required ${r.demoAccountRequired}, notes ${r.notes ? r.notes.length + " chars" : "MISSING"}` : "MISSING");
+            const pr = await api(`/v1/apps/${app.id}/appPriceSchedule?include=manualPrices`).catch(() => null); console.log("L pricing", pr ? "set" : "NOT SET");
+            const av = await api(`/v2/appAvailabilities/${app.id}`).catch(() => null); console.log("L availability", av ? `set, new territories ${av.data?.attributes?.availableInNewTerritories}` : "unknown");
+            process.exit(0); }
           if (process.env.MODE !== "submit") process.exit(0);
           const bd = builds.data.find((d) => d.attributes.version === process.env.BUILD); if (!bd) { console.log("No such build"); process.exit(1); }
           if (bd.attributes.processingState !== "VALID") { console.log("Build not processed yet"); process.exit(1); }
