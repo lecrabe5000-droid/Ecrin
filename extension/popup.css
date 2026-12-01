@@ -5065,3 +5065,7 @@ html:root[data-theme="light"] .bio-scr.bs2 .bs-scan::before { background: linear
 .bio-scr.bs2.ok .bs-scan { opacity: 0; transition: opacity .2s; }
 @media (prefers-reduced-motion: reduce) { .bio-scr.bs2 .lk-run, .bio-scr.bs2 .lk-gemc, .bio-scr.bs2 .bs-scan::before { animation: none !important; } }
 .es2 .es-fee { margin: -4px 0 8px; text-align: center; color: var(--muted); font-size: 12px; }
+/* Native app: the intro clears the clock and the Dynamic Island, and fits one screen */
+html:root .t3, html:root .tour2 { padding-top: max(12px, calc(env(safe-area-inset-top, 0px) + 6px)); min-height: 100dvh; box-sizing: border-box; }
+html:root .t3 .onb-art { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
+@media (max-height: 760px) { html:root .t3 .onb-art { transform: scale(.88); } html:root .t3 .t3-copy h1 { font-size: 34px; } }

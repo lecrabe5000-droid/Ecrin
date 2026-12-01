@@ -1240,7 +1240,7 @@ const steps = (n) => `<div class="steps">${[1, 2, 3].map((i) => `<i class="${i <
 function createPw() {
   return `<div class="flow">
     <header class="fhead"><button class="ib" data-act="to-welcome" aria-label="Back">${I.back}</button>${steps(1)}<span></span></header>
-    <h2>Create a password</h2><p class="sub">It unlocks Ecrin Wallet on this computer. It can't recover your wallet: your recovery phrase does that.</p>
+    <h2>Create a password</h2><p class="sub">It unlocks Ecrin Wallet on this device. It can't recover your wallet: your recovery phrase does that.</p>
     <form class="stack" data-form="pw">
       <label class="fld"><span>Password</span><input name="pw" type="password" autocomplete="new-password" autofocus minlength="8" required/></label>
       <div class="meter" data-meter><i></i><i></i><i></i><i></i></div>
@@ -1286,7 +1286,7 @@ function importPhrase() {
       <div class="fld"><span>Recovery phrase</span><div class="wl-n">${[12, 24].map((n) => `<button type="button" data-act="wn" data-n="${n}" class="${(S.wn || 12) === n ? "on" : ""}">${n} words</button>`).join("")}</div>
         <div class="words">${Array.from({ length: S.wn || 12 }, (_, i) => `<label><span>${i + 1}</span><input data-w="${i}" autocomplete="off" autocapitalize="none" spellcheck="false" ${i === 0 ? "autofocus" : ""}/></label>`).join("")}</div>
         <textarea name="phrase" class="sr-only" tabindex="-1" aria-hidden="true"></textarea><p class="fine">Tip: paste the whole phrase into the first box.</p></div>
-      <label class="fld"><span>New password for this computer</span><input name="pw" type="password" autocomplete="new-password" minlength="8" required/></label>
+      <label class="fld"><span>New password for this device</span><input name="pw" type="password" autocomplete="new-password" minlength="8" required/></label>
       <div class="meter" data-meter><i></i><i></i><i></i><i></i></div>
       <p class="err" data-err></p>
       <button class="btn primary xl">${S.busy ? "Securing…" : "Import wallet"}</button>

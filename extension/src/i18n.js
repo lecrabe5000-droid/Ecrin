@@ -80,7 +80,7 @@ const FR = {
   "Enter your recovery phrase": "Entrez votre phrase de récupération",
   "12 or 24 words, separated by spaces. The same phrase as in Phantom or MetaMask gives the same addresses.": "12 ou 24 mots, séparés par des espaces. La même phrase que dans Phantom ou MetaMask donne les mêmes adresses.",
   "Tip: paste the whole phrase into the first box.": "Astuce : collez toute la phrase dans la première case.",
-  "New password for this computer": "Nouveau mot de passe pour cet appareil",
+  "New password for this device": "Nouveau mot de passe pour cet appareil",
   "USD Coin": "USD Coin",
   "Recent activity": "Activité récente",
   "See all": "Tout voir",
