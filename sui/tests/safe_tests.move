@@ -714,3 +714,93 @@ fun a_stranger_cant_cancel_a_strict_change() {
     ts::return_shared(s);
     done(sc, c);
 }
+
+// ---- Staking fees (staking itself needs Sui's live system state: tried for real on Sui Testnet)
+
+#[test]
+fun fee_is_8_percent_of_the_reward_only() {
+    assert!(safe::fee_of(1_000, 1_000) == 0, 0); // no reward, no fee
+    assert!(safe::fee_of(900, 1_000) == 0, 1); // a loss pays nothing
+    assert!(safe::fee_of(1_100, 1_000) == 8, 2); // 8% of the 100 reward
+    assert!(safe::fee_of(1_000_000_000_000, 1) == 79_999_999_999, 3); // big numbers don't overflow
+    assert!(safe::reward_fee_bps() == 800, 4);
+}
+
+#[test]
+fun the_fee_account_is_made_once_by_this_packages_upgrade_cap() {
+    let (mut sc, c) = start(option::none(), option::none());
+    sc.next_tx(OWNER);
+    let mut reg = sc.take_shared<Registry>();
+    let cap = sui::package::test_publish(object::id_from_address(@ecrin_safe), sc.ctx());
+    safe::create_fees(&mut reg, &cap, sc.ctx());
+    ts::return_shared(reg);
+    sc.next_tx(OWNER);
+    let fees = sc.take_shared<safe::StakingFees>();
+    assert!(safe::fee_to(&fees) == OWNER, 0);
+    assert!(safe::fees_owed(&fees) == 0, 1);
+    ts::return_shared(fees);
+    sui::package::make_immutable(cap);
+    done(sc, c);
+}
+
+#[test, expected_failure(abort_code = 17, location = ecrin_safe::safe)]
+fun a_second_fee_account_is_refused() {
+    let (mut sc, c) = start(option::none(), option::none());
+    sc.next_tx(OWNER);
+    let mut reg = sc.take_shared<Registry>();
+    let cap = sui::package::test_publish(object::id_from_address(@ecrin_safe), sc.ctx());
+    safe::create_fees(&mut reg, &cap, sc.ctx());
+    safe::create_fees(&mut reg, &cap, sc.ctx());
+    abort 0
+}
+
+#[test, expected_failure(abort_code = 17, location = ecrin_safe::safe)]
+fun another_packages_cap_cant_make_the_fee_account() {
+    let (mut sc, c) = start(option::none(), option::none());
+    sc.next_tx(STRANGER);
+    let mut reg = sc.take_shared<Registry>();
+    let cap = sui::package::test_publish(object::id_from_address(@0x1234), sc.ctx());
+    safe::create_fees(&mut reg, &cap, sc.ctx());
+    abort 0
+}
+
+#[test]
+fun only_the_fee_address_collects_and_it_can_hand_over() {
+    let mut sc = ts::begin(OWNER);
+    let mut fees = safe::fees_for_testing(sc.ctx());
+    safe::add_fees_for_testing(&mut fees, sui::balance::create_for_testing<SUI>(80));
+    safe::propose_fee_to(&mut fees, option::some(FRIEND), sc.ctx());
+    safe::share_fees_for_testing(fees);
+    sc.next_tx(FRIEND);
+    let mut fees = sc.take_shared<safe::StakingFees>();
+    safe::accept_fee_to(&mut fees, sc.ctx());
+    assert!(safe::fee_to(&fees) == FRIEND, 0);
+    safe::collect_fees(&mut fees, sc.ctx());
+    assert!(safe::fees_owed(&fees) == 0, 1);
+    ts::return_shared(fees);
+    assert!(received(&mut sc, FRIEND) == 80, 2);
+    sc.end();
+}
+
+#[test, expected_failure(abort_code = 18, location = ecrin_safe::safe)]
+fun a_stranger_cant_collect_the_fees() {
+    let mut sc = ts::begin(OWNER);
+    let mut fees = safe::fees_for_testing(sc.ctx());
+    safe::add_fees_for_testing(&mut fees, sui::balance::create_for_testing<SUI>(80));
+    safe::share_fees_for_testing(fees);
+    sc.next_tx(STRANGER);
+    let mut fees = sc.take_shared<safe::StakingFees>();
+    safe::collect_fees(&mut fees, sc.ctx());
+    abort 0
+}
+
+#[test, expected_failure(abort_code = 18, location = ecrin_safe::safe)]
+fun a_stranger_cant_take_the_fee_role() {
+    let mut sc = ts::begin(OWNER);
+    let fees = safe::fees_for_testing(sc.ctx());
+    safe::share_fees_for_testing(fees);
+    sc.next_tx(STRANGER);
+    let mut fees = sc.take_shared<safe::StakingFees>();
+    safe::accept_fee_to(&mut fees, sc.ctx());
+    abort 0
+}

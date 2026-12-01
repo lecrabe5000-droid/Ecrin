@@ -21,6 +21,11 @@ use sui::coin::{Self, Coin};
 use sui::dynamic_field as df;
 use sui::event;
 use sui::table::{Self, Table};
+use sui::dynamic_object_field as dof;
+use sui::package::{Self, UpgradeCap};
+use sui::sui::SUI;
+use sui_system::staking_pool::{Self, StakedSui};
+use sui_system::sui_system::{Self, SuiSystemState};
 
 const HOUR: u64 = 3_600;
 const DAY: u64 = 86_400;
@@ -52,6 +57,16 @@ const EAlreadyHasSafe: u64 = 14;
 const ETrustedWaits: u64 = 15;
 /// This Safe has no emergency exit: the guardian can't release early.
 const ENoExit: u64 = 16;
+
+/// Not a Safe holding SUI, or the fee account already exists, or the wrong UpgradeCap.
+const ENotStakeable: u64 = 17;
+/// Only the fee address can do this.
+const ENotFeeTo: u64 = 18;
+
+/// Staking from a Safe of SUI: at most this many stakes at a time.
+const MAX_STAKES: u64 = 4;
+/// Ecrin's share of staking rewards, in basis points (800 = 8%), taken only from the reward when a stake comes back.
+const REWARD_FEE_BPS: u64 = 800;
 
 /// Which strict option a change is about.
 const TRUSTED_WAITS: u8 = 0;
@@ -620,3 +635,131 @@ fun is_stricter(p: &Policy, change: &Change): bool {
         Change::RemoveTrusted(_) => true,
     }
 }
+
+// ---- Staking (SUI only)
+//
+// The owner can stake SUI from the Safe with a validator. Each StakedSui stays attached to the Safe (a dynamic object
+// field), so staked SUI can only ever come back into the Safe; only SUI not promised to a queued withdrawal can be
+// staked. Unstaking brings the principal and the rewards back into the Safe at once (Sui pays out right away), less
+// Ecrin's share: REWARD_FEE_BPS of the reward only, never the principal, nothing on a loss. The fees wait in the
+// shared StakingFees account until its fee address collects them; that address can collect and hand the role
+// over, nothing else. A thief with the owner's key can stake or unstake, never take.
+
+/// The Safe's stakes (a dynamic field on the Safe): each StakedSui's id, what was staked and with whom.
+public struct StakesKey has copy, drop, store {}
+public struct Stakes has store { items: vector<StakeRec> }
+public struct StakeRec has copy, drop, store { id: ID, principal: u64, validator: address }
+/// Where each StakedSui sits on the Safe.
+public struct StakeObjKey has copy, drop, store { id: ID }
+
+/// Ecrin's share of staking rewards, waiting for the fee address. One per package, made once by the UpgradeCap's holder.
+public struct StakingFees has key {
+    id: UID,
+    balance: Balance<SUI>,
+    fee_to: address,
+    pending_fee_to: Option<address>,
+}
+/// Marks, on the Registry, that the fee account exists (and where).
+public struct FeesKey has copy, drop, store {}
+
+public struct Staked has copy, drop { safe: ID, stake: ID, amount: u64, validator: address }
+public struct Unstaked has copy, drop { safe: ID, stake: ID, principal: u64, back: u64, fee: u64 }
+public struct FeesCollected has copy, drop { to: address, amount: u64 }
+public struct FeeToChanged has copy, drop { fee_to: address }
+
+/// Sets up the fee account (once). Only the holder of this package's UpgradeCap can, so nobody else can claim it first;
+/// the holder becomes the first fee address.
+public fun create_fees(registry: &mut Registry, cap: &UpgradeCap, ctx: &mut TxContext) {
+    // the cap must be this package's: the package it upgrades is the one that defines StakingFees
+    let here = type_name::with_defining_ids<StakingFees>().address_string().into_bytes();
+    assert!(object::id_to_address(&package::upgrade_package(cap)) == sui::address::from_ascii_bytes(&here), ENotStakeable);
+    assert!(!df::exists_(&registry.id, FeesKey {}), ENotStakeable);
+    let fees = StakingFees { id: object::new(ctx), balance: balance::zero(), fee_to: ctx.sender(), pending_fee_to: option::none() };
+    df::add(&mut registry.id, FeesKey {}, object::id(&fees));
+    event::emit(FeeToChanged { fee_to: ctx.sender() });
+    transfer::share_object(fees);
+}
+
+/// Stakes `amount` of the Safe's free SUI with `validator` (at least 1 SUI, Sui's minimum).
+public fun stake(safe: &mut Safe<SUI>, system: &mut SuiSystemState, validator: address, amount: u64, ctx: &mut TxContext) {
+    owner_only(safe, ctx);
+    assert!(amount > 0, EZeroAmount);
+    assert!(amount <= available(safe), EInsufficientFunds);
+    if (!df::exists_(&safe.id, StakesKey {})) df::add(&mut safe.id, StakesKey {}, Stakes { items: vector[] });
+    assert!(df::borrow<StakesKey, Stakes>(&safe.id, StakesKey {}).items.length() < MAX_STAKES, ETooManyPending);
+    let coin = coin::from_balance(safe.balance.split(amount), ctx);
+    let staked = sui_system::request_add_stake_non_entry(system, coin, validator, ctx);
+    let id = object::id(&staked);
+    df::borrow_mut<StakesKey, Stakes>(&mut safe.id, StakesKey {}).items.push_back(StakeRec { id, principal: amount, validator });
+    dof::add(&mut safe.id, StakeObjKey { id }, staked);
+    event::emit(Staked { safe: object::id(safe), stake: id, amount, validator });
+}
+
+/// Brings a stake back into the Safe: the principal and its rewards, less Ecrin's share of the rewards.
+public fun unstake(safe: &mut Safe<SUI>, system: &mut SuiSystemState, fees: &mut StakingFees, stake_id: ID, ctx: &mut TxContext) {
+    owner_only(safe, ctx);
+    let items = &mut df::borrow_mut<StakesKey, Stakes>(&mut safe.id, StakesKey {}).items;
+    let mut i = 0;
+    let n = items.length();
+    while (i < n && items[i].id != stake_id) i = i + 1;
+    assert!(i < n, ENotFound);
+    let rec = items.remove(i);
+    let staked: StakedSui = dof::remove(&mut safe.id, StakeObjKey { id: stake_id });
+    let mut back = sui_system::request_withdraw_stake_non_entry(system, staked, ctx);
+    let got = back.value();
+    let fee = fee_of(got, rec.principal);
+    if (fee > 0) fees.balance.join(back.split(fee));
+    safe.balance.join(back);
+    event::emit(Unstaked { safe: object::id(safe), stake: stake_id, principal: rec.principal, back: got - fee, fee });
+}
+
+/// Ecrin's share of what came back: REWARD_FEE_BPS of the part above the principal, nothing on a loss.
+public fun fee_of(back: u64, principal: u64): u64 {
+    if (back <= principal) 0 else (((back - principal) as u128) * (REWARD_FEE_BPS as u128) / 10_000) as u64
+}
+
+/// The Safe's stakes: their ids, what was staked and with which validator.
+public fun stakes(safe: &Safe<SUI>): vector<StakeRec> {
+    if (df::exists_(&safe.id, StakesKey {})) df::borrow<StakesKey, Stakes>(&safe.id, StakesKey {}).items else vector[]
+}
+public fun staked_amount(safe: &Safe<SUI>, stake_id: ID): u64 {
+    staking_pool::staked_sui_amount(dof::borrow<StakeObjKey, StakedSui>(&safe.id, StakeObjKey { id: stake_id }))
+}
+public fun stake_id(r: &StakeRec): ID { r.id }
+public fun stake_principal(r: &StakeRec): u64 { r.principal }
+public fun stake_validator(r: &StakeRec): address { r.validator }
+
+public fun collect_fees(fees: &mut StakingFees, ctx: &mut TxContext) {
+    assert!(ctx.sender() == fees.fee_to, ENotFeeTo);
+    let amount = fees.balance.value();
+    assert!(amount > 0, EZeroAmount);
+    pay(fees.balance.split(amount), fees.fee_to, ctx);
+    event::emit(FeesCollected { to: fees.fee_to, amount });
+}
+
+/// Offers the fee role to `next` (none withdraws the offer). They must accept, so a typo can't lose it.
+public fun propose_fee_to(fees: &mut StakingFees, next: Option<address>, ctx: &TxContext) {
+    assert!(ctx.sender() == fees.fee_to, ENotFeeTo);
+    fees.pending_fee_to = next;
+}
+
+public fun accept_fee_to(fees: &mut StakingFees, ctx: &TxContext) {
+    assert!(fees.pending_fee_to == option::some(ctx.sender()), ENotFeeTo);
+    fees.fee_to = ctx.sender();
+    fees.pending_fee_to = option::none();
+    event::emit(FeeToChanged { fee_to: fees.fee_to });
+}
+
+public fun fee_to(fees: &StakingFees): address { fees.fee_to }
+public fun fees_owed(fees: &StakingFees): u64 { fees.balance.value() }
+public fun reward_fee_bps(): u64 { REWARD_FEE_BPS }
+
+#[test_only]
+public fun fees_for_testing(ctx: &mut TxContext): StakingFees {
+    StakingFees { id: object::new(ctx), balance: balance::zero(), fee_to: ctx.sender(), pending_fee_to: option::none() }
+}
+#[test_only]
+public fun add_fees_for_testing(fees: &mut StakingFees, b: Balance<SUI>) { fees.balance.join(b) }
+#[test_only]
+public fun share_fees_for_testing(fees: StakingFees) { transfer::share_object(fees) }
+
