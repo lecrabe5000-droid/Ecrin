@@ -45,13 +45,24 @@ The apps take the wallet's version automatically (`sync-version.mjs`): 0.30.19 b
 
 ## Publishing
 
-**iPhone (needs the Apple organisation account, which needs the D-U-N-S number):**
+**iPhone, no Mac needed** (needs the Apple organisation account; enrollment is done):
 
-1. In Xcode, open `ios/App/App.xcodeproj` → target **App** → *Signing & Capabilities* → choose your team.
-2. *Product → Archive*, then *Distribute App → App Store Connect → Upload*.
-3. In App Store Connect: create the app (bundle id above), paste the listing from `../store/listing-en.md` and
-   `listing-fr.md`, upload the screenshots from `../store/screenshots/ios-6.9/` and `ios-6.5/`, answer privacy from `../store/privacy.md`
-   and paste the review notes from `../store/review-notes.md`. Submit.
+1. **App Store Connect → My Apps → + → New App**: iOS, name *Ecrin*, bundle id `app.ecrinprotocol.wallet`
+   (if it isn't in the list yet, run step 3 once: it registers it), SKU `ecrin-wallet`.
+2. **App Store Connect → Users and Access → Integrations → App Store Connect API → +**: name it "GitHub",
+   access **Admin**. Download the `.p8` file (only possible once), note the **Key ID** and the **Issuer ID**. Your
+   **Team ID** is on developer.apple.com → Account → Membership details. Put the four in GitHub → the repository →
+   Settings → Secrets and variables → Actions: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_KEY_P8`
+   (the whole text of the `.p8` file).
+3. GitHub → **Actions → ios-release → Run workflow**. GitHub's Mac builds the app, Apple's cloud signing signs it and
+   it is uploaded. About 10–30 minutes later it's in **TestFlight**: install TestFlight on your iPhone to try it
+   (Face ID included) before anyone else sees it.
+4. In App Store Connect, paste the listing from `../store/listing-en.md` and `listing-fr.md`, upload the screenshots
+   from `../store/screenshots/ios-6.9/` and `ios-6.5/`, answer privacy from `../store/privacy.md`, paste the review
+   notes from `../store/review-notes.md`, pick the build, and **Submit for Review**.
+
+(With a Mac it's also possible from Xcode: open `ios/App/App.xcodeproj`, choose your team, *Product → Archive*,
+*Distribute App*.)
 
 **Android (a personal Google Play account works now; a company one needs the D-U-N-S number):**
 
