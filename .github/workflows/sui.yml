@@ -179,12 +179,14 @@ jobs:
           sed -i "s/^ecrin_safe = \"0x0\"/ecrin_safe = \"$ORIG\"/" Move.toml
           sed -i "/^\[package\]/a published-at = \"$LATEST\"" Move.toml
           cat Move.toml
-          sui client upgrade --upgrade-capability "$CAP" --gas-budget 600000000 --json > /tmp/up.json || { cat /tmp/up.json; exit 1; }
+          # Testnet gas costs ten times mainnet's (reference price 1000 vs 100)
+          BUDGET=$([ "$NET" = mainnet ] && echo 600000000 || echo 3000000000)
+          sui client upgrade --upgrade-capability "$CAP" --gas-budget "$BUDGET" --json > /tmp/up.json || { cat /tmp/up.json; exit 1; }
           NEWPKG=$(node -e 'const r=JSON.parse(require("fs").readFileSync("/tmp/up.json","utf8"));if(r.effects?.status?.status!=="success"){console.error(JSON.stringify(r.effects?.status));process.exit(1)}console.log(r.objectChanges.find((c)=>c.type==="published").packageId)')
           echo "Upgraded: new version $NEWPKG"
           sleep 5
           # the staking-fee account, once per package line (the cap's holder becomes its first fee address)
-          sui client call --package "$NEWPKG" --module safe --function create_fees --args "$REG" "$CAP" --gas-budget 50000000 --json > /tmp/fees.json || { cat /tmp/fees.json; exit 1; }
+          sui client call --package "$NEWPKG" --module safe --function create_fees --args "$REG" "$CAP" --gas-budget $([ "$NET" = mainnet ] && echo 50000000 || echo 300000000) --json > /tmp/fees.json || { cat /tmp/fees.json; exit 1; }
           FEES=$(node -e 'const r=JSON.parse(require("fs").readFileSync("/tmp/fees.json","utf8"));if(r.effects?.status?.status!=="success"){console.error(JSON.stringify(r.effects?.status));process.exit(1)}console.log(r.objectChanges.find((c)=>c.type==="created"&&/::safe::StakingFees$/.test(c.objectType)).objectId)')
           echo "Staking fees account $FEES"
           ORIG=$ORIG NEWPKG=$NEWPKG FEES=$FEES node -e '
