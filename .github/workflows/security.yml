@@ -93,7 +93,7 @@ jobs:
           python -m venv /tmp/myth && /tmp/myth/bin/pip install --quiet "setuptools<70" mythril solc-select
           /tmp/myth/bin/solc-select install 0.8.24 && /tmp/myth/bin/solc-select use 0.8.24 && export PATH="/tmp/myth/bin:$PATH" && solc --version | tail -1
           set +e
-          /tmp/myth/bin/myth analyze contracts/EcrinVault.sol --solc-args "--optimize --optimize-runs 200 --evm-version cancun" --execution-timeout 1500 --max-depth 22 -o markdown > /tmp/mythril.md 2>/tmp/mythril.log
+          /tmp/myth/bin/myth analyze contracts/EcrinVault.sol --execution-timeout 1500 --max-depth 22 -o markdown > /tmp/mythril.md 2>/tmp/mythril.log
           { echo "### Mythril"; cat /tmp/mythril.md; echo '```'; tail -5 /tmp/mythril.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "===== MYTHRIL REPORT ====="; cat /tmp/mythril.md; tail -5 /tmp/mythril.log
       - uses: actions/upload-artifact@v4
