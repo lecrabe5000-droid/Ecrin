@@ -1,0 +1,29 @@
+name: asc-status
+# Asks App Store Connect for the latest builds and their processing state (VALID = ready in TestFlight).
+on:
+  workflow_dispatch:
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Latest builds
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          cat > s.mjs <<'JS'
+          import crypto from "node:crypto";
+          const b = process.env.ASC_KEY_P8.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+          const key = crypto.createPrivateKey({ key: `-----BEGIN PRIVATE KEY-----\n${b.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`, format: "pem" });
+          const u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), now = Math.floor(Date.now() / 1000);
+          const h = u({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" }), p = u({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 600, aud: "appstoreconnect-v1" });
+          const sig = crypto.sign("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }).toString("base64url");
+          const r = await fetch("https://api.appstoreconnect.apple.com/v1/builds?sort=-uploadedDate&limit=5&include=preReleaseVersion", { headers: { authorization: `Bearer ${h}.${p}.${sig}` } }).then((x) => x.json());
+          const ver = Object.fromEntries((r.included || []).map((i) => [i.id, i.attributes.version]));
+          for (const d of r.data || []) console.log(`BUILD ${ver[d.relationships?.preReleaseVersion?.data?.id] || "?"} (${d.attributes.version}) ${d.attributes.processingState} expired=${d.attributes.expired} uploaded=${d.attributes.uploadedDate}`);
+          if (r.errors) console.log(JSON.stringify(r.errors));
+          JS
+          node s.mjs
