@@ -87,8 +87,9 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Ecrin.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -40; exit ${PIPESTATUS[0]}
       - name: Check the push permission made it into the app
+        continue-on-error: true
         run: |
-          IPA=$(ls "$RUNNER_TEMP"/out/*.ipa | head -1); mkdir -p "$RUNNER_TEMP/ipa" && unzip -qo "$IPA" -d "$RUNNER_TEMP/ipa"
+          IPA=$(ls "$RUNNER_TEMP"/out/*.ipa 2>/dev/null | head -1); [ -n "$IPA" ] || { echo "Uploaded straight to Apple (no local copy to inspect); Apple emails if the push permission is missing."; exit 0; }; mkdir -p "$RUNNER_TEMP/ipa" && unzip -qo "$IPA" -d "$RUNNER_TEMP/ipa"
           codesign -d --entitlements :- "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -A1 aps-environment || echo "::warning::aps-environment is missing from the signed app"
       - name: Done
         run: echo "Uploaded. In App Store Connect → Ecrin → TestFlight it appears in about 10–30 minutes, after Apple's automatic processing."
