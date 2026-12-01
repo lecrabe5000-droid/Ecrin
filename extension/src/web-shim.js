@@ -17,6 +17,29 @@ globalThis.ECRIN_WEB = true;
 // Inside the native iPhone/Android app the wallet runs from the app itself (capacitor://localhost), not from the
 // website, so its short server addresses ("/api/…") are sent to ecrinprotocol.app in full.
 if (globalThis.Capacitor?.isNativePlatform?.()) {
+  // Push notifications in the app: stand-ins for the browser's Notification / service worker / PushManager that go
+  // through Firebase Cloud Messaging, so the wallet's alert code works unchanged. The "subscription" is the phone's
+  // Firebase token ("fcm:…"), which the server sends notifications to.
+  const FM = globalThis.Capacitor?.Plugins?.FirebaseMessaging;
+  if (FM) {
+    let perm = "default";
+    const map = (r) => (r === "granted" ? "granted" : r === "denied" ? "denied" : "default");
+    FM.checkPermissions().then((r) => { perm = map(r?.receive); }).catch(() => {});
+    const N = function () {}; Object.defineProperty(N, "permission", { get: () => perm });
+    N.requestPermission = async () => { try { perm = map((await FM.requestPermissions())?.receive); } catch (_) {} return perm; };
+    globalThis.Notification = N; globalThis.PushManager = function () {};
+    let sub = null;
+    const mk = (token) => ({ endpoint: "fcm:" + token, toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "fcm", auth: "fcm" } }; }, unsubscribe: async () => { try { await FM.deleteToken(); } catch (_) {} sub = null; return true; } });
+    const pushManager = {
+      getSubscription: async () => { if (sub) return sub; if (perm !== "granted") return null; try { const { token } = await FM.getToken(); return token ? (sub = mk(token)) : null; } catch (_) { return null; } },
+      subscribe: async () => { const { token } = await FM.getToken(); if (!token) throw new Error("Notifications couldn't be turned on. Try again."); return (sub = mk(token)); },
+    };
+    const reg = { pushManager, active: { postMessage() {} }, showNotification: async () => {} };
+    const sw = { register: async () => reg, getRegistration: async () => reg, ready: Promise.resolve(reg), controller: null, addEventListener() {} };
+    try { Object.defineProperty(navigator, "serviceWorker", { value: sw, configurable: true }); } catch (_) {}
+    // Tapping a notification opens the wallet (already here); a notification arriving while the app is open shows as a banner.
+    FM.addListener?.("notificationReceived", () => {});
+  }
   const f0 = globalThis.fetch.bind(globalThis);
   globalThis.fetch = (u, o) => f0(typeof u === "string" && u.startsWith("/api/") ? "https://ecrinprotocol.app" + u : u, o);
 }

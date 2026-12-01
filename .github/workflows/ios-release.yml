@@ -45,6 +45,11 @@ jobs:
       - name: Copy it into the app
         working-directory: native
         run: npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync ios
+      - name: Firebase config for push notifications
+        env:
+          GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -n "$GSI" ]; then printf '%s\n' "$GSI" > native/ios/App/App/GoogleService-Info.plist; echo "Push: Firebase config added"; else echo "::warning::No GOOGLE_SERVICE_INFO_PLIST secret: this build has no push notifications"; fi
       - name: App Store Connect key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -81,6 +86,10 @@ jobs:
           EOF
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Ecrin.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -40; exit ${PIPESTATUS[0]}
+      - name: Check the push permission made it into the app
+        run: |
+          IPA=$(ls "$RUNNER_TEMP"/out/*.ipa | head -1); mkdir -p "$RUNNER_TEMP/ipa" && unzip -qo "$IPA" -d "$RUNNER_TEMP/ipa"
+          codesign -d --entitlements :- "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -A1 aps-environment || echo "::warning::aps-environment is missing from the signed app"
       - name: Done
         run: echo "Uploaded. In App Store Connect → Ecrin → TestFlight it appears in about 10–30 minutes, after Apple's automatic processing."
       - name: Remove the key

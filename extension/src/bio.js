@@ -17,9 +17,9 @@ const KC = "app.ecrinprotocol.wallet";
 export const bioPossible = () => NATIVE() ? !!NB() : !!(window.PublicKeyCredential && navigator.credentials?.create && window.isSecureContext);
 async function nativeCheck(reason) {
   const nb = NB(); if (!nb) throw new Error(`${bioName()} isn't available in this version of the app.`);
-  const a = await nb.isAvailable({ useFallback: true }).catch(() => ({ isAvailable: false }));
+  const a = await nb.isAvailable({ useFallback: false }).catch(() => ({ isAvailable: false }));
   if (!a?.isAvailable) throw new Error(`Turn on ${bioName()} for this iPhone in Settings first, or keep using your password.`);
-  try { await nb.verifyIdentity({ reason, title: "Ecrin Wallet", useFallback: true }); }
+  try { await nb.verifyIdentity({ reason, title: "Ecrin Wallet", useFallback: false, fallbackTitle: "", maxAttempts: 2 }); }
   catch (_) { throw new Error(`${bioName()} was cancelled. Use your password.`); }
   return nb;
 }

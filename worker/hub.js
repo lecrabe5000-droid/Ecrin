@@ -8,7 +8,7 @@ import { SOL_USDC } from "../app/config-tokens.js";
 import { faucetSend } from "./faucet.js";
 import { handlePrices } from "./prices.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
-import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint } from "./push.js";
+import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm } from "./push.js";
 import { alertLinks, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
@@ -68,6 +68,7 @@ const page = (title, text) => new Response(`<!doctype html><meta name="viewport"
 export class AlertHub extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    setFcm(env.FCM_SERVICE_ACCOUNT);
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pending (code TEXT PRIMARY KEY, net TEXT, owner TEXT, vault TEXT, created INTEGER, chat TEXT);
       CREATE TABLE IF NOT EXISTS subs (chat TEXT, net TEXT, owner TEXT, vault TEXT, created INTEGER, PRIMARY KEY (chat, net, owner));
@@ -325,7 +326,7 @@ export class AlertHub extends DurableObject {
     const bad = this.validVault(net, owner, vault);
     if (bad) return json({ error: bad }, 400);
     const endpoint = String(sub?.endpoint || ""), p256dh = String(sub?.keys?.p256dh || ""), auth = String(sub?.keys?.auth || "");
-    if (!allowedEndpoint(endpoint) || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) return json({ error: "That browser can't receive notifications." }, 400);
+    if (!allowedEndpoint(endpoint) || (endpoint.startsWith("fcm:") ? p256dh !== "fcm" || auth !== "fcm" : !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth))) return json({ error: "That browser can't receive notifications." }, 400);
     if (this.sql.exec("SELECT COUNT(*) AS n FROM push_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
     for (const t of this.targets(net, owner, vault, also))
       this.sql.exec("INSERT OR REPLACE INTO push_subs (endpoint, net, owner, vault, p256dh, auth, lang, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, t.net, t.owner, t.vault || "", p256dh, auth, lang === "fr" ? "fr" : "en", Date.now());
@@ -336,7 +337,7 @@ export class AlertHub extends DurableObject {
   priceAlertAdd({ sub, lang, cg, dir, price }) {
     const bad = priceAlertInput({ cg, dir, price }); if (bad) return json({ error: bad }, 400);
     const endpoint = String(sub?.endpoint || ""), p256dh = String(sub?.keys?.p256dh || ""), auth = String(sub?.keys?.auth || "");
-    if (!allowedEndpoint(endpoint) || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) return json({ error: "That browser can't receive notifications." }, 400);
+    if (!allowedEndpoint(endpoint) || (endpoint.startsWith("fcm:") ? p256dh !== "fcm" || auth !== "fcm" : !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth))) return json({ error: "That browser can't receive notifications." }, 400);
     if (this.sql.exec("SELECT COUNT(*) AS n FROM price_alerts WHERE endpoint = ?", endpoint).one().n >= 20) return json({ error: "You have 20 price alerts already. Remove one first." }, 429);
     if (this.sql.exec("SELECT COUNT(*) AS n FROM price_alerts").one().n > 200_000) return json({ error: "Too many alerts right now." }, 429);
     if (dir === "move") this.sql.exec("DELETE FROM price_alerts WHERE endpoint = ? AND cg = ? AND dir = 'move'", endpoint, cg); // one daily-move setting per coin

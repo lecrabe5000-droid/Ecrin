@@ -9,6 +9,7 @@ const hkdf = async (salt, ikm, info, bits) => new Uint8Array(await crypto.subtle
 
 /** Push services browsers use. Subscriptions pointing anywhere else are refused, so the worker never calls arbitrary URLs. */
 export function allowedEndpoint(url) {
+  if (typeof url === "string" && url.startsWith("fcm:")) return /^fcm:[A-Za-z0-9_:-]{100,300}$/.test(url);
   try {
     const u = new URL(url);
     return u.protocol === "https:" && /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com|android\.googleapis\.com)$/.test(u.hostname);
@@ -48,9 +49,35 @@ export async function encrypt(payload, p256dh, auth) {
   return cat(salt, rs, Uint8Array.of(asPub.length), asPub, body);
 }
 
+// --- The iPhone/Android app: Firebase Cloud Messaging (HTTP v1). The service account comes from the worker secret
+// FCM_SERVICE_ACCOUNT (set once with setFcm); the short-lived Google access token it signs for is cached.
+let FCM = null, fcmTok = null;
+export function setFcm(json) { if (!json || FCM) return; try { const j = JSON.parse(json); if (j.client_email && j.private_key && j.project_id) FCM = j; } catch (_) {} }
+async function fcmToken() {
+  if (fcmTok && fcmTok.exp > Date.now() + 60_000) return fcmTok.t;
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${b64u(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })))}.${b64u(enc.encode(JSON.stringify({ iss: FCM.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })))}`;
+  const der = Uint8Array.from(atob(FCM.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const jwt = `${unsigned}.${b64u(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(unsigned)))}`;
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${jwt}` }).then((x) => x.json());
+  if (!r.access_token) throw new Error("FCM auth failed");
+  fcmTok = { t: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }; return fcmTok.t;
+}
+async function sendFcm(token, payload) {
+  if (!FCM) return 503;
+  const message = { token, notification: { title: String(payload.title || "Ecrin").slice(0, 120), body: String(payload.body || "").slice(0, 400) },
+    data: { url: String(payload.url || "") }, apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default" } } }, android: { priority: "high" } };
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${FCM.project_id}/messages:send`, { method: "POST", headers: { authorization: `Bearer ${await fcmToken()}`, "content-type": "application/json" }, body: JSON.stringify({ message }) });
+  if (r.ok) return 201;
+  const e = await r.json().catch(() => ({}));
+  return r.status === 404 || JSON.stringify(e).includes("UNREGISTERED") ? 410 : r.status;
+}
+
 /** Sends one push. Returns the push service's status (201 = accepted; 404/410 = the subscription is gone). */
 export async function sendPush(sub, payload, keys, subject = "https://ecrinprotocol.app") {
   if (!allowedEndpoint(sub.endpoint)) return 400;
+  if (sub.endpoint.startsWith("fcm:")) return sendFcm(sub.endpoint.slice(4), payload);
   const r = await fetch(sub.endpoint, {
     method: "POST",
     headers: { authorization: await vapidHeader(sub.endpoint, keys, subject), "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "86400", urgency: "high" },
