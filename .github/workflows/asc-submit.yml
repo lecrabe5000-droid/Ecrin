@@ -56,6 +56,13 @@ jobs:
             const pr = await api(`/v1/apps/${app.id}/appPriceSchedule?include=manualPrices`).catch(() => null); console.log("L pricing", pr ? "set" : "NOT SET");
             const av = await api(`/v2/appAvailabilities/${app.id}`).catch(() => null); console.log("L availability", av ? `set, new territories ${av.data?.attributes?.availableInNewTerritories}` : "unknown");
             process.exit(0); }
+          if (process.env.MODE === "fix") {
+            const info = (await api(`/v1/apps/${app.id}/appInfos`)).data[0];
+            for (const l of (await api(`/v1/appInfos/${info.id}/appInfoLocalizations`)).data) if (!l.attributes.privacyPolicyUrl) { await api(`/v1/appInfoLocalizations/${l.id}`, "PATCH", { data: { type: "appInfoLocalizations", id: l.id, attributes: { privacyPolicyUrl: "https://ecrinprotocol.app/privacy/" } } }); console.log("FIXED privacy URL", l.attributes.locale); }
+            const v = (await vers()).find((x) => x.attributes.appStoreState !== "READY_FOR_SALE");
+            const rd = await api(`/v1/appStoreVersions/${v.id}/appStoreReviewDetail`).catch(() => null);
+            if (rd?.data?.attributes?.demoAccountRequired) { await api(`/v1/appStoreReviewDetails/${rd.data.id}`, "PATCH", { data: { type: "appStoreReviewDetails", id: rd.data.id, attributes: { demoAccountRequired: false } } }); console.log("FIXED sign-in required -> no"); }
+            process.exit(0); }
           if (process.env.MODE !== "submit") process.exit(0);
           const bd = builds.data.find((d) => d.attributes.version === process.env.BUILD); if (!bd) { console.log("No such build"); process.exit(1); }
           if (bd.attributes.processingState !== "VALID") { console.log("Build not processed yet"); process.exit(1); }
