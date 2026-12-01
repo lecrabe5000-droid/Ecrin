@@ -47,7 +47,10 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          # Rebuild a clean PEM whatever the paste did to line breaks or spaces
+          B=$(printf '%s' "$ASC_KEY_P8" | sed 's/-----[A-Z ]*-----//g' | tr -d ' \r\n\t')
+          { echo "-----BEGIN PRIVATE KEY-----"; echo "$B" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          openssl pkey -in "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" -noout && echo "Key reads fine" || { echo "::error::ASC_KEY_P8 isn't a readable .p8 key (it has ${#B} characters; a real one has about 200)"; exit 1; }
           echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
       - name: Archive (signed in Apple's cloud)
         working-directory: native/ios/App
