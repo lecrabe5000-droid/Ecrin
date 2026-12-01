@@ -5064,3 +5064,4 @@ html:root[data-theme="light"] .bio-scr.bs2 .bs-chk { stroke: #fff; }
 html:root[data-theme="light"] .bio-scr.bs2 .bs-scan::before { background: linear-gradient(transparent, rgba(47, 91, 255, .16), transparent); }
 .bio-scr.bs2.ok .bs-scan { opacity: 0; transition: opacity .2s; }
 @media (prefers-reduced-motion: reduce) { .bio-scr.bs2 .lk-run, .bio-scr.bs2 .lk-gemc, .bio-scr.bs2 .bs-scan::before { animation: none !important; } }
+.es2 .es-fee { margin: -4px 0 8px; text-align: center; color: var(--muted); font-size: 12px; }

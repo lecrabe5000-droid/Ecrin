@@ -24,6 +24,9 @@ export const SUI_MAIN = {
   explorer: (k, id) => `https://suiscan.xyz/mainnet/${k === "tx" ? "tx" : k === "token" ? "coin" : "account"}/${id}`,
 };
 export const SUI_COIN = "0x2::sui::SUI";
+// Staking from the Safe: on networks where a package line has been upgraded with it (and its fee account set up).
+const linesOf = (e) => (e ? [e, ...(e.older || [])] : []);
+SUI.staking = linesOf(SUI_SAFE.testnet).some((x) => x.staking && x.fees); SUI_MAIN.staking = linesOf(SUI_SAFE.mainnet).some((x) => x.staking && x.fees);
 
 const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
 const unhex = (h) => Uint8Array.from(h.replace(/^0x/, "").match(/.{2}/g) || [], (b) => parseInt(b, 16));
@@ -126,6 +129,29 @@ export function safeTx({ sender, pkg, fn, args, gas }) {
   cmd(moveCall(pkg, "safe", fn, [SUI_COIN], a));
   return txData({ sender, inputs, commands, gas });
 }
+/**
+ * Several calls in one transaction (each { pkg, fn, types, args }, args as in safeTx, plus { idAddr } for an ID).
+ * A shared object used by more than one call is one input.
+ */
+export function callsTx({ sender, calls, gas }) {
+  const inputs = [], commands = [], add = (x) => (inputs.push(x), input(inputs.length - 1)), cmd = (x) => (commands.push(x), commands.length - 1), objs = {};
+  for (const c of calls) {
+    const a = c.args.map((x) => {
+      if (x.obj) return (objs[x.obj.id] ||= add(shared(x.obj, x.mut !== false)));
+      if (x.pure) return add(pure(x.pure));
+      if (x.idAddr) return add(pure(addr(x.idAddr)));
+      if (x.deposit != null) return gas.payment.length
+        ? nested(cmd(splitCoins(GAS, [add(pure(u64(x.deposit)))])), 0)
+        : nested(cmd(moveCall("0x2", "coin", "redeem_funds", [SUI_COIN], [add(withdrawal(BigInt(x.deposit), SUI_COIN))])), 0);
+      throw new Error("Unknown Safe argument");
+    });
+    cmd(moveCall(c.pkg, "safe", c.fn, c.types || [], a));
+  }
+  return txData({ sender, inputs, commands, gas });
+}
+/** Sui's system state (staking goes through it). */
+export const SUI_SYSTEM = { id: "0x5", isv: 1 };
+
 /** The Safe's rules as the wallet's presets (the same as on Solana and the EVM networks). */
 export const SUI_PRESETS = { gentle: [24 * 3600, 3 * 86400], strong: [72 * 3600, 7 * 86400], locked: [72 * 3600, 7 * 86400] };
 // Move abort codes in sui/sources/safe.move, in vault-core's order.
@@ -255,7 +281,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
   // run by the package it was opened on, since Sui keeps every package callable and they don't share a registry.
   const SAFE = N.safe, pkg = SAFE?.package;
   const PKGS = SAFE ? [{ ...SAFE, older: undefined }, ...(SAFE.older || [])].filter((x) => x?.package) : [];
-  let safeId = null, safePkg = null, safeStrict = false, strictIds = new Set();
+  let safeId = null, safePkg = null, safeStrict = false, strictIds = new Set(), safeLine = null;
   const isvCache = {};
   async function sharedRef(id) {
     if (isvCache[id]) return isvCache[id];
@@ -269,7 +295,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
     for (const P of PKGS) {
       const d = await gql(`query($t:String!,$s:SuiAddress!){events(last:20,filter:{type:$t,sender:$s}){nodes{contents{json}}}}`, { t: `${P.package}::safe::SafeCreated`, s: me });
       const hit = (d.events?.nodes || []).map((n) => n.contents?.json).find((j) => j && normAddr(j.owner) === normAddr(me) && /::sui::SUI$/.test(String(j.coin?.name || j.coin || "")));
-      if (hit) { safePkg = P.package; safeStrict = !!P.strict; return (safeId = normAddr(hit.safe)); }
+      if (hit) { safePkg = P.package; safeStrict = !!P.strict; safeLine = P; return (safeId = normAddr(hit.safe)); }
     }
     return null;
   }
@@ -329,6 +355,44 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
     try { return await execute(await finish(build, cap)); }
     catch (e) { const w = explainSuiSafe(e?.message); if (w) throw new Error(w); throw e; }
   }
+  /** Like safeRun, for several calls in one transaction (staking). */
+  async function callsRun(calls, depositAmount = 0n) {
+    const [sc, sb, ep] = await Promise.all([coins(SUI_COIN), balance(SUI_COIN), gql(`{epoch{epochId referenceGasPrice} chainIdentifier}`)]);
+    const price = BigInt(ep.epoch.referenceGasPrice), dep = BigInt(depositAmount);
+    let gas, cap;
+    if (sb.inBalance >= dep + 2_000_000n) {
+      const room = sb.inBalance - dep; cap = room < CAP ? room : CAP;
+      gas = { payment: [], price, epoch: ep.epoch.epochId, chain: ep.chainIdentifier, nonce: crypto.getRandomValues(new Uint32Array(1))[0] };
+    } else {
+      const payment = sc.slice(0, 200), held = payment.reduce((n, c) => n + c.balance, 0n);
+      if (held < dep + 2_000_000n) throw new Error(dep ? "Not enough SUI for this amount and the network fee." : "You need a little SUI to pay the network fee.");
+      const room = held - dep; cap = room < CAP ? room : CAP; gas = { payment, price };
+    }
+    const build = (budget) => callsTx({ sender: me, calls: typeof calls === "function" ? calls() : calls, gas: { ...gas, budget } });
+    try { return await execute(await finish(build, cap)); }
+    catch (e) { const w = explainSuiSafe(e?.message); if (w) throw new Error(w); throw e; }
+  }
+  /** The Safe's stakes: its Stakes record and each StakedSui, read from the Safe's dynamic fields. */
+  async function readStakes() {
+    const id = await findSafe(); if (!id) return null;
+    const d = await gql(`query($a:SuiAddress!){epoch{epochId} object(address:$a){dynamicFields(first:20){nodes{name{type{repr}} value{__typename ... on MoveValue{json} ... on MoveObject{address contents{json}}}}}}}`, { a: id });
+    const nodes = d.object?.dynamicFields?.nodes || [], epoch = Number(d.epoch?.epochId || 0);
+    const rec = nodes.find((n) => /::safe::StakesKey$/.test(n.name?.type?.repr || ""))?.value?.json?.items || [];
+    const objs = Object.fromEntries(nodes.filter((n) => n.value?.__typename === "MoveObject").map((n) => [normAddr(n.value.address), n.value.contents?.json || {}]));
+    return rec.map((r) => { const o = objs[normAddr(r.id)] || {}, act = Number(o.stake_activation_epoch ?? 0);
+      return { id: normAddr(r.id), principal: Number(r.principal), validator: normAddr(r.validator), status: act > epoch ? "activating" : "active" }; });
+  }
+  /** A validator to stake with: the best yield among those keeping 5% or less commission. */
+  async function pickValidator() {
+    try {
+      const d = await gql(`{epoch{validatorSet{activeValidators(first:50){nodes{address{address} name commissionRate apy}}}}}`);
+      const v = (d.epoch?.validatorSet?.activeValidators?.nodes || []).filter((x) => Number(x.commissionRate) <= 500).sort((a, b) => Number(b.apy) - Number(a.apy));
+      if (v[0]) return { addr: normAddr(v[0].address.address), name: v[0].name };
+    } catch (_) {}
+    const d = await gql(`{epoch{validatorSet{activeValidators(first:1){nodes{address{address} name}}}}}`);
+    const x = d.epoch?.validatorSet?.activeValidators?.nodes?.[0]; if (!x) throw new Error("Sui didn't list any validator right now. Try again in a minute.");
+    return { addr: normAddr(x.address.address), name: x.name };
+  }
   /** Whether a waiting change is a strict-option one (read fresh: this connection may not have read the Safe yet). */
   const isStrictId = async (id) => { await findSafe(); if (safeStrict) await readSafe(); return strictIds.has(Number(id)); };
   const safeObj = async () => { const id = await findSafe(); if (!id) throw new Error("Open your Safe on Sui first."); return { obj: await sharedRef(id) }; };
@@ -366,6 +430,30 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       return { native: Number(s.total), usdc: Number(u.total) };
     },
     hasVaults: !!pkg,
+    /** Staking SUI from the Safe (one shape with the other networks). Unstaking brings it straight back into the Safe. */
+    staking: N.staking ? {
+      kind: "sui", apy: "about 3%", unstakeTime: "right away",
+      async fetch() {
+        await findSafe();
+        if (!safeLine?.staking || !safeLine.fees) return { open: false, staked: 0, rewards: 0, items: [], room: false };
+        const list = (await readStakes()) || [];
+        const items = list.map((x) => ({ id: x.id, amount: x.principal, principal: x.principal, rewards: 0, status: x.status, eta: 0, who: x.validator }));
+        return { open: true, staked: items.reduce((t, x) => t + x.amount, 0), rewards: null, items, room: items.length < 4, feePct: 8 };
+      },
+      async stake(amount, from = "safe") {
+        const s = await safeObj(); if (!safeLine?.staking) throw new Error("Staking isn't on for this Safe yet.");
+        if (amount < 1e9) throw new Error("Sui stakes 1 SUI or more.");
+        const v = await pickValidator(), at = safeLine.latest || safeLine.package;
+        const calls = [...(from === "wallet" ? [{ pkg: at, fn: "deposit", types: [SUI_COIN], args: [s, { deposit: BigInt(amount) }] }] : []),
+          { pkg: at, fn: "stake", args: [s, { obj: SUI_SYSTEM }, { idAddr: v.addr }, { pure: u64(amount) }] }];
+        return callsRun(calls, from === "wallet" ? BigInt(amount) : 0n);
+      },
+      async unstake(item) {
+        const s = await safeObj(), at = safeLine.latest || safeLine.package;
+        return callsRun([{ pkg: at, fn: "unstake", args: [s, { obj: SUI_SYSTEM }, { obj: await sharedRef(normAddr(safeLine.fees)) }, { idAddr: item.id }] }]);
+      },
+      async reclaim() { throw new Error("On Sui, unstaking already brings it back into your Safe."); },
+    } : null,
     async vault() { const v = pkg ? await readSafe() : null; return v ? { main: v, usdc: null } : null; },
     vaultAddress: () => safeId,
     async createVault(kind = "strong", { guardian = null, until = null } = {}) {

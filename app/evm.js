@@ -24,6 +24,8 @@ export const ABI = [
   // staking (Lido), where the contract has it
   "function stakeEth(uint256 amount)", "function unstakeEth(uint256 wst) returns (uint256)", "function claimUnstaked(address owner, uint256 requestId)",
   "function getStake(address owner) view returns (uint256 wst, uint256[] requests)", "error StakingOff()",
+  // Ecrin's share of staking rewards (contracts from v 5; older ones have none)
+  "function rewardFeeBps() view returns (uint256)", "function getStakePrincipal(address owner) view returns (uint256)",
   // tokens
   "function depositToken(address token, uint256 amount)",
   "function sendTokenToTrusted(address token, address dest, uint256 amount)",
@@ -173,9 +175,10 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
         const o = String(owner);
         if (!(await contract.hasVault(o))) return null;
         const r = await contract.getStake(o), ids = [...r.requests];
-        const [value, st] = await Promise.all([r.wst > 0n ? wstC.getStETHByWstETH(r.wst) : 0n, ids.length ? queue.getWithdrawalStatus(ids) : []]);
+        const [value, st, feeBps, principal] = await Promise.all([r.wst > 0n ? wstC.getStETHByWstETH(r.wst) : 0n, ids.length ? queue.getWithdrawalStatus(ids) : [],
+          contract.rewardFeeBps().then(Number).catch(() => 0), contract.getStakePrincipal(o).catch(() => null)]);
         return {
-          wst: r.wst.toString(), value: fromWei(value),
+          wst: r.wst.toString(), value: fromWei(value), feeBps, principal: principal == null ? null : fromWei(principal),
           requests: ids.map((id, i) => ({ id: id.toString(), amount: fromWei(st[i].amountOfStETH), at: Number(st[i].timestamp), status: st[i].isClaimed ? "done" : st[i].isFinalized ? "ready" : "cooling" })).filter((x) => x.status !== "done"),
         };
       },

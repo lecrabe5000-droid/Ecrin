@@ -63,7 +63,7 @@ export function evmProvider(ethers, E, rpcOverride) {
 const evmNet = (E, test) => [E.key, { key: E.key, fam: "evm", name: E.name, net: E.net, test, real: !test, unit: E.unit, cg: E.cg, explorer: (k, id) => (E.explorer ? `${E.explorer}/${k}/${id}` : null), usdc: E.usdc, contract: E.address, rpc: E.rpc, faucet: E.faucet, E, tokens: E.v >= 2, staking: !!(E.address && E.staking) }];
 export const NETS = {
   sol: { key: "sol", fam: "sol", name: "Solana", net: "Devnet", test: true, unit: "SOL", cg: "solana", explorer: (k, id) => `https://explorer.solana.com/${k}/${id}?cluster=devnet`, usdc: SOL_USDC.devnet, contract: CONFIG.programId, rpc: CONFIG.rpc, faucet: "https://faucet.solana.com", staking: CONFIG.staking === true },
-  solm: { key: "solm", fam: "sol", name: "Solana", net: "Mainnet", test: false, real: true, unit: "SOL", cg: "solana", explorer: (k, id) => `https://solscan.io/${k === "address" ? "account" : k}/${id}`, usdc: SOL_USDC.mainnet, contract: SOL_MAINNET.programId, rpc: "https://ecrinprotocol.app/api/rpc/solm", faucet: null },
+  solm: { key: "solm", fam: "sol", name: "Solana", net: "Mainnet", test: false, real: true, unit: "SOL", cg: "solana", explorer: (k, id) => `https://solscan.io/${k === "address" ? "account" : k}/${id}`, usdc: SOL_USDC.mainnet, contract: SOL_MAINNET.programId, rpc: "https://ecrinprotocol.app/api/rpc/solm", faucet: null, staking: !!SOL_MAINNET.programId },
   ...Object.fromEntries(Object.values(EVM_MAIN).map((E) => evmNet(E, false))),
   ...Object.fromEntries(Object.values(EVM_NETS).map((E) => evmNet(E, true))),
   tron: { ...TRON, test: true }, tronm: { ...TRON_MAIN, test: false },
@@ -265,7 +265,8 @@ function solEngine({ web3, acct, N, dev }) {
         if (!k) return { open: false, staked: 0, rewards: 0, items: [], room: true };
         const items = k.list.map((x) => ({ id: x.idx, amount: Math.max(0, x.lamports - x.reserve), principal: x.principal, rewards: x.rewards, status: x.status,
           eta: x.status === "cooling" || x.status === "activating" ? k.epochEndsIn : 0, who: x.vote.toBase58() }));
-        return { open: true, staked: items.reduce((t, x) => t + x.amount, 0), rewards: items.reduce((t, x) => t + x.rewards, 0), items, room: k.freeIdx !== null };
+        const fees = await conn.getAccountInfo(client.staking.feesAddress).catch(() => null); // programs with Ecrin's share of rewards
+        return { open: true, staked: items.reduce((t, x) => t + x.amount, 0), rewards: items.reduce((t, x) => t + x.rewards, 0), items, room: k.freeIdx !== null, feePct: fees ? client.staking.REWARD_FEE_BPS / 100 : 0 };
       },
       /** Stakes `amount`; from the Wallet, it goes into the Safe and gets staked in the same transaction. */
       async stake(amount, from = "safe") {
@@ -393,9 +394,10 @@ function evmEngine({ ethers, acct, N, dev }) {
       async fetch() {
         const k = await client.staking.fetch(wallet.address);
         if (!k) return { open: false, staked: 0, rewards: 0, items: [], room: true };
-        const items = [...(BigInt(k.wst) > 0n ? [{ id: "wst", wst: k.wst, amount: k.value, status: "active", who: "Lido" }] : []),
+        const earned = k.principal != null ? Math.max(0, k.value - k.principal) : 0;
+        const items = [...(BigInt(k.wst) > 0n ? [{ id: "wst", wst: k.wst, amount: k.value, rewards: earned, status: "active", who: "Lido" }] : []),
           ...k.requests.map((r) => ({ id: r.id, amount: r.amount, status: r.status, eta: 0, who: "Lido" }))];
-        return { open: true, staked: items.reduce((t, x) => t + x.amount, 0), rewards: null, items, room: k.requests.length < 4 };
+        return { open: true, staked: items.reduce((t, x) => t + x.amount, 0), rewards: k.principal != null ? earned : null, items, room: k.requests.length < 4, feePct: k.feeBps / 100 };
       },
       async stake(amount, from = "safe") { if (from === "wallet") await client.ops.deposit(amount); return client.staking.ops.stake(amount); },
       unstake: (item) => client.staking.ops.unstake(item.wst),

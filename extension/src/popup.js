@@ -4883,7 +4883,11 @@ async function swapSearch(q) {
 /* ------------------------------------------------------------------ Earn: staking from the Safe */
 // The money stays the Safe's the whole time: on Solana in a stake account only the Safe controls, on Ethereum as
 // Lido's wstETH held by the Safe contract. Unstaked money can only come back into the Safe.
-const stakeable = (k) => !!NETS[k]?.staking || (!!globalThis.ECRIN_DEMO && (k === "sol" || k === "hoodi"));
+// Real money stakes only with early access on (Settings → Networks), like the Safe itself on mainnet.
+const stakeable = (k) => (!!NETS[k]?.staking && (!NETS[k].real || !!S.earlySafe)) || (!!globalThis.ECRIN_DEMO && (k === "sol" || k === "hoodi"));
+/** How each network stakes: its name, how long unstaking takes, and Ecrin's share of the rewards (from the contract). */
+const STAKE_KIND = { evm: ["Staked with Lido", "1–5 days"], sol: ["Native Solana staking", "2–3 days"], sui: ["Native Sui staking", "right away"] };
+const stakeFeeLine = (st) => (st?.feePct ? `Ecrin keeps ${st.feePct}% of the rewards, never what you stake` : "no Ecrin fee");
 const stakeNets = () => netKeys().filter(stakeable);
 const ST_TXT = { activating: ["Starting", "Earns from the next epoch"], active: ["Earning", "Rewards add up every few days"], cooling: ["Unstaking", "Coming back to your Safe"], ready: ["Unstaked", "Ready to use"] };
 /** Loads (or reloads) the stakes for the Earn screen, moving to a network that has staking first. */
@@ -4938,8 +4942,8 @@ function earnSoonView() {
       <div class="ern-stage">${earnGem(0, true)}<div class="ern-mid"><span class="ern-ic">${I.spark}</span><span class="lbl">Earn</span><b class="ern-big">${STAKE_APY_TEXT}</b><small>a year on SOL</small><small class="ern-est">estimate</small></div></div>
       <div class="ap-card ern-how">
         <div class="ap-li">${I.lock}<span>Your money stays inside your Safe while it earns. Every delay still applies.</span></div>
-        <div class="ap-li">${I.spark}<span>Native Solana staking, and Ethereum staking through Lido. Rates change; nothing is guaranteed.</span></div>
-        <div class="ap-li">${I.shield}<span>No Ecrin fee on rewards.</span></div>
+        <div class="ap-li">${I.spark}<span>Native Solana and Sui staking, and Ethereum staking through Lido. Rates change; nothing is guaranteed.</span></div>
+        <div class="ap-li">${I.shield}<span>Ecrin keeps a small share of the rewards (8%, 5% on ETH), never what you stake.</span></div>
       </div>
       <p class="fine pad">${main ? "Staking on Mainnet opens after Ecrin's independent security audit." : "Staking opens on test networks with the next update."}</p>
     </div>`;
@@ -4977,12 +4981,12 @@ function earnShell(nets, loading) {
   const nets2 = nets.length > 1 ? `<div class="seg ern-nets">${nets.map((k) => `<button data-act="earn-net" data-n="${k}" aria-pressed="${k === S.net}">${coin(k, "sm")}${NETS[k].name}</button>`).join("")}</div>`
     : `<span class="ern-chip">${coin(S.net, "sm")}${N.name} · ${N.net}</span>`;
   const canStake = (free || wal) && (!st || st.room);
-  const unstakeable = earning.find((x) => x.wst || N.fam === "sol");
+  const unstakeable = earning.find((x) => x.wst || N.fam !== "evm");
   const row = (x) => {
     const [t] = ST_TXT[x.status] || ST_TXT.active, eta = x.eta > 0 ? (x.eta < 60 ? "<1m" : dur(x.eta)) : "";
     const who = x.who && !/\s/.test(x.who) && x.who.length > 20 ? short(x.who) : x.who || "";
     const right = x.status === "ready" ? `<span class="er-pill">Ready</span>` : x.status === "cooling" ? `<span class="er-when">${eta ? `back in ${eta}` : lido ? "in Lido's queue" : "this epoch"}</span>`
-      : (x.wst || N.fam === "sol") && earning.length > 1 ? `<button class="er-link" data-act="earn-unstake" data-id="${esc(String(x.id))}">Unstake</button>` : "";
+      : (x.wst || N.fam !== "evm") && earning.length > 1 ? `<button class="er-link" data-act="earn-unstake" data-id="${esc(String(x.id))}">Unstake</button>` : "";
     return `<article class="er2 s-${x.status}"><div class="er2-top"><b>${mask(amt(x.amount, "native"))} ${unit}</b>${right}</div>
       <small class="er2-sub"><i class="er2-dot"></i>${t}${who ? ` · ${esc(who)}` : ""}${x.rewards ? ` · <em>+${amt(x.rewards, "native")}</em>` : ""}</small>
       ${x.status === "ready" ? `<div class="er2-btns"><button class="btn" data-act="earn-reclaim" data-to="safe" data-id="${esc(String(x.id))}">Keep in Safe</button><button class="btn primary" data-act="earn-reclaim" data-to="wallet" data-id="${esc(String(x.id))}">To Wallet</button></div>` : ""}</article>`;
@@ -5003,7 +5007,7 @@ function earnShell(nets, loading) {
     ${out.length || earning.length > 1 ? `<div class="er-list">${[...out, ...(earning.length > 1 ? earning : [])].map(row).join("")}</div>` : ""}
     ${!canStake && !staked && !loading ? `<p class="e3-note">${N.faucet ? `Need ${unit}? <button class="link" data-act="faucet">Get free test ${unit}</button>` : `Receive some ${unit} first.`}</p>` : ""}
     ${P.err ? `<p class="note bad-n">${I.shield}<span>${esc(P.err)}</span></p>` : ""}
-    <p class="e3-fine">${lido ? "Staked with Lido" : "Native Solana staking"} · stays in your Safe · unstaking ${N.fam === "sol" ? "2–3" : "1–5"} days · no Ecrin fee</p>
+    <p class="e3-fine">${(STAKE_KIND[N.fam] || STAKE_KIND.sol)[0]} · stays in your Safe · unstaking ${(STAKE_KIND[N.fam] || STAKE_KIND.sol)[1]} · ${stakeFeeLine(st)}</p>
   </div>`;
 }
 /** How much can be staked from each place: the Wallet (keeping the network fee back) or what's free in the Safe. */
@@ -5022,13 +5026,14 @@ function earnStakeView(P) {
     <div class="mv-sub">${units > max ? `<span class="bad">More than your ${P.src === "wallet" ? "Wallet" : "Safe"} has</span>` : units && (usd != null || inFiat(P, "native")) ? amtOther(P, "native", units) : `${amt(max, "native")} ${u} available`}</div>${fiatSw(P, "native")}
     <div class="mv-pcts">${[25, 50, 100].map((v) => `<button data-act="pct" data-v="${v}" class="${P.pct === v ? "on" : ""}">${v === 100 ? "Max" : v + "%"}</button>`).join("")}</div>
     <p class="es-line"><span>${valid ? `≈ <b>${yr.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${u}</b> a year` : `~${(ENG?.staking?.apy || STAKE_APY_TEXT).replace(/^about /, "")} a year`}</span></p>
+    ${P.st?.feePct ? `<p class="es-fee">Ecrin keeps ${P.st.feePct}% of the rewards, never what you stake.</p>` : ""}
     ${pad ? `<div class="kp">${keys.map((k) => `<button data-act="key" data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? `<svg viewBox="0 0 24 24"><path d="M9 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5-6z"/><path d="M12.5 10l4 4M16.5 10l-4 4"/></svg>` : k}</button>`).join("")}</div>` : ""}
     <div class="es-foot"><button class="btn primary xl" data-act="do-stake"${valid ? "" : " disabled"}>${valid ? `Stake ${amt(units, "native")} ${u}` : `Stake ${u}`}</button></div>
   </div>`;
 }
 function earnUnstakeView(P) {
   const N = NETS[S.net], x = (P.st?.items || []).find((y) => String(y.id) === String(P.id)); if (!x) { P.mode = "home"; return earnShell(stakeNets()); }
-  const usd = usdOf(x.amount, "native"), lido = N.fam === "evm", days = N.fam === "sol" ? "2–3 days" : "1–5 days";
+  const usd = usdOf(x.amount, "native"), lido = N.fam === "evm", sui = N.fam === "sui", days = (STAKE_KIND[N.fam] || STAKE_KIND.sol)[1];
   return `${phead("Unstake")}
   <div class="ern3 eu">
     <section class="e3">
@@ -5037,8 +5042,9 @@ function earnUnstakeView(P) {
       <b class="e3-amt">${amt(x.amount, "native")} <small>${N.unit}</small></b><span class="e3-fiat">${usd != null ? money(usd) : "&nbsp;"}</span>
     </section>
     <div class="eu-rows">
-      <div><span>Back in your Safe</span><b>in ${days}</b></div>
-      <div><span>Stops earning</span><b>${lido ? "when Lido pays out" : "at the end of the epoch"}</b></div>
+      <div><span>Back in your Safe</span><b>${sui ? "right away" : `in ${days}`}</b></div>
+      <div><span>Stops earning</span><b>${lido ? "when Lido pays out" : sui ? "now" : "at the end of the epoch"}</b></div>
+      ${P.st?.feePct ? `<div><span>Ecrin's share</span><b>${P.st.feePct}% of the rewards</b></div>` : ""}
       <div><span>From</span><b>${lido || /\s/.test(x.who || "") ? esc(x.who || "Lido") : `<span class="mono">${esc(short(x.who))}</span>`}</b></div>
     </div>
     <p class="e3-fine">It comes back into your Safe only. To take it out after, withdraw as usual.</p>
@@ -5047,10 +5053,10 @@ function earnUnstakeView(P) {
 }
 function earnMotion(P) {
   const N = NETS[S.net], k = P.kind || "stake", n = P.sent || 0, usd = usdOf(n, "native"), lido = N.fam === "evm";
-  const days = N.fam === "sol" ? "2–3 days" : "1–5 days";
+  const days = (STAKE_KIND[N.fam] || STAKE_KIND.sol)[1], sui = N.fam === "sui";
   const o = {
-    stake: { title: ["Staking", "Staked"], line: "Safe → Staked", note: lido ? "Earning now through Lido. It stays in your Safe." : "Earning starts next epoch, in a day or two. It stays in your Safe." },
-    unstake: { title: ["Unstaking", "Unstaking started"], line: "Staked → Safe", note: `Back in your Safe in ${days}. Then choose To Wallet or Keep in Safe in Earn.` },
+    stake: { title: ["Staking", "Staked"], line: "Safe → Staked", note: lido ? "Earning now through Lido. It stays in your Safe." : sui ? "Earning starts next epoch, within a day. It stays in your Safe." : "Earning starts next epoch, in a day or two. It stays in your Safe." },
+    unstake: sui ? { title: ["Unstaking", "Back in your Safe"], line: "Staked → Safe", note: "Back in your Safe now, rewards included." } : { title: ["Unstaking", "Unstaking started"], line: "Staked → Safe", note: `Back in your Safe in ${days}. Then choose To Wallet or Keep in Safe in Earn.` },
     reclaim: { title: ["Bringing it back", "Back in your Safe"], line: "Staked → Safe", note: "Back in your Safe, rewards included." },
     reclaimW: { title: ["Sending it to your Wallet", "On its way to your Wallet"], line: "Staked → Safe → Wallet", note: `It reaches your Wallet in ${P.v?.main?.withdrawDelay ? delay(P.v.main.withdrawDelay) : "your Safe's delay"}. You can cancel it until then.` },
   }[k];
