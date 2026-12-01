@@ -2576,7 +2576,13 @@ function motionStart(P, steps, auto = true) {
   txEvents.sent = (id) => { if (!P.mo || P.step !== "sending") return; P.sig = P.sig || id; const i = P.mo.steps.findIndex((x) => x.k === "sent"); if (i >= 0 && P.mo.at <= i) P.mo.at = i + 1; if (S.panel === P) patchPanel(); };
 }
 function motionStep(P, k) { const i = P.mo?.steps.findIndex((x) => x.k === k); if (i >= 0 && P.mo.at < i) { P.mo.at = i; if (S.panel === P) patchPanel(); } }
-function motionEnd(P) { if (P.mo) { P.mo.at = P.mo.steps.length; P.mo.t1 = performance.now(); } txEvents.sent = null; }
+function motionEnd(P) { if (P.mo) { P.mo.at = P.mo.steps.length; P.mo.t1 = performance.now(); } txEvents.sent = null; askReviewSoon(); }
+// In the iPhone app, after the 3rd and the 20th transaction that went through, let iOS offer its "Rate Ecrin" prompt
+// (iOS itself decides whether it shows, at most a few times a year). Never in the middle of something: a moment after success.
+async function askReviewSoon() {
+  const R = globalThis.Capacitor?.Plugins?.EcrinReview; if (!R) return;
+  try { const n = ((await chrome.storage.local.get("okTx")).okTx || 0) + 1; await chrome.storage.local.set({ okTx: n }); if (n === 3 || n === 20) setTimeout(() => R.ask().catch(() => {}), 2500); } catch (_) {}
+}
 const MO_IC = { send: I.send, protect: I.protect, withdraw: I.clock, swap: I.swap, keep: I.shield, stake: I.spark, release: `<svg class="mo-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path class="shk" d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/><circle cx="12" cy="16" r="1.3"/></svg>` };
 function releasedView() {
   const P = S.panel, N = NETS[P.k], u = P.a === "usdc" ? "USDC" : N.unit, usd = usdOf(P.amount, P.a), me = String(ENG?.address || ""), out = P.dest && P.dest !== me;

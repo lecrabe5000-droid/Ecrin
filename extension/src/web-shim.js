@@ -49,6 +49,14 @@ document.addEventListener("scroll", (e) => { const t = e.target === document ? d
 document.addEventListener("visibilitychange", () => { if (!document.hidden) unzoom(); });
 // Where the system allows it (an installed app on Android), lock portrait outright; iPhone ignores this, the turn-back above covers it.
 try { screen.orientation?.lock?.("portrait")?.catch?.(() => {}); } catch (_) {}
+// On touch screens a tapped button must not stay "hovered" or outlined afterwards. Drop every :hover style on devices
+// that can't hover (phones), and let go of the focus after a tap on a button (keyboard focus rings still show).
+const noHover = () => { try { for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch (_) { continue; } for (let i = rules.length - 1; i >= 0; i--) { const r = rules[i]; if (r.selectorText && r.selectorText.includes(":hover")) { const keep = r.selectorText.split(",").filter((x) => !x.includes(":hover")); if (keep.length) r.selectorText = keep.join(","); else sh.deleteRule(i); } else if (r.cssRules && r.media) { for (let j = r.cssRules.length - 1; j >= 0; j--) { const q = r.cssRules[j]; if (q.selectorText && q.selectorText.includes(":hover")) { const keep = q.selectorText.split(",").filter((x) => !x.includes(":hover")); if (keep.length) q.selectorText = keep.join(","); else r.deleteRule(j); } } } } } } catch (_) {} };
+if (matchMedia("(hover: none)").matches) {
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", noHover); else noHover();
+  addEventListener("load", noHover);
+  document.addEventListener("touchend", (e) => { if (e.target.closest?.("input, textarea, select, [contenteditable]")) return; const b = e.target.closest?.("button, a, [role=button], .row, [data-act]"); if (b) setTimeout(() => { if (document.activeElement === b || b.contains(document.activeElement)) document.activeElement.blur(); }, 0); }, { passive: true, capture: true });
+}
 globalThis.chrome = {
   storage: {
     local: { get: async (k) => pick(read(), k), set: async (o) => write({ ...read(), ...o }), remove: async (k) => { const o = read(); [].concat(k).forEach((x) => delete o[x]); write(o); }, clear: async () => write({}) },
