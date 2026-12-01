@@ -90,9 +90,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 40
         run: |
-          pip install --quiet mythril
+          python -m venv /tmp/myth && /tmp/myth/bin/pip install --quiet "setuptools<70" mythril
           set +e
-          myth analyze contracts/EcrinVault.sol --solv 0.8.24 --solc-args "--optimize --optimize-runs 200 --evm-version cancun" --execution-timeout 1500 --max-depth 22 -o markdown > /tmp/mythril.md 2>/tmp/mythril.log
+          /tmp/myth/bin/myth analyze contracts/EcrinVault.sol --solv 0.8.24 --solc-args "--optimize --optimize-runs 200 --evm-version cancun" --execution-timeout 1500 --max-depth 22 -o markdown > /tmp/mythril.md 2>/tmp/mythril.log
           { echo "### Mythril"; cat /tmp/mythril.md; echo '```'; tail -5 /tmp/mythril.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "===== MYTHRIL REPORT ====="; cat /tmp/mythril.md; tail -5 /tmp/mythril.log
       - uses: actions/upload-artifact@v4
