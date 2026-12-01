@@ -708,7 +708,7 @@ public fun unstake(safe: &mut Safe<SUI>, system: &mut SuiSystemState, fees: &mut
     let mut back = sui_system::request_withdraw_stake_non_entry(system, staked, ctx);
     let got = back.value();
     let fee = fee_of(got, rec.principal);
-    if (fee > 0) fees.balance.join(back.split(fee));
+    if (fee > 0) { fees.balance.join(back.split(fee)); };
     safe.balance.join(back);
     event::emit(Unstaked { safe: object::id(safe), stake: stake_id, principal: rec.principal, back: got - fee, fee });
 }
@@ -759,7 +759,7 @@ public fun fees_for_testing(ctx: &mut TxContext): StakingFees {
     StakingFees { id: object::new(ctx), balance: balance::zero(), fee_to: ctx.sender(), pending_fee_to: option::none() }
 }
 #[test_only]
-public fun add_fees_for_testing(fees: &mut StakingFees, b: Balance<SUI>) { fees.balance.join(b) }
+public fun add_fees_for_testing(fees: &mut StakingFees, b: Balance<SUI>) { fees.balance.join(b); }
 #[test_only]
 public fun share_fees_for_testing(fees: StakingFees) { transfer::share_object(fees) }
 
