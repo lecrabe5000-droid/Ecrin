@@ -210,7 +210,7 @@ const FR = {
   "Withdrawal requested": "Retrait demandé", "Cancel and keep it": "Annuler et le garder", "It never left.": "Il n'est jamais parti.", "hours": "heures",
   "wants you to sign a transaction": "veut que vous signiez une transaction", "Would leave your wallet": "Quitterait votre wallet", "everything you hold": "tout ce que vous avez", "Known scam site": "Site d'arnaque connu",
   "Ecrin blocked this before you could sign.": "Ecrin l'a bloqué avant que vous puissiez signer.",
-  "Check later": "Vérifier plus tard", "We'll remind you tomorrow. Until you check, keep your paper close.": "Nous vous le rappellerons demain. D'ici là, gardez votre papier à portée de main.",
+  "Check later": "Vérifier plus tard", "We'll remind you as soon as money arrives, or tomorrow. Until you check, keep your paper close.": "Nous vous le rappellerons dès que de l'argent arrive, ou demain. D'ici là, gardez votre papier à portée de main.",
   "You can change this any time in Settings.": "Vous pouvez changer cela à tout moment dans les Réglages.",
   "Next step": "Prochaine étape", "Show less": "Afficher moins", "tap to choose": "touchez pour choisir", "choose one": "choisissez-en un", "most here": "le plus ici",
   "You're offline. Nothing was sent. Reconnect, then try again.": "Vous êtes hors ligne. Rien n'a été envoyé. Reconnectez-vous, puis réessayez.",

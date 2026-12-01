@@ -5076,3 +5076,24 @@ html.native body { overscroll-behavior: none; }
 html.native :is(button, a, [data-act], .row, .tab, label) { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 html.native :is(button, [data-act]):not(:disabled):active { filter: brightness(.9); transition: filter 0s; }
 html.native :is(input, textarea, [contenteditable]) { -webkit-user-select: text; user-select: text; }
+
+/* Unlock screen, minimal and centered (password login when Face ID is off) */
+/* Unlock, minimal: a small mark, a quiet title, one plain field */
+html:root .lock.lk2 .lk-top { gap: 0 !important; padding-top: 8vh !important; }
+html:root .lock.lk2 .lk-hero { width: 64px !important; height: 64px !important; margin: 0 auto 22px !important; filter: none !important; }
+html:root .lock.lk2 .lk-hero svg { inset: 0 !important; width: 100% !important; height: 100% !important; }
+html:root .lock.lk2 .lk-hero .lk-base, html:root .lock.lk2 .lk-hero .lk-in { stroke-width: 7 !important; }
+html:root .lock.lk2 h1 { font-size: 24px !important; font-weight: 600 !important; letter-spacing: -.01em !important; margin: 0 0 14px !important; }
+html:root .lock.lk2 .lk-acct { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; gap: 8px !important; }
+html:root .lock.lk2 .lk-acct :is(.ac-ic, .p-av, img, i, svg):first-child { transform: scale(.8); }
+html:root .lock.lk2 .lk-acct b { font-weight: 500 !important; font-size: 15px !important; }
+html:root .lock.lk2 .lk-fld { height: 52px !important; border-radius: 14px !important; box-shadow: none !important; border: 1px solid rgba(255,255,255,.14) !important; background: rgba(255,255,255,.06) !important; }
+html:root[data-theme="light"] .lock.lk2 .lk-fld { border-color: rgba(15,17,22,.14) !important; background: #fff !important; }
+html:root .lock.lk2 .lk-fld:focus-within { border-color: rgba(255,255,255,.4) !important; box-shadow: none !important; }
+html:root .lock.lk2 .lk-fi { display: none !important; }
+html:root .lock.lk2 .lk-fld { padding: 0 6px 0 18px !important; } html:root .lock.lk2 .lk-fld input[name="pw"] { padding-left: 0 !important; margin-left: 0 !important; font-size: 16px !important; }
+html:root .lock.lk2 .lk-go { height: 52px !important; font-weight: 600 !important; }
+html:root .lock.lk2 .aura { opacity: .5 !important; }
+html:root .lock.lk2 .lk-top { text-align: center !important; align-items: center !important; }
+html:root .lock.lk2 .lk-hero { display: block !important; position: relative !important; left: auto !important; right: auto !important; inset: auto !important; transform: none !important; margin-left: auto !important; margin-right: auto !important; }
+html:root .lock.lk2 .lk-acct { margin-left: auto !important; margin-right: auto !important; justify-content: center !important; }

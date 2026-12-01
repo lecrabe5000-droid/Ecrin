@@ -1275,7 +1275,7 @@ function createVerify() {
     ${q ? `<div class="choices">${q.opts.map((w) => `<button class="choice" data-act="pick" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : `<div class="allset">${I.check}<b>All correct</b></div>`}
     <p class="err" data-err>${S.quizErr ? "Not that one. Check your paper." : ""}</p>
     <button class="btn primary xl" data-act="finish-create" ${q ? "disabled" : ""}>${S.busy ? "Securing…" : "Open my wallet"}</button>
-    ${q && !S.busy ? `<button class="btn ghost xl later-btn" data-act="verify-later">Check later</button><p class="fine center">We'll remind you tomorrow. Until you check, keep your paper close.</p>` : ""}
+    ${q && !S.busy ? `<button class="btn ghost xl later-btn" data-act="verify-later">Check later</button><p class="fine center">We'll remind you as soon as money arrives, or tomorrow. Until you check, keep your paper close.</p>` : ""}
   </div>`;
 }
 
