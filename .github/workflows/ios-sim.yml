@@ -2,6 +2,8 @@ name: ios-sim
 # Runs the iPhone app in Apple's simulator on GitHub's Mac and keeps a screenshot, to check it opens without a phone.
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   shot:
     runs-on: macos-26
@@ -25,6 +27,12 @@ jobs:
           xcrun simctl launch --console-pty "$DEV" app.ecrinprotocol.wallet > "$RUNNER_TEMP/console.txt" 2>&1 &
           mkdir -p shots; sleep 12; xcrun simctl io "$DEV" screenshot shots/after-12s.png; sleep 10; xcrun simctl io "$DEV" screenshot shots/after-22s.png
           cp "$RUNNER_TEMP/console.txt" shots/ || true; tail -40 shots/console.txt || true
+      - name: Keep the screenshots on the ci-shots branch
+        if: always()
+        run: |
+          cd shots && sips -Z 900 *.png >/dev/null 2>&1 || true
+          git init -q && git checkout -q -b ci-shots && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "simulator screenshots"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-sim, path: shots }
