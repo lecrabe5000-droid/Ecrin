@@ -147,7 +147,7 @@
     for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=4`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
-  function loopFrame(L, j) { if (!PB) return L.frames[j];
+  function loopFrame(L, j) { if (!PB) { for (let d = 0; d < L.n; d++) { const f = L.frames[(j - d + L.n) % L.n]; if (f) return f; } return null; } // not there yet: hold the latest frame
     for (let d = 0; d < 10; d++) { const k = (j + d) % L.n; if (!L.bm.has(k) && L.blobs[k]) decodeInto(L.bm, k, L.blobs[k], "lo"); }
     for (const [k, b] of L.bm) { const back = (j - k + L.n) % L.n; if (back > 2 && back < L.n - 10) { b.close?.(); L.bm.delete(k); } }
     for (let d = 0; d < 6; d++) { const b = L.bm.get((j - d + L.n) % L.n); if (b) return b; } return null; }
@@ -155,8 +155,12 @@
     const dt = Math.min(100, now - (lastT || now)); lastT = now;
     if (Math.abs(target - lastTarget) > 0.001) { lastTarget = target; idleSince = now; }
     const L = still ? null : LOOPS.reduce((a, l) => (Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null); if (L) ask(L);
+    // the next scenes' loops start downloading early, so a scene is alive the moment you reach it
+    if (!still && !PB) for (const l of LOOPS) if (Math.abs(cur - l.at) < 90) ask(l);
     if (PB && L && L.got === L.n && !live) loopFrame(L, 0);
-    const rest = L && L.got === L.n && (!PB || L.bm.has(0)) && Math.abs(target - L.at) < 0.03 && Math.abs(cur - L.at) < 0.03 && now - idleSince > 140;
+    // a loop may start once its first two seconds are in (the rest keeps arriving while it plays)
+    const head = (l) => { if (PB) return l.got === l.n; let k = l.c || 0; while (k < l.n && l.frames[k]) k++; l.c = k; return k >= Math.min(l.n, 48); };
+    const rest = L && head(L) && (!PB || L.bm.has(0)) && Math.abs(target - L.at) < 0.03 && Math.abs(cur - L.at) < 0.03 && now - idleSince > 140;
     // it starts on the resting frame itself, so it can come in at once; leaving, it fades back into the film
     if (rest && !live) { live = L; liveStart = now; liveA = 1; }
     if (live && !(rest && live === L)) { liveA -= dt / 240; if (liveA <= 0) { if (PB) { for (const b of live.bm.values()) b.close?.(); live.bm.clear(); } live = null; liveA = 0; draw(true); } }
