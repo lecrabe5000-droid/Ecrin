@@ -4,7 +4,7 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program, BN } from "@coral-xyz/anchor";
 import { assert } from "chai";
 import { CooldownVault } from "../target/types/cooldown_vault";
-import { ensureConfig } from "./config";
+import { ensureConfig, ensureFees } from "./config";
 
 const SOL = anchor.web3.LAMPORTS_PER_SOL;
 const STAKE = new anchor.web3.PublicKey("Stake11111111111111111111111111111111111111");
@@ -21,7 +21,7 @@ describe("staking from the Safe", () => {
   const vault = pda([Buffer.from("vault"), me.publicKey.toBuffer()]);
   const book = pda([Buffer.from("stakes"), vault.toBuffer()]);
   const stakeAt = (i: number) => pda([Buffer.from("stake"), vault.toBuffer(), Uint8Array.of(i)]);
-  let vote: anchor.web3.PublicKey;
+  let vote: anchor.web3.PublicKey, fees: anchor.web3.PublicKey;
   const expectError = async (call: Promise<unknown>, code: string) => {
     try { await call; } catch (e) { assert.include(String(e), code); return; }
     assert.fail(`expected ${code}`);
@@ -38,6 +38,7 @@ describe("staking from the Safe", () => {
   before(async () => {
     for (const k of [me, thief]) await conn.confirmTransaction(await conn.requestAirdrop(k.publicKey, 20 * SOL));
     await ensureConfig(program, provider.wallet.publicKey);
+    fees = await ensureFees(program, provider.wallet.publicKey);
     vote = new anchor.web3.PublicKey((await conn.getVoteAccounts()).current[0].votePubkey);
     await program.methods.initialize({ gentle: {} }).accountsPartial({ owner: me.publicKey, vault }).signers([me]).rpc();
     await program.methods.deposit(new BN(5 * SOL)).accountsPartial({ owner: me.publicKey, vault }).signers([me]).rpc();
@@ -74,22 +75,31 @@ describe("staking from the Safe", () => {
     // wait for the stake to activate (next epoch), then try to reclaim without unstaking
     const e0 = (await conn.getEpochInfo()).epoch;
     while ((await conn.getEpochInfo()).epoch <= e0) await new Promise((r) => setTimeout(r, 1000));
-    await expectError(program.methods.reclaimStake(0).accountsPartial({ caller: thief.publicKey, vault, book, stake: stakeAt(0), clock: S, stakeHistory: H, stakeProgram: STAKE }).signers([thief]).rpc(), "Error");
+    await expectError(program.methods.reclaimStake(0).accountsPartial({ caller: thief.publicKey, vault, fees, book, stake: stakeAt(0), clock: S, stakeHistory: H, stakeProgram: STAKE }).signers([thief]).rpc(), "Error");
   });
 
   it("unstakes, and anyone can bring it back, only into the vault, rewards included", async () => {
     await program.methods.unstakeSol(0).accountsPartial({ owner: me.publicKey, vault, book, stake: stakeAt(0), clock: S, stakeProgram: STAKE }).signers([me]).rpc();
     assert.isTrue((await program.account.stakeBook.fetch(book)).slots[0].unstaking);
     const thiefBefore = await conn.getBalance(thief.publicKey);
+    // a reward to share: 1 SOL more in the stake account (the local validator pays almost none by itself)
+    await provider.sendAndConfirm(new anchor.web3.Transaction().add(anchor.web3.SystemProgram.transfer({ fromPubkey: provider.wallet.publicKey, toPubkey: stakeAt(0), lamports: 1 * SOL })));
+    const inStake = await conn.getBalance(stakeAt(0)), feesBefore = await conn.getBalance(fees), balBefore = (await books()).balance;
+    const rent = await conn.getMinimumBalanceForRentExemption(200);
     let done = false;
     for (let i = 0; i < 180 && !done; i++) {
       try {
-        await program.methods.reclaimStake(0).accountsPartial({ caller: thief.publicKey, vault, book, stake: stakeAt(0), clock: S, stakeHistory: H, stakeProgram: STAKE }).signers([thief]).rpc();
+        await program.methods.reclaimStake(0).accountsPartial({ caller: thief.publicKey, vault, fees, book, stake: stakeAt(0), clock: S, stakeHistory: H, stakeProgram: STAKE }).signers([thief]).rpc();
         done = true;
       } catch (_) { await new Promise((r) => setTimeout(r, 1000)); }
     }
     assert.isTrue(done, "stake never cooled down");
     const k = await books();
+    // Ecrin's 8% came only out of the reward (what came back above the 3 SOL principal and the rent)
+    const fee = Math.floor(((inStake - 3 * SOL - rent) * 800) / 10000);
+    assert.isAtLeast(fee, 0.08 * SOL - 1);
+    assert.equal((await conn.getBalance(fees)) - feesBefore, fee);
+    assert.equal(k.balance - balBefore, inStake - fee);
     assert.isAtLeast(k.balance, 5 * SOL); // 2 SOL free + 3 SOL staked + the stake account's rent (and any rewards)
     assert.isAtLeast(k.spare, 0);
     assert.equal((await program.account.stakeBook.fetch(book)).slots.length, 0);
@@ -100,5 +110,21 @@ describe("staking from the Safe", () => {
   it("a slot can be reused once its stake came back", async () => {
     await stakeSol(0, 1 * SOL);
     assert.equal((await program.account.stakeBook.fetch(book)).slots.length, 1);
+  });
+
+  it("only the fee address collects the staking fees, and it can hand the role over", async () => {
+    const admin = provider.wallet.publicKey, next = anchor.web3.Keypair.generate();
+    await conn.confirmTransaction(await conn.requestAirdrop(next.publicKey, 1 * SOL));
+    await expectError(program.methods.collectFees().accountsPartial({ feeTo: thief.publicKey, fees }).signers([thief]).rpc(), "NotOwner");
+    await expectError(program.methods.proposeFeeTo(thief.publicKey).accountsPartial({ feeTo: thief.publicKey, fees }).signers([thief]).rpc(), "NotOwner");
+    await program.methods.proposeFeeTo(next.publicKey).accountsPartial({ feeTo: admin, fees }).rpc();
+    await expectError(program.methods.acceptFeeTo().accountsPartial({ next: thief.publicKey, fees }).signers([thief]).rpc(), "NotOwner");
+    await program.methods.acceptFeeTo().accountsPartial({ next: next.publicKey, fees }).signers([next]).rpc();
+    await expectError(program.methods.collectFees().accountsPartial({ feeTo: admin, fees }).rpc(), "NotOwner");
+    const owed = (await conn.getBalance(fees)) - (await conn.getMinimumBalanceForRentExemption((await conn.getAccountInfo(fees))!.data.length));
+    const before = await conn.getBalance(next.publicKey);
+    await program.methods.collectFees().accountsPartial({ feeTo: next.publicKey, fees }).signers([next]).rpc();
+    assert.isAtLeast((await conn.getBalance(next.publicKey)) - before, owed - 10000); // minus the transaction fee
+    await expectError(program.methods.collectFees().accountsPartial({ feeTo: next.publicKey, fees }).signers([next]).rpc(), "ZeroAmount");
   });
 });

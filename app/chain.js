@@ -210,18 +210,21 @@ export function createClient({ web3, connection, programId }) {
   const STAKE = new web3.PublicKey("Stake11111111111111111111111111111111111111");
   const STAKE_CONFIG = new web3.PublicKey("StakeConfig11111111111111111111111111111111");
   const SYSVAR = { clock: new web3.PublicKey("SysvarC1ock11111111111111111111111111111111"), history: new web3.PublicKey("SysvarStakeHistory1111111111111111111111111"), rent: new web3.PublicKey("SysvarRent111111111111111111111111111111111") };
+  // Where Ecrin's share of staking rewards waits (8%, taken only from rewards when a stake comes back).
+  const feesAddress = web3.PublicKey.findProgramAddressSync([enc.encode("fees")], PROGRAM)[0];
+  const REWARD_FEE_BPS = 800;
   const bookAddress = (o) => web3.PublicKey.findProgramAddressSync([enc.encode("stakes"), vaultAddress(o).toBytes()], PROGRAM)[0];
   const stakeAddress = (o, idx) => web3.PublicKey.findProgramAddressSync([enc.encode("stake"), vaultAddress(o).toBytes(), Uint8Array.of(idx)], PROGRAM)[0];
   const MAX_STAKES = 4;
   const staking = {
-    bookAddress, stakeAddress, MAX_STAKES,
+    bookAddress, stakeAddress, MAX_STAKES, feesAddress, REWARD_FEE_BPS,
     build: {
       open: (o) => ix("open_stakes", new Uint8Array(0), [meta(o, true, true), meta(vaultAddress(o), false, false), meta(bookAddress(o), false, true), meta(web3.SystemProgram.programId, false, false)]),
       stake: (o, idx, lamports, vote) => ix("stake_sol", new W().u8(idx).u64(lamports).out(), [meta(o, true, true), meta(vaultAddress(o), false, true), meta(bookAddress(o), false, true),
         meta(stakeAddress(o, idx), false, true), meta(vote, false, false), meta(SYSVAR.clock, false, false), meta(SYSVAR.history, false, false), meta(SYSVAR.rent, false, false),
         meta(STAKE_CONFIG, false, false), meta(STAKE, false, false), meta(web3.SystemProgram.programId, false, false)]),
       unstake: (o, idx) => ix("unstake_sol", Uint8Array.of(idx), [meta(o, true, false), meta(vaultAddress(o), false, false), meta(bookAddress(o), false, true), meta(stakeAddress(o, idx), false, true), meta(SYSVAR.clock, false, false), meta(STAKE, false, false)]),
-      reclaim: (caller, o, idx) => ix("reclaim_stake", Uint8Array.of(idx), [meta(caller, true, false), meta(vaultAddress(o), false, true), meta(bookAddress(o), false, true), meta(stakeAddress(o, idx), false, true), meta(SYSVAR.clock, false, false), meta(SYSVAR.history, false, false), meta(STAKE, false, false)]),
+      reclaim: (caller, o, idx) => ix("reclaim_stake", Uint8Array.of(idx), [meta(caller, true, false), meta(vaultAddress(o), false, true), meta(feesAddress, false, true), meta(bookAddress(o), false, true), meta(stakeAddress(o, idx), false, true), meta(SYSVAR.clock, false, false), meta(SYSVAR.history, false, false), meta(STAKE, false, false)]),
     },
     /** The Safe's stakes: null before the first one; otherwise each with its amount now (rewards included), its
      *  validator and where it is: "activating" (earning from next epoch), "active", "cooling" (unstaked, coming back

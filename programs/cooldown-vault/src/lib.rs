@@ -14,6 +14,9 @@
 //! vault (`reclaim_stake`, which anyone may run once the stake is inactive), rewards included. Only SOL not
 //! promised to a queued withdrawal can be staked; to withdraw staked SOL the owner unstakes first, then
 //! withdraws as usual, with the usual delay. A thief with the owner's key can stake or unstake, never take.
+//! Ecrin keeps REWARD_FEE_BPS (8%) of the rewards when a stake comes back: only what came back above the principal
+//! and the stake account's rent, never the principal, and nothing on a loss. The fee waits in the `fees` account
+//! until its fee address collects it; that address can only collect and hand the role over, nothing else.
 //!
 //! Emergency brake: one program-wide switch can stop NEW deposits (SOL and tokens), and nothing else.
 //! Withdrawals, cancels, rule changes and guardian actions always work, paused or not, so the switch can never
@@ -187,6 +190,44 @@ pub mod cooldown_vault {
 
     // ------------------------------------------------------------ staking (SOL only, stays inside the Safe)
 
+    /// Sets up where staking fees go (once, by the program's upgrade authority, so nobody else can claim it first).
+    pub fn init_fees(ctx: Context<InitFees>) -> Result<()> {
+        let f = &mut ctx.accounts.fees;
+        f.fee_to = ctx.accounts.authority.key();
+        f.pending_fee_to = None;
+        f.bump = ctx.bumps.fees;
+        emit!(FeeToChanged { fee_to: f.fee_to });
+        Ok(())
+    }
+
+    /// The fee address collects the staking fees waiting in the `fees` account (everything above its rent).
+    pub fn collect_fees(ctx: Context<FeesAdmin>) -> Result<()> {
+        let acct = ctx.accounts.fees.to_account_info();
+        let keep = Rent::get()?.minimum_balance(acct.data_len());
+        let amount = acct.lamports().checked_sub(keep).ok_or(VaultErr::Overflow)?;
+        require!(amount > 0, VaultErr::ZeroAmount);
+        let to = ctx.accounts.fee_to.to_account_info();
+        **acct.try_borrow_mut_lamports()? -= amount;
+        **to.try_borrow_mut_lamports()? = to.lamports().checked_add(amount).ok_or(VaultErr::Overflow)?;
+        emit!(FeesCollected { to: to.key(), amount });
+        Ok(())
+    }
+
+    /// Offers the fee role to `next` (None withdraws the offer). They must accept, so a typo can't lose it.
+    pub fn propose_fee_to(ctx: Context<FeesAdmin>, next: Option<Pubkey>) -> Result<()> {
+        ctx.accounts.fees.pending_fee_to = next;
+        Ok(())
+    }
+
+    pub fn accept_fee_to(ctx: Context<AcceptFeeTo>) -> Result<()> {
+        let f = &mut ctx.accounts.fees;
+        require!(f.pending_fee_to == Some(ctx.accounts.next.key()), VaultErr::NotOwner);
+        f.fee_to = ctx.accounts.next.key();
+        f.pending_fee_to = None;
+        emit!(FeeToChanged { fee_to: f.fee_to });
+        Ok(())
+    }
+
     /// Opens the record of this vault's stake accounts (once, before the first stake).
     pub fn open_stakes(ctx: Context<OpenStakes>) -> Result<()> {
         let b = &mut ctx.accounts.book;
@@ -272,9 +313,21 @@ pub mod cooldown_vault {
             &[vault_seeds],
         )?;
         let back = ctx.accounts.vault.to_account_info().lamports().checked_sub(before).ok_or(VaultErr::Overflow)?;
+        let slot = ctx.accounts.book.slots.remove(i);
+        // Ecrin's share comes only out of the reward: what came back above the principal and the account's rent
+        // (the owner paid that rent when staking; it returns to them in full).
+        let rent = Rent::get()?.minimum_balance(STAKE_SPACE);
+        let reward = back.saturating_sub(slot.principal.saturating_add(rent));
+        let fee = ((reward as u128) * (REWARD_FEE_BPS as u128) / 10_000) as u64;
+        if fee > 0 {
+            let (from, to) = (ctx.accounts.vault.to_account_info(), ctx.accounts.fees.to_account_info());
+            **from.try_borrow_mut_lamports()? = from.lamports().checked_sub(fee).ok_or(VaultErr::Overflow)?;
+            **to.try_borrow_mut_lamports()? = to.lamports().checked_add(fee).ok_or(VaultErr::Overflow)?;
+            emit!(StakingFee { vault: vault_key, idx, reward, fee });
+        }
+        let back = back - fee;
         let mut v = ctx.accounts.vault.load();
         v.stake_back(back).map_err(err)?;
-        let slot = ctx.accounts.book.slots.remove(i);
         emit!(StakeChanged { vault: vault_key, idx, amount: back, vote: slot.vote, kind: 2 });
         let bump = ctx.accounts.vault.bump;
         ctx.accounts.vault.store(&v, bump);
@@ -475,6 +528,34 @@ pub struct InitConfig<'info> {
 }
 
 #[derive(Accounts)]
+pub struct InitFees<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(init, payer = authority, space = 8 + FeeConfig::INIT_SPACE, seeds = [b"fees"], bump)]
+    pub fees: Account<'info, FeeConfig>,
+    #[account(constraint = program.programdata_address()? == Some(program_data.key()) @ VaultErr::NotOwner)]
+    pub program: Program<'info, crate::program::CooldownVault>,
+    #[account(constraint = program_data.upgrade_authority_address == Some(authority.key()) @ VaultErr::NotOwner)]
+    pub program_data: Account<'info, ProgramData>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct FeesAdmin<'info> {
+    #[account(mut)]
+    pub fee_to: Signer<'info>,
+    #[account(mut, seeds = [b"fees"], bump = fees.bump, has_one = fee_to @ VaultErr::NotOwner)]
+    pub fees: Account<'info, FeeConfig>,
+}
+
+#[derive(Accounts)]
+pub struct AcceptFeeTo<'info> {
+    pub next: Signer<'info>,
+    #[account(mut, seeds = [b"fees"], bump = fees.bump)]
+    pub fees: Account<'info, FeeConfig>,
+}
+
+#[derive(Accounts)]
 pub struct ConfigAdmin<'info> {
     pub authority: Signer<'info>,
     #[account(mut, seeds = [b"config"], bump = config.bump, has_one = authority @ VaultErr::NotOwner)]
@@ -607,6 +688,9 @@ pub struct ReclaimStake<'info> {
     pub caller: Signer<'info>,
     #[account(mut, seeds = [b"vault", vault.owner.as_ref()], bump = vault.bump)]
     pub vault: Account<'info, VaultAccount>,
+    /// Where Ecrin's share of the reward waits for its fee address.
+    #[account(mut, seeds = [b"fees"], bump = fees.bump)]
+    pub fees: Account<'info, FeeConfig>,
     #[account(mut, seeds = [b"stakes", vault.key().as_ref()], bump = book.bump)]
     pub book: Account<'info, StakeBook>,
     /// CHECK: this vault's stake account, by its PDA.
@@ -714,6 +798,14 @@ pub struct TokenCrank<'info> {
 /// Program-wide settings: the emergency brake on new deposits, and who may pull it.
 #[account]
 #[derive(InitSpace)]
+pub struct FeeConfig {
+    pub fee_to: Pubkey,
+    pub pending_fee_to: Option<Pubkey>,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
 pub struct Config {
     pub authority: Pubkey,
     pub pending_authority: Option<Pubkey>,
@@ -818,6 +910,9 @@ impl VaultAccount {
         self.spent_today = v.spent_today;
     }
 }
+
+/// Ecrin's share of staking rewards, in basis points (800 = 8%), taken only from rewards when a stake comes back.
+pub const REWARD_FEE_BPS: u64 = 800;
 
 /// Most stake accounts one vault can have at a time.
 pub const MAX_STAKES: usize = 4;
@@ -929,6 +1024,15 @@ pub struct ConfigChanged { pub authority: Pubkey, pub deposits_paused: bool }
 /// kind: 0 staked, 1 unstaking started, 2 back in the vault (amount = everything that came back).
 #[event]
 pub struct StakeChanged { pub vault: Pubkey, pub idx: u8, pub amount: u64, pub vote: Pubkey, pub kind: u8 }
+
+#[event]
+pub struct StakingFee { pub vault: Pubkey, pub idx: u8, pub reward: u64, pub fee: u64 }
+
+#[event]
+pub struct FeesCollected { pub to: Pubkey, pub amount: u64 }
+
+#[event]
+pub struct FeeToChanged { pub fee_to: Pubkey }
 
 #[event]
 pub struct WithdrawalQueued { pub owner: Pubkey, pub id: u32, pub amount: u64, pub dest: Pubkey, pub ready_at: i64 }

@@ -19,3 +19,16 @@ export async function ensureConfig(program: Program<CooldownVault>, authority: a
     .rpc();
   return config;
 }
+
+export const feesAddress = (program: Program<CooldownVault>) =>
+  anchor.web3.PublicKey.findProgramAddressSync([Buffer.from("fees")], program.programId)[0];
+
+/** The staking-fee account (Ecrin's share of rewards waits there), set up once by the upgrade authority. */
+export async function ensureFees(program: Program<CooldownVault>, authority: anchor.web3.PublicKey) {
+  const fees = feesAddress(program);
+  if (await program.provider.connection.getAccountInfo(fees)) return fees;
+  await program.methods.initFees()
+    .accountsPartial({ authority, fees, program: program.programId, programData: programDataAddress(program) })
+    .rpc();
+  return fees;
+}
