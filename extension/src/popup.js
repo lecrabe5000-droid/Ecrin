@@ -1216,7 +1216,6 @@ function welcome() {
     <div class="onb-acts"><button class="btn primary xl" data-act="open-full">Set up in a new tab</button><button class="link center" data-act="stay-popup">Continue here instead</button></div>
     <p class="fine">Beta · not audited · starts on test networks</p></div>`;
   if (S.tour != null && S.tour < TOUR.length) return tourView();
-  if (S.tour === TOUR.length && S.askGoal) return goalView();
   return `<div class="onb onb-w t3w"><div class="t3-bg" aria-hidden="true"></div>
     <div class="onb-art"><div class="t3-art t3-hello">${t3Mark()}</div></div>
     <div class="onb-copy"><h1 class="t3-name">Ecrin</h1><p>Self-custody, with a <em>seatbelt.</em></p></div>
@@ -3434,8 +3433,9 @@ const actions = {
   lang: async (el) => { S.lang = el.dataset.v; document.documentElement.lang = S.lang; await local.set({ lang: S.lang }); render(); renderPanel(); },
   "tour-go": (el) => { const i = Number(el.dataset.v), now = S.tour || 0; if (S.tour == null || S.tour >= TOUR.length || i === now) return; S.tourDir = i > now ? "fwd" : "back"; S.tour = i; render(); },
   "tour-prev": () => { if (S.tour > 0) { S.tour--; S.tourDir = "back"; render(); } },
-  "tour-next": () => { S.tourDir = "fwd"; S.tour = (S.tour || 0) + 1; if (S.tour >= TOUR.length) { local.set({ toured: true }); S.askGoal = true; } render(); },
-  "tour-skip": () => { S.tour = TOUR.length; S.askGoal = true; local.set({ toured: true }); render(); },
+  // After the slides (or Skip): straight to create or import. No questions first.
+  "tour-next": () => { S.tourDir = "fwd"; S.tour = (S.tour || 0) + 1; if (S.tour >= TOUR.length) local.set({ toured: true }); render(); },
+  "tour-skip": () => { S.tour = TOUR.length; local.set({ toured: true }); render(); },
   goal: async (el) => { const v = el.dataset.v; S.askGoal = false; if (v !== "skip") { S.goal = v; await local.set({ goal: v }); } render(); },
   guard: async (el) => {
     const G = S.guard, k = el.dataset.k, v = Number(el.dataset.v);

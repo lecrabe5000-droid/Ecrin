@@ -5027,3 +5027,19 @@ html:root[data-skin="ecrin"] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x
 html:root[data-theme="dark"]:not([data-skin]) #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w) { background: #000 !important; box-shadow: 0 1px 0 rgba(255, 255, 255, .1), -14px 0 0 #000, 14px 0 0 #000 !important; }
 html:root[data-theme="light"] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w) { background: #f3f2ee !important; box-shadow: 0 1px 0 rgba(16, 17, 20, .08), -14px 0 0 #f3f2ee, 14px 0 0 #f3f2ee !important; }
 .npk .npk-more { display: block; margin-top: 4px; font-style: normal; font-size: 12px; font-weight: 600; opacity: .75; }
+
+/* ================================================================== the extension's full page: an ivory page
+   The wallet keeps its own look inside its frame; the page around it is warm ivory with dark text, so the frame is
+   clearly the product and the words beside it read easily. */
+html:root[data-full], html:root[data-full] body:not(#z):not(#y):not(#x) { background: #f4f2ec !important; }
+html:root[data-full] body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; background: radial-gradient(40% 55% at 68% 50%, rgba(47, 91, 255, .14), transparent 70%); }
+html:root[data-full] :is(.fp-side, .fp-h):not(#z) { --ink: #0e1126; --muted: #5b6075; --dim: #8a8fa3; color: #0e1126; }
+html:root[data-full] .fp-side h2:not(#z), html:root[data-full] .fp-h b:not(#z), html:root[data-full] .fp-side b:not(#z), html:root[data-full] .fp-h .wm:not(#z) { color: #0e1126 !important; }
+html:root[data-full] .fp-side :is(.fp-lead, .fp-fine, .fp-ft span, .fp-nets span):not(#z) { color: #5b6075 !important; }
+html:root[data-full] .fp-h nav a:not(#z) { color: #4a5068 !important; } html:root[data-full] .fp-h nav a:hover:not(#z) { color: #0e1126 !important; }
+html:root[data-full] .fp-eyebrow:not(#z) { color: #2f5bff !important; }
+html:root[data-full] .fp-ft:not(#z) { background: #fff !important; box-shadow: 0 1px 0 rgba(16, 17, 20, .04), 0 10px 30px -18px rgba(16, 17, 20, .25), inset 0 0 0 1px rgba(16, 17, 20, .06) !important; }
+html:root[data-full] .fp-ft:hover:not(#z) { box-shadow: 0 14px 34px -18px rgba(20, 30, 90, .35), inset 0 0 0 1px rgba(47, 91, 255, .25) !important; }
+html:root[data-full] .fp-ft i:not(#z) { background: rgba(47, 91, 255, .1) !important; color: #2f5bff !important; }
+html:root[data-full] .fp-tag:not(#z) { background: rgba(47, 91, 255, .1) !important; color: #2f5bff !important; }
+html:root[data-full] .fp-frame:not(#z) { box-shadow: 0 50px 90px -40px rgba(20, 30, 90, .55), 0 0 0 1px rgba(16, 17, 20, .06) !important; }
