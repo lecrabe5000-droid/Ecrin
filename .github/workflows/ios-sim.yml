@@ -27,10 +27,11 @@ jobs:
         run: |
           DEV=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[6-9]|iPhone 2" | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
-          xcrun simctl install "$DEV" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          for i in 1 2 3; do xcrun simctl install "$DEV" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" && break; sleep 20; done
           xcrun simctl launch --console-pty "$DEV" app.ecrinprotocol.wallet > "$RUNNER_TEMP/console.txt" 2>&1 &
           mkdir -p shots; sleep 12; xcrun simctl io "$DEV" screenshot shots/after-12s.png; sleep 10; xcrun simctl io "$DEV" screenshot shots/after-22s.png
-          cp "$RUNNER_TEMP/console.txt" shots/ || true; tail -40 shots/console.txt || true
+          # Only crash reasons go into the kept files (the full console can carry config keys).
+          grep -E "Terminating app|reason:|Fatal error" "$RUNNER_TEMP/console.txt" | sed -E 's/AIza[0-9A-Za-z_-]+/[key]/g' > shots/crash.txt || true; cat shots/crash.txt
       - name: Keep the screenshots on the ci-shots branch
         if: always()
         run: |
