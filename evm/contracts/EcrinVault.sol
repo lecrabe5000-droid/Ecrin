@@ -71,14 +71,27 @@ contract EcrinVault {
         PendingChange[] changes;
     }
 
-    /// Staked ETH of one vault: wstETH booked to it, and its open requests in Lido's exit queue.
-    struct Stake { uint256 wst; uint256[] requests; }
+    /// Staked ETH of one vault: wstETH booked to it, the ETH it was bought with (its principal), and its open
+    /// requests in Lido's exit queue.
+    struct Stake { uint256 wst; uint256[] requests; uint256 principal; }
     uint256 public constant MAX_PENDING_UNSTAKES = 4;
     ILido public immutable lido;
     IWstETH public immutable wstETH;
     IWithdrawalQueue public immutable withdrawalQueue;
     mapping(address => Stake) private stakes;
     uint256 public totalStakedWst;
+
+    /// Ecrin's share of staking rewards, in basis points (500 = 5%), fixed at deploy, at most 10%. It is taken only
+    /// from what comes back above the principal, when an unstake is claimed: the principal always returns in full,
+    /// and a loss (slashing) pays no fee. Fees wait in the contract until the fee address collects them.
+    uint256 public constant MAX_REWARD_FEE_BPS = 1000;
+    uint256 public immutable rewardFeeBps;
+    /// Who collects the fees, and who has been offered that role. Only the current fee address can hand it over.
+    address public feeTo;
+    address public pendingFeeTo;
+    uint256 public feesOwed;
+    /// The principal behind each open exit request, so the claim knows what part of its payout is reward.
+    mapping(uint256 => uint256) private requestPrincipal;
 
     mapping(address => Vault) private vaults;
     mapping(address => mapping(address => TokenVault)) private tokenVaults; // owner => token => state
@@ -129,6 +142,10 @@ contract EcrinVault {
     event Staked(address indexed owner, uint256 eth, uint256 wst);
     event UnstakeRequested(address indexed owner, uint256 wst, uint256 stEth, uint256 requestId);
     event Unstaked(address indexed owner, uint256 requestId, uint256 eth);
+    event StakingFee(address indexed owner, uint256 requestId, uint256 reward, uint256 fee);
+    event FeesCollected(address indexed to, uint256 amount);
+    event FeeToChanged(address feeTo);
+    error NotFeeTo();
     error StakingOff();
     event PauserChanged(address pauser);
 
@@ -137,8 +154,13 @@ contract EcrinVault {
         _;
     }
 
-    /// Pass Lido's stETH, wstETH and withdrawal queue, or three zero addresses where Lido doesn't exist.
-    constructor(address lido_, address wstETH_, address withdrawalQueue_) {
+    /// Pass Lido's stETH, wstETH and withdrawal queue, or three zero addresses where Lido doesn't exist, and Ecrin's
+    /// share of staking rewards in basis points (0 to 1000). The deployer is the first fee address.
+    constructor(address lido_, address wstETH_, address withdrawalQueue_, uint256 rewardFeeBps_) {
+        if (rewardFeeBps_ > MAX_REWARD_FEE_BPS) revert InvalidValue();
+        rewardFeeBps = rewardFeeBps_;
+        feeTo = msg.sender;
+        emit FeeToChanged(msg.sender);
         bool on = lido_ != address(0);
         if (on != (wstETH_ != address(0)) || on != (withdrawalQueue_ != address(0))) revert InvalidValue();
         if (on && (IWstETH(wstETH_).stETH() != lido_ || IWithdrawalQueue(withdrawalQueue_).WSTETH() != wstETH_)) revert InvalidValue();
@@ -159,6 +181,30 @@ contract EcrinVault {
     function proposePauser(address next) external {
         if (msg.sender != pauser) revert NotPauser();
         pendingPauser = next;
+    }
+
+    /// Staking fees: only the fee address collects them, and only it can offer the role to someone else (who
+    /// must accept). It has no power over anyone's vault.
+    function collectFees() external nonReentrant {
+        if (msg.sender != feeTo) revert NotFeeTo();
+        uint256 amount = feesOwed;
+        if (amount == 0) revert ZeroAmount();
+        feesOwed = 0;
+        (bool ok, ) = feeTo.call{value: amount}("");
+        if (!ok) revert TransferFailed();
+        emit FeesCollected(feeTo, amount);
+    }
+
+    function proposeFeeTo(address next) external {
+        if (msg.sender != feeTo) revert NotFeeTo();
+        pendingFeeTo = next;
+    }
+
+    function acceptFeeTo() external {
+        if (msg.sender != pendingFeeTo || msg.sender == address(0)) revert NotFeeTo();
+        feeTo = msg.sender;
+        pendingFeeTo = address(0);
+        emit FeeToChanged(msg.sender);
     }
 
     function acceptPauser() external {
@@ -469,6 +515,7 @@ contract EcrinVault {
         uint256 got = wstETH.balanceOf(address(this)) - w0;
         if (got == 0) revert ZeroAmount();
         stakes[msg.sender].wst += got;
+        stakes[msg.sender].principal += amount;
         totalStakedWst += got;
         emit Staked(msg.sender, amount, got);
     }
@@ -481,6 +528,9 @@ contract EcrinVault {
         if (wst == 0) revert ZeroAmount();
         if (wst > k.wst) revert InsufficientFunds();
         if (k.requests.length >= MAX_PENDING_UNSTAKES) revert TooManyPending();
+        // the principal leaves in proportion (all of it with the last wstETH, so no dust stays behind)
+        uint256 share = wst == k.wst ? k.principal : (k.principal * wst) / k.wst;
+        k.principal -= share;
         k.wst -= wst;
         totalStakedWst -= wst;
         uint256 st0 = lido.balanceOf(address(this));
@@ -491,6 +541,7 @@ contract EcrinVault {
         amounts[0] = st;
         requestId = withdrawalQueue.requestWithdrawals(amounts, address(this))[0];
         k.requests.push(requestId);
+        requestPrincipal[requestId] = share;
         emit UnstakeRequested(msg.sender, wst, st, requestId);
     }
 
@@ -507,14 +558,23 @@ contract EcrinVault {
         uint256 before = address(this).balance;
         withdrawalQueue.claimWithdrawal(requestId);
         uint256 got = address(this).balance - before;
-        v.balance += got;
-        emit Unstaked(owner, requestId, got);
+        // Ecrin's share comes only out of the reward: what came back above the principal
+        uint256 principal = requestPrincipal[requestId];
+        delete requestPrincipal[requestId];
+        uint256 reward = got > principal ? got - principal : 0;
+        uint256 fee = (reward * rewardFeeBps) / 10_000;
+        if (fee > 0) { feesOwed += fee; emit StakingFee(owner, requestId, reward, fee); }
+        v.balance += got - fee;
+        emit Unstaked(owner, requestId, got - fee);
     }
 
     function getStake(address owner) external view returns (uint256 wst, uint256[] memory requests) {
         Stake storage k = stakes[owner];
         return (k.wst, k.requests);
     }
+
+    /// The ETH principal behind the vault's staked wstETH (what it was staked with, less what has been unstaked).
+    function getStakePrincipal(address owner) external view returns (uint256) { return stakes[owner].principal; }
 
     // ------------------------------------------------------------------ views
 

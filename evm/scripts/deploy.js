@@ -6,8 +6,9 @@ const fs = require("fs"), path = require("path");
 const OUT = path.join(__dirname, "..", "..", "app", "deployments-evm.js");
 const ERC20 = ["function symbol() view returns (string)", "function decimals() view returns (uint8)"];
 // 2 = the contract holds tokens too; 3 = it also has the emergency brake on new deposits; 4 = staking (with Lido
+// 5 = Ecrin keeps a share of staking rewards (fixed per contract, at most 10%), paid to a fee address that can hand over.
 // where the network has it, off elsewhere).
-const VERSION = 4;
+const VERSION = 5;
 const LOCATOR = ["function lido() view returns (address)", "function withdrawalQueue() view returns (address)"];
 const QUEUE = ["function WSTETH() view returns (address)", "function STETH() view returns (address)"];
 
@@ -40,7 +41,8 @@ async function main() {
   // Staking: Lido's addresses come from its on-chain directory, never typed in, and must point at each other.
   let lidoArgs = [ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress];
   // Staking stays off on every real network until the audit.
-  if (cfg.lidoLocator && !cfg.real) {
+  // On mainnet too (early access): the deploy still checks that Lido's three contracts point at each other.
+  if (cfg.lidoLocator) {
     const loc = new ethers.Contract(cfg.lidoLocator, LOCATOR, ethers.provider);
     const [lido, queue] = await Promise.all([loc.lido(), loc.withdrawalQueue()]);
     const q = new ethers.Contract(queue, QUEUE, ethers.provider);
@@ -51,14 +53,17 @@ async function main() {
   }
   const factory = await ethers.getContractFactory("EcrinVault");
   const bal = await ethers.provider.getBalance(deployer.address);
-  const gas = await ethers.provider.estimateGas(await factory.getDeployTransaction(...lidoArgs));
+  // Ecrin's share of staking rewards (basis points, fixed in the contract, at most 10%): 5% on ETH, where Lido already
+  // keeps 10% of the rewards. Without Lido there is no staking, so no fee.
+  const feeBps = lidoArgs[0] === ethers.ZeroAddress ? 0 : Number(process.env.STAKING_FEE_BPS || 500);
+  const gas = await ethers.provider.estimateGas(await factory.getDeployTransaction(...lidoArgs, feeBps));
   const fee = await ethers.provider.getFeeData();
   // What the network itself asks for up front (gas limit x highest fee), plus 10%; the deploy usually costs half of that.
   const need = (gas * (fee.maxFeePerGas || fee.gasPrice || 0n) * 11n) / 10n;
   console.log(`Deployer ${deployer.address} has ${ethers.formatEther(bal)} ${cfg.unit} on ${network.name}; the deploy needs about ${ethers.formatEther(need)}`);
   if (bal < need) throw new Error(cfg.real ? `Not enough ${cfg.unit} on ${cfg.name}: the deployer has ${ethers.formatEther(bal)}, the deploy needs about ${ethers.formatEther(need)}. Send a little more ${cfg.unit} on ${cfg.name} to ${deployer.address}.` : `Not enough ${cfg.unit} on ${network.name}. Send some test ${cfg.unit} to ${deployer.address} (${cfg.faucetName}: ${cfg.faucet}).`);
 
-  const vault = await factory.deploy(...lidoArgs);
+  const vault = await factory.deploy(...lidoArgs, feeBps);
   const receipt = await vault.deploymentTransaction().wait(2);
   const address = await vault.getAddress();
   console.log(`EcrinVault deployed at ${address} (block ${receipt.blockNumber}, tx ${receipt.hash})`);
@@ -66,7 +71,7 @@ async function main() {
 
   const text = fs.readFileSync(OUT, "utf8");
   const deployed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-  deployed[network.name] = { address, fromBlock: receipt.blockNumber, v: VERSION, staking: !!cfg.lidoLocator, args: lidoArgs };
+  deployed[network.name] = { address, fromBlock: receipt.blockNumber, v: VERSION, staking: !!cfg.lidoLocator, args: [...lidoArgs, feeBps], feeBps };
   fs.writeFileSync(OUT, `// Written by the deploy-evm workflow after each deploy (evm/scripts/deploy.js). v 2 = holds tokens too; v 3 = has the deposit brake; v 4 = staking (on where staking: true).
 export const DEPLOYED = ${JSON.stringify(deployed, null, 2)};
 `);

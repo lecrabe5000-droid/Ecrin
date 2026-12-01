@@ -11,7 +11,7 @@ async function setup() {
   const st = await (await ethers.getContractFactory("MockStETH")).deploy();
   const wst = await (await ethers.getContractFactory("MockWstETH")).deploy(await st.getAddress());
   const q = await (await ethers.getContractFactory("MockQueue")).deploy(await st.getAddress(), await wst.getAddress());
-  const vault = await (await ethers.getContractFactory("EcrinVault")).deploy(await st.getAddress(), await wst.getAddress(), await q.getAddress());
+  const vault = await (await ethers.getContractFactory("EcrinVault")).deploy(await st.getAddress(), await wst.getAddress(), await q.getAddress(), 500);
   // Seed Lido with someone else's ETH so the share rate is realistic.
   await st.connect(other).submit(ZERO(), { value: eth(100) });
   await vault.createVault(Gentle, ZERO(), 0, { value: eth(10) });
@@ -24,14 +24,14 @@ describe("Staking from the vault (Lido)", () => {
   it("checks the Lido addresses belong together at deploy", async () => {
     const { st, wst, q } = await setup();
     const F = await ethers.getContractFactory("EcrinVault");
-    await expect(F.deploy(await st.getAddress(), ZERO(), ZERO())).to.be.revertedWithCustomError(F, "InvalidValue");
+    await expect(F.deploy(await st.getAddress(), ZERO(), ZERO(), 0)).to.be.revertedWithCustomError(F, "InvalidValue");
     const other = await (await ethers.getContractFactory("MockStETH")).deploy();
-    await expect(F.deploy(await other.getAddress(), await wst.getAddress(), await q.getAddress())).to.be.revertedWithCustomError(F, "InvalidValue");
+    await expect(F.deploy(await other.getAddress(), await wst.getAddress(), await q.getAddress(), 0)).to.be.revertedWithCustomError(F, "InvalidValue");
   });
 
   it("is off where Lido isn't set", async () => {
     const F = await ethers.getContractFactory("EcrinVault");
-    const v = await F.deploy(ZERO(), ZERO(), ZERO());
+    const v = await F.deploy(ZERO(), ZERO(), ZERO(), 0);
     await v.createVault(Gentle, ZERO(), 0, { value: eth(1) });
     await expect(v.stakeEth(eth(1))).to.be.revertedWithCustomError(v, "StakingOff");
     await expect(v.unstakeEth(1)).to.be.revertedWithCustomError(v, "StakingOff");
@@ -79,9 +79,13 @@ describe("Staking from the vault (Lido)", () => {
     const crankerBefore = await ethers.provider.getBalance(cranker.address);
     const tx = await vault.connect(cranker).claimUnstaked(owner.address, id);
     const gas = (await tx.wait()).fee;
-    expect((await vault.getVault(owner.address))[0] - before).to.equal(amount);
+    // Ecrin's 5% comes out of the reward only (about 0.5 ETH here), the 5 ETH principal returns in full
+    const fee = ((amount - eth(5)) * 500n) / 10000n;
+    expect(fee).to.be.closeTo(eth(0.025), 10n);
+    expect((await vault.getVault(owner.address))[0] - before).to.equal(amount - fee);
+    expect(await vault.feesOwed()).to.equal(fee);
     expect(await ethers.provider.getBalance(cranker.address)).to.equal(crankerBefore - gas); // the cranker gained nothing
-    expect(await held(vault)).to.equal((await vault.getVault(owner.address))[0]);
+    expect(await held(vault)).to.equal((await vault.getVault(owner.address))[0] + fee); // ETH held == vaults + fees owed
     expect((await vault.getStake(owner.address))[1]).to.deep.equal([]);
     await expect(vault.claimUnstaked(owner.address, id)).to.be.revertedWithCustomError(vault, "NotFound");
   });
@@ -110,5 +114,66 @@ describe("Staking from the vault (Lido)", () => {
     await ethers.provider.send("evm_increaseTime", [25 * 3600]); await ethers.provider.send("evm_mine", []);
     await expect(vault.executeWithdrawal(owner.address, 1)).to.changeEtherBalance(other, eth(3));
     expect(await held(vault)).to.equal(0);
+  });
+
+  describe("Ecrin's share of staking rewards", () => {
+    const claimAll = async (vault, q, owner) => {
+      const [w] = await vault.getStake(owner.address); const id = await vault.unstakeEth.staticCall(w); await vault.unstakeEth(w);
+      const [a] = await q.reqs(id); await q.finalize(id, { value: a }); await vault.claimUnstaked(owner.address, id); return a;
+    };
+
+    it("is capped at 10% and set once, at deploy", async () => {
+      const F = await ethers.getContractFactory("EcrinVault");
+      await expect(F.deploy(ZERO(), ZERO(), ZERO(), 1001)).to.be.revertedWithCustomError(F, "InvalidValue");
+      const v = await F.deploy(ZERO(), ZERO(), ZERO(), 1000);
+      expect(await v.rewardFeeBps()).to.equal(1000);
+    });
+
+    it("takes nothing when there is no reward, and nothing from a loss", async () => {
+      const { owner, other, st, q, vault } = await setup();
+      await vault.stakeEth(eth(5));
+      await st.connect(other).slash(eth(5)); // Lido loses value: the vault gets back less than it staked
+      const got = await claimAll(vault, q, owner);
+      expect(got).to.be.lt(eth(5));
+      expect(await vault.feesOwed()).to.equal(0);
+      expect(await vault.getStakePrincipal(owner.address)).to.equal(0);
+    });
+
+    it("splits the principal in proportion when only part is unstaked", async () => {
+      const { owner, other, st, q, vault } = await setup();
+      await vault.stakeEth(eth(4));
+      await st.connect(other).reward({ value: eth(10.4) }); // +10%
+      const [w] = await vault.getStake(owner.address);
+      const id = await vault.unstakeEth.staticCall(w / 4n); await vault.unstakeEth(w / 4n);
+      expect(await vault.getStakePrincipal(owner.address)).to.equal(eth(3));
+      const [a] = await q.reqs(id); await q.finalize(id, { value: a }); await vault.claimUnstaked(owner.address, id);
+      expect(await vault.feesOwed()).to.equal(((a - eth(1)) * 500n) / 10000n); // 5% of about 0.1 ETH of reward
+    });
+
+    it("only the fee address collects, and it can hand the role over (the new one must accept)", async () => {
+      const { owner, other, cranker, st, q, vault } = await setup();
+      await vault.stakeEth(eth(5));
+      await st.connect(other).reward({ value: eth(10.5) });
+      await claimAll(vault, q, owner);
+      const fee = await vault.feesOwed();
+      await expect(vault.connect(other).collectFees()).to.be.revertedWithCustomError(vault, "NotFeeTo");
+      await expect(vault.connect(other).proposeFeeTo(other.address)).to.be.revertedWithCustomError(vault, "NotFeeTo");
+      await vault.proposeFeeTo(cranker.address);
+      await expect(vault.connect(other).acceptFeeTo()).to.be.revertedWithCustomError(vault, "NotFeeTo");
+      await expect(vault.connect(cranker).acceptFeeTo()).to.emit(vault, "FeeToChanged").withArgs(cranker.address);
+      await expect(vault.collectFees()).to.be.revertedWithCustomError(vault, "NotFeeTo"); // the old address can't any more
+      await expect(vault.connect(cranker).collectFees()).to.changeEtherBalance(cranker, fee);
+      expect(await vault.feesOwed()).to.equal(0);
+      expect(await held(vault)).to.equal((await vault.getVault(owner.address))[0]);
+      await expect(vault.connect(cranker).collectFees()).to.be.revertedWithCustomError(vault, "ZeroAmount");
+    });
+
+    it("the fee address has no power over vaults", async () => {
+      const { owner, cranker, vault } = await setup();
+      await vault.proposeFeeTo(cranker.address); await vault.connect(cranker).acceptFeeTo();
+      await expect(vault.connect(cranker).unstakeEth(1)).to.be.revertedWithCustomError(vault, "NotFound");
+      await expect(vault.connect(cranker).executeWithdrawal(owner.address, 1)).to.be.reverted;
+      expect((await vault.getVault(owner.address))[0]).to.equal(eth(10));
+    });
   });
 });

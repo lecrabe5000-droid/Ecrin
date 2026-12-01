@@ -78,7 +78,7 @@ const NETWORKS = {
 // (developers.circle.com/stablecoins/usdc-contract-addresses), checked on-chain (symbol USDC, 6 decimals).
 // Servers: PublicNode first, dRPC as backup. No contract: the Safe arrives on mainnet after its audit.
 const MAINNETS = {
-  ethm: { hardhat: "ethereum", name: "Ethereum", net: "Mainnet", chainId: 1, unit: "ETH", cg: "ethereum", rpc: "https://ethereum-rpc.publicnode.com", rpc2: "https://eth.drpc.org", explorer: "https://etherscan.io", usdc: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" },
+  ethm: { hardhat: "ethereum", name: "Ethereum", net: "Mainnet", chainId: 1, unit: "ETH", cg: "ethereum", rpc: "https://ethereum-rpc.publicnode.com", rpc2: "https://eth.drpc.org", explorer: "https://etherscan.io", lidoLocator: "0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb", usdc: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" },
   basem: { hardhat: "base", name: "Base", net: "Mainnet", chainId: 8453, unit: "ETH", cg: "ethereum", rpc: "https://base-rpc.publicnode.com", rpc2: "https://base.drpc.org", explorer: "https://basescan.org", usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
   arbm: { hardhat: "arbitrum", name: "Arbitrum", net: "Mainnet", chainId: 42161, unit: "ETH", cg: "ethereum", rpc: "https://arbitrum-one-rpc.publicnode.com", rpc2: "https://arbitrum.drpc.org", explorer: "https://arbiscan.io", usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831" },
   opm: { hardhat: "optimism", name: "Optimism", net: "Mainnet", chainId: 10, unit: "ETH", cg: "ethereum", rpc: "https://optimism-rpc.publicnode.com", rpc2: "https://optimism.drpc.org", explorer: "https://optimistic.etherscan.io", usdc: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85" },
