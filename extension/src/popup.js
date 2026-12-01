@@ -3197,7 +3197,16 @@ function bugView() {
   <div class="pfoot"><button class="btn primary xl" data-act="bug-send" ${P.busy ? "disabled" : ""}>${P.busy ? "Sending…" : "Send report"}</button></div>`;
 }
 // What's new: shown once after an update (never on a fresh install), and any time from Settings → About.
+// Each item carries the version it arrived in: after an update, the card shows only what's newer than what you had.
 const NEWS = [
+  ["Search everything", "Tap the magnifier in the bar at the bottom: coins, people, networks, actions and settings, found as you type.", "0.30.32"],
+  ["Feel every tap", "One set of haptics across the wallet: a tick when you pick something, a firmer tap when you confirm. Settings → Haptics turns them off.", "0.30.31"],
+  ["Your net worth, in full", "Tap your balance: its line over a day, a week, a month or a year, your Wallet and Safe, and each coin's share.", "0.30.30"],
+  ["Swipe between accounts", "Swipe your balance sideways to change account. The Accounts sheet now shows every account's balance.", "0.30.30"],
+  ["Faster sending", "The people you send to most are one tap away, and Send tells you when the money will arrive.", "0.30.29"],
+  ["A clearer history", "Activity reads Today, Yesterday, Tuesday, and what's happening now sits on top: a send on its way, or money leaving your Safe, with Cancel.", "0.30.28"],
+  ["Your Safe on the home screen", "When money is leaving your Safe, one quiet line under your account shows how long is left, with Cancel.", "0.30.28"],
+  ["A new look", "The Ecrin theme in deep blue with white buttons for the action to take, and every account with its own gemstone.", "0.30.26"],
   ["Price alerts that reach you", "On your phone, open a coin and set a price: Ecrin tells you when it goes above or below, even when the app is closed. Daily-move alerts now reach you closed too."],
   ["Safer sending", "A look-alike of an address you used gets a red warning, and an address you've never sent to gets a gentle check. Your contacts and your own accounts don't."],
   ["Several wallets, tidy", "Create a new wallet with its own 12 words (with its own backup check), see all wallets' total, and reorder your accounts. In Chrome, Ecrin can stay open in the side panel."],
@@ -3242,18 +3251,24 @@ function newsView() {
     ${NEWS.map(([t, d], i) => `<div class="news-i" style="--n:${i}"><span class="news-d"></span><span><b>${t}</b><small>${d}</small></span></div>`).join("")}
     <div class="pfoot"><button class="btn primary xl" data-act="close">Got it</button></div></div>`;
 }
+/** -1, 0 or 1: "0.30.9" < "0.30.28". */
+const vcmp = (a, b) => { const x = String(a || "0").split(".").map(Number), y = String(b || "0").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1; } return 0; };
+/** What arrived since the version you had (newest first). Items from before versions were noted count as old. */
+const newsSince = (ver) => NEWS.filter((n) => n[2] && vcmp(n[2], ver) > 0);
 async function maybeNews() {
   if (S.newsChecked || S.screen !== "home") return; S.newsChecked = true;
   const { seenVer } = await local.get("seenVer"); if (seenVer === VERSION) return;
   await local.set({ seenVer: VERSION });
-  // Phone: a small card with only the newest change (the full list stays in Settings → What's new). Extension: the page.
-  if (seenVer) setTimeout(() => { if (S.screen === "home" && !S.panel) (globalThis.ECRIN_WEB ? newsPeek() : openPanel("news")); }, 1700); // after the entrance
+  // Only when something new arrived since your last version: an update with only fixes shows nothing.
+  const fresh = seenVer ? newsSince(seenVer) : []; if (!fresh.length) return;
+  // Phone: a small card with the newest change (the full list stays in Settings → What's new). Extension: the page.
+  setTimeout(() => { if (S.screen === "home" && !S.panel) (globalThis.ECRIN_WEB ? newsPeek(fresh) : openPanel("news")); }, 1700); // after the entrance
 }
 /** The newest change, as a small card above the tab bar. Tap it for the full list; it leaves by itself after a while. */
-function newsPeek() {
-  const [t, d] = NEWS[0]; document.querySelector(".npk")?.remove();
+function newsPeek(fresh = NEWS.slice(0, 1)) {
+  const [t, d] = fresh[0], more = fresh.length - 1; document.querySelector(".npk")?.remove();
   const el = document.createElement("div"); el.className = "npk"; el.setAttribute("role", "status");
-  el.innerHTML = `<button class="npk-b" data-np="open"><span class="npk-ic">${I.spark}</span><span class="npk-t"><small>New in ${esc(VERSION)}</small><b>${esc(trText(t, S.lang))}</b><span>${esc(trText(d, S.lang))}</span></span></button><button class="npk-x" data-np="x" aria-label="${esc(trText("Close", S.lang))}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  el.innerHTML = `<button class="npk-b" data-np="open"><span class="npk-ic">${I.spark}</span><span class="npk-t"><small>New in ${esc(VERSION)}</small><b>${esc(trText(t, S.lang))}</b><span>${esc(trText(d, S.lang))}</span>${more > 0 ? `<em class="npk-more">${S.lang === "fr" ? `+ ${more} autre${more > 1 ? "s" : ""} nouveauté${more > 1 ? "s" : ""}` : `+ ${more} more new thing${more > 1 ? "s" : ""}`}</em>` : ""}</span></button><button class="npk-x" data-np="x" aria-label="${esc(trText("Close", S.lang))}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   const bye = () => { el.classList.add("out"); setTimeout(() => el.remove(), 320); };
   el.addEventListener("click", (e) => { const b = e.target.closest("[data-np]"); if (!b) return; bye(); if (b.dataset.np === "open") openPanel("news"); });
   document.body.append(el); haptic("light"); setTimeout(() => el.isConnected && bye(), 9000);

@@ -606,3 +606,14 @@ FR_RE.push(
   [/^(\S+) \+ network fee$/, "$1 + frais de réseau"], [/^\+ network fee$/, "+ frais de réseau"], [/^(\S+) · you have (.+)$/, "$1 · vous avez $2"], [/^(.+) · current$/, "$1 · actuel"],
   [/^Nothing for “(.+)”$/, "Rien pour « $1 »"], [/^Account (\d+) of (\d+)\. Swipe the balance to change$/, "Compte $1 sur $2. Glissez le solde pour changer"],
 );
+
+Object.assign(FR, {
+  "Search everything": "Tout chercher", "Tap the magnifier in the bar at the bottom: coins, people, networks, actions and settings, found as you type.": "Touchez la loupe dans la barre du bas : cryptos, personnes, réseaux, actions et réglages, trouvés pendant que vous tapez.",
+  "Feel every tap": "Sentez chaque toucher", "One set of haptics across the wallet: a tick when you pick something, a firmer tap when you confirm. Settings → Haptics turns them off.": "Les mêmes vibrations partout : un petit clic quand vous choisissez, une touche plus ferme quand vous confirmez. Réglages → Vibrations pour les couper.",
+  "Your net worth, in full": "Votre valeur totale, en détail", "Tap your balance: its line over a day, a week, a month or a year, your Wallet and Safe, and each coin's share.": "Touchez votre solde : sa courbe sur un jour, une semaine, un mois ou un an, votre Wallet et votre Safe, et la part de chaque crypto.",
+  "Swipe between accounts": "Glissez d'un compte à l'autre", "Swipe your balance sideways to change account. The Accounts sheet now shows every account's balance.": "Glissez votre solde sur le côté pour changer de compte. La liste des comptes montre maintenant le solde de chacun.",
+  "Faster sending": "Envoyer plus vite", "The people you send to most are one tap away, and Send tells you when the money will arrive.": "Les personnes à qui vous envoyez le plus sont à un toucher, et l'envoi vous dit quand l'argent arrivera.",
+  "A clearer history": "Un historique plus clair", "Activity reads Today, Yesterday, Tuesday, and what's happening now sits on top: a send on its way, or money leaving your Safe, with Cancel.": "L'activité se lit Aujourd'hui, Hier, Mardi, et ce qui se passe en ce moment est en haut : un envoi en route, ou de l'argent qui quitte votre Safe, avec Annuler.",
+  "Your Safe on the home screen": "Votre Safe sur l'accueil", "When money is leaving your Safe, one quiet line under your account shows how long is left, with Cancel.": "Quand de l'argent quitte votre Safe, une ligne discrète sous votre compte montre le temps restant, avec Annuler.",
+  "A new look": "Un nouveau look", "The Ecrin theme in deep blue with white buttons for the action to take, and every account with its own gemstone.": "Le thème Ecrin en bleu profond, avec des boutons blancs pour l'action à faire, et chaque compte avec sa propre pierre précieuse.",
+});

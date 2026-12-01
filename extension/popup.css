@@ -5026,3 +5026,4 @@ html:root[data-theme] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#
 html:root[data-skin="ecrin"] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w), html:root[data-skin="ecrin"] #panel .pane.scrolled .tk-page .phead:not(#z):not(#y):not(#x):not(#w) { background: #1c37b4 !important; box-shadow: 0 1px 0 rgba(170, 190, 255, .28), -14px 0 0 #1c37b4, 14px 0 0 #1c37b4 !important; }
 html:root[data-theme="dark"]:not([data-skin]) #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w) { background: #000 !important; box-shadow: 0 1px 0 rgba(255, 255, 255, .1), -14px 0 0 #000, 14px 0 0 #000 !important; }
 html:root[data-theme="light"] #panel .pane.scrolled .phead:not(#z):not(#y):not(#x):not(#w) { background: #f3f2ee !important; box-shadow: 0 1px 0 rgba(16, 17, 20, .08), -14px 0 0 #f3f2ee, 14px 0 0 #f3f2ee !important; }
+.npk .npk-more { display: block; margin-top: 4px; font-style: normal; font-size: 12px; font-weight: 600; opacity: .75; }
