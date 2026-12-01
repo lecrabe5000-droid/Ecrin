@@ -1300,11 +1300,13 @@ function unlock() {
     const ok = S.bioBusy === "ok", R = (c, x, r, k) => `<rect class="${c}" x="${x}" y="${x}" width="${220 - 2 * x}" height="${220 - 2 * x}" rx="${r}" pathLength="100"${k ? ` style="${k}"` : ""}/>`;
     document.activeElement?.blur?.(); // no keyboard behind Face ID
     const top = S.bioTop ??= Math.round(Math.max(screen.height, innerHeight) * 0.3); // fixed spot, measured once: never moves with the keyboard or system sheets
-    return `<div class="bio-scr${ok ? " ok" : ""}" style="--bt:${top}px"><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-      <div class="bs-stage"><svg class="bs-lz" viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="bsg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
-        <g transform="rotate(45 110 110)">${R("bs-base", 38, 30)}${R("bs-a", 38, 30)}${R("bs-b", 51, 24)}${R("bs-full", 38, 30)}</g></svg>
-        <span class="bs-scan"></span>
-        <span class="bs-ic">${ok ? `<svg class="bio-ok" viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg>` : I.face}</span></div>
+    // the same Ecrin diamond as the password screen: light racing round its outline while the phone checks, the gem
+    // pulsing at its centre; on success the outline closes, the gem pops and a check draws on it
+    const K = (r) => [[110, 110 - r * 1.18], [110 + r, 110], [110, 110 + r * 1.18], [110 - r, 110]].map((q) => q.join(",")).join(" "), D = (c, r) => `<polygon class="${c}" points="${K(r)}" pathLength="100"/>`;
+    return `<div class="bio-scr bs2${ok ? " ok" : ""}" style="--bt:${top}px"><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+      <div class="bs-stage"><svg class="lk-lz bs-lz" viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
+        <g class="lk-dia">${D("lk-base", 76)}${D("lk-run", 76)}${D("lk-full", 76)}<polygon class="lk-gemc" points="${K(31)}"/>${ok ? `<path class="bs-chk" d="M98 111l8.5 8.5L123 102" pathLength="1"/>` : ""}</g></svg>
+        <span class="bs-scan"></span></div>
       <p class="bs-t">${ok ? "Unlocked" : `Unlocking with ${bioName()}`}</p></div>`;
   }
   const las = S.lockInfo?.accts?.length ? S.lockInfo.accts : S.lockInfo ? DEF_ACCTS : [], la = las.find((x) => x.id === S.lockInfo?.acctSel) || las[0];

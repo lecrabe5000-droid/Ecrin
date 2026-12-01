@@ -2145,11 +2145,10 @@ Message: ${r}.
       <p class="err" data-err></p>
       <button class="btn primary xl">${l.busy?"Securing\u2026":"Import wallet"}</button>
     </form>
-  </div>`}function OK(){if(l.bioBusy){let a=l.bioBusy==="ok",i=(c,u,d,f)=>`<rect class="${c}" x="${u}" y="${u}" width="${220-2*u}" height="${220-2*u}" rx="${d}" pathLength="100"${f?` style="${f}"`:""}/>`;document.activeElement?.blur?.();let o=l.bioTop??=Math.round(Math.max(screen.height,innerHeight)*.3);return`<div class="bio-scr${a?" ok":""}" style="--bt:${o}px"><div class="aura" aria-hidden="true" style="${Lc()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-      <div class="bs-stage"><svg class="bs-lz" viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="bsg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
-        <g transform="rotate(45 110 110)">${i("bs-base",38,30)}${i("bs-a",38,30)}${i("bs-b",51,24)}${i("bs-full",38,30)}</g></svg>
-        <span class="bs-scan"></span>
-        <span class="bs-ic">${a?'<svg class="bio-ok" viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg>':O.face}</span></div>
+  </div>`}function OK(){if(l.bioBusy){let a=l.bioBusy==="ok",i=(d,f,p,y)=>`<rect class="${d}" x="${f}" y="${f}" width="${220-2*f}" height="${220-2*f}" rx="${p}" pathLength="100"${y?` style="${y}"`:""}/>`;document.activeElement?.blur?.();let o=l.bioTop??=Math.round(Math.max(screen.height,innerHeight)*.3),c=d=>[[110,110-d*1.18],[110+d,110],[110,110+d*1.18],[110-d,110]].map(f=>f.join(",")).join(" "),u=(d,f)=>`<polygon class="${d}" points="${c(f)}" pathLength="100"/>`;return`<div class="bio-scr bs2${a?" ok":""}" style="--bt:${o}px"><div class="aura" aria-hidden="true" style="${Lc()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+      <div class="bs-stage"><svg class="lk-lz bs-lz" viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
+        <g class="lk-dia">${u("lk-base",76)}${u("lk-run",76)}${u("lk-full",76)}<polygon class="lk-gemc" points="${c(31)}"/>${a?'<path class="bs-chk" d="M98 111l8.5 8.5L123 102" pathLength="1"/>':""}</g></svg>
+        <span class="bs-scan"></span></div>
       <p class="bs-t">${a?"Unlocked":`Unlocking with ${Cn()}`}</p></div>`}let t=l.lockInfo?.accts?.length?l.lockInfo.accts:l.lockInfo?An:[],e=t.find(a=>a.id===l.lockInfo?.acctSel)||t[0],n=e&&l.lockInfo?.addrCache?.[e.id],r=l.pwTries||0,s=(a,i,o)=>`<rect class="${a}" x="${i}" y="${i}" width="${220-2*i}" height="${220-2*i}" rx="${o}" pathLength="100"/>`;return`<div class="lock lk2">
     <div class="aura" aria-hidden="true" style="${Lc()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
     <div class="lk-top">
@@ -2632,7 +2631,7 @@ Message: ${r}.
       ${t("tog",O.eyeOff,"Hide balances of $1 or less",e(l.hideSmall),'data-k="hideSmall"')}
       ${t("tog",O.sort,"Order coins by",l.order==="name"?"Name":"Value",'data-k="order"')}`)}
     ${n("About",`
-      ${t("panel",O.sparkle,"What's new",`${du} \xB7 12010103 ${O.arrow}`,'data-p="news"')}
+      ${t("panel",O.sparkle,"What's new",`${du} \xB7 12010105 ${O.arrow}`,'data-p="news"')}
       <a class="srow" href="https://ecrinprotocol.app/" target="_blank"><span>${O.globe}Website</span><span class="sv">${O.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/how-it-works/" target="_blank"><span>${O.shield}How the Safe works</span><span class="sv">${O.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/security/" target="_blank"><span>${O.check}Security and audits</span><span class="sv">${O.ext}</span></a>

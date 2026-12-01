@@ -5044,6 +5044,27 @@ html:root[data-full] .fp-ft i:not(#z) { background: rgba(47, 91, 255, .1) !impor
 html:root[data-full] .fp-tag:not(#z) { background: rgba(47, 91, 255, .1) !important; color: #2f5bff !important; }
 html:root[data-full] .fp-frame:not(#z) { box-shadow: 0 50px 90px -40px rgba(20, 30, 90, .55), 0 0 0 1px rgba(16, 17, 20, .06) !important; }
 
+/* ================================================================== Face ID: the Ecrin diamond
+   The same diamond as the password screen. While the phone checks, light races round the outline and the gem pulses;
+   a soft scan sweeps inside. On success the outline closes, the gem pops and a check draws on it. */
+.bio-scr.bs2 .lk-lz { overflow: visible; }
+.bio-scr.bs2 .lk-dia .lk-run { stroke-dasharray: 30 70 !important; animation: lk-orbit 1.15s linear infinite !important; }
+.bio-scr.bs2 .lk-gemc { animation: lk-gem-pulse 1s ease-in-out infinite !important; }
+.bio-scr.bs2 .lk-full { opacity: 0; stroke-dasharray: 0 100; }
+.bio-scr.bs2.ok .lk-run { opacity: 0; transition: opacity .2s; }
+.bio-scr.bs2.ok .lk-full { opacity: 1; animation: lk-close .5s cubic-bezier(.3, .1, .1, 1) both; }
+.bio-scr.bs2.ok .lk-gemc { animation: lk-gem-ok .5s cubic-bezier(.2, 1.4, .3, 1) both !important; }
+.bio-scr.bs2 .bs-chk { fill: none; stroke: #2f5bff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bs2-chk .32s .22s ease-out forwards; }
+@keyframes bs2-chk { to { stroke-dashoffset: 0; } }
+html:root[data-theme="light"] .bio-scr.bs2 .bs-chk { stroke: #fff; }
+/* the scan, inside the diamond's outline only */
+.bio-scr.bs2 .bs-scan { width: 140px; height: 166px; margin: -83px 0 0 -70px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.bio-scr.bs2 .bs-scan::before { height: 34px; background: linear-gradient(transparent, rgba(160, 185, 255, .28), transparent); animation: bs2-scan 1.3s ease-in-out infinite alternate; }
+@keyframes bs2-scan { from { top: -34px; } to { top: 166px; } }
+html:root[data-theme="light"] .bio-scr.bs2 .bs-scan::before { background: linear-gradient(transparent, rgba(47, 91, 255, .16), transparent); }
+.bio-scr.bs2.ok .bs-scan { opacity: 0; transition: opacity .2s; }
+@media (prefers-reduced-motion: reduce) { .bio-scr.bs2 .lk-run, .bio-scr.bs2 .lk-gemc, .bio-scr.bs2 .bs-scan::before { animation: none !important; } }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
