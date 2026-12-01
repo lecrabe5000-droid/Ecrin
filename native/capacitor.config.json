@@ -6,8 +6,7 @@
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#0c0d0f",
-    "scrollEnabled": false,
-    "limitsNavigationsToAppBoundDomains": true
+    "scrollEnabled": false
   },
   "server": {
     "iosScheme": "capacitor",
