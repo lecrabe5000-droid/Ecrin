@@ -12,7 +12,10 @@ export const SUI_SAFE = {
         "registry": "0x85bdd933f0397c00cbca27af98fe14a677d47bf17526fce757977cd3a1d95fee",
         "digest": "FBeR6z18SigiFrmAKuCX6RqnggXo3viW5ucfrvMsnWqZ"
       }
-    ]
+    ],
+    "latest": "0xbbfb032608e82b22e27d88c46dc9e387b3200453daa5aa7c3ee89a8221de8442",
+    "fees": "0x6361b0ff5906371def3ed3e8ed7e1b5d484b4c90a9c487912ab8eac9aa05e088",
+    "staking": true
   },
   "mainnet": {
     "package": "0xf7596108666540ce411c4f50d077f395dfd267ba02c2af065f6e92ee3a0f8d55",
