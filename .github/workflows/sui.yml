@@ -172,7 +172,7 @@ jobs:
           eval "$(node -e '
             const t=require("fs").readFileSync("../app/deployments-sui.js","utf8"), all=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))[process.env.NET]||{};
             const list=[{...all,older:undefined},...(all.older||[])], w=process.env.WHICH, p=w==="newest"?list[0]:list.find((x)=>x.package===w);
-            if(!p||!p.upgradeCap){console.log("echo "::error::No package with an UpgradeCap matches $WHICH on $NET"; exit 1");process.exit(0)}
+            if(!p||!p.upgradeCap){console.error("No package with an UpgradeCap matches that on this network");console.log("exit 1");process.exit(0)}
             console.log(`ORIG=${p.package} LATEST=${p.latest||p.package} CAP=${p.upgradeCap} REG=${p.registry}`)')"
           echo "Upgrading $ORIG (latest $LATEST) on $NET with cap $CAP, from $addr"
           # build against that package line: its original id for the code's address, its latest version as published-at
