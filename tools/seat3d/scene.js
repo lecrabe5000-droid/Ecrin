@@ -32,7 +32,7 @@ const rimL = new THREE.DirectionalLight(0xa9bbff, 1.1); rimL.position.set(-5, 2,
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.1 }));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -2.05; floor.receiveShadow = true; scene.add(floor);
 
-// ---- the tile: Ecrin blue, deep gloss, an ivory frame and a crystal diamond raised on its face ----
+// ---- the tile: Ecrin blue, deep gloss, the white Ecrin mark (diamond outline and gem) raised on its face ----
 const blue = new THREE.MeshPhysicalMaterial({ color: 0x1f4bff, metalness: 0.15, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.75 });
 const ivory = new THREE.MeshPhysicalMaterial({ color: 0xf4f1ea, metalness: 0.15, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.1 });
 const crystal = new THREE.MeshPhysicalMaterial({ color: 0xe9eeff, metalness: 0.25, roughness: 0.04, flatShading: true, clearcoat: 1, iridescence: 0.7, iridescenceIOR: 1.45, envMapIntensity: 2.4 });
@@ -40,26 +40,33 @@ const tile = new THREE.Group(); scene.add(tile);
 const TW = 2.3, TD = 0.56;
 {
   const body = new THREE.Mesh(new RoundedBoxGeometry(TW, TW, TD, 12, 0.58), blue); body.castShadow = body.receiveShadow = true; tile.add(body);
-  // the mark's frame: a rounded-square ring, raised from the face
-  const rr = (s, r) => { const sh = new THREE.Shape(); sh.moveTo(-s + r, -s); sh.lineTo(s - r, -s); sh.quadraticCurveTo(s, -s, s, -s + r); sh.lineTo(s, s - r); sh.quadraticCurveTo(s, s, s - r, s); sh.lineTo(-s + r, s); sh.quadraticCurveTo(-s, s, -s, s - r); sh.lineTo(-s, -s + r); sh.quadraticCurveTo(-s, -s, -s + r, -s); return sh; };
-  const ring = rr(0.68, 0.24); ring.holes.push(rr(0.56, 0.16));
-  const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 6, curveSegments: 40 }), ivory);
-  frame.position.z = TD / 2 - 0.005; frame.castShadow = true; tile.add(frame);
-  // the case's bed: dark velvet inside the frame, so the gem reads the way it does in the app
-  const velvet = new THREE.MeshPhysicalMaterial({ color: 0x0d1232, metalness: 0, roughness: 0.55, sheen: 1, sheenColor: 0x3550c0, sheenRoughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.4 });
-  const bed = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(0.565, 0.165), { depth: 0.01, bevelEnabled: false, curveSegments: 40 }), velvet);
-  bed.position.z = TD / 2 - 0.004; bed.receiveShadow = true; tile.add(bed);
-  // the Ecrin gem: a kite cut (four-sided girdle, a flat table on top, eight crown facets, a short pavilion behind),
-  // the same drawing as the logo, so the 3D tile and the mark are one object
+  // the Ecrin mark on its face, exactly the logo: a white diamond outline (rounded corners, like the logo's round line
+  // joins), raised a little, with the white gem at its centre. Proportions from brand/logo.svg (30 units = the tile).
+  const U = TW / 30, A = 7.7 * U, B = 9.09 * U, SW = 1.7 * U;
+  const D = (A * B) / Math.hypot(A, B); // centre to each edge
+  const kite = (t) => { const f = (D + t) / D; return [[0, B * f], [A * f, 0], [0, -B * f], [-A * f, 0]]; };
+  const rounded = (pts, r, hole) => { // a polygon with round corners (quadratic curves through each corner)
+    const sh = hole ? new THREE.Path() : new THREE.Shape(), n = pts.length, P = hole ? [...pts].reverse() : pts;
+    const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    for (let i = 0; i < n; i++) { const c = P[i], prev = P[(i + n - 1) % n], next = P[(i + 1) % n];
+      const la = Math.hypot(c[0] - prev[0], c[1] - prev[1]), lb = Math.hypot(next[0] - c[0], next[1] - c[1]);
+      const a = lerp(c, prev, Math.min(0.45, r / la)), b = lerp(c, next, Math.min(0.45, r / lb));
+      if (i === 0) sh.moveTo(...a); else sh.lineTo(...a); sh.quadraticCurveTo(c[0], c[1], ...b); }
+    sh.closePath(); return sh; };
+  const ring = rounded(kite(SW / 2), SW * 0.9); ring.holes.push(rounded(kite(-SW / 2), SW * 0.25, true));
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.1 });
+  const line = new THREE.Mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.012, bevelSegments: 5, curveSegments: 24 }), white);
+  line.position.z = TD / 2 - 0.006; line.castShadow = true; tile.add(line);
+  // the gem: the logo's solid centre as a small cut stone (a kite girdle, a flat table, a short pavilion), in white
   const gemGeo = (() => {
-    const r = 0.3, k = 0.46, hT = 0.15, hP = 0.08, O = [[0, r * 1.18, 0], [r, 0, 0], [0, -r * 1.18, 0], [-r, 0, 0]], T = O.map(([x, y]) => [x * k, y * k, hT]), B = [0, 0, -hP], v = [];
+    const r = 3.23 * U, k = 0.5, hT = 0.1, hP = 0.05, O = [[0, r * 1.18, 0], [r, 0, 0], [0, -r * 1.18, 0], [-r, 0, 0]], T = O.map(([x, y]) => [x * k, y * k, hT]), Bt = [0, 0, -hP], v = [];
     const tri = (a, b, c) => v.push(...a, ...b, ...c);
-    for (let i = 0; i < 4; i++) { const n = (i + 1) % 4; tri(O[i], O[n], T[i]); tri(O[n], T[n], T[i]); tri(O[n], O[i], B); }
+    for (let i = 0; i < 4; i++) { const n = (i + 1) % 4; tri(O[i], O[n], T[i]); tri(O[n], T[n], T[i]); tri(O[n], O[i], Bt); }
     tri(T[0], T[1], T[2]); tri(T[0], T[2], T[3]);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g;
   })();
-  const gemMat = new THREE.MeshPhysicalMaterial({ color: 0x93aaff, metalness: 0.2, roughness: 0.12, flatShading: true, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.25, iridescenceIOR: 1.4, envMapIntensity: 1.7, side: THREE.DoubleSide });
-  const d = new THREE.Mesh(gemGeo, gemMat); d.position.z = TD / 2 + 0.05; d.castShadow = true; tile.add(d);
+  const gemMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.1, flatShading: true, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.18, iridescenceIOR: 1.35, envMapIntensity: 1.25, side: THREE.DoubleSide });
+  const d = new THREE.Mesh(gemGeo, gemMat); d.position.z = TD / 2 + 0.02; d.castShadow = true; tile.add(d);
   tile.userData.diamond = d;
 }
 
