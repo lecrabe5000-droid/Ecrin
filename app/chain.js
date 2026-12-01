@@ -224,7 +224,9 @@ export function createClient({ web3, connection, programId }) {
         meta(stakeAddress(o, idx), false, true), meta(vote, false, false), meta(SYSVAR.clock, false, false), meta(SYSVAR.history, false, false), meta(SYSVAR.rent, false, false),
         meta(STAKE_CONFIG, false, false), meta(STAKE, false, false), meta(web3.SystemProgram.programId, false, false)]),
       unstake: (o, idx) => ix("unstake_sol", Uint8Array.of(idx), [meta(o, true, false), meta(vaultAddress(o), false, false), meta(bookAddress(o), false, true), meta(stakeAddress(o, idx), false, true), meta(SYSVAR.clock, false, false), meta(STAKE, false, false)]),
-      reclaim: (caller, o, idx) => ix("reclaim_stake", Uint8Array.of(idx), [meta(caller, true, false), meta(vaultAddress(o), false, true), meta(feesAddress, false, true), meta(bookAddress(o), false, true), meta(stakeAddress(o, idx), false, true), meta(SYSVAR.clock, false, false), meta(SYSVAR.history, false, false), meta(STAKE, false, false)]),
+      // withFees: the program keeps Ecrin's share of rewards in its fees account (programs from before that take no
+      // fees account; the wallet checks which one it's talking to)
+      reclaim: (caller, o, idx, withFees = true) => ix("reclaim_stake", Uint8Array.of(idx), [meta(caller, true, false), meta(vaultAddress(o), false, true), ...(withFees ? [meta(feesAddress, false, true)] : []), meta(bookAddress(o), false, true), meta(stakeAddress(o, idx), false, true), meta(SYSVAR.clock, false, false), meta(SYSVAR.history, false, false), meta(STAKE, false, false)]),
     },
     /** The Safe's stakes: null before the first one; otherwise each with its amount now (rewards included), its
      *  validator and where it is: "activating" (earning from next epoch), "active", "cooling" (unstaked, coming back

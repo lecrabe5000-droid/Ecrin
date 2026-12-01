@@ -276,7 +276,10 @@ function solEngine({ web3, acct, N, dev }) {
       },
       unstake: (item) => run(client.staking.build.unstake(me, item.id)),
       /** Back into the Safe; to the Wallet also starts the usual withdrawal (it waits the delay), in one transaction. */
-      reclaim: (item, to = "safe") => run(client.staking.build.reclaim(me, me, item.id), ...(to === "wallet" ? [client.build.requestWithdrawal(me, me, item.amount)] : [])),
+      async reclaim(item, to = "safe") {
+        const withFees = !!(await conn.getAccountInfo(client.staking.feesAddress).catch(() => null)); // a program with the staking fee
+        return run(client.staking.build.reclaim(me, me, item.id, withFees), ...(to === "wallet" ? [client.build.requestWithdrawal(me, me, item.amount)] : []));
+      },
     } : null,
     createVault: (kind) => run(client.build.initialize(me, { kind })),
     async protect(asset, amount) {
