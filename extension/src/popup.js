@@ -261,7 +261,7 @@ async function boot() {
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
   local.get("privRpc").then(({ privRpc }) => { setPrivate(privRpc?.list); if (privRpc && Date.now() - privRpc.at < 3600_000) return;
     fetch(PROXY + "status").then((r) => r.json()).then((d) => { setPrivate(d.private); local.set({ privRpc: { at: Date.now(), list: d.private || [] } }); }).catch(() => {}); }).catch(() => {});
-  S.lang = st.lang || (/^fr/i.test(navigator.language || "") ? "fr" : "en"); document.documentElement.lang = S.lang;
+  S.lang = st.lang || "en"; /* English unless French is chosen in Settings */ document.documentElement.lang = S.lang;
   S.bio = globalThis.ECRIN_WEB && st.bio ? st.bio : null;
   // The phone app opens on the spinning Ecrin mark for a moment.
   if (globalThis.ECRIN_WEB) await new Promise((r) => setTimeout(r, Math.max(0, 1300 - performance.now())));
@@ -733,6 +733,7 @@ const look = () => (S.theme === "auto" ? (SYS_LIGHT?.matches ? "light" : "ecrin"
 function applyTheme() {
   const r = document.documentElement, L = look(); r.dataset.theme = L === "light" ? "light" : "dark";
   if (L === "ecrin") r.dataset.skin = "ecrin"; else delete r.dataset.skin;
+  try { globalThis.Capacitor?.Plugins?.EcrinReview?.setLook?.({ look: L })?.catch?.(() => {}); } catch (_) {} // iPhone app: the app-switcher cover follows the theme
   syncChrome();
 }
 SYS_LIGHT?.addEventListener?.("change", () => { if (S.theme === "auto") applyTheme(); });
@@ -3310,7 +3311,11 @@ function revealView() {
 function toast(text, kind = "") { if (kind === "err") { S.lastErr = { text: String(text).slice(0, 160), at: Date.now(), net: S.net }; haptic("error"); } const t = $("#toast"); t.innerHTML = `<i class="t-ic" aria-hidden="true"></i><span>${esc(trText(text, S.lang))}</span>`; t.className = "toast show " + kind; clearTimeout(t._t); t._t = setTimeout(() => (t.className = "toast " + kind), 2600); }
 const errText = (e, k = S.net) => { // k: the network the transaction was on (a swap from Polygon while Solana is selected)
   const raw = String(e?.shortMessage || e?.message || e);
-  if (/429|too many requests|failed to fetch|fetch failed|networkerror|network error|timed? ?out|ECONN|\b50[234]\b|block height exceeded|blockhash not found|server error/i.test(raw)) return `The ${isMain() ? "" : "test "}network is busy right now. Check Activity in a minute, and try again if it didn't go through.`;
+  if (globalThis.navigator && navigator.onLine === false) return "You're offline. Nothing was sent. Reconnect, then try again.";
+  if (/block height exceeded|blockhash not found|transaction expired|TransactionExpired/i.test(raw)) return "This took too long to reach the network, so it expired and nothing was sent. Try again.";
+  if (/slippage|price (impact|moved)|0x1771|SlippageToleranceExceeded|Too little received|INSUFFICIENT_OUTPUT_AMOUNT/i.test(raw)) return "The price moved before the swap went through, so nothing was swapped. Get a new quote and try again.";
+  if (/429|too many requests|rate.?limit/i.test(raw)) return `The ${isMain() ? "" : "test "}network is getting too many requests right now. Wait a few seconds, then try again.`;
+  if (/failed to fetch|fetch failed|networkerror|network error|load failed|timed? ?out|ECONN|\b50[234]\b|server error/i.test(raw)) return `The ${isMain() ? "" : "test "}network is busy right now. Check Activity in a minute, and try again if it didn't go through.`;
   if (/insufficient funds/i.test(raw)) return `Not enough ${NETS[k]?.unit || NETS[S.net].unit} on ${NETS[k]?.name || NETS[S.net].name} for this and the network fee. ${isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}`;
   if (/user rejected|user denied|rejected the request|cancell?ed by (the )?user|NotAllowedError/i.test(raw)) return "Cancelled. Nothing was sent.";
   if (/nonce too low|replacement (transaction )?underpriced|already known|nonce has already been used/i.test(raw)) return "Your last transaction is still going through. Wait a minute, then try again.";

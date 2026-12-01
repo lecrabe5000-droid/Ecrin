@@ -17,6 +17,7 @@ globalThis.ECRIN_WEB = true;
 // Inside the native iPhone/Android app the wallet runs from the app itself (capacitor://localhost), not from the
 // website, so its short server addresses ("/api/…") are sent to ecrinprotocol.app in full.
 if (globalThis.Capacitor?.isNativePlatform?.()) {
+  document.documentElement.classList.add("native");
   // Push notifications in the app: stand-ins for the browser's Notification / service worker / PushManager that go
   // through Firebase Cloud Messaging, so the wallet's alert code works unchanged. The "subscription" is the phone's
   // Firebase token ("fcm:…"), which the server sends notifications to.

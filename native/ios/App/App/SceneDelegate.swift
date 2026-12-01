@@ -17,8 +17,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // iOS takes its snapshot), it shows Ecrin's launch screen instead. Face ID and system alerts don't trigger it.
     private var cover: UIView?
     func sceneDidEnterBackground(_ scene: UIScene) {
-        guard cover == nil, let w = window ?? (scene as? UIWindowScene)?.windows.first,
-              let v = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController()?.view else { return }
+        guard cover == nil, let w = window ?? (scene as? UIWindowScene)?.windows.first else { return }
+        // The cover for the theme the wallet shows (Ecrin, Dark or Light), told by the wallet itself.
+        let look = UserDefaults.standard.string(forKey: "ecrinLook") ?? "ecrin"
+        let name = look == "light" ? "CoverLight" : look == "dark" ? "CoverDark" : "CoverEcrin"
+        let v = UIImageView(image: UIImage(named: name)); v.contentMode = .scaleAspectFill; v.clipsToBounds = true
         v.frame = w.bounds; v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         w.addSubview(v); cover = v
     }
@@ -64,7 +67,11 @@ class EcrinViewController: CAPBridgeViewController {
 public class EcrinReviewPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "EcrinReviewPlugin"
     public let jsName = "EcrinReview"
-    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "setLook", returnType: CAPPluginReturnPromise)]
+    /// The wallet's current theme, so the app-switcher cover matches it.
+    @objc func setLook(_ call: CAPPluginCall) {
+        UserDefaults.standard.set(call.getString("look") ?? "ecrin", forKey: "ecrinLook"); call.resolve()
+    }
     @objc func ask(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             if let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {

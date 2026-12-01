@@ -5069,6 +5069,13 @@ html:root[data-theme="light"] .bio-scr.bs2 .bs-scan::before { background: linear
 html:root .t3, html:root .tour2 { padding-top: max(12px, calc(env(safe-area-inset-top, 0px) + 6px)); min-height: 100dvh; box-sizing: border-box; }
 html:root .t3 .onb-art { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
 @media (max-height: 760px) { html:root .t3 .onb-art { transform: scale(.88); } html:root .t3 .t3-copy h1 { font-size: 34px; } }
+/* iPhone/Android app: feel native. No grey tap flash, no long-press callout or text selection on controls, no 300 ms
+   tap delay, no whole-page rubber band (lists still bounce inside), and a light press response on every control. */
+html.native { -webkit-tap-highlight-color: transparent; }
+html.native body { overscroll-behavior: none; }
+html.native :is(button, a, [data-act], .row, .tab, label) { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html.native :is(button, [data-act]):not(:disabled):active { filter: brightness(.9); transition: filter 0s; }
+html.native :is(input, textarea, [contenteditable]) { -webkit-user-select: text; user-select: text; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
