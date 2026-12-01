@@ -35,7 +35,8 @@ jobs:
       - name: Keep the screenshots on the ci-shots branch
         if: always()
         run: |
-          cd shots && sips -Z 900 *.png >/dev/null 2>&1 || true
+          [ -d shots ] || { echo "No screenshots to keep"; exit 0; }
+          cd shots && rm -f GoogleService-Info.plist && (sips -Z 900 *.png >/dev/null 2>&1 || true)
           git init -q && git checkout -q -b ci-shots && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "simulator screenshots"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots
       - uses: actions/upload-artifact@v4
