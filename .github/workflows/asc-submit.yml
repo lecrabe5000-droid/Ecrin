@@ -68,14 +68,17 @@ jobs:
           if (bd.attributes.processingState !== "VALID") { console.log("Build not processed yet"); process.exit(1); }
           const shortV = pv[bd.relationships.preReleaseVersion.data.id];
           // withdraw a submission that is still waiting (not one Apple is already reviewing)
-          for (const s of subs.filter((s) => ["WAITING_FOR_REVIEW", "READY_FOR_REVIEW"].includes(s.attributes.state))) { await api(`/v1/reviewSubmissions/${s.id}`, "PATCH", { data: { type: "reviewSubmissions", id: s.id, attributes: { canceled: true } } }); console.log("WITHDREW", s.id); }
+          for (const s of subs.filter((s) => s.attributes.state === "WAITING_FOR_REVIEW")) { await api(`/v1/reviewSubmissions/${s.id}`, "PATCH", { data: { type: "reviewSubmissions", id: s.id, attributes: { canceled: true } } }); console.log("WITHDREW", s.id); }
           if (subs.some((s) => s.attributes.state === "IN_REVIEW")) { console.log("Apple is reviewing a submission right now: not touching it."); process.exit(1); }
           let v; for (let i = 0; i < 20; i++) { v = (await vers()).find((x) => ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(x.attributes.appStoreState)); if (v) break; await sleep(15000); }
           if (!v) { console.log("No editable version"); process.exit(1); }
           if (v.attributes.versionString !== shortV) { await api(`/v1/appStoreVersions/${v.id}`, "PATCH", { data: { type: "appStoreVersions", id: v.id, attributes: { versionString: shortV } } }); console.log("VERSION RENAMED", shortV); }
           await api(`/v1/appStoreVersions/${v.id}/relationships/build`, "PATCH", { data: { type: "builds", id: bd.id } }); console.log("BUILD SET", bd.attributes.version);
-          const rs = await api("/v1/reviewSubmissions", "POST", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } });
-          await api("/v1/reviewSubmissionItems", "POST", { data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: rs.data.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: v.id } } } } });
+          // reuse a draft left by an earlier try (Apple won't cancel an empty draft)
+          const draft = subs.find((s) => s.attributes.state === "READY_FOR_REVIEW");
+          const rs = draft ? { data: draft } : await api("/v1/reviewSubmissions", "POST", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } });
+          const items = (await api(`/v1/reviewSubmissions/${rs.data.id}/items`)).data;
+          if (!items.length) await api("/v1/reviewSubmissionItems", "POST", { data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: rs.data.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: v.id } } } } });
           await api(`/v1/reviewSubmissions/${rs.data.id}`, "PATCH", { data: { type: "reviewSubmissions", id: rs.data.id, attributes: { submitted: true } } });
           console.log("SUBMITTED", shortV, bd.attributes.version);
           JS
