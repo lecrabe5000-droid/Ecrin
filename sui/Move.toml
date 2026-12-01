@@ -1,6 +1,14 @@
 [package]
 name = "ecrin_safe"
 edition = "2024"
+# The Sui system package (staking) isn't included by default, so all three come from Mysten Labs' framework branch
+# for the network (the workflow switches framework/testnet to framework/mainnet for mainnet).
+implicit-dependencies = false
+
+[dependencies]
+MoveStdlib = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/move-stdlib", rev = "framework/testnet" }
+Sui = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/sui-framework", rev = "framework/testnet" }
+SuiSystem = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/sui-system", rev = "framework/testnet" }
 
 [addresses]
 ecrin_safe = "0x0"

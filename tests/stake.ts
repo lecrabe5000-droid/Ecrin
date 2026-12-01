@@ -79,7 +79,11 @@ describe("staking from the Safe", () => {
   });
 
   it("unstakes, and anyone can bring it back, only into the vault, rewards included", async () => {
-    await program.methods.unstakeSol(0).accountsPartial({ owner: me.publicKey, vault, book, stake: stakeAt(0), clock: S, stakeProgram: STAKE }).signers([me]).rpc();
+    // right after an epoch starts, Solana pays rewards for a while and refuses stake changes (0x10): wait and retry
+    for (let i = 0; ; i++) {
+      try { await program.methods.unstakeSol(0).accountsPartial({ owner: me.publicKey, vault, book, stake: stakeAt(0), clock: S, stakeProgram: STAKE }).signers([me]).rpc(); break; }
+      catch (e) { if (i > 60 || !/0x10/.test(String(e))) throw e; await new Promise((r) => setTimeout(r, 1000)); }
+    }
     assert.isTrue((await program.account.stakeBook.fetch(book)).slots[0].unstaking);
     const thiefBefore = await conn.getBalance(thief.publicKey);
     // a reward to share: 1 SOL more in the stake account (the local validator pays almost none by itself)

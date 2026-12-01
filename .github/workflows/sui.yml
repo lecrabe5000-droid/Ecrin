@@ -20,6 +20,14 @@ on:
         description: "Run the wallet's Safe flow for real on Sui Testnet (uses the deployer's test SUI)"
         type: boolean
         default: false
+      upgrade:
+        description: "Upgrade a package in place instead of publishing (its Safes keep everything), then set up the staking-fee account"
+        type: boolean
+        default: false
+      package:
+        description: "Which package to upgrade: newest, or the 0x id of an older one (see app/deployments-sui.js)"
+        type: string
+        default: newest
 
 jobs:
   move:
@@ -42,19 +50,22 @@ jobs:
           "$HOME/.local/bin/sui" --version
       - name: Build
         working-directory: sui
-        run: sui move build
+        run: |
+          # build against the framework of the network it's for
+          if [ "${{ inputs.network }}" = mainnet ]; then sed -i 's#rev = "framework/testnet"#rev = "framework/mainnet"#g' Move.toml; fi
+          sui move build
       - name: Test
         working-directory: sui
         run: sui move test
 
       - uses: actions/setup-node@v4
-        if: ${{ inputs.publish || inputs.live }}
+        if: ${{ inputs.publish || inputs.live || inputs.upgrade }}
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: extension/package-lock.json
       - name: Wallet code (pays the publish gas from a coin, and runs the live test)
-        if: ${{ inputs.publish || inputs.live }}
+        if: ${{ inputs.publish || inputs.live || inputs.upgrade }}
         working-directory: extension
         run: npm ci --no-audit --no-fund
       - name: Publish to Sui ${{ inputs.network }}
@@ -134,8 +145,56 @@ jobs:
           console.log("Published", net, pkg, "registry", registry, "upgrade cap", cap);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Ecrin Safe on Sui ${net}\n\nPackage \`${pkg}\`, registry \`${registry}\`${cap ? `, upgrade cap \`${cap}\` (held by the deployer)` : ""} ([tx](https://suiscan.xyz/${net}/tx/${r.digest}))\n`);
           JS
+      - name: Upgrade on Sui ${{ inputs.network }} (Safes stay where they are), then the staking-fee account
+        if: ${{ inputs.upgrade }}
+        working-directory: sui
+        env:
+          NET: ${{ inputs.network }}
+          WHICH: ${{ inputs.package }}
+          KEY: ${{ inputs.network == 'mainnet' && secrets.SUI_MAINNET_DEPLOYER_KEY || secrets.SUI_DEPLOYER_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::The deployer key secret for $NET isn't set."; exit 1; fi
+          mkdir -p ~/.sui/sui_config && echo '[]' > ~/.sui/sui_config/sui.keystore
+          cat > ~/.sui/sui_config/client.yaml <<EOF
+          keystore:
+            File: $HOME/.sui/sui_config/sui.keystore
+          envs:
+            - alias: $NET
+              rpc: "https://fullnode.$NET.sui.io:443"
+              ws: ~
+          active_env: $NET
+          active_address: ~
+          EOF
+          sui keytool import "$KEY" ed25519 > /dev/null
+          addr=$(sui keytool list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].suiAddress))')
+          sui client switch --address "$addr"
+          # the package line to upgrade: its original id (types and Safes live there), latest version, and UpgradeCap
+          eval "$(node -e '
+            const t=require("fs").readFileSync("../app/deployments-sui.js","utf8"), all=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))[process.env.NET]||{};
+            const list=[{...all,older:undefined},...(all.older||[])], w=process.env.WHICH, p=w==="newest"?list[0]:list.find((x)=>x.package===w);
+            if(!p||!p.upgradeCap){console.log("echo "::error::No package with an UpgradeCap matches $WHICH on $NET"; exit 1");process.exit(0)}
+            console.log(`ORIG=${p.package} LATEST=${p.latest||p.package} CAP=${p.upgradeCap} REG=${p.registry}`)')"
+          echo "Upgrading $ORIG (latest $LATEST) on $NET with cap $CAP, from $addr"
+          # build against that package line: its original id for the code's address, its latest version as published-at
+          sed -i "s/^ecrin_safe = \"0x0\"/ecrin_safe = \"$ORIG\"/" Move.toml
+          sed -i "/^\[package\]/a published-at = \"$LATEST\"" Move.toml
+          cat Move.toml
+          sui client upgrade --upgrade-capability "$CAP" --gas-budget 600000000 --json > /tmp/up.json || { cat /tmp/up.json; exit 1; }
+          NEWPKG=$(node -e 'const r=JSON.parse(require("fs").readFileSync("/tmp/up.json","utf8"));if(r.effects?.status?.status!=="success"){console.error(JSON.stringify(r.effects?.status));process.exit(1)}console.log(r.objectChanges.find((c)=>c.type==="published").packageId)')
+          echo "Upgraded: new version $NEWPKG"
+          sleep 5
+          # the staking-fee account, once per package line (the cap's holder becomes its first fee address)
+          sui client call --package "$NEWPKG" --module safe --function create_fees --args "$REG" "$CAP" --gas-budget 50000000 --json > /tmp/fees.json || { cat /tmp/fees.json; exit 1; }
+          FEES=$(node -e 'const r=JSON.parse(require("fs").readFileSync("/tmp/fees.json","utf8"));if(r.effects?.status?.status!=="success"){console.error(JSON.stringify(r.effects?.status));process.exit(1)}console.log(r.objectChanges.find((c)=>c.type==="created"&&/::safe::StakingFees$/.test(c.objectType)).objectId)')
+          echo "Staking fees account $FEES"
+          ORIG=$ORIG NEWPKG=$NEWPKG FEES=$FEES node -e '
+            const fs=require("fs"), out="../app/deployments-sui.js", src=fs.readFileSync(out,"utf8"), all=JSON.parse(src.slice(src.indexOf("{"),src.lastIndexOf("}")+1)), e=all[process.env.NET];
+            for (const p of [e, ...(e.older||[])]) if (p.package===process.env.ORIG) { p.latest=process.env.NEWPKG; p.fees=process.env.FEES; p.staking=true; }
+            fs.writeFileSync(out, `// Written by the sui-safe workflow after each publish (sui/): Sui Testnet and Sui mainnet.\nexport const SUI_SAFE = ${JSON.stringify(all, null, 2)};\n`);'
+          echo "### Ecrin Safe upgraded on Sui $NET\n\nPackage line \`$ORIG\` now at \`$NEWPKG\`, staking fees account \`$FEES\`" >> "$GITHUB_STEP_SUMMARY"
+          git checkout Move.toml
       - name: Point the wallet at it
-        if: ${{ inputs.publish }}
+        if: ${{ inputs.publish || inputs.upgrade }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
