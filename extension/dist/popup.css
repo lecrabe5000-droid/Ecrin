@@ -5101,3 +5101,11 @@ html:root .lock.lk2 .lk-acct { margin-left: auto !important; margin-right: auto 
 html:root .sf-sh .sf-run { display: none !important; }
 /* Solid icons are filled, never outlined */
 svg.ic-solid, svg.ic-solid * { stroke: none !important; }
+
+/* Minimal icons: hairline strokes everywhere, quieter action bubbles */
+html:root svg:not(.ic-solid):not(.sf-sh):not(.lk-lz):not(.t3-mark) :is(path, rect, circle, polyline, line, polygon, ellipse) { stroke-width: 1.5 !important; }
+html:root :is(.coin, .p-av, .acc-ic, .wm, .wm-mark, .mv-mark, [class*="logo"]) svg * { stroke-width: revert !important; }
+html:root .home nav.acts button span:not(#z) { background: rgba(255,255,255,.07) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12) !important; }
+html:root .home nav.acts button span:not(#z) svg { width: 20px !important; height: 20px !important; }
+html:root .home nav.acts button[data-p="protect"] span:not(#z):not(#y) { background: #fff !important; box-shadow: none !important; }
+html:root #tabbar button svg { width: 19px !important; height: 19px !important; }
