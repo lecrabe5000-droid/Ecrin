@@ -1,6 +1,7 @@
 name: security
 # Free security scanners on every change (Actions → security).
-#   Solidity (evm/contracts/EcrinVault.sol): Slither, a static analyzer that looks for known bug patterns.
+#   Solidity (evm/contracts/EcrinVault.sol): Slither (known bug patterns), Semgrep with Decurity's rules (patterns from
+#   real exploits) and Mythril (symbolic execution: searches for inputs that reach an exploitable state).
 #   (Aderyn was retired by Cyfrin in November 2026 and can no longer be installed.)
 #   Rust (rules crate and Solana program): Clippy (lints) and cargo-audit (dependencies with known vulnerabilities).
 # Findings are written to the run's summary and kept as files (Artifacts). The rules crate's Clippy check must pass;
@@ -76,6 +77,24 @@ jobs:
           { echo "### Slither"; cat /tmp/slither.md; echo; echo '```'; tail -5 /tmp/slither.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "===== SLITHER REPORT ====="; cat /tmp/slither.md; tail -5 /tmp/slither.log
           exit $code
+      - name: Semgrep with Decurity's smart-contract rules (known exploit patterns)
+        continue-on-error: true
+        run: |
+          pip install --quiet semgrep
+          git clone -q --depth 1 https://github.com/Decurity/semgrep-smart-contracts /tmp/sc-rules
+          set +e
+          semgrep scan --metrics=off --config /tmp/sc-rules/solidity contracts --exclude contracts/test > /tmp/semgrep.txt 2>/tmp/semgrep.log
+          { echo "### Semgrep (Decurity rules)"; echo '```'; tail -60 /tmp/semgrep.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "===== SEMGREP REPORT ====="; cat /tmp/semgrep.txt | tail -120
+      - name: Mythril (symbolic execution, looks for reachable exploit states)
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          pip install --quiet mythril
+          set +e
+          myth analyze contracts/EcrinVault.sol --solv 0.8.24 --solc-args "--optimize --optimize-runs 200 --evm-version cancun" --execution-timeout 1500 --max-depth 22 -o markdown > /tmp/mythril.md 2>/tmp/mythril.log
+          { echo "### Mythril"; cat /tmp/mythril.md; echo '```'; tail -5 /tmp/mythril.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "===== MYTHRIL REPORT ====="; cat /tmp/mythril.md; tail -5 /tmp/mythril.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -83,3 +102,5 @@ jobs:
           path: |
             /tmp/slither.md
             /tmp/slither.log
+            /tmp/semgrep.txt
+            /tmp/mythril.md
