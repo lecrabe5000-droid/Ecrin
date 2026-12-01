@@ -49,7 +49,7 @@ jobs:
         env:
           GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
-          if [ -n "$GSI" ]; then printf '%s\n' "$GSI" > native/ios/App/App/GoogleService-Info.plist; echo "Push: Firebase config added"; else echo "::warning::No GOOGLE_SERVICE_INFO_PLIST secret: this build has no push notifications"; fi
+          if [ -n "$GSI" ]; then printf '%s\n' "$GSI" > native/ios/App/App/GoogleService-Info.plist; echo "Push: Firebase config added"; else echo "::error::Missing the GOOGLE_SERVICE_INFO_PLIST secret: without it the app can't start (push notifications need it)"; exit 1; fi
       - name: App Store Connect key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
