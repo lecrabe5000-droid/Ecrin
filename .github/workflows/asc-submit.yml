@@ -1,0 +1,57 @@
+name: asc-submit
+# App Store review through App Store Connect's API (same key as the uploads).
+#   mode=status : prints the app's versions, review submissions and latest builds.
+#   mode=submit : puts the given build on the version being prepared (renaming the version to the build's version),
+#                 withdraws a submission still waiting for review if there is one, and submits for review.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "status or submit", default: "status" }
+      build: { description: "build number to submit, e.g. 3049.15 (submit mode)", default: "" }
+jobs:
+  asc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MODE: ${{ inputs.mode }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          cat > a.mjs <<'JS'
+          import crypto from "node:crypto";
+          const b = process.env.ASC_KEY_P8.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+          const key = crypto.createPrivateKey({ key: `-----BEGIN PRIVATE KEY-----\n${b.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`, format: "pem" });
+          const u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+          const tok = () => { const now = Math.floor(Date.now() / 1000), h = u({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" }), p = u({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" }); return `${h}.${p}.${crypto.sign("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`; };
+          const api = async (path, method = "GET", body) => { const r = await fetch("https://api.appstoreconnect.apple.com" + path, { method, headers: { authorization: `Bearer ${tok()}`, "content-type": "application/json" }, body: body && JSON.stringify(body) }); const t = await r.text(); const j = t ? JSON.parse(t) : {}; if (!r.ok) { console.log(`ERR ${method} ${path} ${r.status} ${JSON.stringify(j.errors || j).slice(0, 600)}`); throw new Error("api"); } return j; };
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const app = (await api("/v1/apps?filter[bundleId]=app.ecrinprotocol.wallet")).data[0]; console.log("APP", app.id, app.attributes.name);
+          const vers = async () => (await api(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=10`)).data;
+          for (const v of await vers()) console.log("VERSION", v.id, v.attributes.versionString, v.attributes.appStoreState || v.attributes.appVersionState);
+          const subs = (await api(`/v1/reviewSubmissions?filter[app]=${app.id}&limit=10`)).data;
+          for (const s of subs) console.log("SUBMISSION", s.id, s.attributes.state, s.attributes.submittedDate || "");
+          const builds = (await api(`/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5&include=preReleaseVersion`));
+          const pv = Object.fromEntries((builds.included || []).map((i) => [i.id, i.attributes.version]));
+          for (const d of builds.data) console.log("BUILD", d.id, pv[d.relationships.preReleaseVersion.data.id], d.attributes.version, d.attributes.processingState);
+          if (process.env.MODE !== "submit") process.exit(0);
+          const bd = builds.data.find((d) => d.attributes.version === process.env.BUILD); if (!bd) { console.log("No such build"); process.exit(1); }
+          if (bd.attributes.processingState !== "VALID") { console.log("Build not processed yet"); process.exit(1); }
+          const shortV = pv[bd.relationships.preReleaseVersion.data.id];
+          // withdraw a submission that is still waiting (not one Apple is already reviewing)
+          for (const s of subs.filter((s) => ["WAITING_FOR_REVIEW", "READY_FOR_REVIEW"].includes(s.attributes.state))) { await api(`/v1/reviewSubmissions/${s.id}`, "PATCH", { data: { type: "reviewSubmissions", id: s.id, attributes: { canceled: true } } }); console.log("WITHDREW", s.id); }
+          if (subs.some((s) => s.attributes.state === "IN_REVIEW")) { console.log("Apple is reviewing a submission right now: not touching it."); process.exit(1); }
+          let v; for (let i = 0; i < 20; i++) { v = (await vers()).find((x) => ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(x.attributes.appStoreState)); if (v) break; await sleep(15000); }
+          if (!v) { console.log("No editable version"); process.exit(1); }
+          if (v.attributes.versionString !== shortV) { await api(`/v1/appStoreVersions/${v.id}`, "PATCH", { data: { type: "appStoreVersions", id: v.id, attributes: { versionString: shortV } } }); console.log("VERSION RENAMED", shortV); }
+          await api(`/v1/appStoreVersions/${v.id}/relationships/build`, "PATCH", { data: { type: "builds", id: bd.id } }); console.log("BUILD SET", bd.attributes.version);
+          const rs = await api("/v1/reviewSubmissions", "POST", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } });
+          await api("/v1/reviewSubmissionItems", "POST", { data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: rs.data.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: v.id } } } } });
+          await api(`/v1/reviewSubmissions/${rs.data.id}`, "PATCH", { data: { type: "reviewSubmissions", id: rs.data.id, attributes: { submitted: true } } });
+          console.log("SUBMITTED", shortV, bd.attributes.version);
+          JS
+          node a.mjs
