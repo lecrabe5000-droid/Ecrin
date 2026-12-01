@@ -13,20 +13,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
-    // Hide the wallet in the app switcher (and while Face ID or a call covers it), like a banking app.
+    // Hide the wallet in the app switcher, like a banking app: once the app is really in the background (that's when
+    // iOS takes its snapshot), it shows Ecrin's launch screen instead. Face ID and system alerts don't trigger it.
     private var cover: UIView?
-    func sceneWillResignActive(_ scene: UIScene) {
-        guard cover == nil, let w = window ?? (scene as? UIWindowScene)?.windows.first else { return }
-        let v = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterialDark))
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        guard cover == nil, let w = window ?? (scene as? UIWindowScene)?.windows.first,
+              let v = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController()?.view else { return }
         v.frame = w.bounds; v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        let mark = UILabel(); mark.text = "Ecrin"; mark.font = .systemFont(ofSize: 30, weight: .semibold); mark.textColor = .white
-        mark.translatesAutoresizingMaskIntoConstraints = false; v.contentView.addSubview(mark)
-        NSLayoutConstraint.activate([mark.centerXAnchor.constraint(equalTo: v.contentView.centerXAnchor), mark.centerYAnchor.constraint(equalTo: v.contentView.centerYAnchor)])
         w.addSubview(v); cover = v
     }
-    func sceneDidBecomeActive(_ scene: UIScene) {
+    func sceneWillEnterForeground(_ scene: UIScene) {
         guard let v = cover else { return }; cover = nil
-        UIView.animate(withDuration: 0.18, animations: { v.alpha = 0 }, completion: { _ in v.removeFromSuperview() })
+        UIView.animate(withDuration: 0.2, animations: { v.alpha = 0 }, completion: { _ in v.removeFromSuperview() })
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
