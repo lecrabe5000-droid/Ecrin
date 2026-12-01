@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import StoreKit
+import WebKit
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -41,6 +42,22 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class EcrinViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(EcrinReviewPlugin())
+        // Dynamic Type: the wallet's text follows the iPhone's text size (Settings → Display → Text Size), larger
+        // only, and capped so every screen still fits.
+        let js = "document.documentElement.style.webkitTextSizeAdjust='\(EcrinViewController.textScale())%';"
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.evaluateJavaScript("document.documentElement.style.webkitTextSizeAdjust='\(EcrinViewController.textScale())%';")
+        }
+    }
+    static func textScale() -> Int {
+        switch UIApplication.shared.preferredContentSizeCategory {
+        case .extraLarge: return 108
+        case .extraExtraLarge: return 116
+        case .extraExtraExtraLarge: return 124
+        case .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge: return 132
+        default: return 100
+        }
     }
 }
 

@@ -3719,7 +3719,7 @@ const actions = {
   "upd-go": () => { if (globalThis.ECRIN_WEB) location.reload(); else window.open("https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd", "_blank"); },
   "bk-later": async () => {
     const wa = wbkDue(); if (wa) { S.wbk = { ...S.wbk, [wa.id]: { ...S.wbk[wa.id], at: Date.now() } }; await local.set({ wbk: S.wbk }); return render(); }
-    await local.set({ backup: { ...S.backup, at: Date.now() } }); S.backup = { ...S.backup, at: Date.now() }; render();
+    S.backup = { ...S.backup, at: Date.now(), later: Date.now() }; await local.set({ backup: S.backup }); render();
   },
   "bk-check": async () => {
     const wa = wbkDue(), { phrase } = await session.get("phrase");
@@ -5103,7 +5103,11 @@ function backupCard() {
   const wa = wbkDue();
   if (wa) return `<div class="bk"><span class="bk-ic">${I.shield}</span><span class="bk-t"><b>Check ${esc(wa.name)}'s backup</b><small>This wallet has its own 12 words. Make sure they are written down correctly. It takes 20 seconds.</small></span>
     <span class="bk-a"><button class="btn sm primary" data-act="panel" data-p="backup">Check</button><button class="btn sm" data-act="bk-later">Later</button></span></div>`;
-  const b = S.backup; if (!b || b.done || Date.now() - b.at < BK_DAYS * 86400_000) return "";
+  // Due after a few days, or as soon as there's money in the wallet (that's when losing the 12 words starts to cost),
+  // unless "Later" was tapped in the last day.
+  const b = S.backup; if (!b || b.done) return "";
+  const w = worth(), funded = !!w.ready && (!!w.total || !!(w.items || []).length);
+  if (Date.now() - b.at < BK_DAYS * 86400_000 && !(funded && Date.now() - (b.later || 0) > 86400_000)) return "";
   return `<div class="bk"><span class="bk-ic">${I.shield}</span><span class="bk-t"><b>Check your backup</b><small>Make sure your 12 words are written down correctly. It takes 20 seconds.</small></span>
     <span class="bk-a"><button class="btn sm primary" data-act="panel" data-p="backup">Check</button><button class="btn sm" data-act="bk-later">Later</button></span></div>`;
 }
