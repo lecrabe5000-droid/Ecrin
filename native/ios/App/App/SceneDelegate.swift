@@ -13,19 +13,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
-    // Hide the wallet in the app switcher, like a banking app: once the app is really in the background (that's when
-    // iOS takes its snapshot), it shows Ecrin's launch screen instead. Face ID and system alerts don't trigger it.
+    // Hide the wallet in the app switcher, like a banking app: as soon as the app stops being the active one (swiping up
+    // to the app switcher, going home), the theme's cover goes on top. Not while Face ID is asking (the wallet says so).
     private var cover: UIView?
-    func sceneDidEnterBackground(_ scene: UIScene) {
+    private func showCover(_ scene: UIScene) {
         guard cover == nil, let w = window ?? (scene as? UIWindowScene)?.windows.first else { return }
-        // The cover for the theme the wallet shows (Ecrin, Dark or Light), told by the wallet itself.
         let look = UserDefaults.standard.string(forKey: "ecrinLook") ?? "ecrin"
         let name = look == "light" ? "CoverLight" : look == "dark" ? "CoverDark" : "CoverEcrin"
         let v = UIImageView(image: UIImage(named: name)); v.contentMode = .scaleAspectFill; v.clipsToBounds = true
         v.frame = w.bounds; v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         w.addSubview(v); cover = v
     }
-    func sceneWillEnterForeground(_ scene: UIScene) {
+    func sceneWillResignActive(_ scene: UIScene) { if !EcrinReviewPlugin.authBusy { showCover(scene) } }
+    func sceneDidEnterBackground(_ scene: UIScene) { showCover(scene) }
+    func sceneDidBecomeActive(_ scene: UIScene) {
         guard let v = cover else { return }; cover = nil
         UIView.animate(withDuration: 0.2, animations: { v.alpha = 0 }, completion: { _ in v.removeFromSuperview() })
     }
@@ -67,7 +68,10 @@ class EcrinViewController: CAPBridgeViewController {
 public class EcrinReviewPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "EcrinReviewPlugin"
     public let jsName = "EcrinReview"
-    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "setLook", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "setLook", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "authBusy", returnType: CAPPluginReturnPromise)]
+    /// True while Face ID is asking, so the app-switcher cover doesn't flash over the wallet.
+    static var authBusy = false
+    @objc func authBusy(_ call: CAPPluginCall) { EcrinReviewPlugin.authBusy = call.getBool("on") ?? false; call.resolve() }
     /// The wallet's current theme, so the app-switcher cover matches it.
     @objc func setLook(_ call: CAPPluginCall) {
         UserDefaults.standard.set(call.getString("look") ?? "ecrin", forKey: "ecrinLook"); call.resolve()

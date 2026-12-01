@@ -5097,3 +5097,5 @@ html:root .lock.lk2 .aura { opacity: .5 !important; }
 html:root .lock.lk2 .lk-top { text-align: center !important; align-items: center !important; }
 html:root .lock.lk2 .lk-hero { display: block !important; position: relative !important; left: auto !important; right: auto !important; inset: auto !important; transform: none !important; margin-left: auto !important; margin-right: auto !important; }
 html:root .lock.lk2 .lk-acct { margin-left: auto !important; margin-right: auto !important; justify-content: center !important; }
+/* The Safe ring fills with one clean line: no separate comet running ahead of it */
+html:root .sf-sh .sf-run { display: none !important; }
