@@ -95,11 +95,12 @@ describe("staking from the Safe", () => {
     }
     assert.isTrue(done, "stake never cooled down");
     const k = await books();
-    // Ecrin's 8% came only out of the reward (what came back above the 3 SOL principal and the rent)
-    const fee = Math.floor(((inStake - 3 * SOL - rent) * 800) / 10000);
+    // Ecrin's 8% came only out of the reward: what came back (to the Safe and the fees account together, rewards
+    // earned since we looked included) above the 3 SOL principal and the rent
+    const fee = (await conn.getBalance(fees)) - feesBefore, back = k.balance - balBefore + fee;
+    assert.isAtLeast(back, inStake);
+    assert.equal(fee, Math.floor(((back - 3 * SOL - rent) * 800) / 10000));
     assert.isAtLeast(fee, 0.08 * SOL - 1);
-    assert.equal((await conn.getBalance(fees)) - feesBefore, fee);
-    assert.equal(k.balance - balBefore, inStake - fee);
     assert.isAtLeast(k.balance, 5 * SOL); // 2 SOL free + 3 SOL staked + the stake account's rent (and any rewards)
     assert.isAtLeast(k.spare, 0);
     assert.equal((await program.account.stakeBook.fetch(book)).slots.length, 0);
