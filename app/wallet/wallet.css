@@ -5099,6 +5099,8 @@ html:root .lock.lk2 .lk-hero { display: block !important; position: relative !im
 html:root .lock.lk2 .lk-acct { margin-left: auto !important; margin-right: auto !important; justify-content: center !important; }
 /* The Safe ring fills with one clean line: no separate comet running ahead of it */
 html:root .sf-sh .sf-run { display: none !important; }
+/* Solid icons are filled, never outlined */
+svg.ic-solid, svg.ic-solid * { stroke: none !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

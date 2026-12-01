@@ -5099,3 +5099,5 @@ html:root .lock.lk2 .lk-hero { display: block !important; position: relative !im
 html:root .lock.lk2 .lk-acct { margin-left: auto !important; margin-right: auto !important; justify-content: center !important; }
 /* The Safe ring fills with one clean line: no separate comet running ahead of it */
 html:root .sf-sh .sf-run { display: none !important; }
+/* Solid icons are filled, never outlined */
+svg.ic-solid, svg.ic-solid * { stroke: none !important; }
