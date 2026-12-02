@@ -5130,3 +5130,6 @@ html:root .ptr { color: #fff; } html:root[data-theme="light"] .ptr { color: #2f5
 @media (prefers-reduced-motion: reduce) { .ptr.going .ptr-r, .ptr.going .ptr-g { animation: none; } }
 html:root .ptr::before, html:root .ptr::after { content: none !important; display: none !important; }
 html:root body .ptr:not(#z) { color: #fff; } html:root[data-theme="light"] body .ptr:not(#z) { color: #2f5bff; }
+/* A scrolled screen's solid top bar also covers the strip behind the clock, so the top is one even colour (Swap) */
+html:root #panel .pane.scrolled .phead:not(#z)::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 160px; background: inherit; -webkit-backdrop-filter: inherit; backdrop-filter: inherit; pointer-events: none; }
+html:root #panel .pane.scrolled .phead:not(#z) { overflow: visible; }
