@@ -1,0 +1,39 @@
+name: android-release
+# The Android app for Google Play: a signed .aab (upload key from GitHub secrets), kept as a download (Artifacts).
+# Secrets: ANDROID_UPLOAD_KEYSTORE (base64 of upload.jks), ANDROID_UPLOAD_PASSWORD, GOOGLE_SERVICES_JSON (Firebase Android app).
+on:
+  workflow_dispatch:
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Secrets present
+        env: { K: "${{ secrets.ANDROID_UPLOAD_KEYSTORE }}", P: "${{ secrets.ANDROID_UPLOAD_PASSWORD }}", G: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
+        run: |
+          m=""; [ -n "$K" ] || m="$m ANDROID_UPLOAD_KEYSTORE"; [ -n "$P" ] || m="$m ANDROID_UPLOAD_PASSWORD"; [ -n "$G" ] || m="$m GOOGLE_SERVICES_JSON"
+          [ -z "$m" ] || { echo "::error::Missing secrets:$m"; exit 1; }
+      - name: Build the wallet and copy it into the app
+        run: (cd extension && npm ci && node build.mjs) && (cd native && npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync android)
+      - name: Firebase config and upload key
+        env: { K: "${{ secrets.ANDROID_UPLOAD_KEYSTORE }}", G: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
+        run: |
+          printf '%s' "$G" > native/android/app/google-services.json
+          python3 -c "import json;json.load(open('native/android/app/google-services.json'))" || { echo "::error::GOOGLE_SERVICES_JSON is not valid JSON"; exit 1; }
+          printf '%s' "$K" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - name: Signed app bundle
+        working-directory: native/android
+        env: { P: "${{ secrets.ANDROID_UPLOAD_PASSWORD }}" }
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" -Pandroid.injected.signing.store.password="$(printf '%s' "$P" | tr -d '\r\n ')" -Pandroid.injected.signing.key.alias=ecrin-upload -Pandroid.injected.signing.key.password="$(printf '%s' "$P" | tr -d '\r\n ')" --no-daemon -q
+          ls -la app/build/outputs/bundle/release/
+      - uses: actions/upload-artifact@v4
+        with: { name: ecrin-android-aab, path: native/android/app/build/outputs/bundle/release/*.aab }
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" native/android/app/google-services.json
