@@ -5248,6 +5248,43 @@ html:root #panel .pane .phead:not(#z) { background-clip: border-box !important; 
 [data-theme="light"] .sx-card, [data-theme="light"] .sx-btn, [data-theme="light"] .sx-pill, [data-theme="light"] .sx-ic { background: rgba(10,20,60,.04); border-color: rgba(10,20,60,.09); }
 [data-theme="light"] .sx-btn.pri { background: #1d33c9; color: #fff; }
 .sx { font-family: "Geist", system-ui, sans-serif; -webkit-font-smoothing: antialiased; } .sx-fig { font-family: "Geist", system-ui, sans-serif; }
+/* Safe polish: clean rows (no inherited button chrome), brighter countdown, centered footer, finer glass */
+#panel .sx .sx-coin { background: none !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; min-height: 0 !important; padding: 13px 2px !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.06) !important; }
+#panel .sx .sx-coin:last-child { border-bottom: 0 !important; }
+#panel .sx .sx-coin:active { opacity: .7; }
+#panel .sx .sx-foot { text-align: center !important; margin: 22px 0 4px !important; letter-spacing: .02em; }
+.sx-cd .b { stroke: rgba(255,255,255,.1); stroke-width: 6; }
+.sx-cd .p { stroke: url(#sxr); stroke: #c9d4ff; stroke-width: 6; filter: drop-shadow(0 0 6px rgba(159,179,255,.6)); }
+.sx-cd b { font-size: 28px; font-weight: 400; letter-spacing: -.02em; word-spacing: -.12em; }
+.sx-card { position: relative; background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border-color: rgba(255,255,255,.08); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.sx-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(160deg, rgba(255,255,255,.18), rgba(255,255,255,0) 40%, rgba(255,255,255,0) 70%, rgba(159,179,255,.12)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.sx-gem { width: 220px; height: 220px; } .sx-hero { height: 232px; }
+.sx-gem .sx-seg { stroke-width: 2.5; filter: drop-shadow(0 0 4px rgba(159,179,255,.5)); }
+.sx-stone { filter: drop-shadow(0 10px 24px rgba(60,90,255,.45)); }
+.sx-tot .sx-k { display: block; }
+.sx-fig { margin: 10px 0 8px; }
+.sx-pill { backdrop-filter: blur(8px); }
+.sx-btn.pri { box-shadow: 0 8px 24px rgba(120,150,255,.25), inset 0 -1px 0 rgba(0,0,0,.06); }
+.sx-h { margin: 26px 4px 10px; }
+.sx-tl { margin-left: 4px; } .sx-tl li:last-child { margin-bottom: 0; }
+.sx-tl:has(li:only-child)::before { display: none; }
+.sx-cd .sx-b { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 6; }
+.sx-cd .sx-p { fill: none; stroke: #c9d4ff; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(159,179,255,.6)); }
+#panel .sx p.sx-foot { display: block !important; width: 100% !important; text-align: center !important; }
+#panel .sx .sx-cd b, #panel .sx .sx-cd b.cd { font-family: "Geist", system-ui, sans-serif !important; font-variant-numeric: tabular-nums; letter-spacing: -.01em !important; word-spacing: normal; }
+.sx-h + .sx-card { margin-top: 0; }
+/* Safe in the light theme: ink-blue lines instead of white */
+[data-theme="light"] .sx-gem .sx-ticks line { stroke: rgba(29,51,201,.22); }
+[data-theme="light"] .sx-gem .sx-track { stroke: rgba(29,51,201,.1); }
+[data-theme="light"] .sx-gem .sx-seg { filter: none; }
+[data-theme="light"] .sx-cd .sx-b { stroke: rgba(29,51,201,.12); }
+[data-theme="light"] .sx-cd .sx-p { stroke: #1d33c9; filter: none; }
+[data-theme="light"] #panel .sx .sx-coin { border-bottom-color: rgba(10,20,60,.08) !important; }
+[data-theme="light"] .sx-plus { background: rgba(10,20,60,.06); }
+[data-theme="light"] .sx-tl::before { background: linear-gradient(#1d33c9, rgba(29,51,201,.05)); }
+[data-theme="light"] .sx-tl li i, [data-theme="light"] .sx-tl li.a i { background: #1d33c9; } [data-theme="light"] .sx-tl li.c i { background: #8a93b8; }
+[data-theme="light"] .sx-pill i { background: #1d33c9; }
+[data-theme="light"] .sx-card::before { background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,0) 40%); }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
