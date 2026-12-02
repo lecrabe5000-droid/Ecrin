@@ -1697,7 +1697,7 @@ function searchRows(raw) {
   // every other coin, from CoinGecko's search (fetched as you type)
   const more = (S.cgRes?.q === q ? S.cgRes.coins : []).filter((c) => !cs.some((x) => x.cg === c.id)).slice(0, 8);
   if (q.length >= 2 && S.cgRes?.q !== q) cgSearch(q);
-  const out2 = out + sec("More coins", more.map((c) => row(`<img class="coin" src="${esc(c.thumb)}" alt="" loading="lazy">`, c.name, `${esc(c.symbol)}${c.market_cap_rank ? ` · #${c.market_cap_rank}` : ""}`, `data-act="srch-go" data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-nm="${esc(c.name)}" data-th="${esc(c.thumb)}"`)));
+  const out2 = out + sec("More coins", more.map((c) => row(`<img class="coin" src="${esc(c.thumb)}" alt="" loading="lazy">`, c.name, `${esc(c.symbol)}${c.chain ? ` · ${esc(c.chain)}` : ""}${c.usd ? ` · ${money(c.usd)}` : ""}${c.market_cap_rank ? ` · #${c.market_cap_rank}` : ""}`, `data-act="srch-go" data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-nm="${esc(c.name)}" data-th="${esc(c.thumb || "")}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"`)));
   return out2 || (q.length >= 2 && S.cgRes?.q !== q ? `<div class="empty"><i class="spin"></i></div>` : "") || `<div class="empty art">${emptyArt("search")}<b>Nothing for “${esc(raw.trim())}”</b><span>Try a coin, a network, a contact's name or a setting.</span></div>`;
 }
 
@@ -3859,7 +3859,8 @@ const actions = {
     const d = el.dataset; S.srchQ = S.panel?.q || ""; if (S.panel) { S.panel = null; S.pstack = []; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
     if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
-    if (d.x === "mkt") { render(); return requestAnimationFrame(async () => { openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th });
+    if (d.x === "mkt") { render(); return requestAnimationFrame(async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
+      if (d.cg.startsWith("dex:")) return;
       try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-price?id=${encodeURIComponent(d.cg)}`).catch(() => getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`)); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
       loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && renderPanel()); }); }
     if (d.x === "tok") { render(); return requestAnimationFrame(() => actions.tok({ dataset: { u: d.u }, isConnected: false })); }
@@ -5707,7 +5708,7 @@ function tokenView() {
   }
   const rl = { 1: "today", 7: "this week", 30: "this month", 365: "this year" }[S.range];
   const ranges = `<div class="ranges">${[["1", "1D"], ["7", "1W"], ["30", "1M"], ["365", "1Y"]].map(([x, l]) => `<button data-act="range" data-d="${x}" aria-pressed="${S.range === x}">${l}</button>`).join("")}</div>`;
-  const icon = P.thumb ? `<img class="coin" src="${esc(P.thumb.replace("/thumb/", "/large/"))}" alt="">` : coin({ USDC: "usdc", USDT: "usdt", ETH: "eth", SOL: "sol", POL: "pol", BNB: "bnb", AVAX: "avax", TRX: "tron", HYPE: "hype", SUI: "sui" }[P.u] || "eth");
+  const icon = P.thumb ? `<img class="coin" src="${esc(P.thumb.replace("/thumb/", "/large/"))}" alt="">` : P.name && !COIN_NAME[P.u] ? `<span class="coin" style="display:grid;place-items:center;background:#3360ff;color:#fff;font-weight:600">${esc(P.u.slice(0, 1))}</span>` : coin({ USDC: "usdc", USDT: "usdt", ETH: "eth", SOL: "sol", POL: "pol", BNB: "bnb", AVAX: "avax", TRX: "tron", HYPE: "hype", SUI: "sui" }[P.u] || "eth");
   // Each coin's own brand colour on its page (the home diamond keeps Ecrin's blue palette).
   const BRAND = { SOL: "#9b6bff", ETH: "#7f96ff", USDC: "#3b8ff0", USDT: "#26a17b", POL: "#8f5cf0", BNB: "#f0b90b", AVAX: "#e84142", TRX: "#ff3b4e", SUI: "#4da2ff", HYPE: "#50d2c1" };
   const cc = BRAND[P.u] || COIN_COL[P.u] || "#5b7cff";
