@@ -5160,6 +5160,12 @@ html:root body #root .lz-chg .delta:not(#z)::before { content: none !important; 
 html:root body #root .lz-chg :is(.delta, .dp, .dl, b, span):not(#z) { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* The pull-to-refresh mark belongs to the home screen only: any other screen hides it at once */
 html:root body.stacked .ptr:not(#z) { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
+/* Home actions: one gentle press (the circle dips a little and dims), no stacked shrink, no bounce */
+html:root body #root .home nav.acts button:not(#z):active, html:root body #panel nav.acts button:not(#z):active { transform: none !important; }
+html:root body :is(#root .home, #panel) nav.acts button:not(#z) span { transition: transform .14s ease-out, filter .14s ease-out !important; }
+html:root body :is(#root .home, #panel) nav.acts button:not(#z):active span:not(#y) { transform: scale(.96) !important; filter: brightness(.9) !important; }
+/* Coin pickers: the text field sits flush in its rounded box (no lighter inner rectangle) */
+html:root .bx-search:not(#z) input, html:root .bx-search:not(#z) input:focus { background: transparent !important; box-shadow: none !important; border: 0 !important; outline: none !important; -webkit-appearance: none; appearance: none; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
