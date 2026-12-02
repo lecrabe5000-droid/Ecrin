@@ -1662,7 +1662,7 @@ const SRCH_SETS = () => [
 ];
 function searchView() {
   const q = S.panel.q || "";
-  return `<header class="phead srch-h"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" autofocus/></label><button class="srch-x" data-act="close">Cancel</button></header>
+  return `<header class="phead srch-h"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" ${globalThis.ECRIN_WEB ? "" : "autofocus"}/></label><button class="srch-x" data-act="close">Cancel</button></header>
     <div id="srl" class="srl">${searchRows(q)}</div>`;
 }
 let cgT = 0;
