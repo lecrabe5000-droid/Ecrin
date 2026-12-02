@@ -3860,7 +3860,7 @@ const actions = {
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
     if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
     if (d.x === "mkt") { render(); return requestAnimationFrame(async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
-      if (d.cg.startsWith("dex:")) return;
+      if (d.cg.startsWith("dex:") || d.cg.startsWith("lifi:")) return;
       try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-price?id=${encodeURIComponent(d.cg)}`).catch(() => getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`)); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
       loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && renderPanel()); }); }
     if (d.x === "tok") { render(); return requestAnimationFrame(() => actions.tok({ dataset: { u: d.u }, isConnected: false })); }

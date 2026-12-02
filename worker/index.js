@@ -51,6 +51,18 @@ export default {
       const r = await fetch(up, { headers: { accept: "application/json", ...(env.COINGECKO_KEY ? { "x-cg-demo-api-key": env.COINGECKO_KEY } : {}) } }).catch(() => null);
       if ((!r || !r.ok) && url.pathname === "/api/coin-search") {
         // CoinGecko refused: DexScreener covers tokens on every network, no key needed
+        // 1) LI.FI's token list (every token on every network, the same service as the swaps), kept 6 hours
+        const lk = new Request("https://cache.ecrin/lifi-tokens/v1"); let lt = await cache.match(lk);
+        if (!lt) { const t = await fetch("https://li.quest/v1/tokens", { headers: env.LIFI_KEY ? { "x-lifi-api-key": env.LIFI_KEY } : {} }).catch(() => null);
+          if (t?.ok) { lt = new Response(await t.text(), { headers: { "Cache-Control": "public, max-age=21600", "content-type": "application/json" } }); await cache.put(lk, lt.clone()); } }
+        if (lt) { const all = (await lt.json()).tokens || {}, ql = q.toLowerCase(), hits = [];
+          for (const [chain, list] of Object.entries(all)) for (const t of list) { const n = (t.name || "").toLowerCase(), sy = (t.symbol || "").toLowerCase();
+            if (sy === ql || n === ql || n.startsWith(ql) || sy.startsWith(ql)) hits.push({ t, chain, score: (sy === ql || n === ql ? 3 : 1) + (t.priceUSD > 0 ? 1 : 0) + (t.logoURI ? 1 : 0) }); }
+          hits.sort((a, b) => b.score - a.score); const seenL = new Set(), coinsL = [];
+          for (const { t, chain } of hits) { const k = `${t.symbol}|${t.name}`.toLowerCase(); if (seenL.has(k)) continue; seenL.add(k);
+            coinsL.push({ id: `lifi:${chain}:${t.address}`, name: t.name, symbol: t.symbol, thumb: t.logoURI || "", chain: t.coinKey ? undefined : chain, usd: Number(t.priceUSD) || null, usd_24h_change: null }); if (coinsL.length >= 12) break; }
+          if (coinsL.length) { const res = Response.json({ coins: coinsL, src: "lifi" }, { headers: cors }); await cache.put(key, res.clone()); return res; } }
+        // 2) DexScreener
         const d = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(q)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
         const seen = new Set(), coins = [];
         for (const pr of (d?.pairs || []).sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0))) {
