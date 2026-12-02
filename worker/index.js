@@ -48,7 +48,7 @@ export default {
       const q = (url.searchParams.get("q") || url.searchParams.get("id") || "").trim().slice(0, 64);
       if (!q) return Response.json({ coins: [] }, { headers: cors });
       const up = url.pathname === "/api/coin-search" ? `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}` : `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(q)}&vs_currencies=usd&include_24hr_change=true`;
-      const r = await fetch(up, { headers: { accept: "application/json", "user-agent": "Ecrin" } }).catch(() => null);
+      const r = await fetch(up, { headers: { accept: "application/json", ...(env.COINGECKO_KEY ? { "x-cg-demo-api-key": env.COINGECKO_KEY } : {}) } }).catch(() => null);
       if (!r || !r.ok) return Response.json({ error: "busy", coins: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
       const j = await r.json();
       const body = url.pathname === "/api/coin-search" ? { coins: (j.coins || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, symbol: c.symbol, thumb: c.thumb || c.large, market_cap_rank: c.market_cap_rank })) } : j;
