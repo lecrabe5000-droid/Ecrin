@@ -5137,3 +5137,14 @@ html:root #panel .pane.scrolled .phead:not(#z) { overflow: visible; }
 html:root #panel .pane.fits { overflow-y: hidden !important; overscroll-behavior: none; }
 /* Activity: the search field breathes before the first day's card */
 html:root .act-q:not(#z) { margin-bottom: 14px !important; }
+
+/* Home actions: circles with a hairline, Protect in solid Ecrin blue (style A) */
+html:root body #root .home nav.acts button span:not(#z):not(#y):not(#x):not(#w) { width: 54px !important; height: 54px !important; border-radius: 50% !important; background: rgba(255,255,255,.06) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14) !important; }
+html:root body #root .home nav.acts button[data-p="protect"] span:not(#z):not(#y):not(#x):not(#w) { background: #3360ff !important; box-shadow: 0 8px 22px -8px rgba(51,96,255,.8) !important; color: #fff !important; }
+html:root body #root .home nav.acts button[data-p="protect"] span:not(#z):not(#y):not(#x):not(#w) svg { color: #fff !important; stroke: #fff !important; }
+html:root body #root .home nav.acts button:not(#z) { color: rgba(255,255,255,.85) !important; font-weight: 500 !important; font-size: 13px !important; }
+html:root body #root .home nav.acts button[data-p="protect"]:not(#z) { color: #fff !important; }
+html:root[data-theme="light"] body #root .home nav.acts button span:not(#z):not(#y):not(#x):not(#w) { background: rgba(15,17,22,.04) !important; box-shadow: inset 0 0 0 1px rgba(15,17,22,.14) !important; }
+html:root[data-theme="light"] body #root .home nav.acts button[data-p="protect"] span:not(#z):not(#y):not(#x):not(#w) { background: #3360ff !important; box-shadow: 0 8px 22px -10px rgba(51,96,255,.7) !important; }
+html:root[data-theme="light"] body #root .home nav.acts button:not(#z) { color: rgba(16,17,20,.85) !important; }
+html:root[data-theme="light"] body #root .home nav.acts button[data-p="protect"]:not(#z) { color: #2f5bff !important; }
