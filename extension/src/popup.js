@@ -3057,7 +3057,7 @@ function vaultView() {
   const segs = coins.slice(0, 5).map((c, i) => { const len = Math.max(4, (c.val / cv) * C - 10), d = `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="${SH[i]}" stroke-dasharray="0 ${at.toFixed(1)} ${len.toFixed(1)} ${C.toFixed(1)}" style="--i:${i}"/>`; at += (c.val / cv) * C; return d; }).join("");
   const ticks = Array.from({ length: 48 }, (_, i) => `<line x1="150" y1="6" x2="150" y2="10" transform="rotate(${i * 7.5} 150 150)"/>`).join("");
   const gem = `<svg class="sx-gem" viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="sxa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset=".5" stop-color="#9fb3ff"/><stop offset="1" stop-color="#4b67f5"/></linearGradient><linearGradient id="sxb" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d5ff"/><stop offset="1" stop-color="#2f4fe0"/></linearGradient><linearGradient id="sxr" x1="0" x2="1"><stop offset="0" stop-color="#dfe6ff"/><stop offset="1" stop-color="#5b7cff"/></linearGradient></defs>
-    <g class="sx-ticks">${ticks}</g><circle class="sx-track" cx="150" cy="150" r="136"/>${segs || `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="rgba(255,255,255,.12)"/>`}
+    <g class="sx-ticks">${ticks}</g><circle class="sx-track" cx="150" cy="150" r="136"/><g class="sx-orbit"><circle class="sx-orb" cx="150" cy="150" r="136" pathLength="100"/><circle class="sx-dot" cx="150" cy="14" r="3"/></g>${segs || `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="rgba(255,255,255,.12)"/>`}
     <g class="sx-stone"><g transform="translate(150 150) scale(.8)"><polygon points="0,-74 62,0 0,74 -62,0" fill="url(#sxb)"/><polygon points="0,-74 62,0 0,0" fill="url(#sxa)" opacity=".95"/><polygon points="0,-74 -62,0 0,0" fill="#e9eeff" opacity=".85"/><polygon points="-62,0 0,74 0,0" fill="#3d5bea"/><polygon points="0,-38 32,0 0,38 -32,0" fill="#fff" opacity=".22"/><polygon class="sx-edge" points="0,-74 62,0 0,74 -62,0"/></g></g></svg>`;
   const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
@@ -3074,7 +3074,7 @@ function vaultView() {
   const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted", "limits", "alerts"].join(" · ");
   return `${phead("Safe")}
   <div class="sx${first ? " in" : ""}">
-    <section class="sx-hero"><div class="sx-glow" aria-hidden="true"></div>${gem}<i class="sx-sweep" aria-hidden="true"></i></section>
+    <section class="sx-hero"><div class="sx-glow" aria-hidden="true"></div>${gem}</section>
     <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${month >= 1 ? `<small class="sx-mut">+${mask(money(month))} this month</small>` : ""}
       <div class="sx-pills"><span class="sx-pill"><i></i>${safes.length ? lvl[1] : "No shield yet"}</span>${dl ? `<span class="sx-pill">${delay(dl)} to leave</span>` : ""}</div></div>
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.protect}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Withdraw</button>` : ""}</div>

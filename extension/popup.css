@@ -5285,3 +5285,11 @@ html:root #panel .pane .phead:not(#z) { background-clip: border-box !important; 
 [data-theme="light"] .sx-tl li i, [data-theme="light"] .sx-tl li.a i { background: #1d33c9; } [data-theme="light"] .sx-tl li.c i { background: #8a93b8; }
 [data-theme="light"] .sx-pill i { background: #1d33c9; }
 [data-theme="light"] .sx-card::before { background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,0) 40%); }
+/* Safe: no moving shadow; a light circles the ring like the old Safe's lozenge */
+.sx-stone, .sx.in .sx-stone { animation: none !important; filter: none !important; }
+.sx.in .sx-stone { animation: sx-rise .9s cubic-bezier(.2,.9,.2,1) both !important; }
+.sx-orbit { transform-origin: 150px 150px; animation: sx-spin 6s linear infinite; }
+.sx-orb { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 91; opacity: .9; filter: drop-shadow(0 0 6px rgba(200,214,255,.9)); }
+.sx-dot { fill: #fff; filter: drop-shadow(0 0 6px #fff); }
+@keyframes sx-spin { to { transform: rotate(360deg); } }
+[data-theme="light"] .sx-orb { stroke: #1d33c9; } [data-theme="light"] .sx-dot { fill: #1d33c9; }
