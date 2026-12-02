@@ -1666,7 +1666,7 @@ function searchView() {
     <div id="srl" class="srl">${searchRows(q)}</div>`;
 }
 let cgT = 0;
-function cgSearch(q) { clearTimeout(cgT); cgT = setTimeout(async () => { try { const j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); S.cgRes = { q, coins: (j.coins || []).slice(0, 12) }; } catch (_) { S.cgRes = { q, coins: [] }; } const el = $("#srl"); if (el && (S.panel?.q || "").trim().toLowerCase() === q) { el.innerHTML = searchRows(S.panel.q); translate(el, S.lang); } }, 280); }
+function cgSearch(q) { clearTimeout(cgT); cgT = setTimeout(async () => { try { let j; try { j = await getJSON(`https://ecrinprotocol.app/api/coin-search?q=${encodeURIComponent(q)}`); } catch (_) { j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); } S.cgRes = { q, coins: (j.coins || []).slice(0, 12) }; } catch (_) { S.cgRes = { q, coins: [] }; } const el = $("#srl"); if (el && (S.panel?.q || "").trim().toLowerCase() === q) { el.innerHTML = searchRows(S.panel.q); translate(el, S.lang); } }, 280); }
 function searchRows(raw) {
   const q = raw.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), w = worth();
   const hit = (title, keys) => { const t = title.toLowerCase(), h = `${t} ${keys}`.toLowerCase(); if (!words.every((x) => h.includes(x))) return -1; return t.startsWith(q) ? 3 : t.includes(q) ? 2 : 1; };
@@ -3860,7 +3860,7 @@ const actions = {
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
     if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
     if (d.x === "mkt") { render(); return requestAnimationFrame(async () => { openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th });
-      try { const j = await getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
+      try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-price?id=${encodeURIComponent(d.cg)}`).catch(() => getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`)); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
       loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && renderPanel()); }); }
     if (d.x === "tok") { render(); return requestAnimationFrame(() => actions.tok({ dataset: { u: d.u }, isConnected: false })); }
     if (d.x === "send-to") { await actions.panel({ dataset: { p: "send" } }); return actions["send-to"]({ dataset: { a: d.a } }); }

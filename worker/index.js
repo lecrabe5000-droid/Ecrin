@@ -41,6 +41,19 @@ export default {
       }, { headers: { "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
     }
     if (url.pathname === "/api/prices") return handlePrices(request, env);
+    // Any coin, for the wallet's search and coin pages: CoinGecko through Ecrin (phones are often refused directly), cached.
+    if (url.pathname === "/api/coin-search" || url.pathname === "/api/coin-price") {
+      const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300" };
+      const cache = caches.default, key = new Request(url.toString()), hit = await cache.match(key); if (hit) return hit;
+      const q = (url.searchParams.get("q") || url.searchParams.get("id") || "").trim().slice(0, 64);
+      if (!q) return Response.json({ coins: [] }, { headers: cors });
+      const up = url.pathname === "/api/coin-search" ? `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}` : `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(q)}&vs_currencies=usd&include_24hr_change=true`;
+      const r = await fetch(up, { headers: { accept: "application/json", "user-agent": "Ecrin" } }).catch(() => null);
+      if (!r || !r.ok) return Response.json({ error: "busy", coins: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
+      const j = await r.json();
+      const body = url.pathname === "/api/coin-search" ? { coins: (j.coins || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, symbol: c.symbol, thumb: c.thumb || c.large, market_cap_rank: c.market_cap_rank })) } : j;
+      const res = Response.json(body, { headers: cors }); await cache.put(key, res.clone()); return res;
+    }
     if (url.pathname === "/api/buy" || url.pathname === "/api/buy/status") return handleBuy(request, env);
     if (url.pathname.startsWith("/api/bridge/")) return handleBridge(request, env);
     const route = { "/api/faucet": "/faucet", "/api/alerts/start": "/start", "/api/alerts/status": "/status", "/api/alerts/email": "/email", "/api/alerts/confirm": "/confirm", "/api/alerts/unsub": "/unsub", "/api/telegram": "/telegram", "/api/waitlist": "/waitlist", "/api/waitlist/confirm": "/wconfirm", "/api/stats": "/stats", "/api/price-alert": "/pricealert", "/api/price-alert/remove": "/pricealertdel", "/api/price-alerts": "/pricealerts", "/api/push/key": "/pushkey", "/api/push/subscribe": "/pushsub", "/api/push/unsubscribe": "/pushunsub", "/api/report": "/report" }[url.pathname];
