@@ -5166,3 +5166,5 @@ html:root body :is(#root .home, #panel) nav.acts button:not(#z) span { transitio
 html:root body :is(#root .home, #panel) nav.acts button:not(#z):active span:not(#y) { transform: scale(.96) !important; filter: brightness(.9) !important; }
 /* Coin pickers: the text field sits flush in its rounded box (no lighter inner rectangle) */
 html:root .bx-search:not(#z) input, html:root .bx-search:not(#z) input:focus { background: transparent !important; box-shadow: none !important; border: 0 !important; outline: none !important; -webkit-appearance: none; appearance: none; }
+/* The top bar's colour covers its whole box, the strip behind the clock included (no seam under the status bar) */
+html:root #panel .pane .phead:not(#z) { background-clip: border-box !important; background-origin: border-box !important; }
