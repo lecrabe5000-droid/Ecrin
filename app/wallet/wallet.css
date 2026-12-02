@@ -5135,6 +5135,8 @@ html:root #panel .pane.scrolled .phead:not(#z)::before { content: ""; position: 
 html:root #panel .pane.scrolled .phead:not(#z) { overflow: visible; }
 /* A screen whose content fits doesn't scroll at all */
 html:root #panel .pane.fits { overflow-y: hidden !important; overscroll-behavior: none; }
+/* Activity: the search field breathes before the first day's card */
+html:root .act-q:not(#z) { margin-bottom: 14px !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

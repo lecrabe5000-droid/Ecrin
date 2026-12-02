@@ -5135,3 +5135,5 @@ html:root #panel .pane.scrolled .phead:not(#z)::before { content: ""; position: 
 html:root #panel .pane.scrolled .phead:not(#z) { overflow: visible; }
 /* A screen whose content fits doesn't scroll at all */
 html:root #panel .pane.fits { overflow-y: hidden !important; overscroll-behavior: none; }
+/* Activity: the search field breathes before the first day's card */
+html:root .act-q:not(#z) { margin-bottom: 14px !important; }
