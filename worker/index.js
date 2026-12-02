@@ -54,11 +54,11 @@ export default {
         const d = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(q)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
         const seen = new Set(), coins = [];
         for (const pr of (d?.pairs || []).sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0))) {
-          const t = pr.baseToken, k = `${t?.symbol}`.toLowerCase(); if (!t || seen.has(k) || (t.name || "").length > 40 || (pr.liquidity?.usd || 0) < 10000) continue; seen.add(k);
+          const t = pr.baseToken, k = `${t?.symbol}`.toLowerCase(); if (!t || seen.has(k) || (t.name || "").length > 48) continue; seen.add(k);
           coins.push({ id: `dex:${pr.chainId}:${t.address}`, name: t.name, symbol: t.symbol, thumb: pr.info?.imageUrl || "", chain: pr.chainId, usd: Number(pr.priceUsd) || null, usd_24h_change: pr.priceChange?.h24 ?? null });
           if (coins.length >= 12) break;
         }
-        const res = Response.json({ coins, src: "dexscreener" }, { headers: cors }); if (coins.length) await cache.put(key, res.clone()); return res;
+        const res = Response.json({ coins, src: "dexscreener", raw: (d?.pairs || []).length }, { headers: cors }); if (coins.length) await cache.put(key, res.clone()); return res;
       }
       if (!r || !r.ok) return Response.json({ error: "busy", coins: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
       const j = await r.json();
