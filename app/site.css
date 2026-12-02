@@ -992,3 +992,11 @@ a.get-card:hover { transform: translateY(-4px); }
 }
 .doc-sec h3 { margin: 26px 0 10px; font-size: 18px; }
 .doc-sec .table-card + .muted-s { margin-top: 14px; }
+
+/* Legal pages (privacy, terms): calmer text, each section in a soft card */
+.doc .doc-sec { background: color-mix(in srgb, var(--ink) 3.5%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 20px; padding: 22px 22px 8px; margin: 18px 0; }
+.doc .doc-sec h2 { margin-top: 0; }
+.doc .doc-list li, .doc .doc-sec p { color: var(--text); }
+.doc .doc-list li b { color: var(--ink); }
+.doc .doc-hero p { color: var(--text); }
+@media (max-width: 560px) { .doc .doc-sec { padding: 18px 16px 4px; border-radius: 16px; } }

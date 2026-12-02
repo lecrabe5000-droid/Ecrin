@@ -42,6 +42,16 @@ export default {
     }
     if (url.pathname === "/api/prices") return handlePrices(request, env);
     // Any coin, for the wallet's search and coin pages: CoinGecko through Ecrin (phones are often refused directly), cached.
+    if (url.pathname === "/api/coin-chart") {
+      // Price history for a coin page, through Ecrin with the CoinGecko key, cached 10 minutes.
+      const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600" };
+      const cache = caches.default, key = new Request(url.toString()), hit = await cache.match(key); if (hit) return hit;
+      const id = (url.searchParams.get("id") || "").trim().slice(0, 80), days = ["1", "7", "30", "365"].includes(url.searchParams.get("days")) ? url.searchParams.get("days") : "7";
+      if (!/^[a-z0-9-]+$/.test(id)) return Response.json({ prices: [] }, { status: 400, headers: cors });
+      const r = await fetch(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=${days}`, { headers: { accept: "application/json", ...(env.COINGECKO_KEY ? { "x-cg-demo-api-key": env.COINGECKO_KEY } : {}) } }).catch(() => null);
+      if (!r || !r.ok) return Response.json({ prices: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
+      const j = await r.json(); const res = Response.json({ prices: j.prices || [] }, { headers: cors }); if ((j.prices || []).length > 2) await cache.put(key, res.clone()); return res;
+    }
     if (url.pathname === "/api/coin-search" || url.pathname === "/api/coin-price") {
       const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300" };
       const cache = caches.default, key = new Request(url.toString()), hit = await cache.match(key); if (hit) return hit;

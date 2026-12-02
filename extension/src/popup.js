@@ -164,7 +164,14 @@ const usdOf = (units, a) => (a === "usdc" ? units / USDC_BASE : S.prices[NETS[S.
 const CURS = [["USD", "US dollar"], ["EUR", "Euro"], ["CAD", "Canadian dollar"], ["GBP", "British pound"], ["CHF", "Swiss franc"], ["AUD", "Australian dollar"], ["JPY", "Japanese yen"]];
 const curRate = () => (S.cur && S.cur !== "USD" && S.fx?.[S.cur] ? S.fx[S.cur] : 1);
 const curCode = () => (curRate() === 1 && S.cur !== "USD" ? "USD" : S.cur || "USD");
-const money = (n, opt = {}) => (n * curRate()).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { style: "currency", currency: curCode(), currencyDisplay: "narrowSymbol", ...opt }); // "$" / "€", never "CA$" or "US$"
+/** Tiny prices read like major wallets: $0.0₆12 means 0.000000 then 12 (six zeros after the point). */
+const SUBD = "₀₁₂₃₄₅₆₇₈₉";
+const money = (n, opt = {}) => { const v = n * curRate(), a = Math.abs(v);
+  if (a > 0 && a < 0.01 && !Object.keys(opt).length) { const z = Math.ceil(-Math.log10(a) - 1e-9) - 1, sig = String(Math.round(a * 10 ** (z + 4))).slice(0, 4).replace(/0+$/, "") || "0";
+    const sym = money0(0).replace(/[\d.,\s]/g, ""), body = z >= 4 ? `0.0${String(z).split("").map((d) => SUBD[d]).join("")}${sig}` : `0.${"0".repeat(z)}${sig}`;
+    return (v < 0 ? "−" : "") + (S.lang === "fr" ? `${body.replace(".", ",")} ${sym}` : `${sym}${body}`); }
+  return money0(n, opt); };
+const money0 = (n, opt = {}) => (n * curRate()).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { style: "currency", currency: curCode(), currencyDisplay: "narrowSymbol", ...opt }); // "$" / "€", never "CA$" or "US$"
 async function loadFx() {
   if (S.mock) { S.fx = { EUR: 0.92, CAD: 1.37, GBP: 0.79, CHF: 0.88, AUD: 1.52, JPY: 152 }; return; }
   const { fx } = await local.get("fx"); if (fx?.r) S.fx = fx.r; // last known rates at once, even if old
@@ -491,6 +498,7 @@ async function loadSeries() {
 }
 const RANGE = { 1: ["15m", 96, 900], 7: ["1h", 168, 3600], 30: ["6h", 120, 21600], 365: ["1d", 365, 86400] };
 async function historyFrom(cg, days) {
+  try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-chart?id=${encodeURIComponent(cg)}&days=${days}`); if (j.prices?.length > 2) return j.prices; } catch (_) {}
   try { const j = await getJSON(`https://api.coingecko.com/api/v3/coins/${cg}/market_chart?vs_currency=usd&days=${days}`); if (j.prices?.length > 2) return j.prices; } catch (_) {}
   const x = SYM[cg], [iv, n, g] = RANGE[days] || RANGE[7];
   if (!x) return null;
@@ -4169,6 +4177,7 @@ async function confirmSend() {
 /** The coin's logo flies from the row you tapped into its page's header (a shared element, like Phantom), while the page
  *  grows in around it. The page's own logo shows once the flying one lands. */
 function flyLogo(src, destSel) {
+  return; // calmer: the page simply fades in (the flying logo felt too much)
   if (pressReduced.matches) return;
   const from = src.getBoundingClientRect(); if (!from.width) return;
   requestAnimationFrame(() => {
