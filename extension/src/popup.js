@@ -2330,13 +2330,18 @@ function renderPanel(enter = false) {
   bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el);
   // the top bar turns frosted once the page scrolls under it
   const pane = el.querySelector(".pane"); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); if (!(was > 6)) sync(); }
-  const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus(), 200);
+  const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
+  // a screen whose content fits never scrolls (no drift, no rubber band); re-checked on every redraw, so one that grows can
+  if (pane) requestAnimationFrame(() => { if (!pane.isConnected) return; const fits = pane.scrollHeight - pane.clientHeight < 4; pane.classList.toggle("fits", fits); if (fits && pane.scrollTop) { pane.scrollTop = 0; pane.classList.remove("scrolled"); } });
   // A new step (form → review → sending → done) starts at the top, like a new screen: never half-scrolled, and the
   // phone's own page shift (left by the keyboard) is undone.
   const key = `${P.p}:${P.step}:${P.whoDone ? 1 : 0}:${P.mode || ""}:${P.pick || ""}`;
   if (key !== S.panelKey) { S.panelKey = key; if (pane) { pane.scrollTop = 0; pane.classList.remove("scrolled"); } if (globalThis.ECRIN_WEB && !el.contains(document.activeElement)) window.scrollTo(0, 0); }
   else if (pane && was) { const at = () => pane.scrollTo({ top: was, behavior: "instant" }); at(); requestAnimationFrame(() => { if (pane.isConnected && Math.abs(pane.scrollTop - was) > 1) at(); }); } // same screen redrawn (a switch flipped): stay where you were, at once (the phone scrolls smoothly otherwise)
 }
+// The keyboard (or a rotation) changes how much fits: re-check whether the open screen may scroll.
+{ const refit = () => { const pane = document.querySelector("#panel .pane"); if (pane) pane.classList.toggle("fits", pane.scrollHeight - pane.clientHeight < 4); };
+  addEventListener("resize", refit); globalThis.visualViewport?.addEventListener?.("resize", refit); document.addEventListener("focusin", () => setTimeout(refit, 350)); }
 // iPhone: the keyboard pushes the whole page up and doesn't always bring it back. When no field has focus any more,
 // put the page back where it belongs.
 if (globalThis.ECRIN_WEB) document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 120));
