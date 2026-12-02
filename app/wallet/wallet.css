@@ -5158,6 +5158,8 @@ html:root body #root .lz-chg .delta:not(#z) .dp { opacity: .8; }
 html:root body #root .lz-chg .delta:not(#z) .dl { color: var(--muted) !important; opacity: 1 !important; font-weight: 500; background: none !important; padding: 0 !important; }
 html:root body #root .lz-chg .delta:not(#z)::before { content: none !important; }
 html:root body #root .lz-chg :is(.delta, .dp, .dl, b, span):not(#z) { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* The pull-to-refresh mark belongs to the home screen only: any other screen hides it at once */
+html:root body.stacked .ptr:not(#z) { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

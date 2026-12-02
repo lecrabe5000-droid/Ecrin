@@ -5203,6 +5203,8 @@ if (globalThis.ECRIN_WEB) {
   let y0 = null, d = 0, busy = false;
   const ptr = document.createElement("div"); ptr.className = "ptr"; ptr.innerHTML = `<svg class="ptr-d" viewBox="0 0 40 40" aria-hidden="true"><polygon class="ptr-t" points="20,3 35,20 20,37 5,20" pathLength="100"/><polygon class="ptr-f" points="20,3 35,20 20,37 5,20" pathLength="100"/><polygon class="ptr-r" points="20,3 35,20 20,37 5,20" pathLength="100"/><polygon class="ptr-g" points="20,13 26,20 20,27 14,20"/></svg>`; (document.querySelector(".device") || document.body).append(ptr);
   const set = (v) => { ptr.style.setProperty("--p", v); ptr.classList.toggle("ready", v >= 1); };
+  // opening another screen puts the mark away for good (it only belongs to the home screen)
+  new MutationObserver(() => { if (document.body.classList.contains("stacked") || S.screen !== "home") { y0 = null; d = 0; ptr.classList.remove("pull", "going", "ready"); set(0); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   document.addEventListener("touchstart", (e) => { const r = $("#root"); y0 = !busy && S.screen === "home" && !S.panel && r.scrollTop <= 0 && !e.target.closest("[data-chart]") ? e.touches[0].clientY : null; d = 0; }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (y0 == null) return; d = Math.max(0, e.touches[0].clientY - y0);
