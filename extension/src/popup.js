@@ -3049,42 +3049,40 @@ function vaultView() {
       <div class="sn-a"><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="protect">${I.protect}Protect</button><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="withdraw">${I.out}Withdraw</button></div>
     </section>`;
   };
-  const nextLeft = next ? next.readyAt - t : 0, nextU = next ? (next.a === "usdc" ? "USDC" : NETS[next.r.k].unit) : "";
+  // ---- Safe, redesigned: one gem, the total, two actions, what is leaving, what is inside, settings, history
+  const first = S.sxOpen !== S.panel; if (first) { S.sxOpen = S.panel; setTimeout(() => haptic("medium"), 120); setTimeout(() => haptic("light"), 720); }
+  const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
+  const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
+  const SH = ["#c9d4ff", "#7d95e8", "#4d63c9", "#9fb3ff", "#3a4fae"], C = 2 * Math.PI * 136; let at = 0;
+  const segs = coins.slice(0, 5).map((c, i) => { const len = Math.max(4, (c.val / cv) * C - 10), d = `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="${SH[i]}" stroke-dasharray="0 ${at.toFixed(1)} ${len.toFixed(1)} ${C.toFixed(1)}" style="--i:${i}"/>`; at += (c.val / cv) * C; return d; }).join("");
+  const ticks = Array.from({ length: 48 }, (_, i) => `<line x1="150" y1="6" x2="150" y2="10" transform="rotate(${i * 7.5} 150 150)"/>`).join("");
+  const gem = `<svg class="sx-gem" viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="sxa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset=".5" stop-color="#9fb3ff"/><stop offset="1" stop-color="#4b67f5"/></linearGradient><linearGradient id="sxb" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d5ff"/><stop offset="1" stop-color="#2f4fe0"/></linearGradient><linearGradient id="sxr" x1="0" x2="1"><stop offset="0" stop-color="#dfe6ff"/><stop offset="1" stop-color="#5b7cff"/></linearGradient></defs>
+    <g class="sx-ticks">${ticks}</g><circle class="sx-track" cx="150" cy="150" r="136"/>${segs || `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="rgba(255,255,255,.12)"/>`}
+    <g class="sx-stone"><g transform="translate(150 150)"><polygon points="0,-74 62,0 0,74 -62,0" fill="url(#sxb)"/><polygon points="0,-74 62,0 0,0" fill="url(#sxa)" opacity=".95"/><polygon points="0,-74 -62,0 0,0" fill="#e9eeff" opacity=".85"/><polygon points="-62,0 0,74 0,0" fill="#3d5bea"/><polygon points="0,-38 32,0 0,38 -32,0" fill="#fff" opacity=".22"/><polygon class="sx-edge" points="0,-74 62,0 0,74 -62,0"/></g></g></svg>`;
+  const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
+  const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
+  const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
+    const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+    return `<article class="sx-card sx-out${ready ? " ready" : ""}" style="--d:${i}"><div class="sx-row"><span class="sx-k">Leaving your Safe</span><span class="sx-mut">${usd ? mask(money(usd)) : `${mask(amt(x.amount, x.a))} ${unit}`} · ${N.name}</span></div>
+      <div class="sx-cd"><svg viewBox="0 0 104 104" aria-hidden="true"><g transform="rotate(45 52 52)"><rect class="b" x="18" y="18" width="68" height="68" rx="16"/><rect class="p" x="18" y="18" width="68" height="68" rx="16" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></g></svg>
+        <span><b class="${ready ? "" : "cd"}" ${ready ? "" : `data-until="${x.readyAt}"`}>${ready ? "Ready" : hms(left)}</b><small>${ready ? "You can release it now" : `Ready ${when}`} · to ${isMine(x.dest) ? "your Wallet" : esc(short(String(x.dest)))}</small></span></div>
+      <div class="sx-two"><button class="sx-btn" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button><button class="sx-btn${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button></div></article>`; }).join("");
+  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
+  const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
+  const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
+  const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit; return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amt(e.n, e.a || "native"))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
+  const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted addresses", "alerts"].join(" · ");
   return `${phead("Safe")}
-  <div class="sf${intro}" style="--lt:${-Math.round(el)}ms">
-    <div class="sf-aura" aria-hidden="true" style="${auraT()}"><i></i><i></i><i></i></div>
-    <section class="sf-hero lv-${lvl[0]}${next ? " alert" : ""}">
-      <div class="sf-stage">${shield}
-        <div class="sf-mid"><span class="sf-ic">${I.shield}</span><span class="lbl">Protected</span><b class="sf-tot${(() => { const n = money(total).length; return n > 12 ? " xs" : n > 9 ? " sm" : ""; })()}">${mask(fig(money(total)))}</b></div>
-      </div>
-      <div class="sf-lvl"><span class="sf-pill"><i></i>${safes.length ? `Shield ${lvl[1]}` : lvl[1]}</span><span class="sf-pct">${safes.length ? `${pct}% of everything you own` : "Open your Safe to raise it"}</span></div>
-    </section>
-    ${pend.length ? `<div class="list-h sf-lh"><b>Leaving your Safe</b><span>you can cancel any time</span></div>
-      <div class="sf-outs${pend.length > 1 ? " many" : ""}">${pend.map((x) => {
-        const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
-        const arrive = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
-        return `<article class="sf-out${ready ? " ready" : ""}">
-          <div class="so-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="b" cx="60" cy="60" r="52"/><circle class="p" cx="60" cy="60" r="52" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(3)} 100"/></svg>
-            <span class="so-mid">${ready ? `<b>Ready</b><small>to release</small>` : `<b class="cd" data-until="${x.readyAt}">${hms(left)}</b><small>left of ${delay(d)}</small>`}</span></div>
-          <div class="so-info"><span class="so-amt">${x.a === "usdc" ? coin("usdc") : coin(x.r.k)}<b>${mask(amt(x.amount, x.a))} ${unit}</b></span>${usd ? `<small class="so-usd">${mask(money(usd))}</small>` : ""}
-            <span class="so-to">to ${isMine(x.dest) ? "your Wallet" : `<span class="mono">${esc(short(String(x.dest)))}</span>`} · ${N.name}</span>
-            <span class="so-when">${ready ? "Waiting for you to release it" : `Arrives ${arrive}`}</span></div>
-          ${ready ? `<button class="btn primary so-go" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">${I.recv}Release to Wallet</button>`
-            : `<button class="so-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">${I.shield}Cancel this withdrawal</button>`}
-        </article>`; }).join("")}</div>` : ""}
-    <div class="sf-tiles">
-      <div class="sf-tile t-lock"><span class="st-ic">${I.lock}</span><span class="st-k">Locked</span><b>${mask(money(total))}</b><small>${safes.length ? "every network" : "Not opened"}</small></div>
-      <div class="sf-tile t-out${waiting ? " hot" : ""}"><span class="st-ic">${I.out}</span><span class="st-k">Leaving</span><b>${waiting || "None"}</b><small>${next ? `first in ${nextLeft > 0 ? dur(nextLeft) : "now"}` : "all quiet"}</small></div>
-      <button class="sf-tile t-rules" data-act="panel" data-p="rules"><span class="st-ic">${I.gear}</span><span class="st-k">Rules</span><b>${dl ? delay(dl) : "—"}</b><small>delay · alerts ${I.arrow}</small></button>
-    </div>
-    <div class="sf-cta"><button class="sf-go" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.protect}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sf-go2" data-act="safe-pick" data-p="withdraw">${I.out}Withdraw</button>` : ""}</div>
-    <div class="list-h"><b>Blocked</b><span>${blocked.length ? `${blocked.length} stopped${saved ? ` · ${mask(money(saved))} kept` : ""}` : "nothing yet"}</span></div>
-    <div class="sf-blocked">${blocked.length ? blocked.slice(0, 4).map((e) => `<div class="sb-r"><i class="sb-d"></i><span><b>Withdrawal stopped</b><small>${e.at ? new Date(e.at).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" }) : ""}${e.n ? ` · ${amt(e.n, e.a === "usdc" ? "usdc" : "native")} ${e.a === "usdc" ? "USDC" : NETS[e.k]?.unit || ""}` : ""}</small></span><em>Kept</em></div>`).join("")
-      : `<div class="sb-empty"><b>Nothing has tried to leave.</b><span>If anything ever does, even with your own key, it waits ${dl ? delay(dl) : "the delay"} and you can stop it right here.</span></div>`}</div>
-    ${safes.length ? safeHoldings([], t, isMine, ring, hms) : ""}
-    ${safeTimeline()}
-    ${stakeNets().length ? `<button class="earn-card" data-act="panel" data-p="earn"><span class="ec-ic">${I.spark}</span><span class="ec-t"><b>Earn on your Safe</b><small>Stake without taking it out · about ${STAKE_APY_TEXT} a year on SOL</small></span><span class="ec-go">${I.arrow}</span></button>`
-      : `<button class="earn-card" data-act="panel" data-p="earn"><span class="ec-ic">${I.spark}</span><span class="ec-t"><b>Earn on your Safe</b><small>Stake without taking it out · about ${STAKE_APY_TEXT} a year</small></span><span class="soon">${isMain() ? "After the audit" : "Coming soon"}</span></button>`}
+  <div class="sx${first ? " in" : ""}">
+    <section class="sx-hero"><div class="sx-glow" aria-hidden="true"></div>${gem}<i class="sx-sweep" aria-hidden="true"></i></section>
+    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${month > 0 ? `<small class="sx-mut">+${mask(money(month))} this month</small>` : ""}
+      <div class="sx-pills"><span class="sx-pill"><i></i>${safes.length ? lvl[1] : "No shield yet"}</span>${dl ? `<span class="sx-pill">${delay(dl)} to leave</span>` : ""}</div></div>
+    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.protect}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Withdraw</button>` : ""}</div>
+    ${leaving}
+    ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
+    <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
+    ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
+    <p class="sx-foot">On-chain · not audited · only you can move it</p>
   </div>`;
 }
 /** The Safe's story, newest first: opened, protected, withdrawals started, stopped and released, freezes. */
