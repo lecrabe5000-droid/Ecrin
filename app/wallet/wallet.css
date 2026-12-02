@@ -5109,6 +5109,27 @@ html:root .home nav.acts button span:not(#z) { background: rgba(255,255,255,.07)
 html:root .home nav.acts button span:not(#z) svg { width: 20px !important; height: 20px !important; }
 html:root .home nav.acts button[data-p="protect"] span:not(#z):not(#y) { background: #fff !important; box-shadow: none !important; }
 html:root #tabbar button svg { width: 19px !important; height: 19px !important; }
+/* Pull to refresh: the Ecrin diamond draws itself as you pull, a point of light runs round it while refreshing */
+html:root .ptr { width: 40px !important; height: 40px !important; margin-left: -20px !important; background: none !important; box-shadow: none !important; border: 0 !important;
+  top: calc(env(safe-area-inset-top, 0px) + 10px) !important; opacity: 0; transform: translateY(calc(var(--p, 0) * 22px - 12px)) scale(calc(.82 + var(--p, 0) * .18)); }
+html:root .ptr.pull, html:root .ptr.going { opacity: 1; }
+html:root .ptr:not(.pull):not(.spin) { transition: opacity .25s ease, transform .35s cubic-bezier(.2, .7, .2, 1); }
+.ptr-d { width: 40px; height: 40px; overflow: visible; }
+.ptr-d polygon { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.ptr-t { stroke: currentColor; stroke-opacity: .16; stroke-width: 2.2; }
+.ptr-f { stroke: currentColor; stroke-width: 2.2; stroke-dasharray: 100; stroke-dashoffset: calc(100 - min(var(--p, 0), 1) * 100); }
+.ptr-d .ptr-g { fill: currentColor; opacity: calc(var(--p, 0) * .9); transform-origin: 20px 20px; transform: scale(calc(.4 + min(var(--p, 0), 1) * .6)); }
+.ptr-r { stroke: #7d97ff; stroke-width: 3; stroke-dasharray: 18 82; opacity: 0; filter: drop-shadow(0 0 4px rgba(125, 151, 255, .9)); }
+html:root .ptr { color: #fff; } html:root[data-theme="light"] .ptr { color: #2f5bff; }
+.ptr.ready .ptr-f { filter: drop-shadow(0 0 5px rgba(125, 151, 255, .7)); }
+.ptr.going .ptr-f { stroke-dashoffset: 0; }
+.ptr.going .ptr-r { opacity: 1; animation: ptr-run .9s linear infinite; }
+.ptr.going .ptr-g { animation: ptr-breathe 1.2s ease-in-out infinite; }
+@keyframes ptr-run { to { stroke-dashoffset: -100; } }
+@keyframes ptr-breathe { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .ptr.going .ptr-r, .ptr.going .ptr-g { animation: none; } }
+html:root .ptr::before, html:root .ptr::after { content: none !important; display: none !important; }
+html:root body .ptr:not(#z) { color: #fff; } html:root[data-theme="light"] body .ptr:not(#z) { color: #2f5bff; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

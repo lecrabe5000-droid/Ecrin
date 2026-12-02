@@ -5196,7 +5196,7 @@ document.addEventListener("visibilitychange", playRecv);
 // and a light tap of the vibration motor on important buttons (Android).
 if (globalThis.ECRIN_WEB) {
   let y0 = null, d = 0, busy = false;
-  const ptr = document.createElement("div"); ptr.className = "ptr"; ptr.innerHTML = `<span class="ptr-ic">${MARK}</span>`; (document.querySelector(".device") || document.body).append(ptr);
+  const ptr = document.createElement("div"); ptr.className = "ptr"; ptr.innerHTML = `<svg class="ptr-d" viewBox="0 0 40 40" aria-hidden="true"><polygon class="ptr-t" points="20,3 35,20 20,37 5,20" pathLength="100"/><polygon class="ptr-f" points="20,3 35,20 20,37 5,20" pathLength="100"/><polygon class="ptr-r" points="20,3 35,20 20,37 5,20" pathLength="100"/><polygon class="ptr-g" points="20,13 26,20 20,27 14,20"/></svg>`; (document.querySelector(".device") || document.body).append(ptr);
   const set = (v) => { ptr.style.setProperty("--p", v); ptr.classList.toggle("ready", v >= 1); };
   document.addEventListener("touchstart", (e) => { const r = $("#root"); y0 = !busy && S.screen === "home" && !S.panel && r.scrollTop <= 0 && !e.target.closest("[data-chart]") ? e.touches[0].clientY : null; d = 0; }, { passive: true });
   document.addEventListener("touchmove", (e) => {
@@ -5207,16 +5207,16 @@ if (globalThis.ECRIN_WEB) {
   document.addEventListener("touchend", async () => {
     if (y0 == null) return; y0 = null;
     if (d >= 110) {
-      busy = true; ptr.classList.add("spin"); set(1);
+      busy = true; ptr.classList.add("going"); set(1);
       // a network that never answers can't keep the spinner up: 10 s at most, the refresh carries on underneath
       S.histAt = 0; await Promise.race([Promise.allSettled([refresh(), loadAll(), loadPrices(), loadActivity()]), new Promise((r) => setTimeout(r, 10_000))]);
-      await new Promise((r) => setTimeout(r, 350)); busy = false; ptr.classList.remove("spin");
+      await new Promise((r) => setTimeout(r, 350)); busy = false; ptr.classList.remove("going");
     }
     ptr.classList.remove("pull"); set(0); ptr._tick = false;
   }, { passive: true });
   // iOS can cancel a touch (Control Centre, a system swipe): put the mark away instead of leaving it half-pulled
   document.addEventListener("touchcancel", () => { y0 = null; d = 0; if (!busy) { ptr.classList.remove("pull"); set(0); ptr._tick = false; } }, { passive: true });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && !busy) { y0 = null; ptr.classList.remove("pull", "spin"); set(0); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && !busy) { y0 = null; ptr.classList.remove("pull", "going"); set(0); } });
 }
 
 function recvFx(label) {
