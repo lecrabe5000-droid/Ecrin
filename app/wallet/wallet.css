@@ -5148,6 +5148,16 @@ html:root[data-theme="light"] body #root .home nav.acts button span:not(#z):not(
 html:root[data-theme="light"] body #root .home nav.acts button[data-p="protect"] span:not(#z):not(#y):not(#x):not(#w) { background: #3360ff !important; box-shadow: 0 8px 22px -10px rgba(51,96,255,.7) !important; }
 html:root[data-theme="light"] body #root .home nav.acts button:not(#z) { color: rgba(16,17,20,.85) !important; }
 html:root[data-theme="light"] body #root .home nav.acts button[data-p="protect"]:not(#z) { color: #2f5bff !important; }
+/* Home change line: no pill behind it, just the figures (green up, soft red down) and the period, quieter */
+html:root body #root .lz-chg .delta:not(#z):not(#y) { background: none !important; box-shadow: none !important; padding: 0 !important; height: auto !important; gap: 6px !important; font-weight: 500 !important; }
+html:root body #root .lz-chg .delta.up:not(#z):not(#y) { color: #7fe0ad !important; }
+html:root body #root .lz-chg .delta.dn:not(#z):not(#y) { color: #ff9a9a !important; }
+html:root[data-theme="light"] body #root .lz-chg .delta.up:not(#z):not(#y) { color: #12925a !important; }
+html:root[data-theme="light"] body #root .lz-chg .delta.dn:not(#z):not(#y) { color: #d23b3b !important; }
+html:root body #root .lz-chg .delta:not(#z) .dp { opacity: .8; }
+html:root body #root .lz-chg .delta:not(#z) .dl { color: var(--muted) !important; opacity: 1 !important; font-weight: 500; background: none !important; padding: 0 !important; }
+html:root body #root .lz-chg .delta:not(#z)::before { content: none !important; }
+html:root body #root .lz-chg :is(.delta, .dp, .dl, b, span):not(#z) { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
