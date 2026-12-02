@@ -53,7 +53,7 @@ export default {
         // CoinGecko refused: DexScreener covers tokens on every network, no key needed
         // 1) LI.FI's token list (every token on every network, the same service as the swaps), kept 6 hours
         const lk = new Request("https://cache.ecrin/lifi-tokens/v1"); let lt = await cache.match(lk);
-        if (!lt) { const t = await fetch("https://li.quest/v1/tokens", { headers: env.LIFI_KEY ? { "x-lifi-api-key": env.LIFI_KEY } : {} }).catch(() => null);
+        if (!lt) { const t = await fetch("https://li.quest/v1/tokens", { headers: env.LIFI_API_KEY ? { "x-lifi-api-key": env.LIFI_API_KEY } : {} }).catch(() => null);
           if (t?.ok) { lt = new Response(await t.text(), { headers: { "Cache-Control": "public, max-age=21600", "content-type": "application/json" } }); await cache.put(lk, lt.clone()); } }
         if (lt) { const all = (await lt.json()).tokens || {}, ql = q.toLowerCase(), hits = [];
           for (const [chain, list] of Object.entries(all)) for (const t of list) { const n = (t.name || "").toLowerCase(), sy = (t.symbol || "").toLowerCase();
