@@ -5208,11 +5208,15 @@ if (globalThis.ECRIN_WEB) {
     if (y0 == null) return; y0 = null;
     if (d >= 110) {
       busy = true; ptr.classList.add("spin"); set(1);
-      S.histAt = 0; await Promise.allSettled([refresh(), loadAll(), loadPrices(), loadActivity()]);
+      // a network that never answers can't keep the spinner up: 10 s at most, the refresh carries on underneath
+      S.histAt = 0; await Promise.race([Promise.allSettled([refresh(), loadAll(), loadPrices(), loadActivity()]), new Promise((r) => setTimeout(r, 10_000))]);
       await new Promise((r) => setTimeout(r, 350)); busy = false; ptr.classList.remove("spin");
     }
     ptr.classList.remove("pull"); set(0); ptr._tick = false;
   }, { passive: true });
+  // iOS can cancel a touch (Control Centre, a system swipe): put the mark away instead of leaving it half-pulled
+  document.addEventListener("touchcancel", () => { y0 = null; d = 0; if (!busy) { ptr.classList.remove("pull"); set(0); ptr._tick = false; } }, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && !busy) { y0 = null; ptr.classList.remove("pull", "spin"); set(0); } });
 }
 
 function recvFx(label) {
