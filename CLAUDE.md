@@ -52,3 +52,17 @@ Tone: supportive and calm, never preachy.
   Geist / system fonts, small pills, the diamond (gem) as the brand mark. Minimal, thin-line icons.
 - Every theme (dark, light, Ecrin) must look right. Text must fit its box at 360px width.
 - Haptics and gentle motion on key moments; respect reduced motion.
+
+## Where we are (update this at the end of each session)
+- Wallet 0.30.59: new Safe screen (gem, glass cards, light circling the ring, Safe settings row, opening animation +
+  haptics). In TestFlight. App Store: 0.30.49 was in review; submit the newest build as the first update once approved.
+- Google Play: signed .aab from the android-release workflow; owner is finishing the Play Console checklist.
+- Chrome Web Store: owner uploads the zip from `app/downloads` (API publishing not set up yet).
+- Worker: coin search (CoinGecko with `COINGECKO_KEY`, then LI.FI, then DexScreener), `/api/coin-chart`, FCM push.
+- Cloudflare API token saved as a network secret for api.cloudflare.com (first check: `/client/v4/user/tokens/verify`).
+- MoonPay: waiting on live keys (`MOONPAY_PK`, `MOONPAY_SECRET_KEY` in Cloudflare).
+- On hold until the owner says go: staking on mainnet, activating all Safes on mainnet, cheaper audit options.
+- Next, in this order: (1) Google Play + Chrome Web Store API publishing, (2) a clear plan for Ecrin
+  (goals, launch, growth), (3) connecting with people in crypto (a marketer pitched a "Second Chance" campaign:
+  judge any offer on concrete deliverables, price, proof; never pay fully upfront; keep claims honest, "not audited"),
+  (4) wallet edits, each with a before/after plan first.
