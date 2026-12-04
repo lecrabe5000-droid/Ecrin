@@ -266,9 +266,9 @@
   const ld = document.querySelector("[data-lockdate]"); if (ld) ld.textContent = new Date(Date.now() + 30 * 864e5).toLocaleDateString(FR ? "fr-CA" : "en-US", { month: "long", day: "numeric" });
   resize(); requestAnimationFrame(frame);
 
-  // ---- read everything: the subjects and their chapters, taken from the home page so both always say the same
+  // ---- read everything: the subjects and their chapters, kept in /preview/read.html
   const list = document.querySelector("[data-read]");
-  if (list) fetch("/tour.html", { credentials: "omit" }).then((r) => r.text()).then((html) => {
+  if (list) fetch("/preview/read.html?v=1", { credentials: "omit" }).then((r) => r.text()).then((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html"), arts = [...doc.querySelectorAll("article.subj")];
     if (!arts.length) return;
     list.innerHTML = arts.map((a, i) => {

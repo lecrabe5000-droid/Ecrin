@@ -26,6 +26,9 @@ export default {
       url.port = "";
       return Response.redirect(url.toString(), 301);
     }
+    // The old long "tour" pages are gone: their links land on the main page, in the same language.
+    if (/^\/(tour(\.html)?|classic(\.html)?)\/?$/.test(url.pathname)) return Response.redirect(`https://${CANONICAL}/`, 301);
+    if (/^\/fr\/visite(\/(index\.html)?)?$/.test(url.pathname)) return Response.redirect(`https://${CANONICAL}/fr/`, 301);
     if (url.pathname === "/api/swap" || url.pathname === "/api/swap/status") return handleSwap(request, env);
     if (url.pathname === "/api/rpc/sol") return handleRpc(request, env);
     if (url.pathname === "/api/rpc/solm") return handleRpc(request, env, "solm");
