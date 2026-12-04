@@ -1,0 +1,35 @@
+name: android-promote
+# Moves the release that is on one Google Play track (default: internal) to another (default: production), without rebuilding.
+# Secret: PLAY_SERVICE_ACCOUNT_JSON.
+on:
+  workflow_dispatch:
+    inputs:
+      from: { description: "From track", type: choice, options: [internal, alpha, beta], default: internal }
+      to: { description: "To track", type: choice, options: [alpha, beta, production], default: production }
+      rollout: { description: "Share of users (1 = everyone, e.g. 0.2 = 20%)", default: "1" }
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q google-api-python-client google-auth
+      - name: Promote
+        env: { J: "${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}", FROM: "${{ inputs.from }}", TO: "${{ inputs.to }}", R: "${{ inputs.rollout }}" }
+        shell: python
+        run: |
+          import json, os
+          from google.oauth2 import service_account
+          from googleapiclient.discovery import build
+          pkg = "app.ecrinprotocol.wallet"
+          cred = service_account.Credentials.from_service_account_info(json.loads(os.environ["J"]), scopes=["https://www.googleapis.com/auth/androidpublisher"])
+          e = build("androidpublisher", "v3", credentials=cred, cache_discovery=False).edits()
+          eid = e.insert(packageName=pkg, body={}).execute()["id"]
+          src = e.tracks().get(packageName=pkg, editId=eid, track=os.environ["FROM"]).execute()
+          rel = next((r for r in src.get("releases", []) if r.get("status") in ("completed", "inProgress")), None) or src["releases"][0]
+          codes, name = rel["versionCodes"], rel.get("name", "")
+          r = float(os.environ["R"])
+          new = {"versionCodes": codes, "name": name, "status": "completed" if r >= 1 else "inProgress"}
+          if r < 1: new["userFraction"] = r
+          if rel.get("releaseNotes"): new["releaseNotes"] = rel["releaseNotes"]
+          e.tracks().update(packageName=pkg, editId=eid, track=os.environ["TO"], body={"track": os.environ["TO"], "releases": [new]}).execute()
+          e.commit(packageName=pkg, editId=eid).execute()
+          print(f"Sent {name} {codes} from {os.environ['FROM']} to {os.environ['TO']} ({new['status']}); Google reviews it before it goes live.")
