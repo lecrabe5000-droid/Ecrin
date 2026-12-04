@@ -5366,3 +5366,6 @@ html[data-theme="light"] .sz-hero .sz-glow { opacity: .55; }
 /* The coin picker keeps its full height while you type: a short result ("No coin matches…") used to shrink the
    sheet down behind the iPhone keyboard, as if it had closed. The list scrolls inside it instead. */
 #panel .sheet:has(.bx-search) { height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); }
+/* coin search: the network leads the line under the name, so it is never cut off */
+.bx-pick .arow .bx-net { font-style: normal; color: var(--ink); opacity: .85; }
+.bx-pick .arow > .cstack { flex: none; }

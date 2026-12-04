@@ -639,3 +639,4 @@ FR_RE.push(
   [/^Vol (\$\S+)$/, "Vol. $1"],
   [/^MC (\$\S+)$/, "Cap. $1"],
 );
+FR_RE.push([/^(\d+) networks · (.+)$/, "$1 réseaux · $2"]);

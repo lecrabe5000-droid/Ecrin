@@ -1903,7 +1903,7 @@ function addTokView() {
     <div class="pfoot"><button class="btn primary xl" data-act="tok-add" ${pv?.symbol && !P.busy ? "" : "disabled"}>${P.busy ? `<i class="spin"></i>` : ""}Add ${pv?.symbol ? esc(pv.symbol) : "token"}</button></div></div>`;
 }
 const tokPx = (n) => (n == null ? "" : n >= 1 ? money(n) : n >= 0.01 ? money(n, { maximumFractionDigits: 4 }) : money(n, { maximumSignificantDigits: 3 }));
-const tokBig = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
+const tokBig = (n) => (n >= 1e9 ? `${+(n / 1e9).toFixed(n >= 1e11 ? 0 : 1)}B` : n >= 1e6 ? `${+(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
 /** A searched coin's 24h volume and market cap, the two numbers it is ranked by: "Vol $928K · MC $1.2B". */
 const tokStats = (vol, mcap) => [vol > 0 ? `Vol $${tokBig(vol)}` : "", mcap > 0 ? `MC $${tokBig(mcap)}` : ""].filter(Boolean).join(" · ");
 const tokFace = (t) => (t.logo ? coin(t.logo) : t.icon ? `<span class="coin img" aria-hidden="true"><img src="${esc(t.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer"/></span>`
@@ -5618,7 +5618,10 @@ function bxList(P, all) {
   const live = q.length >= 2 && P.dxQ === String(P.q || "").trim() ? (P.dx || []).filter((c) => fresh(c) && !taken.has(c.s.toUpperCase()) && !taken.has(c.n.toUpperCase()) && !Object.entries(c.on).some(([k, [a]]) => inList.has(`${k}:${String(a).toLowerCase()}`))) : [];
   P.found = [...listed, ...live];
   const frow = (c, i) => { const nets = Object.keys(c.on).filter((k) => BR_TOKNETS.includes(k) && brNetOk(k)), img = safeImg(c.l || "");
-    return `<button class="arow" data-act="br-find" data-i="${i}">${img ? `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc(c.s.charAt(0).toUpperCase())}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${(c.s.charCodeAt(0) * 47) % 360}">${esc(c.s.charAt(0).toUpperCase())}</span>`}<span class="ar-t"><b>${esc(c.s)}</b><small>${esc(c.n)} · ${nets.length > 1 ? `${nets.length} networks` : esc(NETS[nets[0]]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span></button>`; };
+    // the network first (badge on the logo and the line under the name), since one coin often shows once per network
+    const face = img ? `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc(c.s.charAt(0).toUpperCase())}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${(c.s.charCodeAt(0) * 47) % 360}">${esc(c.s.charAt(0).toUpperCase())}</span>`;
+    const one = nets.length === 1 ? nets[0] : null;
+    return `<button class="arow" data-act="br-find" data-i="${i}"><span class="cstack">${face}${one ? `<span class="cmini">${coin(one)}</span>` : ""}</span><span class="ar-t"><b>${esc(c.s)}</b><small>${one ? `<em class="bx-net">${esc(NETS[one]?.name || "")}</em> · ` : `${nets.length} networks · `}${esc(c.n)}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span></button>`; };
   const more = P.found.length ? `${listed.length ? `<div class="list-h"><b>${q ? "All coins" : "Popular coins"}</b></div><section class="list">${listed.map((c, i) => frow(c, i)).join("")}</section>` : ""}
       ${live.length ? `<div class="list-h"><b>More results</b></div><p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((c, i) => frow(c, listed.length + i)).join("")}</section>` : ""}` : "";
   const busy = q.length >= 2 && (P.dxBusy || (!globalThis.ECRIN_DEMO && P.dxQ !== String(P.q || "").trim())) ? `<p class="bx-none">Searching every network…</p>` : "";
