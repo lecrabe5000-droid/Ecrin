@@ -69,6 +69,9 @@ class EcrinViewController: CAPBridgeViewController {
         let c = UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
         view.backgroundColor = c; view.window?.backgroundColor = c; webView?.backgroundColor = c; webView?.scrollView.backgroundColor = c
         if #available(iOS 15.0, *) { webView?.underPageBackgroundColor = c }
+        // iOS 26 draws a soft fade under the status bar and above the home bar of a scroll view, which showed as a band
+        // of another colour across the top of every screen. The app paints that area itself, so both are turned off.
+        if #available(iOS 26.0, *) { webView?.scrollView.topEdgeEffect.isHidden = true; webView?.scrollView.bottomEdgeEffect.isHidden = true }
     }
     /// No "up / down / ✓" bar above the keyboard: like a native app, the keyboard alone. The web view's content view
     /// gets a small subclass whose inputAccessoryView is nil (done once; safe to call again).

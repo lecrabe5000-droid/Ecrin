@@ -54,11 +54,9 @@ Tone: supportive and calm, never preachy.
 - Haptics and gentle motion on key moments; respect reduced motion.
 
 ## Where we are (update this at the end of each session)
-- Wallet 0.30.60: refined Safe screen (Home's diamond as a hairline frame, line-cut gem, frame light = countdown,
-  rules as pills, "second chances" line, gentle opening animation), no iOS keyboard bar, no dark flash on launch,
-  Swap from a coin page puts that coin in "You get", aligned coin lists with real logos (looked up by address).
-  Previous: 0.30.59 (new Safe screen) in TestFlight. App Store: 0.30.49 was in review; submit the newest build as
-  the first update once approved.
+- Wallet 0.30.61: refined Safe screen (diamond frame, countdown light, leaving card), iOS keyboard bar and launch
+  flash removed, iOS 26 status-bar fade off, Swap is one screen for every coin and network (Solana-only link gone),
+  swap from a coin presets it as "You get", mainnet Safe alerts. Site pages restyled in the landing's night look (`app/night.css`).
 - Push alerts follow the early-access mainnet Safes too (worker watches EVM_MAIN contracts, read only).
 - Google Play: signed .aab from the android-release workflow; owner is finishing the Play Console checklist.
 - Chrome Web Store: owner uploads the zip from `app/downloads` (API publishing not set up yet).

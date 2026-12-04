@@ -60,7 +60,10 @@ export async function handleTokens(request, env = {}) {
   const hit = cache && (await cache.match(cacheKey)); if (hit) return hit;
   let pairs = [];
   try {
-    const r = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(q)}`, { headers: { accept: "application/json" } });
+    // DexScreener now and then answers 5xx/429 for a moment: one quiet retry before telling the wallet it's busy.
+    const get = () => fetch(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(q)}`, { headers: { accept: "application/json" } });
+    let r = await get();
+    if (!r.ok) { await new Promise((ok) => setTimeout(ok, 400)); r = await get(); }
     if (!r.ok) return out({ error: "Market data is busy. Try again in a moment." }, 502);
     pairs = (await r.json())?.pairs || [];
   } catch (_) { return out({ error: "Market data is unreachable right now." }, 502); }

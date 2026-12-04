@@ -161,3 +161,8 @@ html:not(.dark) .studio .grain { opacity: .05; mix-blend-mode: multiply; }
 }
 html { overflow-x: clip; }
 .foot nav { flex-wrap: wrap; row-gap: 10px; } .foot p { max-width: 100%; }
+
+/* the top bar over the reading list: frosted night, like the site's other pages */
+.nav::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(5, 7, 15, .72); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid rgba(244, 242, 234, .08); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.nav.solid::before { opacity: 1; }

@@ -4141,7 +4141,10 @@ const actions = {
     const keys = netKeys(); S.net = keys.find((k) => NETS[k].name === was?.name) || keys[0]; await local.set({ net: S.net });
     Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, hist: null, histAt: 0, activity: null, series: {}, drawChart: true, lzT0: 0 }); ENG = null;
     toast(m === "main" ? "Mainnet" : "Testnet: test coins with no value", m === "main" ? "" : "win");
-    await restoreSnap(); renderPanel(); await eng(); refresh(); loadAll(); loadActivity(); loadSeries();
+    // From the Swap screen's "Switch to Mainnet": open the real Swap (any coin, any network), not the Solana-only one.
+    if (m === "main" && S.panel?.p === "swap" && !S.panel.jup) { S.panel = null; $("#panel").innerHTML = ""; await restoreSnap(); openPanel("swap"); }
+    else { await restoreSnap(); renderPanel(); }
+    await eng(); refresh(); loadAll(); loadActivity(); loadSeries();
   },
   net: async (el) => { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; S.drawChart = true; closePanel(); await eng(); loadActivity(); refresh(); loadSeries(); },
   "row-send": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); loadActivity(); await refresh(); } openPanel("send", { a: el.dataset.a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); },
@@ -5509,7 +5512,6 @@ function bridgeView() {
       ${gas ? `<p class="br-note warn">${I.shield}<span>${gas.native ? `The network fee is about <b>${bxNum(gas.need, `${from}:native`)} ${gas.unit}</b>, on top of what you swap. Lower the amount or tap Max, which keeps the fee aside.` : `Sending ${sym} on ${esc(gas.net)} costs a small fee paid in <b>${gas.unit}</b>: about ${bxNum(gas.need, `${from}:native`)} ${gas.unit}. You have ${bxNum(gas.have, `${from}:native`)} ${gas.unit}. Add a little ${gas.unit} to this Wallet first${from === "solm" ? `, or swap with <button class="link" data-act="swap-sol">Jupiter</button>, which can pay the Solana fee for you` : ""}.`}</span></p>` : ""}
       ${from === "tronm" ? `<p class="br-note">${I.clock}<span>Swapping from Tron burns some TRX for the network (often 10 to 40 TRX). Keep some TRX in this Wallet.</span></p>` : ""}
       ${!BRIDGE.on ? `<p class="br-note">${I.clock}<span>Swaps open very soon: Ecrin is finishing its setup with LI.FI.</span></p>` : ""}
-      ${netKeys().includes(SWAP_NET) ? `<button class="link br-jup" data-act="swap-sol">Other Solana tokens →</button>` : ""}
     </div>
     <div class="pfoot${usePad() && P.kf ? " kp-foot" : ""}">${usePad() && P.kf ? `<div class="kp-bar"><button class="kp-done" data-act="br-kf" data-v="" aria-label="Done">${I.check}</button></div>${kpHTML("br-key")}` : ""}<button class="btn primary xl" data-act="br-review" ${BRIDGE.on && raw && !over && !gas && q ? "" : "disabled"}>${btn}</button></div>`;
 }

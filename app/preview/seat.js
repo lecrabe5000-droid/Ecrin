@@ -280,3 +280,10 @@
     if (hit) { hit.open = true; hit.scrollIntoView(); }
   }).catch(() => {});
 })();
+
+// Past the film, the top bar gets a frosted backing so the reading list never runs under the logo and button.
+(() => {
+  const nav = document.querySelector("[data-nav]"), read = document.querySelector(".read"); if (!nav || !read) return;
+  let t = 0; const set = () => { t = 0; nav.classList.toggle("solid", read.getBoundingClientRect().top < nav.offsetHeight + 8); };
+  addEventListener("scroll", () => { if (!t) t = requestAnimationFrame(set); }, { passive: true }); set();
+})();
