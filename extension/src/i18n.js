@@ -633,3 +633,9 @@ FR_RE.push(
   [/^(\d+) days? to leave$/, "$1 jour(s) pour sortir"],
   [/^(\d+) h to leave$/, "$1 h pour sortir"],
 );
+// ---- Coin search: ranked by 24h volume, then market cap
+FR_RE.push(
+  [/^Vol (\$\S+) · MC (\$\S+)$/, "Vol. $1 · Cap. $2"],
+  [/^Vol (\$\S+)$/, "Vol. $1"],
+  [/^MC (\$\S+)$/, "Cap. $1"],
+);

@@ -1,6 +1,6 @@
 // Token search by name for the wallet's "Add a token" screen: GET /api/tokens?q=pepe&chain=base
 // Looks the name up on DexScreener (public, no key), keeps the chain asked for, one entry per token (its most liquid
-// market), and returns the price and liquidity so a person can tell the real token from copies with the same name.
+// market), and returns the price, 24h volume, market cap and liquidity so a person can tell the real token from copies with the same name.
 // Cached for a minute per query. Test networks have no markets: the wallet uses its own checked list there.
 const CHAINS = new Set(["ethereum", "base", "arbitrum", "optimism", "polygon", "bsc", "avalanche", "solana"]);
 // chain=all: every Ecrin network that holds tokens, answered with Ecrin's network key (for Swap's coin search).
@@ -15,13 +15,14 @@ export function pickTokens(pairs, chain, limit = 8) {
     if ((all ? !DS_NETS[p?.chainId] : p?.chainId !== chain) || !p.baseToken?.address) continue;
     const key = `${p.chainId}:${String(p.baseToken.address).toLowerCase()}`, liq = Number(p.liquidity?.usd) || 0;
     const row = { address: String(p.baseToken.address), name: String(p.baseToken.name || "").slice(0, 40), symbol: String(p.baseToken.symbol || "").slice(0, 12),
-      price: Number(p.priceUsd) || null, liq, vol: Number(p.volume?.h24) || 0, icon: /^https:\/\//.test(p.info?.imageUrl || "") ? p.info.imageUrl : null, ...(all ? { net: DS_NETS[p.chainId] } : {}) };
+      price: Number(p.priceUsd) || null, liq, vol: Number(p.volume?.h24) || 0, mcap: Number(p.marketCap) || Number(p.fdv) || 0, icon: /^https:\/\//.test(p.info?.imageUrl || "") ? p.info.imageUrl : null, ...(all ? { net: DS_NETS[p.chainId] } : {}) };
     Object.defineProperty(row, "chain", { value: p.chainId, enumerable: false }); // for the logo lookup, not sent
-    const was = best.get(key); if (was) row.vol += was.vol; // trading volume adds up across the token's markets
-    if (!was || liq > was.liq) best.set(key, row); else was.vol = row.vol;
+    const was = best.get(key); if (was) { row.vol += was.vol; row.mcap = Math.max(row.mcap, was.mcap); } // volume adds up across the token's markets
+    if (!was || liq > was.liq) best.set(key, row); else { was.vol = row.vol; was.mcap = row.mcap; }
   }
-  // Across every network, copies often show huge liquidity in pools nobody trades: real coins are the ones traded.
-  return [...best.values()].sort((a, b) => (all ? b.vol - a.vol || b.liq - a.liq : b.liq - a.liq)).slice(0, limit);
+  // Most traded first (24h volume), then the biggest market cap, then liquidity. Copies often show huge liquidity or a
+  // made-up market cap in pools nobody trades; real coins are the ones traded, so volume leads.
+  return [...best.values()].sort((a, b) => b.vol - a.vol || b.mcap - a.mcap || b.liq - a.liq).slice(0, limit);
 }
 
 // A token without a logo gets its own one, looked up by its address (never by name, so a copy can't borrow the real

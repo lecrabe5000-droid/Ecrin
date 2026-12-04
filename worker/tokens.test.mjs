@@ -16,6 +16,10 @@ assert.equal(a.length, 4); assert.deepEqual(a.map((x) => x.net).sort(), ["basem"
 const v = pickTokens([{ chainId: "ethereum", baseToken: { address: "0xFAKE", symbol: "BONK" }, liquidity: { usd: 2e8 }, volume: { h24: 0 } },
   { chainId: "solana", baseToken: { address: "Real", symbol: "Bonk" }, liquidity: { usd: 2e5 }, volume: { h24: 1e5 } }, { chainId: "solana", baseToken: { address: "Real", symbol: "Bonk" }, liquidity: { usd: 1e5 }, volume: { h24: 5e4 } }], "all");
 assert.equal(v[0].address, "Real"); assert.equal(v[0].vol, 150000); assert.equal(v[0].liq, 2e5); // traded beats fake liquidity; volume adds up
+const m = pickTokens([{ chainId: "base", baseToken: { address: "0xSmall", symbol: "A" }, liquidity: { usd: 9e6 }, volume: { h24: 5e3 }, marketCap: 1e6 },
+  { chainId: "base", baseToken: { address: "0xBig", symbol: "A" }, liquidity: { usd: 1e5 }, volume: { h24: 5e3 }, fdv: 4e8 },
+  { chainId: "base", baseToken: { address: "0xHot", symbol: "A" }, liquidity: { usd: 1e4 }, volume: { h24: 9e5 }, marketCap: 2e5 }], "base");
+assert.deepEqual(m.map((x) => x.address), ["0xHot", "0xBig", "0xSmall"]); assert.equal(m[1].mcap, 4e8); // volume, then market cap
 console.log("tokens ok");
 // logos come from the token's own address: CoinGecko first, LI.FI next, nothing when neither knows it
 { const { logoFor } = await import("./tokens.js");

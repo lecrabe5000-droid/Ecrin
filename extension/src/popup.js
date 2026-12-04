@@ -1904,6 +1904,8 @@ function addTokView() {
 }
 const tokPx = (n) => (n == null ? "" : n >= 1 ? money(n) : n >= 0.01 ? money(n, { maximumFractionDigits: 4 }) : money(n, { maximumSignificantDigits: 3 }));
 const tokBig = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
+/** A searched coin's 24h volume and market cap, the two numbers it is ranked by: "Vol $928K · MC $1.2B". */
+const tokStats = (vol, mcap) => [vol > 0 ? `Vol $${tokBig(vol)}` : "", mcap > 0 ? `MC $${tokBig(mcap)}` : ""].filter(Boolean).join(" · ");
 const tokFace = (t) => (t.logo ? coin(t.logo) : t.icon ? `<span class="coin img" aria-hidden="true"><img src="${esc(t.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer"/></span>`
   : `<span class="coin letter" style="--h:${[...t.address].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}">${esc((t.symbol || "?").charAt(0))}</span>`);
 function tokPrevHTML(P) {
@@ -1920,7 +1922,7 @@ function tokPrevHTML(P) {
     return `<div class="tk-res">${P.q ? "" : `<span class="tk-h">On ${esc(NETS[addTokNet(P)].name)} ${esc(NETS[addTokNet(P)].net)}</span>`}${P.res.map((t) => {
       const s = t.symbol.toUpperCase(), first = !seen.has(s); seen.add(s);
       const tag = t.have ? `<i class="tk-tag">Added</i>` : t.test ? "" : same[s] > 1 && first ? `<i class="tk-tag ok">Most traded</i>` : t.liq < 10_000 ? `<i class="tk-tag warn">Low liquidity</i>` : "";
-      return `<button type="button" class="tk-r" data-act="tok-pick" data-a="${esc(t.address)}" ${t.have ? "disabled" : ""}>${tokFace(t)}<span class="tk-n"><b>${esc(t.name)}${tag}</b><small>${esc(t.symbol)} · ${short(t.address)}</small></span><span class="tk-p"><b>${t.price != null ? tokPx(t.price) : "—"}</b><small>${t.test ? "Test token" : `Liq. $${tokBig(t.liq)}`}</small></span></button>`;
+      return `<button type="button" class="tk-r" data-act="tok-pick" data-a="${esc(t.address)}" ${t.have ? "disabled" : ""}>${tokFace(t)}<span class="tk-n"><b>${esc(t.name)}${tag}</b><small>${esc(t.symbol)} · ${short(t.address)}</small></span><span class="tk-p"><b>${t.price != null ? tokPx(t.price) : "—"}</b><small>${t.test ? "Test token" : tokStats(t.vol, t.mcap) || `Liq. $${tokBig(t.liq)}`}</small></span></button>`;
     }).join("")}</div>${P.res.some((t) => t.test) ? `<p class="tk-note">Test networks have no markets: test tokens show the price of the real coin they stand for.</p>` : ""}`;
   }
   return "";
@@ -5576,7 +5578,7 @@ function bxSearch(P) {
     let list = [];
     try { const d = await (await fetch("https://ecrinprotocol.app/api/tokens?" + new URLSearchParams({ q, chain: "all" }))).json(); list = (d.tokens || []).filter((t) => t.net && t.address && t.symbol); } catch (_) {}
     if (S.panel !== P || String(P.q || "").trim() !== q) return;
-    P.dx = list.map((t) => ({ s: String(t.symbol).slice(0, 12), n: String(t.name || t.symbol).slice(0, 40), l: t.icon || "", p: t.price || null, vol: t.vol || 0, on: { [t.net]: [t.address, null] } }));
+    P.dx = list.map((t) => ({ s: String(t.symbol).slice(0, 12), n: String(t.name || t.symbol).slice(0, 40), l: t.icon || "", p: t.price || null, vol: t.vol || 0, mcap: t.mcap || 0, on: { [t.net]: [t.address, null] } }));
     P.dxQ = q; P.dxBusy = false; bxRedraw(P);
   }, 350);
 }
@@ -5616,7 +5618,7 @@ function bxList(P, all) {
   const live = q.length >= 2 && P.dxQ === String(P.q || "").trim() ? (P.dx || []).filter((c) => fresh(c) && !taken.has(c.s.toUpperCase()) && !taken.has(c.n.toUpperCase()) && !Object.entries(c.on).some(([k, [a]]) => inList.has(`${k}:${String(a).toLowerCase()}`))) : [];
   P.found = [...listed, ...live];
   const frow = (c, i) => { const nets = Object.keys(c.on).filter((k) => BR_TOKNETS.includes(k) && brNetOk(k)), img = safeImg(c.l || "");
-    return `<button class="arow" data-act="br-find" data-i="${i}">${img ? `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc(c.s.charAt(0).toUpperCase())}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${(c.s.charCodeAt(0) * 47) % 360}">${esc(c.s.charAt(0).toUpperCase())}</span>`}<span class="ar-t"><b>${esc(c.s)}</b><small>${esc(c.n)} · ${nets.length > 1 ? `${nets.length} networks` : esc(NETS[nets[0]]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${c.vol != null ? `<small>24h volume ${money(c.vol, { notation: "compact", maximumFractionDigits: 1 })}</small>` : ""}</span></button>`; };
+    return `<button class="arow" data-act="br-find" data-i="${i}">${img ? `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc(c.s.charAt(0).toUpperCase())}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${(c.s.charCodeAt(0) * 47) % 360}">${esc(c.s.charAt(0).toUpperCase())}</span>`}<span class="ar-t"><b>${esc(c.s)}</b><small>${esc(c.n)} · ${nets.length > 1 ? `${nets.length} networks` : esc(NETS[nets[0]]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span></button>`; };
   const more = P.found.length ? `${listed.length ? `<div class="list-h"><b>${q ? "All coins" : "Popular coins"}</b></div><section class="list">${listed.map((c, i) => frow(c, i)).join("")}</section>` : ""}
       ${live.length ? `<div class="list-h"><b>More results</b></div><p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((c, i) => frow(c, listed.length + i)).join("")}</section>` : ""}` : "";
   const busy = q.length >= 2 && (P.dxBusy || (!globalThis.ECRIN_DEMO && P.dxQ !== String(P.q || "").trim())) ? `<p class="bx-none">Searching every network…</p>` : "";
