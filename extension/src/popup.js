@@ -3100,7 +3100,7 @@ function vaultView() {
   const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted", "limits", "alerts"].join(" · ");
   // Rules at a glance (this network's Safe first): the pills open Safe settings.
   const cur = safes.find((r) => r.k === S.net) || safes[0], tr = cur?.v.main.trusted?.length || 0, lim = cur?.v.main.dailyLimit;
-  const pills = safes.length ? `<button class="sz-pills" data-act="panel" data-p="rules" aria-label="Safe settings"><span class="sx-pill"><i></i>${lvl[1]}</span>${dl ? `<span class="sx-pill">${delay(dl)} to leave</span>` : ""}<span class="sx-pill">${tr} trusted</span><span class="sx-pill">${lim == null ? "No limit" : "Daily limit"}</span></button>`
+  const pills = safes.length ? `<button class="sz-pills" data-act="panel" data-p="rules" aria-label="Safe settings">${dl ? `<span class="sx-pill">${delay(dl)} to leave</span>` : ""}<span class="sx-pill">${tr} trusted</span><span class="sx-pill">${lim == null ? "No limit" : "Daily limit"}</span></button>`
     : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`;
   const shareTxt = safes.length && w.total ? `${pct}% of everything you own` : "";
   const sub = [shareTxt, month >= 1 ? `+${mask(money(month))} this month` : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
@@ -3110,7 +3110,7 @@ function vaultView() {
     <section class="sx-hero">${gem}</section>
     <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}
       ${pills}</div>
-    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw">Withdraw</button>` : ""}</div>
+    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw">${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
