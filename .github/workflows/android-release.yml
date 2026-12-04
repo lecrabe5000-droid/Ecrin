@@ -1,8 +1,12 @@
 name: android-release
 # The Android app for Google Play: a signed .aab (upload key from GitHub secrets), kept as a download (Artifacts).
-# Secrets: ANDROID_UPLOAD_KEYSTORE (base64 of upload.jks), ANDROID_UPLOAD_PASSWORD, GOOGLE_SERVICES_JSON (Firebase Android app).
+# Secrets: ANDROID_UPLOAD_KEYSTORE (base64 of upload.jks), ANDROID_UPLOAD_PASSWORD, GOOGLE_SERVICES_JSON (Firebase Android app),
+# PLAY_SERVICE_ACCOUNT_JSON (Play Console service account; if set, the .aab is uploaded to Google Play).
 on:
   workflow_dispatch:
+    inputs:
+      track: { description: "Play track", type: choice, options: [internal, alpha, beta, production], default: internal }
+      status: { description: "Release status (draft while the app is not published yet)", type: choice, options: [draft, completed], default: draft }
 jobs:
   aab:
     runs-on: ubuntu-latest
@@ -34,6 +38,19 @@ jobs:
           ls -la app/build/outputs/bundle/release/
       - uses: actions/upload-artifact@v4
         with: { name: ecrin-android-aab, path: native/android/app/build/outputs/bundle/release/*.aab }
+      - name: Play upload available
+        id: play
+        env: { J: "${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}" }
+        run: '[ -n "$J" ] && echo on=1 >> "$GITHUB_OUTPUT" || echo "::notice::PLAY_SERVICE_ACCOUNT_JSON not set, skipping the Google Play upload"'
+      - name: Upload to Google Play
+        if: steps.play.outputs.on == '1'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.ecrinprotocol.wallet
+          releaseFiles: native/android/app/build/outputs/bundle/release/*.aab
+          track: ${{ inputs.track || 'internal' }}
+          status: ${{ inputs.status || 'draft' }}
       - name: Remove the key
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks" native/android/app/google-services.json
