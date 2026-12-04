@@ -7,13 +7,14 @@ on:
       from: { description: "From track", type: choice, options: [internal, alpha, beta], default: internal }
       to: { description: "To track", type: choice, options: [alpha, beta, production], default: production }
       rollout: { description: "Share of users (1 = everyone, e.g. 0.2 = 20%)", default: "1" }
+      draft: { description: "Create as a draft (needed for the very first release; send it for review in the Play Console)", type: boolean, default: false }
 jobs:
   promote:
     runs-on: ubuntu-latest
     steps:
       - run: pip install -q google-api-python-client google-auth
       - name: Promote
-        env: { J: "${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}", FROM: "${{ inputs.from }}", TO: "${{ inputs.to }}", R: "${{ inputs.rollout }}" }
+        env: { J: "${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}", FROM: "${{ inputs.from }}", TO: "${{ inputs.to }}", R: "${{ inputs.rollout }}", D: "${{ inputs.draft }}" }
         shell: python
         run: |
           import json, os
@@ -29,6 +30,7 @@ jobs:
           r = float(os.environ["R"])
           new = {"versionCodes": codes, "name": name, "status": "completed" if r >= 1 else "inProgress"}
           if r < 1: new["userFraction"] = r
+          if os.environ["D"] == "true": new = {k: v for k, v in new.items() if k != "userFraction"} | {"status": "draft"}
           if rel.get("releaseNotes"): new["releaseNotes"] = rel["releaseNotes"]
           e.tracks().update(packageName=pkg, editId=eid, track=os.environ["TO"], body={"track": os.environ["TO"], "releases": [new]}).execute()
           e.commit(packageName=pkg, editId=eid).execute()
