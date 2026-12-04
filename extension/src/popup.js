@@ -2266,11 +2266,19 @@ function goBack() {
 // page instead, so it jumps up over the first token rows: a blank or faded strip until the slide ends. body.stacked
 // and body.settling hide it while home is moved, and it fades back once home is still.
 function settleHome() { const b = document.body; clearTimeout(S.settleT); b.classList.add("settling"); S.settleT = setTimeout(() => b.classList.remove("settling"), 460); }
-function closePanel() { if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); setTimeout(() => { if (!S.panel) el.innerHTML = ""; }, 260); S.panel = null;
-  // Coming back to home: if nothing on it changed, keep the screen as it is instead of rebuilding it mid-slide
-  // (a rebuild re-decodes every coin logo and the rows visibly settle for a moment).
-  if (S.screen === "home" && !S.fly && S.homeSig && viewSig(homeView()) === S.homeSig) { syncTabbar(); return; }
-  render(); }
+function closePanel() { if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null;
+  // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
+  const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
+  // The bottom bar rises back in under the page leaving, instead of popping up over it.
+  const tb = document.getElementById("tabbar"); if (tb && S.screen === "home") { tb.classList.remove("back-in"); void tb.offsetWidth; tb.classList.add("back-in"); setTimeout(() => tb.classList.remove("back-in"), 700); }
+  // Home is brought up to date only once the slide is under way: doing it in the same instant held the first frames,
+  // and on a phone the slide then looked like a cut. (Once started, the slide runs on its own while home updates.)
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (S.panel || gen !== S.closeGen) return; // another page opened meanwhile: it renders itself
+    // if nothing on home changed, keep it as it is instead of rebuilding it mid-slide (a rebuild re-decodes every logo)
+    if (S.screen === "home" && !S.fly && S.homeSig && viewSig(homeView()) === S.homeSig) { syncTabbar(); return; }
+    render();
+  })); }
 // The home markup minus anything that only encodes the passing time (animation offsets), to tell real changes apart.
 const viewSig = (h) => String(h).replace(/-?\d+(\.\d+)?ms/g, "").replace(/ (intro|draw|enter|fresh)(?=["\s])/g, "").replace(/ (?:[xy][12]|c[xy]|f[xy])="-?\d+\.\d{3}"/g, "");
 
