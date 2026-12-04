@@ -632,7 +632,10 @@ FR_RE.push(
   [/^· (.+) stayed in your Safe$/, "· $1 est resté dans votre Coffre"],
   [/^(\d+) days? to leave$/, "$1 jour(s) pour sortir"],
   [/^(\d+) h to leave$/, "$1 h pour sortir"],
+  // the back of the Safe's gem
+  [/^([\d.,]+ \w+) a day$/, "$1 par jour"],
 );
+Object.assign(FR, { "to leave": "pour sortir", "Show your Safe's rules": "Voir les règles de votre Safe", "Show your Safe": "Voir votre Safe" });
 // ---- Coin search: ranked by 24h volume, then market cap
 FR_RE.push(
   [/^Vol (\$\S+) · MC (\$\S+)$/, "Vol. $1 · Cap. $2"],

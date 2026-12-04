@@ -897,6 +897,20 @@ document.addEventListener("click", (e) => {
   e.stopImmediatePropagation(); e.preventDefault();
   const b = [...tb.querySelectorAll("button")].find((q) => { const k = q.getBoundingClientRect(); return x >= k.left - 2 && x <= k.right + 2; }); b?.click();
 }, true);
+// The Safe's gem catches the light as you tilt the phone. The angle you hold it at is "level" (it re-centres slowly),
+// so only the tilt itself moves the light. iOS lets a page read motion only after a tap: the iPhone app grants it
+// without asking; the web version on iPhone simply skips it rather than show a permission prompt.
+(() => {
+  const rm = matchMedia("(prefers-reduced-motion: reduce)"); let on = false, z = null, tx = 0, ty = 0, gx = 0, gy = 0, raf = 0;
+  const loop = () => { const h = document.querySelector("#panel .sz-tilt"); if (!h) { raf = 0; return; }
+    tx += (gx - tx) * 0.12; ty += (gy - ty) * 0.12; h.style.setProperty("--tx", tx.toFixed(3)); h.style.setProperty("--ty", ty.toFixed(3)); raf = requestAnimationFrame(loop); };
+  const read = (e) => { if (e.gamma == null || rm.matches) return; z ||= { g: e.gamma, b: e.beta }; z.g += (e.gamma - z.g) * 0.01; z.b += (e.beta - z.b) * 0.01;
+    gx = Math.max(-1, Math.min(1, (e.gamma - z.g) / 22)); gy = Math.max(-1, Math.min(1, (e.beta - z.b) / 22)); if (!raf && document.querySelector("#panel .sz-tilt")) raf = requestAnimationFrame(loop); };
+  const start = () => { if (on) return; on = true; addEventListener("deviceorientation", read); };
+  const ask = globalThis.DeviceOrientationEvent?.requestPermission;
+  if (typeof ask !== "function") start();
+  else if (globalThis.Capacitor?.isNativePlatform?.()) document.addEventListener("click", function once() { document.removeEventListener("click", once, true); ask.call(DeviceOrientationEvent).then((r) => { if (r === "granted") start(); }).catch(() => {}); }, true);
+})();
 /** Which buttons speak which way: picking is a tick, committing is firmer. Everything else that's a main action taps. */
 const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-coin": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
   "send-confirm": "medium", "cancel-w": "medium", "freeze-now": "medium", "br-go": "medium", "swap-choose": "medium", "do-withdraw": "medium", "do-stake": "medium", "do-unstake": "medium", "execute": "medium", "revoke": "medium", "ap-ok": "medium", "create-vault": "medium", "ap-no": "light" };
@@ -2239,7 +2253,7 @@ function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !=
 function openPanel(p, opts = {}) {
   // One Swap for everything, like other wallets: any coin to any coin, on one network or across them. Jupiter's screen
   // (every Solana token) is still there for tokens the main one doesn't list.
-  if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") S.shT0 = 0; S.cvT0 = 0; const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
+  if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") { S.shT0 = 0; S.szBack = false; } S.cvT0 = 0; const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
 /** Back: first a step back inside the current screen, then the previous screen, then home. */
 function goBack() {
   const P = S.panel; if (!P) return;
@@ -3077,13 +3091,15 @@ function vaultView() {
   // The hero: Home's rounded diamond as a hairline frame, the gem drawn in fine cut lines. With nothing leaving, a light
   // circles the frame; while a withdrawal waits, the frame's light is its countdown, starting at the top and draining.
   const SZF = "M51.47 51.47A46 46 0 0 1 84 38H166A46 46 0 0 1 212 84V166A46 46 0 0 1 166 212H84A46 46 0 0 1 38 166V84A46 46 0 0 1 51.47 51.47Z";
+  // where the circling light is: opening, it starts after 1 s; a redraw picks it up where it was (it laps every 7 s)
+  const od = first ? 1 : -(((performance.now() - S.shT0) / 1000 - 1) % 7).toFixed(2);
   const nx = pend[0], nxF = nx ? Math.max(0, Math.min(1, (nx.readyAt - t) / (nx.r.v.main.withdrawDelay || 86400))) : 0;
   const light = nx ? `<path class="sz-cd" d="${SZF}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/><path class="sz-cd sz-blur" d="${SZF}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>`
-    : safes.length ? `<path class="sz-orb" d="${SZF}" pathLength="100"/><path class="sz-orb sz-blur" d="${SZF}" pathLength="100"/>` : "";
-  const gem = `<svg class="sz-hero" viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="szg" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient><radialGradient id="szl"><stop offset="0" class="l1"/><stop offset="1" class="l2"/></radialGradient></defs>
+    : safes.length ? `<path class="sz-orb" d="${SZF}" pathLength="100" style="--od:${od}s"/><path class="sz-orb sz-blur" d="${SZF}" pathLength="100" style="--od:${od}s"/>` : "";
+  const gem = `<svg class="sz-hero" viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="szg" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient><clipPath id="szc"><path d="M0 -40 30 -6 0 42 -30 -6Z"/></clipPath><radialGradient id="szs"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="szl"><stop offset="0" class="l1"/><stop offset="1" class="l2"/></radialGradient></defs>
     <circle class="sz-glow" cx="125" cy="125" r="92" fill="url(#szl)"/>
     <g transform="rotate(45 125 125)"><path class="sz-fr" d="${SZF}" pathLength="100"/><rect class="sz-fr2" x="52" y="52" width="146" height="146" rx="38"/>${light}</g>
-    <g transform="translate(125 125)"><g class="sz-stone"><path d="M0 -40 30 -6 0 42 -30 -6Z" fill="url(#szg)"/><path d="M-30 -6H30" class="o8"/><path d="M-15 -23-10 -6 0 42 10 -6 15 -23" class="o5"/><path d="M0 -40-10 -6M0 -40 10 -6" class="o4"/></g></g></svg>`;
+    <g transform="translate(125 125)"><g class="sz-stone"><path d="M0 -40 30 -6 0 42 -30 -6Z" fill="url(#szg)"/><g clip-path="url(#szc)"><ellipse class="sz-shine" cx="-6" cy="-14" rx="16" ry="30" fill="url(#szs)"/></g><path d="M-30 -6H30" class="o8"/><path d="M-15 -23-10 -6 0 42 10 -6 15 -23" class="o5"/><path d="M0 -40-10 -6M0 -40 10 -6" class="o4"/></g></g></svg>`;
   const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
   const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
@@ -3100,16 +3116,18 @@ function vaultView() {
   const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted", "limits", "alerts"].join(" · ");
   // Rules at a glance (this network's Safe first): the pills open Safe settings.
   const cur = safes.find((r) => r.k === S.net) || safes[0], tr = cur?.v.main.trusted?.length || 0, lim = cur?.v.main.dailyLimit;
-  const pills = safes.length ? `<button class="sz-pills" data-act="panel" data-p="rules" aria-label="Safe settings">${dl ? `<span class="sx-pill">${delay(dl)} to leave</span>` : ""}<span class="sx-pill">${tr} trusted</span><span class="sx-pill">${lim == null ? "No limit" : "Daily limit"}</span></button>`
-    : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`;
+  // The gem's back: this network's rules (tap the gem to turn it over). Nothing to show before there's a Safe.
+  const lim0 = lim != null ? `${amt(lim, "native")} ${NETS[cur.k].unit} a day` : "";
+  const back = cur ? `<span class="sz-face sz-back" aria-hidden="${S.szBack ? "false" : "true"}"><svg class="sz-bfr" viewBox="0 0 250 250" aria-hidden="true"><g transform="rotate(45 125 125)"><path class="sz-bf1" d="${SZF}"/><rect class="sz-bf2" x="52" y="52" width="146" height="146" rx="38"/></g></svg>
+      <span class="sz-rules"><b class="sz-r1">${delay(cur.v.main.withdrawDelay)}</b><small>to leave</small><span class="sz-r2">${tr} trusted<br>${lim == null ? "No limit" : esc(lim0)}</span></span></span>` : "";
   const shareTxt = safes.length && w.total ? `${pct}% of everything you own` : "";
   const sub = [shareTxt, month >= 1 ? `+${mask(money(month))} this month` : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
   const kept = blocked.length ? `<p class="sz-kept"><b>${blocked.length === 1 ? "1 second chance" : `${blocked.length} second chances`}</b>${saved >= 1 ? ` · ${mask(money(saved))} stayed in your Safe` : ""}</p>` : "";
   return `${phead("Safe")}
   <div class="sx sz${first ? " in" : ""}">
-    <section class="sx-hero">${gem}</section>
+    <section class="sx-hero">${back ? `<button class="sz-flip${S.szBack ? " back" : ""}" data-act="sz-flip" aria-label="${S.szBack ? "Show your Safe" : "Show your Safe's rules"}"><span class="sz-tilt"><span class="sz-turn"><span class="sz-face">${gem}</span>${back}</span></span></button>` : `<span class="sz-tilt">${gem}</span>`}</section>
     <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}
-      ${pills}</div>
+      ${safes.length ? "" : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw">${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
@@ -4002,6 +4020,17 @@ const actions = {
     if (p === "all" || p === "vault" || p === "rules") loadAll();
     if (p === "sites") loadSites();
   },
+  // the Safe's gem turns over to show its rules, and back (only a class: the turn itself is CSS)
+  "sz-flip": (el) => {
+    S.szBack = !S.szBack; el.classList.toggle("back", S.szBack); haptic("light");
+    el.setAttribute("aria-label", S.szBack ? "Show your Safe" : "Show your Safe's rules"); el.querySelector(".sz-back")?.setAttribute("aria-hidden", String(!S.szBack));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // while it turns, the page isn't redrawn (a redraw would land it at once); anything that came in shows right after
+    S.holdPanel = true; clearTimeout(S.szTurnT);
+    S.szTurnT = setTimeout(() => { S.holdPanel = false; if (S.panelDirty) { S.panelDirty = false; renderPanel(); } }, 780);
+    const turn = el.querySelector(".sz-turn"); turn?._lift?.cancel(); // tapped again mid-turn: it turns back from where it is
+    if (turn) turn._lift = turn.animate([{ scale: 1 }, { scale: 0.93, offset: 0.45 }, { scale: 1 }], { duration: 760, easing: "cubic-bezier(.3, .1, .15, 1)" });
+  },
   settings: () => openPanel("settings"),
   close: () => goBack(),
   asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); renderPanel(); },
@@ -4471,8 +4500,6 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
-// Countdowns in the vault tick without a refetch.
-setInterval(() => { if (S.panel?.p === "vault") renderPanel(); }, 30_000);
 // Every countdown on screen ticks each second without re-rendering: the Safe, and the "leaving" card on Home and on a
 // coin's page. When one reaches zero, its screen redraws once so it says it's ready (and offers what to do).
 setInterval(() => {

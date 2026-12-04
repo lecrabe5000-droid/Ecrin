@@ -5305,7 +5305,7 @@ html[data-theme="light"] .sz { --za: #2f5bff; --zb: #2f5bff; --zl: rgba(16, 17, 
 .sz-hero .sz-fr2 { fill: none; stroke: var(--zl); stroke-width: .7; opacity: .6; }
 .sz-hero .sz-cd, .sz-hero .sz-orb { fill: none; stroke: var(--zb); stroke-width: 1.6; stroke-linecap: round; }
 .sz-hero .sz-blur { stroke: var(--za); stroke-width: 5; opacity: .45; filter: blur(3px); }
-.sz-hero .sz-orb { stroke-dasharray: 7 93; animation: sz-orbit 7s linear infinite; }
+.sz-hero .sz-orb { stroke-dasharray: 7 93; animation: sz-orbit 7s linear var(--od, 0s) infinite; }
 @keyframes sz-orbit { to { stroke-dashoffset: -100; } }
 .sz-hero .s1 { stop-color: var(--zb); stop-opacity: .55; } .sz-hero .s2 { stop-color: var(--za); stop-opacity: .22; } .sz-hero .s3 { stop-color: var(--za); stop-opacity: .05; }
 .sz-hero .l1 { stop-color: var(--za); stop-opacity: .35; } .sz-hero .l2 { stop-color: var(--za); stop-opacity: 0; }
@@ -5413,6 +5413,25 @@ html:root[data-theme] #panel .sxb .sxb-fx { margin: 2px auto 0 !important; heigh
 html body #tabbar#tabbar.back-in { animation: tb-back .36s cubic-bezier(.22, 1, .36, 1) .1s both; }
 @keyframes tb-back { from { translate: 0 calc(100% + 30px); } to { translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { html body #tabbar#tabbar.back-in { animation: none; } }
+/* Safe: the gem turns over to show the rules, and catches the light as the phone tilts */
+.sz-flip { position: relative; display: block; width: 250px; height: 250px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; perspective: 900px; -webkit-tap-highlight-color: transparent; }
+.sz-flip:focus-visible { outline: 2px solid var(--za); outline-offset: 6px; border-radius: 40px; }
+/* tilt (follows the phone, frame by frame, no transition) and turn (the flip, eased) live on two layers so they never fight */
+.sz-tilt { position: relative; display: block; width: 250px; height: 250px; transform-style: preserve-3d; transform: rotateX(calc(var(--ty, 0) * -7deg)) rotateY(calc(var(--tx, 0) * 9deg)); }
+.sz-turn { position: relative; display: block; width: 250px; height: 250px; transform-style: preserve-3d; transition: transform .76s cubic-bezier(.3, .1, .15, 1); }
+.sz-flip.back .sz-turn { transform: rotateY(180deg); }
+.sz-face { position: absolute; inset: 0; display: grid; place-items: center; -webkit-backface-visibility: hidden; backface-visibility: hidden; transform: rotateY(0deg); }
+.sz-back { transform: rotateY(180deg); }
+.sz-bfr { position: absolute; inset: 0; width: 250px; height: 250px; overflow: visible; }
+.sz-bfr .sz-bf1 { fill: none; stroke: var(--zl); stroke-width: 1; } .sz-bfr .sz-bf2 { fill: color-mix(in srgb, var(--za) 10%, transparent); stroke: var(--zl); stroke-width: .7; }
+.sz-rules { position: relative; display: grid; justify-items: center; text-align: center; max-width: 150px; }
+.sz-r2 { white-space: nowrap; }
+.sz-rules .sz-r1 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
+.sz-rules small { font-size: 14px; color: var(--muted, rgba(244, 242, 234, .6)); margin-top: 1px; }
+.sz-r2 { margin-top: 12px; font-size: 13.5px; line-height: 1.3; color: var(--muted, rgba(244, 242, 234, .7)); }
+.sz-shine { transform: translate(calc(var(--tx, 0) * 22px), calc(var(--ty, 0) * 18px)); }
+@media (prefers-reduced-motion: reduce) { .sz-turn { transition: none; } }
+.sz .sx-hero { perspective: 900px; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
