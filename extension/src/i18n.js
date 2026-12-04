@@ -622,3 +622,14 @@ Object.assign(FR, {
   "Your Safe on the home screen": "Votre Safe sur l'accueil", "When money is leaving your Safe, one quiet line under your account shows how long is left, with Cancel.": "Quand de l'argent quitte votre Safe, une ligne discrète sous votre compte montre le temps restant, avec Annuler.",
   "A new look": "Un nouveau look", "The Ecrin theme in deep blue with white buttons for the action to take, and every account with its own gemstone.": "Le thème Ecrin en bleu profond, avec des boutons blancs pour l'action à faire, et chaque compte avec sa propre pierre précieuse.",
 });
+// ---- The refined Safe screen
+Object.assign(FR, { "No limit": "Sans limite", "Daily limit": "Limite quotidienne", "1 second chance": "1 seconde chance", "Exposed": "Exposé", "Building": "En construction", "Strong": "Solide", "Fortress": "Forteresse" });
+FR_RE.push(
+  [/^(\d+)% of everything you own$/, "$1 % de tout ce que vous possédez"],
+  [/^\+(.+) this month$/, "+$1 ce mois-ci"],
+  [/^(\d+) trusted$/, "$1 de confiance"],
+  [/^(\d+) second chances$/, "$1 secondes chances"],
+  [/^· (.+) stayed in your Safe$/, "· $1 est resté dans votre Coffre"],
+  [/^(\d+) days? to leave$/, "$1 jour(s) pour sortir"],
+  [/^(\d+) h to leave$/, "$1 h pour sortir"],
+);

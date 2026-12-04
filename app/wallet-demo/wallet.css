@@ -5293,3 +5293,73 @@ html:root #panel .pane .phead:not(#z) { background-clip: border-box !important; 
 .sx-dot { fill: #fff; filter: drop-shadow(0 0 6px #fff); }
 @keyframes sx-spin { to { transform: rotate(360deg); } }
 [data-theme="light"] .sx-orb { stroke: #1d33c9; } [data-theme="light"] .sx-dot { fill: #1d33c9; }
+
+/* ---------- Safe, refined (Dec 2026): Home's diamond as a hairline frame, a line-cut gem, quiet type, small pills.
+   Same content as before. Colours per theme: --za light/accent, --zb bright line, --zp/--zq primary button. */
+.sz { --za: #7d97ff; --zb: #c9d4ff; --zl: rgba(150, 172, 255, .22); --zp: #f3f3ef; --zq: #000; font-family: var(--font); }
+html[data-skin="ecrin"] .sz { --za: #7d97ff; --zb: #c9d4ff; --zl: rgba(150, 172, 255, .24); --zp: #f4f2ea; --zq: #1f3fd6; }
+html[data-theme="light"] .sz { --za: #2f5bff; --zb: #2f5bff; --zl: rgba(16, 17, 20, .1); --zp: #101114; --zq: #fff; }
+.sz .sx-hero { height: 250px; margin-top: 6px; }
+.sz-hero { width: 250px; height: 250px; overflow: visible; }
+.sz-hero .sz-fr { fill: none; stroke: var(--zl); stroke-width: 1; }
+.sz-hero .sz-fr2 { fill: none; stroke: var(--zl); stroke-width: .7; opacity: .6; }
+.sz-hero .sz-cd, .sz-hero .sz-orb { fill: none; stroke: var(--zb); stroke-width: 1.6; stroke-linecap: round; }
+.sz-hero .sz-blur { stroke: var(--za); stroke-width: 5; opacity: .45; filter: blur(3px); }
+.sz-hero .sz-orb { stroke-dasharray: 7 93; animation: sz-orbit 7s linear infinite; }
+@keyframes sz-orbit { to { stroke-dashoffset: -100; } }
+.sz-hero .s1 { stop-color: var(--zb); stop-opacity: .55; } .sz-hero .s2 { stop-color: var(--za); stop-opacity: .22; } .sz-hero .s3 { stop-color: var(--za); stop-opacity: .05; }
+.sz-hero .l1 { stop-color: var(--za); stop-opacity: .35; } .sz-hero .l2 { stop-color: var(--za); stop-opacity: 0; }
+html[data-theme="light"] .sz-hero .sz-glow { opacity: .55; }
+.sz-stone path { fill-rule: nonzero; stroke: var(--zb); stroke-width: .9; stroke-linejoin: round; }
+.sz-stone path:not(:first-child) { fill: none; } .sz-stone .o8 { opacity: .8; } .sz-stone .o5 { opacity: .55; } .sz-stone .o4 { opacity: .45; }
+.sz .sx-tot { margin-top: 18px; }
+.sz .sx-fig { font-weight: 400; font-size: 44px; letter-spacing: -.035em; margin: 8px 0 6px; }
+.sz .sx-tot > .sx-mut { display: block; font-size: 14px; color: var(--muted); }
+.sz-pills, .sz .sx-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 14px auto 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sz .sx-pill { background: none !important; border: 0 !important; box-shadow: inset 0 0 0 1px var(--zl) !important; backdrop-filter: none; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.sz .sx-pill i { background: var(--za); box-shadow: 0 0 6px var(--za); }
+.sz .sx-acts { margin: 22px 0 4px; gap: 8px; }
+.sz .sx-btn.sx-big { height: 44px; border-radius: 999px; font-size: 15px; font-weight: 500; }
+.sz .sx-btn.pri { background: var(--zp); color: var(--zq); box-shadow: none; border-color: transparent; }
+.sz .sx-btn:not(.pri) { background: transparent; box-shadow: inset 0 0 0 1px var(--zl); border-color: transparent; }
+.sz-out { padding: 16px; margin-top: 16px; }
+.sz-out .sz-t { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sz-out.ready .sz-t { color: var(--za); }
+.sz-amt { margin-top: 6px; align-items: baseline; } .sz-amt b { font-size: 16.5px; font-weight: 500; }
+.sz-tr { display: block; width: 100%; height: 2px; margin: 16px 0 14px; overflow: visible; }
+.sz-tr line { stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sz-tr .b { stroke: var(--zl); } .sz-tr .p { stroke: var(--zb); stroke-width: 1.5; filter: drop-shadow(0 0 4px var(--za)); }
+.sz-foot { gap: 10px; } .sz-foot small { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sz-two { display: flex; gap: 6px; flex: none; }
+.sz-b { height: 32px; padding: 0 14px; border-radius: 999px; border: 0; font: 500 13.5px var(--font); cursor: pointer; color: var(--text, var(--ink)); background: transparent; box-shadow: inset 0 0 0 1px var(--zl); }
+.sz-b.pri { background: var(--zp); color: var(--zq); box-shadow: none; }
+.sz-b.off { opacity: .4; cursor: default; }
+.sz-b:active:not(.off) { transform: scale(.97); }
+.sz-kept { text-align: center; margin: 22px 0 0; font-size: 13.5px; color: var(--muted); } .sz-kept b { font-weight: 500; color: var(--text, var(--ink)); }
+.sz .sx-foot { margin-top: 10px !important; }
+.sz.in .sz-hero { animation: sx-glow 1.1s ease-out both; } .sz.in .sz-stone { animation: sx-rise .9s cubic-bezier(.2,.9,.2,1) both; transform-box: fill-box; transform-origin: center; }
+.sz.in .sz-kept { animation: sx-up .55s cubic-bezier(.2,.8,.2,1) .54s both; }
+@media (prefers-reduced-motion: reduce) { .sz-hero .sz-orb { animation: none; } }
+.sz-sub { display: flex !important; flex-direction: column; align-items: center; gap: 2px; }
+.sz-pills, .sz .sx-pills { flex-wrap: nowrap; gap: 5px; } .sz .sx-pill { padding: 4px 9px; font-size: 11.5px; }
+/* Opening, gently: the frame draws itself from the top, the gem rises a touch, the light arrives last */
+.sz.in .sz-hero { animation: sz-in .9s cubic-bezier(.2,.8,.2,1) both; }
+.sz.in .sz-fr { stroke-dasharray: 100 100; animation: sz-draw 1.2s cubic-bezier(.45,0,.2,1) .1s both; }
+.sz.in .sz-stone { animation: sz-rise 1s cubic-bezier(.2,.8,.2,1) .15s both; transform-box: fill-box; transform-origin: center; }
+.sz.in .sz-cd, .sz.in .sz-orb, .sz.in .sz-fr2 { animation-delay: 0s; opacity: 0; animation: sz-fadein .7s ease .9s forwards; }
+.sz.in .sz-orb { animation: sz-fadein .7s ease .9s forwards, sz-orbit 7s linear 1s infinite; }
+.sz.in .sz-blur { animation: sz-fadein45 .7s ease .9s forwards; }
+.sz.in .sz-orb.sz-blur { animation: sz-fadein45 .7s ease .9s forwards, sz-orbit 7s linear 1s infinite; }
+@keyframes sz-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes sz-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes sz-rise { from { opacity: 0; transform: translateY(6px) scale(.94); } }
+@keyframes sz-fadein { to { opacity: 1; } } @keyframes sz-fadein45 { to { opacity: .45; } }
+.sz.in .sz-fr2 { animation: sz-fadein60 .7s ease .6s forwards; } @keyframes sz-fadein60 { to { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .sz.in .sz-hero, .sz.in .sz-fr, .sz.in .sz-stone { animation: none !important; } .sz.in .sz-cd, .sz.in .sz-orb, .sz.in .sz-fr2 { animation: none !important; opacity: 1; } .sz.in .sz-blur { opacity: .45; } }
+/* Lists: a coin's icon never shrinks, so every name starts in the same place; long text ends in "…" instead */
+.arow > .coin, .arow > .cstack { flex: none; }
+.arow .ar-t b, .arow .ar-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arow .ar-r { flex: none; max-width: 52%; } .arow .ar-r small { white-space: nowrap; }
+.sz-tr line { vector-effect: none; } .sz-tr .b { stroke-width: 1; } .sz-tr .p { stroke-width: 1.6; }
+.sz-when { display: block; margin-top: 4px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sz-foot { justify-content: flex-end; }

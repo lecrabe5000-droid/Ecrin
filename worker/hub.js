@@ -3,7 +3,9 @@
 // ALERTS_FROM or alerts@ecrinprotocol.app). Each channel switches on when its secret is set.
 import { DurableObject } from "cloudflare:workers";
 import { CONFIG } from "../app/config.js";
-import { EVM_NETS } from "../app/config-evm.js";
+import { EVM_NETS, EVM_MAIN } from "../app/config-evm.js";
+// Every Safe contract alerts follow: the test networks', and the early-access ones on main networks (read only).
+const WATCH_EVM = { ...EVM_NETS, ...Object.fromEntries(Object.entries(EVM_MAIN).filter(([, n]) => n.address)) };
 import { SOL_USDC } from "../app/config-tokens.js";
 import { faucetSend } from "./faucet.js";
 import { handlePrices } from "./prices.js";
@@ -527,7 +529,7 @@ export class AlertHub extends DurableObject {
     const now = Math.floor(Date.now() / 1000);
     if (now % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
     await this.tickSol(now).catch((e) => console.error("sol", e));
-    for (const net of Object.keys(EVM_NETS)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+    for (const net of Object.keys(WATCH_EVM)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
   }
 
   /** Solana vaults someone watches, with their owners. */
@@ -593,7 +595,7 @@ export class AlertHub extends DurableObject {
 
   /** Reads new contract events on one Ethereum-style network for the owners someone watches. */
   async tickEvm(net, now) {
-    const E = EVM_NETS[net];
+    const E = WATCH_EVM[net];
     if (!E?.address) return;
     const head = parseInt(await rpc(E.rpc, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
     const ck = net === "eth" ? "eth_cursor" : `cursor_${net}`;

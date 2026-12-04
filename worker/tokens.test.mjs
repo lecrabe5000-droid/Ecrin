@@ -17,3 +17,11 @@ const v = pickTokens([{ chainId: "ethereum", baseToken: { address: "0xFAKE", sym
   { chainId: "solana", baseToken: { address: "Real", symbol: "Bonk" }, liquidity: { usd: 2e5 }, volume: { h24: 1e5 } }, { chainId: "solana", baseToken: { address: "Real", symbol: "Bonk" }, liquidity: { usd: 1e5 }, volume: { h24: 5e4 } }], "all");
 assert.equal(v[0].address, "Real"); assert.equal(v[0].vol, 150000); assert.equal(v[0].liq, 2e5); // traded beats fake liquidity; volume adds up
 console.log("tokens ok");
+// logos come from the token's own address: CoinGecko first, LI.FI next, nothing when neither knows it
+{ const { logoFor } = await import("./tokens.js");
+  const fake = (map) => async (u) => { const k = Object.keys(map).find((x) => u.includes(x)); return k ? { ok: true, json: async () => map[k] } : { ok: false }; };
+  assert.equal(await logoFor("ethereum", "0xabc", {}, fake({ "coingecko.com/api/v3/coins/ethereum/contract/0xabc": { image: { small: "https://cg/l.png" } } })), "https://cg/l.png");
+  assert.equal(await logoFor("bsc", "0xdef", {}, fake({ "li.quest/v1/token?chain=56&token=0xdef": { logoURI: "https://lifi/l.png" } })), "https://lifi/l.png");
+  assert.equal(await logoFor("base", "0x1", {}, fake({ "coingecko": { image: { small: "https://cg/images/missing_small.png" } } })), null);
+  assert.equal(await logoFor("solana", "x", {}, fake({ "li.quest": { logoURI: "javascript:1" } })), null);
+  console.log("token logos ok"); }

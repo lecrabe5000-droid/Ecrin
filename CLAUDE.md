@@ -54,15 +54,19 @@ Tone: supportive and calm, never preachy.
 - Haptics and gentle motion on key moments; respect reduced motion.
 
 ## Where we are (update this at the end of each session)
-- Wallet 0.30.59: new Safe screen (gem, glass cards, light circling the ring, Safe settings row, opening animation +
-  haptics). In TestFlight. App Store: 0.30.49 was in review; submit the newest build as the first update once approved.
+- Wallet 0.30.60: refined Safe screen (Home's diamond as a hairline frame, line-cut gem, frame light = countdown,
+  rules as pills, "second chances" line, gentle opening animation), no iOS keyboard bar, no dark flash on launch,
+  Swap from a coin page puts that coin in "You get", aligned coin lists with real logos (looked up by address).
+  Previous: 0.30.59 (new Safe screen) in TestFlight. App Store: 0.30.49 was in review; submit the newest build as
+  the first update once approved.
+- Push alerts follow the early-access mainnet Safes too (worker watches EVM_MAIN contracts, read only).
 - Google Play: signed .aab from the android-release workflow; owner is finishing the Play Console checklist.
 - Chrome Web Store: owner uploads the zip from `app/downloads` (API publishing not set up yet).
 - Worker: coin search (CoinGecko with `COINGECKO_KEY`, then LI.FI, then DexScreener), `/api/coin-chart`, FCM push.
 - Cloudflare API token saved as a network secret for api.cloudflare.com (first check: `/client/v4/user/tokens/verify`).
 - MoonPay: waiting on live keys (`MOONPAY_PK`, `MOONPAY_SECRET_KEY` in Cloudflare).
 - On hold until the owner says go: staking on mainnet, activating all Safes on mainnet, cheaper audit options.
-- Next, in this order: (1) Google Play + Chrome Web Store API publishing, (2) a clear plan for Ecrin
+- Next, in this order: (0) website restyle in the landing page's style (plan + mockups first), (1) Google Play + Chrome Web Store API publishing, (2) a clear plan for Ecrin
   (goals, launch, growth), (3) connecting with people in crypto (a marketer pitched a "Second Chance" campaign:
   judge any offer on concrete deliverables, price, proof; never pay fully upfront; keep claims honest, "not audited"),
   (4) wallet edits, each with a before/after plan first.

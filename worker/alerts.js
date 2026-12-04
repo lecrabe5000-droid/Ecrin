@@ -11,6 +11,14 @@ export const NETS = {
   arb: { name: "Arbitrum Sepolia", unit: "ETH", decimals: 18 },
   op: { name: "Optimism Sepolia", unit: "ETH", decimals: 18 },
   pol: { name: "Polygon Amoy", unit: "POL", decimals: 18 },
+  // Main networks (real money): the early-access Safe on each
+  ethm: { name: "Ethereum", unit: "ETH", decimals: 18 },
+  basem: { name: "Base", unit: "ETH", decimals: 18 },
+  arbm: { name: "Arbitrum", unit: "ETH", decimals: 18 },
+  opm: { name: "Optimism", unit: "ETH", decimals: 18 },
+  polm: { name: "Polygon", unit: "POL", decimals: 18 },
+  bnbm: { name: "BNB Chain", unit: "BNB", decimals: 18 },
+  avaxm: { name: "Avalanche", unit: "AVAX", decimals: 18 },
 };
 export const USDC = { unit: "USDC", decimals: 6 };
 const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted"];

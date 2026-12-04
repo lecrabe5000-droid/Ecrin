@@ -2,10 +2,10 @@
   "appId": "app.ecrinprotocol.wallet",
   "appName": "Ecrin",
   "webDir": "www",
-  "backgroundColor": "#0c0d0f",
+  "backgroundColor": "#08134a",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#0c0d0f",
+    "backgroundColor": "#08134a",
     "scrollEnabled": false
   },
   "server": {

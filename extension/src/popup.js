@@ -330,7 +330,8 @@ const b64uBytes = (x) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g,
 /** The Safes to follow, in the server's shape: one Solana, one Ethereum-style (the server follows its whole family). */
 function pushTargets() {
   const rows = openRows(), out = [];
-  const sol = rows.find((r) => NETS[r.k].fam === "sol" && NETS[r.k].test), evm = rows.find((r) => NETS[r.k].fam === "evm" && NETS[r.k].test);
+  // Test networks, or the early-access Safe on main networks (the server follows an Ethereum address on every network).
+  const sol = rows.find((r) => NETS[r.k].fam === "sol" && NETS[r.k].test), evm = rows.find((r) => NETS[r.k].fam === "evm");
   if (sol && ACCT?.sol) out.push({ net: sol.k, owner: ACCT.sol.publicKey.toBase58(), vault: sol.v.main.address?.toBase58?.() || ENG?.vaultAddress?.() || "" });
   if (evm && ACCT?.evm) out.push({ net: evm.k, owner: ACCT.evm.address });
   return out.filter((t) => t.net !== "sol" || t.vault);
@@ -362,7 +363,7 @@ async function paSyncMove(cg, v) {
 }
 async function pushStart() {
   const t = pushTargets();
-  if (!t.length) throw new Error(isMain() ? "Safe alerts follow your Safe, which runs on Testnet for now." : "Open your Safe first: alerts follow what's in it.");
+  if (!t.length) throw new Error("Open your Safe first: alerts follow what's in it.");
   if ((await Notification.requestPermission()) !== "granted") throw new Error(/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? "On iPhone, add Ecrin to your Home Screen first (Share → Add to Home Screen), then turn this on from there." : "Notifications are blocked for this site. Allow them in your browser's settings, then try again.");
   const reg = await navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
   const { key } = await fetch("/api/push/key").then((r) => r.json());
@@ -886,7 +887,7 @@ function iosTick(n = 1) {
 document.addEventListener("click", (e) => {
   const el = e.target.closest?.("[data-act]"); if (el?.disabled) return;
   const k = el && ACT_HAPTIC[el.dataset.act];
-  if (k) haptic(k); else if (e.target.closest?.(".btn.primary, .acts button, .tk-acts button, #tabbar button, .sf-go, .sa-x, .sfl-x, .al-x")) haptic("light");
+  if (k) haptic(k); else if (e.target.closest?.(".btn.primary, .acts button, .tk-acts button, #tabbar button, .sf-go, .sa-x, .sfl-x, .al-x, .sx-btn, .sz-b, .sz-pills, .sx-set, .sx-coin")) haptic("light");
 }, true);
 /** Which buttons speak which way: picking is a tick, committing is firmer. Everything else that's a main action taps. */
 const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-coin": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
@@ -3055,33 +3056,48 @@ function vaultView() {
   const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
   const SH = document.documentElement.dataset.theme === "light" ? ["#1d33c9", "#5b7cff", "#8fa3ff", "#3a4fae", "#b9c6ff"] : ["#c9d4ff", "#7d95e8", "#4d63c9", "#9fb3ff", "#3a4fae"], C = 2 * Math.PI * 136; let at = 0;
   const segs = coins.slice(0, 5).map((c, i) => { const len = Math.max(4, (c.val / cv) * C - 10), d = `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="${SH[i]}" stroke-dasharray="0 ${at.toFixed(1)} ${len.toFixed(1)} ${C.toFixed(1)}" style="--i:${i}"/>`; at += (c.val / cv) * C; return d; }).join("");
-  const ticks = Array.from({ length: 48 }, (_, i) => `<line x1="150" y1="6" x2="150" y2="10" transform="rotate(${i * 7.5} 150 150)"/>`).join("");
-  const gem = `<svg class="sx-gem" viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="sxa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset=".5" stop-color="#9fb3ff"/><stop offset="1" stop-color="#4b67f5"/></linearGradient><linearGradient id="sxb" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d5ff"/><stop offset="1" stop-color="#2f4fe0"/></linearGradient><linearGradient id="sxr" x1="0" x2="1"><stop offset="0" stop-color="#dfe6ff"/><stop offset="1" stop-color="#5b7cff"/></linearGradient></defs>
-    <g class="sx-ticks">${ticks}</g><circle class="sx-track" cx="150" cy="150" r="136"/><g class="sx-orbit"><circle class="sx-orb" cx="150" cy="150" r="136" pathLength="100"/><circle class="sx-dot" cx="150" cy="14" r="3"/></g>${segs || `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="rgba(255,255,255,.12)"/>`}
-    <g class="sx-stone"><g transform="translate(150 150) scale(.8)"><polygon points="0,-74 62,0 0,74 -62,0" fill="url(#sxb)"/><polygon points="0,-74 62,0 0,0" fill="url(#sxa)" opacity=".95"/><polygon points="0,-74 -62,0 0,0" fill="#e9eeff" opacity=".85"/><polygon points="-62,0 0,74 0,0" fill="#3d5bea"/><polygon points="0,-38 32,0 0,38 -32,0" fill="#fff" opacity=".22"/><polygon class="sx-edge" points="0,-74 62,0 0,74 -62,0"/></g></g></svg>`;
+  // The hero: Home's rounded diamond as a hairline frame, the gem drawn in fine cut lines. With nothing leaving, a light
+  // circles the frame; while a withdrawal waits, the frame's light is its countdown, starting at the top and draining.
+  const SZF = "M51.47 51.47A46 46 0 0 1 84 38H166A46 46 0 0 1 212 84V166A46 46 0 0 1 166 212H84A46 46 0 0 1 38 166V84A46 46 0 0 1 51.47 51.47Z";
+  const nx = pend[0], nxF = nx ? Math.max(0, Math.min(1, (nx.readyAt - t) / (nx.r.v.main.withdrawDelay || 86400))) : 0;
+  const light = nx ? `<path class="sz-cd" d="${SZF}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/><path class="sz-cd sz-blur" d="${SZF}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>`
+    : safes.length ? `<path class="sz-orb" d="${SZF}" pathLength="100"/><path class="sz-orb sz-blur" d="${SZF}" pathLength="100"/>` : "";
+  const gem = `<svg class="sz-hero" viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="szg" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient><radialGradient id="szl"><stop offset="0" class="l1"/><stop offset="1" class="l2"/></radialGradient></defs>
+    <circle class="sz-glow" cx="125" cy="125" r="92" fill="url(#szl)"/>
+    <g transform="rotate(45 125 125)"><path class="sz-fr" d="${SZF}" pathLength="100"/><rect class="sz-fr2" x="52" y="52" width="146" height="146" rx="38"/>${light}</g>
+    <g transform="translate(125 125)"><g class="sz-stone"><path d="M0 -40 30 -6 0 42 -30 -6Z" fill="url(#szg)"/><path d="M-30 -6H30" class="o8"/><path d="M-15 -23-10 -6 0 42 10 -6 15 -23" class="o5"/><path d="M0 -40-10 -6M0 -40 10 -6" class="o4"/></g></g></svg>`;
   const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
   const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
     const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
-    return `<article class="sx-card sx-out${ready ? " ready" : ""}" style="--d:${i}"><div class="sx-row"><span class="sx-k">Leaving your Safe</span><span class="sx-mut">${mask(amt(x.amount, x.a))} ${unit}${usd >= 1 ? ` · ${mask(money(usd))}` : ""}</span></div>
-      <div class="sx-cd"><svg viewBox="0 0 104 104" aria-hidden="true"><g transform="rotate(45 52 52)"><rect class="sx-b" x="18" y="18" width="68" height="68" rx="16"/><rect class="sx-p" x="18" y="18" width="68" height="68" rx="16" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></g></svg>
-        <span><b class="${ready ? "" : "cd"}" ${ready ? "" : `data-until="${x.readyAt}"`}>${ready ? "Ready" : hms(left)}</b><small>${ready ? "You can release it now" : `Ready ${when}`} · to ${isMine(x.dest) ? "your Wallet" : esc(short(String(x.dest)))}</small></span></div>
-      <div class="sx-two"><button class="sx-btn" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button><button class="sx-btn${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button></div></article>`; }).join("");
+    return `<article class="sx-card sz-out${ready ? " ready" : ""}" style="--d:${i}"><div class="sx-row"><span class="sx-k">Leaving your Safe</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${x.readyAt}"`}>${ready ? "Ready" : hms(left)}</b></div>
+      <div class="sx-row sz-amt"><b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<span class="sx-mut">${mask(money(usd))}</span>` : ""}</div>
+      <small class="sx-mut sz-when">${ready ? "You can release it now" : `Ready ${when}`} · to ${isMine(x.dest) ? "your Wallet" : esc(short(String(x.dest)))}</small>
+      <svg class="sz-tr" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line class="b" x1="0" y1="1" x2="100" y2="1"/><line class="p" x1="0" y1="1" x2="100" y2="1" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
+      <div class="sx-row sz-foot"><span class="sz-two"><button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></span></div></article>`; }).join("");
   const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
   const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
   const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
   const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit; return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amt(e.n, e.a || "native"))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
   const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted", "limits", "alerts"].join(" · ");
+  // Rules at a glance (this network's Safe first): the pills open Safe settings.
+  const cur = safes.find((r) => r.k === S.net) || safes[0], tr = cur?.v.main.trusted?.length || 0, lim = cur?.v.main.dailyLimit;
+  const pills = safes.length ? `<button class="sz-pills" data-act="panel" data-p="rules" aria-label="Safe settings"><span class="sx-pill"><i></i>${lvl[1]}</span>${dl ? `<span class="sx-pill">${delay(dl)} to leave</span>` : ""}<span class="sx-pill">${tr} trusted</span><span class="sx-pill">${lim == null ? "No limit" : "Daily limit"}</span></button>`
+    : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`;
+  const shareTxt = safes.length && w.total ? `${pct}% of everything you own` : "";
+  const sub = [shareTxt, month >= 1 ? `+${mask(money(month))} this month` : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
+  const kept = blocked.length ? `<p class="sz-kept"><b>${blocked.length === 1 ? "1 second chance" : `${blocked.length} second chances`}</b>${saved >= 1 ? ` · ${mask(money(saved))} stayed in your Safe` : ""}</p>` : "";
   return `${phead("Safe")}
-  <div class="sx${first ? " in" : ""}">
-    <section class="sx-hero"><div class="sx-glow" aria-hidden="true"></div>${gem}</section>
-    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${month >= 1 ? `<small class="sx-mut">+${mask(money(month))} this month</small>` : ""}
-      <div class="sx-pills"><span class="sx-pill"><i></i>${safes.length ? lvl[1] : "No shield yet"}</span>${dl ? `<span class="sx-pill">${delay(dl)} to leave</span>` : ""}</div></div>
-    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.protect}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Withdraw</button>` : ""}</div>
+  <div class="sx sz${first ? " in" : ""}">
+    <section class="sx-hero">${gem}</section>
+    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}
+      ${pills}</div>
+    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw">Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
     ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
+    ${kept}
     <p class="sx-foot">On-chain · not audited · only you can move it</p>
   </div>`;
 }
@@ -3408,6 +3424,40 @@ async function discoverMain(manual = false) {
   } catch (_) { if (manual) toast("Couldn't check right now. Try again in a minute.", "err"); }
   S.discovering = false; S.discoverAt = 0; if (S.panel?.p === "accts") renderPanel(); else render();
 }
+/** The swap ids of a coin from the coin list (one per network Ecrin swaps on), learning each token's details. */
+async function brIdsOf(c) {
+  const ids = [];
+  for (const [k, [addr, dec]] of Object.entries(c.on || {})) {
+    if (!BR_TOKNETS.includes(k) || !brNetOk(k)) continue;
+    const id = brTokId(k, addr);
+    if (brIsTok(id)) {
+      const d = Number.isInteger(dec) ? dec : await tokDec(k, addr).catch(() => null); if (!Number.isInteger(d)) continue;
+      brRemember(id, { sym: c.s, name: c.n, dec: d, logo: c.l || "", px: c.p || null, ck: c.s.toUpperCase() });
+      S.brAdd = [...new Set([...(S.brAdd || []), id])];
+    }
+    ids.push(id);
+  }
+  return ids;
+}
+/** Swap opened from a coin's page: the coin goes in "You get" (on the network you already use most), "You pay" is your
+ *  biggest other holding. A coin Ecrin can't swap to opens Swap as usual. */
+async function swapToCoin(T) {
+  const sym = String(T.u || "").toUpperCase(), pref = (k) => [S.net && `${S.net}m`, S.net, "basem", "arbm", "solm", "ethm", "opm", "polm", "bnbm", "avaxm", "hypem"].indexOf(k);
+  let ids = bxCoins(brAssets()).get(sym) || [];
+  if (!ids.length) {
+    const ix = await coinIndex(), nm = String(T.name || "").toLowerCase();
+    const c = ix.filter((x) => x.s.toUpperCase() === sym).sort((x, y) => (y.n.toLowerCase() === nm) - (x.n.toLowerCase() === nm) || Object.keys(y.on).length - Object.keys(x.on).length)[0];
+    if (c) ids = await brIdsOf(c).catch(() => []);
+  }
+  const held = (id) => brHeld(id) * (brPx(id) || 0);
+  const ta = [...ids].sort((x, y) => held(y) - held(x) || (pref(brK(x)) + 1 || 99) - (pref(brK(y)) + 1 || 99))[0];
+  openPanel("swap", ta ? { ta } : {});
+  if (!ta || S.panel?.p !== "bridge") return;
+  const P = S.panel, all = brAssets(), mine = new Set(ids);
+  P.fa = [...all].filter((x) => !mine.has(x) && brGrp(x) !== brGrp(ta)).sort((x, y) => held(y) - held(x))[0] || P.fa;
+  if (ids.length) bxPrices(ids);
+  renderPanel(); bridgeQuoteSoon?.(0);
+}
 const actions = {
   "tb-home": () => { if (S.panel) return closePanel(); $("#root").scrollTo({ top: 0, behavior: "smooth" }); },
   "bx-more": () => { const P = S.panel; if (!P) return; P.qOpen = !P.qOpen; renderPanel(); },
@@ -3669,6 +3719,8 @@ const actions = {
   "tok-do": async (el) => { const P = S.panel, w = worth(), list = w.items.filter((i) => i.unit === P.u), p = el.dataset.p;
     const best = list.filter((i) => (p === "withdraw" ? i.sav : i.chq) > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0] || list[0];
     const k = best?.k || P.n || (P.u === "SOL" ? "sol" : P.u === "POL" ? "pol" : "eth"), a = P.u === "USDC" ? "usdc" : "native";
+    // Swap from a coin's page: that coin is what you get; you pay with your biggest other holding.
+    if (p === "swap" && isMain()) return swapToCoin(P);
     await useNet(k); openPanel(p, { a }); if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(a); renderPanel(); } },
   "mkt-all": () => { S.mktAll = !S.mktAll; render(); },
   "pick-grp": (el) => { const g = el.dataset.g; S.panel.openG = S.panel.openG === g ? null : g; S.panel.picking ? renderPanel() : patchPanel(); },
@@ -3799,19 +3851,8 @@ const actions = {
   "br-find": async (el) => {
     const P = S.panel, c = (P.found || [])[Number(el.dataset.i)], side = P.pick; if (!c || !side || P.finding) return;
     P.finding = true; el.classList.add("busy");
-    const other = side === "from" ? P.ta : P.fa, ids = [];
-    try {
-      for (const [k, [addr, dec]] of Object.entries(c.on)) {
-        if (!BR_TOKNETS.includes(k) || !brNetOk(k)) continue;
-        const id = brTokId(k, addr);
-        if (brIsTok(id)) {
-          const d = Number.isInteger(dec) ? dec : await tokDec(k, addr).catch(() => null); if (!Number.isInteger(d)) continue;
-          brRemember(id, { sym: c.s, name: c.n, dec: d, logo: c.l || "", px: c.p || null, ck: c.s.toUpperCase() });
-          S.brAdd = [...new Set([...(S.brAdd || []), id])];
-        }
-        ids.push(id);
-      }
-    } finally { P.finding = false; }
+    const other = side === "from" ? P.ta : P.fa; let ids = [];
+    try { ids = await brIdsOf(c); } finally { P.finding = false; }
     if (S.panel !== P) return;
     if (!ids.length) { el.classList.remove("busy"); return toast("Couldn't read this token. Try another.", "err"); }
     const pref = [brK(side === "from" ? P.fa : P.ta), brK(other), "basem", "arbm", "solm", "opm", "polm", "bnbm", "avaxm", "hypem", "ethm"];

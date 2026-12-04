@@ -30,7 +30,7 @@ export default {
     if (url.pathname === "/api/rpc/sol") return handleRpc(request, env);
     if (url.pathname === "/api/rpc/solm") return handleRpc(request, env, "solm");
     if (url.pathname.startsWith("/api/rpc/")) return handleRpc2(request, env, url.pathname.slice(9));
-    if (url.pathname === "/api/tokens") return handleTokens(request);
+    if (url.pathname === "/api/tokens") return handleTokens(request, env);
     // Where to reach Ecrin (set in Cloudflare): the wallet and the Support page read this, so a link can change without a release.
     if (url.pathname === "/api/links") {
       const ok = (v, re) => (re.test(String(v || "")) ? String(v) : null);

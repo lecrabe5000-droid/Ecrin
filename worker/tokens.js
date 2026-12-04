@@ -16,6 +16,7 @@ export function pickTokens(pairs, chain, limit = 8) {
     const key = `${p.chainId}:${String(p.baseToken.address).toLowerCase()}`, liq = Number(p.liquidity?.usd) || 0;
     const row = { address: String(p.baseToken.address), name: String(p.baseToken.name || "").slice(0, 40), symbol: String(p.baseToken.symbol || "").slice(0, 12),
       price: Number(p.priceUsd) || null, liq, vol: Number(p.volume?.h24) || 0, icon: /^https:\/\//.test(p.info?.imageUrl || "") ? p.info.imageUrl : null, ...(all ? { net: DS_NETS[p.chainId] } : {}) };
+    Object.defineProperty(row, "chain", { value: p.chainId, enumerable: false }); // for the logo lookup, not sent
     const was = best.get(key); if (was) row.vol += was.vol; // trading volume adds up across the token's markets
     if (!was || liq > was.liq) best.set(key, row); else was.vol = row.vol;
   }
@@ -23,7 +24,33 @@ export function pickTokens(pairs, chain, limit = 8) {
   return [...best.values()].sort((a, b) => (all ? b.vol - a.vol || b.liq - a.liq : b.liq - a.liq)).slice(0, limit);
 }
 
-export async function handleTokens(request) {
+// A token without a logo gets its own one, looked up by its address (never by name, so a copy can't borrow the real
+// coin's logo): CoinGecko first, then LI.FI. Each answer is kept a day.
+const CG_PLAT = { ethereum: "ethereum", base: "base", arbitrum: "arbitrum-one", optimism: "optimistic-ethereum", polygon: "polygon-pos", bsc: "binance-smart-chain", avalanche: "avalanche", solana: "solana", hyperevm: "hyperevm" };
+const LIFI_CHAIN = { ethereum: 1, base: 8453, arbitrum: 42161, optimism: 10, polygon: 137, bsc: 56, avalanche: 43114, solana: 1151111081099710, hyperevm: 999 };
+const https = (u) => (/^https:\/\//.test(u || "") ? u : null);
+export async function logoFor(chain, address, env = {}, get = fetch) {
+  if (CG_PLAT[chain]) {
+    const r = await get(`https://api.coingecko.com/api/v3/coins/${CG_PLAT[chain]}/contract/${encodeURIComponent(address)}`, { headers: { accept: "application/json", ...(env.COINGECKO_KEY ? { "x-cg-demo-api-key": env.COINGECKO_KEY } : {}) } }).catch(() => null);
+    if (r?.ok) { const j = await r.json().catch(() => null), u = https(j?.image?.small) || https(j?.image?.thumb); if (u && !/missing_/.test(u)) return u; }
+  }
+  if (LIFI_CHAIN[chain]) {
+    const r = await get(`https://li.quest/v1/token?chain=${LIFI_CHAIN[chain]}&token=${encodeURIComponent(address)}`, { headers: env.LIFI_API_KEY ? { "x-lifi-api-key": env.LIFI_API_KEY } : {} }).catch(() => null);
+    if (r?.ok) { const j = await r.json().catch(() => null), u = https(j?.logoURI); if (u) return u; }
+  }
+  return null;
+}
+async function fillIcons(rows, env, cache) {
+  await Promise.all(rows.filter((t) => !t.icon && t.chain).slice(0, 10).map(async (t) => {
+    const key = new Request(`https://cache.ecrin/logo/${t.chain}/${String(t.address).toLowerCase()}`), hit = cache && (await cache.match(key));
+    if (hit) { t.icon = https(await hit.text()); return; }
+    t.icon = await logoFor(t.chain, t.address, env).catch(() => null);
+    if (cache) await cache.put(key, new Response(t.icon || "", { headers: { "cache-control": "public, max-age=86400" } }));
+  }));
+  return rows;
+}
+
+export async function handleTokens(request, env = {}) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (request.method !== "GET") return out({ error: "GET only" }, 405);
   const url = new URL(request.url), q = (url.searchParams.get("q") || "").trim().slice(0, 40), chain = url.searchParams.get("chain") || "";
@@ -37,7 +64,7 @@ export async function handleTokens(request) {
     if (!r.ok) return out({ error: "Market data is busy. Try again in a moment." }, 502);
     pairs = (await r.json())?.pairs || [];
   } catch (_) { return out({ error: "Market data is unreachable right now." }, 502); }
-  const res = out({ tokens: pickTokens(pairs, chain, chain === "all" ? 20 : 8) }, 200, 60);
+  const res = out({ tokens: await fillIcons(pickTokens(pairs, chain, chain === "all" ? 20 : 8), env, cache) }, 200, 60);
   if (cache) await cache.put(cacheKey, res.clone());
   return res;
 }

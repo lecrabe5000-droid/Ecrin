@@ -44,6 +44,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class EcrinViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(EcrinReviewPlugin())
+        hideKeyboardBar()
+        // No dark flash on opening: the app, and the page's very first paint, are already the wallet's colour.
+        paintBehind()
+        let bg = EcrinViewController.lookHex()
+        let first = "var s=document.createElement('style');s.textContent='html,body{background:\(bg)}';document.documentElement.appendChild(s);"
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: first, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // Dynamic Type: the wallet's text follows the iPhone's text size (Settings → Display → Text Size), larger
         // only, and capped so every screen still fits.
         let js = "document.documentElement.style.webkitTextSizeAdjust='\(EcrinViewController.textScale())%';"
@@ -51,6 +57,34 @@ class EcrinViewController: CAPBridgeViewController {
         NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.webView?.evaluateJavaScript("document.documentElement.style.webkitTextSizeAdjust='\(EcrinViewController.textScale())%';")
         }
+    }
+    override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); hideKeyboardBar(); paintBehind() }
+    /// Behind the page (what shows if the keyboard leaves a gap) is the wallet's own background, not black.
+    static func lookHex() -> String {
+        let look = UserDefaults.standard.string(forKey: "ecrinLook") ?? "ecrin"
+        return look == "light" ? "#f2f1ed" : look == "dark" ? "#000000" : "#08134a"
+    }
+    func paintBehind() {
+        let h = EcrinViewController.lookHex().dropFirst(), v = UInt32(h, radix: 16) ?? 0x08134a
+        let c = UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+        view.backgroundColor = c; view.window?.backgroundColor = c; webView?.backgroundColor = c; webView?.scrollView.backgroundColor = c
+        if #available(iOS 15.0, *) { webView?.underPageBackgroundColor = c }
+    }
+    /// No "up / down / ✓" bar above the keyboard: like a native app, the keyboard alone. The web view's content view
+    /// gets a small subclass whose inputAccessoryView is nil (done once; safe to call again).
+    private func hideKeyboardBar() {
+        guard let content = webView?.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }),
+              let base: AnyClass = object_getClass(content) else { return }
+        let name = "\(NSStringFromClass(base))_EcrinNoBar"
+        if NSStringFromClass(base) == name { return }
+        var cls: AnyClass? = NSClassFromString(name)
+        if cls == nil, let c = objc_allocateClassPair(base, name, 0) {
+            let sel = #selector(getter: UIResponder.inputAccessoryView)
+            let none: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+            if let m = class_getInstanceMethod(base, sel) { class_addMethod(c, sel, imp_implementationWithBlock(none), method_getTypeEncoding(m)) }
+            objc_registerClassPair(c); cls = c
+        }
+        if let cls = cls { object_setClass(content, cls) }
     }
     static func textScale() -> Int {
         switch UIApplication.shared.preferredContentSizeCategory {
@@ -75,6 +109,7 @@ public class EcrinReviewPlugin: CAPPlugin, CAPBridgedPlugin {
     /// The wallet's current theme, so the app-switcher cover matches it.
     @objc func setLook(_ call: CAPPluginCall) {
         UserDefaults.standard.set(call.getString("look") ?? "ecrin", forKey: "ecrinLook"); call.resolve()
+        DispatchQueue.main.async { [weak self] in (self?.bridge?.viewController as? EcrinViewController)?.paintBehind() }
     }
     @objc func ask(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
