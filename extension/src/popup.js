@@ -5456,11 +5456,12 @@ function bridgeView() {
   }
 
   // ---- choosing a coin: search, your coins first, then every coin, filtered by network
-  if (P.pick && S.sheetBuild) return `
+  if (P.pick && S.sheetBuild) { const cur = P.pick === "from" ? fa : ta, many = (bxCoins(all).get(brGrp(cur)) || []).length > 1; return `
     <div class="bx-pick">
+      ${many ? `<div class="list-h"><b>${esc(brSym(cur))} network</b></div>${bxNets(P.pick, cur, all)}` : ""}
       <label class="bx-search">${I.search || `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`}<input data-brq placeholder="Search a coin" value="${esc(P.q || "")}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>
       <div id="brlist">${bxList(P, all)}</div>
-    </div>`;
+    </div>`; }
 
   const assetBtn = (side, id) => `<button class="br-net br-asset bx-coin" data-act="br-pick" data-v="${side}">${bxLogo(id)}<span><b>${esc(brSym(id))}</b></span>${I.chev}</button>`;
   const gas = raw && !over ? brGasShort(fa, P.amount) : brC(fa) === "native" ? null : brGasShort(fa);
@@ -5484,38 +5485,45 @@ function bridgeView() {
     </div>
     <div class="pfoot">${hold(`Hold to ${cross ? "swap across" : "swap"}`)}<button class="sr-only" data-act="br-go">Confirm swap</button></div>`;
 
-  // ---- the form
-  const quoting = P.quoting && raw && !over;
+  // ---- the form: number first. The amount big in the middle, each coin as one button (its network as a badge on the
+  // logo and under the name), and on phones the keypad always open under it.
+  const quoting = P.quoting && raw && !over, pad = usePad();
+  if (pad && !P.kf) P.kf = "in"; // the keypad always types somewhere: the amount you pay, unless you tapped the other
   const btn = !BRIDGE.on ? "Swaps open soon" : !raw ? "Enter an amount" : over ? `Not enough ${sym}` : gas ? `Not enough ${gas.unit} for the network fee` : P.qErr ? "No route right now" : !q ? "Getting the best price…" : "Review swap";
+  const tokBtn = (side, id) => `<button class="sxb-tok" data-act="br-pick" data-v="${side}" aria-label="${side === "from" ? "Coin you pay" : "Coin you get"}"><span class="cstack">${bxLogo(id)}<span class="cmini">${coin(brK(id))}</span></span><span class="sxb-tn"><b>${esc(brSym(id))}</b><small>${esc(NETS[brK(id)].name)}</small></span>${I.chev}</button>`;
+  const outV = P.dir === "out" ? P.want || "" : shown && raw ? bxPlain(outN, ta) : "";
+  const payAmt = pad ? `<button class="sxb-amt${P.kf === "in" ? " on" : ""}${P.amount ? "" : " zero"}" data-act="br-kf" data-v="in" aria-label="Amount you pay">${esc(P.amount || "0")}</button>`
+    : `<input class="sxb-amt" data-bramt inputmode="decimal" placeholder="0" value="${esc(P.amount || "")}" autocomplete="off" aria-label="Amount you pay"/>`;
+  const getAmt = pad ? `<button class="sxb-amt get${P.kf === "out" ? " on" : ""}${outV ? "" : " zero"}${quoting && P.dir !== "out" ? " ld" : ""}" data-act="br-kf" data-v="out" aria-label="Amount you get">${esc(outV || "0")}</button>`
+    : `<input class="sxb-amt get${quoting && P.dir !== "out" ? " ld" : ""}" data-brout inputmode="decimal" placeholder="0" aria-label="Amount you get" value="${esc(outV)}" autocomplete="off"/>`;
+  const line = raw && !over ? (q ? `<button class="sxb-line${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}"><span>${rateTxt}${fees > 0 ? ` · ≈ ${fees < 0.01 ? "< " + money(0.01) : money(fees)}` : ""}${q.seconds ? ` · ${brSecs(q.seconds)}` : ""}</span>${I.chev}</button>`
+    : P.qErr ? `<p class="sxb-line err">${esc(P.qErr)}</p>` : `<p class="sxb-line"><span class="bx-dots">Getting the best price<i></i><i></i><i></i></span></p>`)
+    : cross ? `<p class="sxb-line">Swapped and moved to ${esc(NETS[to].name)} in one step</p>` : "";
   return `${phead("Swap")}
-    <div class="sx br bx sx3${usePad() && P.kf ? " kp-open" : ""}">
-      <div class="sx-card br-card">
-        <div class="sx-top"><span class="sx-k">You pay</span><button class="sx-bal link" data-act="br-pct" data-v="100">Balance ${nf(brHeld(fa), fa)} ${sym}</button></div>
-        <div class="sx-row">${assetBtn("from", fa)}${usePad() ? `<button class="sx-in sx-pad${P.kf === "in" ? " on" : ""}${P.amount ? "" : " zero"}" data-act="br-kf" data-v="in" aria-label="Amount you pay">${esc(P.amount || "0")}</button>` : `<input class="sx-in" data-bramt inputmode="decimal" placeholder="0" value="${esc(P.amount || "")}" autocomplete="off"/>`}</div>
-        ${bxNets("from", fa, all)}
-        <div class="sx-foot"><span class="sx-pcts">${[25, 50, 100].map((v) => `<button data-act="br-pct" data-v="${v}" class="${P.pct === v ? "on" : ""}">${v === 100 ? "Max" : v + "%"}</button>`).join("")}</span><span class="sx-usd${inUsd ? "" : " zero"}">${over ? `<span class="bad">More than you have</span>` : money(inUsd || 0)}</span></div>
+    <div class="sx br bx sxb${pad ? " padded" : ""}">
+      <div class="sxb-side">
+        ${tokBtn("from", fa)}
+        ${payAmt}
+        <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : money(inUsd || 0)} · <button class="link" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button></p>
       </div>
-      <button class="sx-flip br-flip" data-act="br-flip" aria-label="Switch"><svg viewBox="0 0 24 24"><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4"/></svg></button>
-      <div class="sx-card to br-card">
-        <div class="sx-top"><span class="sx-k">You get</span><span class="sx-bal">${cross ? "Across networks" : ""}</span></div>
-        <div class="sx-row">${assetBtn("to", ta)}${(() => { const ov = P.dir === "out" ? P.want || "" : shown && raw ? bxPlain(outN, ta) : ""; return usePad() ? `<button class="sx-in sx-get sx-pad${P.kf === "out" ? " on" : ""}${ov ? "" : " zero"}${quoting && P.dir !== "out" ? " ld" : ""}" data-act="br-kf" data-v="out" aria-label="Amount you get">${esc(ov || "0")}</button>` : `<input class="sx-in sx-get${quoting && P.dir !== "out" ? " ld" : ""}" data-brout inputmode="decimal" placeholder="0" aria-label="Amount you get" value="${esc(ov)}" autocomplete="off"/>`; })()}</div>
-        ${bxNets("to", ta, all)}
-        <div class="sx-foot"><span></span><span class="sx-usd${outUsd && raw ? "" : " zero"}">${money(outUsd && raw ? outUsd : 0)}</span></div>
-      </div>
-      ${raw && !over ? (q ? `<button class="bx-sum${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}"><span class="bx-sum-r">${rateTxt}</span><span class="bx-sum-m">${fees > 0 ? `≈ ${fees < 0.01 ? "< " + money(0.01) : money(fees)}` : ""}${q.seconds ? ` · ${brSecs(q.seconds)}` : ""}</span>${I.chev}</button>
-        <div class="bx-q in${P.qOpen ? " open" : ""}">
+      <div class="sxb-mid"><i></i><button class="sxb-flip br-flip" data-act="br-flip" aria-label="Switch"><svg viewBox="0 0 24 24"><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4"/></svg></button><i></i></div>
+      <div class="sxb-side">
+        ${tokBtn("to", ta)}
+        ${getAmt}
+        ${line}
+        ${q && raw && !over ? `<div class="bx-q in sxb-q${P.qOpen ? " open" : ""}">
           <div><span>Rate</span><b>${rateTxt}</b></div>
           <div><span>Network fee</span><b>${q.gasUSD > 0 ? `≈ ${q.gasUSD < 0.01 ? "< " + money(0.01) : money(q.gasUSD)}` : "included"}</b></div>
           ${q.feesUSD > 0.004 ? `<div><span>${cross ? "Bridge fee" : "Route fee"}</span><b>≈ ${money(q.feesUSD)}</b></div>` : ""}
           <div><span>${cross ? "Arrives in" : "Time"}</span><b>${brSecs(q.seconds) || "a few minutes"}</b></div>
           <div class="bx-qt"><span>${I.clock}New quote in <b data-qtimer>${Math.max(0, 25 - Math.floor((Date.now() - (q.at || Date.now())) / 1000))}</b> s</span><small>Ecrin fee ${feePct(BRIDGE.fee)} included</small></div>
-        </div>` : P.qErr ? `<div class="bx-q err"><b>${esc(P.qErr)}</b></div>` : `<div class="bx-q"><span class="bx-dots">Getting the best price<i></i><i></i><i></i></span></div>`) : ""}
-      ${cross && !raw ? `<div class="bx-hint"><div class="bx-route"><span>${coin(from)}<b>${esc(NETS[from].name)}</b></span><i aria-hidden="true">→</i><span>${coin(to)}<b>${esc(NETS[to].name)}</b></span></div><small>Swapped and moved across networks in one step.</small></div>` : ""}
+        </div>` : ""}
+      </div>
       ${gas ? `<p class="br-note warn">${I.shield}<span>${gas.native ? `The network fee is about <b>${bxNum(gas.need, `${from}:native`)} ${gas.unit}</b>, on top of what you swap. Lower the amount or tap Max, which keeps the fee aside.` : `Sending ${sym} on ${esc(gas.net)} costs a small fee paid in <b>${gas.unit}</b>: about ${bxNum(gas.need, `${from}:native`)} ${gas.unit}. You have ${bxNum(gas.have, `${from}:native`)} ${gas.unit}. Add a little ${gas.unit} to this Wallet first${from === "solm" ? `, or swap with <button class="link" data-act="swap-sol">Jupiter</button>, which can pay the Solana fee for you` : ""}.`}</span></p>` : ""}
       ${from === "tronm" ? `<p class="br-note">${I.clock}<span>Swapping from Tron burns some TRX for the network (often 10 to 40 TRX). Keep some TRX in this Wallet.</span></p>` : ""}
       ${!BRIDGE.on ? `<p class="br-note">${I.clock}<span>Swaps open very soon: Ecrin is finishing its setup with LI.FI.</span></p>` : ""}
     </div>
-    <div class="pfoot${usePad() && P.kf ? " kp-foot" : ""}">${usePad() && P.kf ? `<div class="kp-bar"><button class="kp-done" data-act="br-kf" data-v="" aria-label="Done">${I.check}</button></div>${kpHTML("br-key")}` : ""}<button class="btn primary xl" data-act="br-review" ${BRIDGE.on && raw && !over && !gas && q ? "" : "disabled"}>${btn}</button></div>`;
+    <div class="pfoot sxb-foot${pad ? " kp-foot" : ""}">${pad ? kpHTML("br-key") : ""}<button class="btn primary xl" data-act="br-review" ${BRIDGE.on && raw && !over && !gas && q ? "" : "disabled"}>${btn}</button></div>`;
 }
 /** Coins by symbol: ETH lives on Ethereum, Base, Arbitrum and Optimism; USDC on most networks. */
 const brGrp = (id) => (brIsTok(id) ? String(brT(id)?.ck || brSym(id)).toUpperCase() : brSym(id));
