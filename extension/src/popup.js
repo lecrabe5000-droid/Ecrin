@@ -889,6 +889,14 @@ document.addEventListener("click", (e) => {
   const k = el && ACT_HAPTIC[el.dataset.act];
   if (k) haptic(k); else if (e.target.closest?.(".btn.primary, .acts button, .tk-acts button, #tabbar button, .sf-go, .sa-x, .sfl-x, .al-x, .sx-btn, .sz-b, .sz-pills, .sx-set, .sx-coin")) haptic("light");
 }, true);
+// The bottom bar floats over Home's list. On iPhone a tap on it could land on the coin row behind it instead (the bar
+// sits on its own layer while the list scrolls): any tap inside the bar's area goes to the bar's button under it.
+document.addEventListener("click", (e) => {
+  const tb = document.getElementById("tabbar"); if (!tb || tb.hidden || tb.classList.contains("away") || !e.detail || tb.contains(e.target)) return;
+  const r = tb.getBoundingClientRect(), x = e.clientX, y = e.clientY; if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const b = [...tb.querySelectorAll("button")].find((q) => { const k = q.getBoundingClientRect(); return x >= k.left - 2 && x <= k.right + 2; }); b?.click();
+}, true);
 /** Which buttons speak which way: picking is a tick, committing is firmer. Everything else that's a main action taps. */
 const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-coin": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
   "send-confirm": "medium", "cancel-w": "medium", "freeze-now": "medium", "br-go": "medium", "swap-choose": "medium", "do-withdraw": "medium", "do-stake": "medium", "do-unstake": "medium", "execute": "medium", "revoke": "medium", "ap-ok": "medium", "create-vault": "medium", "ap-no": "light" };
