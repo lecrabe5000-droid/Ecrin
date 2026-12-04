@@ -1,0 +1,54 @@
+# Ecrin — notes for Claude
+
+Ecrin is a self-custody wallet (Chrome extension, iPhone and Android apps, web wallet at ecrinprotocol.app/wallet)
+with an on-chain **Safe**: money in the Safe can only leave after a waiting time, and any withdrawal can be cancelled.
+Tone: supportive and calm, never preachy.
+
+## How we work
+- **Plan before code.** For any wallet or site change, first show a clear before/after plan (pictures or mockups
+  for visual changes, with options). Edit only after the owner confirms.
+- Keep answers short and plain. The owner reads on a phone and often has little usage budget left.
+- Send a push notification when a build is ready to test.
+- Ask before anything on mainnet (deploys, upgrades, funds). Mainnet keys are secrets.
+
+## Never
+- Paste secrets (keys, tokens, passwords, service-account JSON) in chat, commits or GitHub.
+  Ask for credentials through the secure credential form.
+- Put the owner's name, email or personal info in commits or external requests. No AI model ids in commits.
+- Name casino or gambling brands anywhere.
+- Remove "not audited" from user-facing text, or claim the code is audited.
+- Bring back warnings that were removed on purpose.
+
+## Repo map
+- `extension/` — the wallet (one codebase for every platform). Main logic in `extension/src/popup.js`,
+  styles in `extension/popup.css`, translations in `extension/src/i18n.js`, native bridge in `extension/src/web-shim.js`.
+- `native/` — Capacitor 8 iOS/Android app shell (`native/ios/App/App/*.swift`, `capacitor.config.json`).
+- `app/` — website, protocol app and the built web wallet (`app/wallet`, `app/wallet-demo`, `app/sw.js`).
+- `worker/` — Cloudflare worker (`/api/*`: prices, coin search/chart, push via FCM, bridge, buy).
+- `programs/` (Solana), `evm/`, `sui/` — the Safe contracts.
+- `.github/workflows/` — ios-release (TestFlight), ios-sim (simulator screenshots), asc-status, asc-submit,
+  android-release (signed .aab), security.
+
+## Release routine (wallet changes)
+1. Bump `extension/manifest.json` version (0.30.x) and the cache name `ecrin-vNNN` in `app/sw.js`.
+2. `cd native && node sync-version.mjs`
+3. `cd extension && node build.mjs` — then check `node build.mjs 2>&1 | grep -c "✘"` prints 0.
+   (`grep -c` exits 1 on zero matches: don't chain the commit after it with `&&`.)
+4. `cd extension && npm test` — must print `6 passed, 0 failed`.
+5. Stage only: `extension app/downloads app/sw.js app/wallet app/wallet-demo native` (plus any other files you changed).
+6. Commit, then `git pull --no-rebase -q && git push -q`. Pushing to `main` deploys ecrinprotocol.app and the worker.
+7. TestFlight: `gh api -X POST repos/lecrabe5000-droid/Solana-Vault/actions/workflows/ios-release.yml/dispatches -f ref=main`
+   A failed npm install (EIDLETIMEOUT) or runner loss is a flake: re-run once.
+8. App Store submission: `asc-submit` workflow (`mode=submit`, `build=<number>`).
+
+## Tools and testing
+- GitHub: use `gh api` (REST). GraphQL / `gh pr` porcelain is refused.
+- UI checks: Playwright with route interception, serving `app/` at https://site.test (wallet demo at
+  `/wallet-demo/`), phone viewport, dark and light themes. Look at every screenshot before sending it.
+- The demo uses fake prices; real prices only on device.
+
+## Style of the wallet
+- Calm and high-end: deep blue gradient, glass cards with thin light edges, blues and silver (no loud colors),
+  Geist / system fonts, small pills, the diamond (gem) as the brand mark. Minimal, thin-line icons.
+- Every theme (dark, light, Ecrin) must look right. Text must fit its box at 360px width.
+- Haptics and gentle motion on key moments; respect reduced motion.
