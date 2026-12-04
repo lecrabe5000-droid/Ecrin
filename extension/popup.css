@@ -5363,3 +5363,6 @@ html[data-theme="light"] .sz-hero .sz-glow { opacity: .55; }
 .sz-tr line { vector-effect: none; } .sz-tr .b { stroke-width: 1; } .sz-tr .p { stroke-width: 1.6; }
 .sz-when { display: block; margin-top: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sz-foot { justify-content: flex-end; }
+/* The coin picker keeps its full height while you type: a short result ("No coin matches…") used to shrink the
+   sheet down behind the iPhone keyboard, as if it had closed. The list scrolls inside it instead. */
+#panel .sheet:has(.bx-search) { height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); }

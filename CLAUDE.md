@@ -54,7 +54,7 @@ Tone: supportive and calm, never preachy.
 - Haptics and gentle motion on key moments; respect reduced motion.
 
 ## Where we are (update this at the end of each session)
-- Wallet 0.30.61: refined Safe screen (diamond frame, countdown light, leaving card), iOS keyboard bar and launch
+- Wallet 0.30.62 (coin picker keeps full height while typing on iPhone); 0.30.61: refined Safe screen (diamond frame, countdown light, leaving card), iOS keyboard bar and launch
   flash removed, iOS 26 status-bar fade off, Swap is one screen for every coin and network (Solana-only link gone),
   swap from a coin presets it as "You get", mainnet Safe alerts. Site pages restyled in the landing's night look (`app/night.css`); the old "full tour" pages are
   removed (/tour, /classic.html, /fr/visite redirect to the main page; the landing's reading list lives in `app/preview/read.html`).
