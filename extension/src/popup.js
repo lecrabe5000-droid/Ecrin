@@ -3832,9 +3832,10 @@ const actions = {
   "swap-review": () => { const P = S.panel; if (!P.quote) return; P.step = "review"; renderPanel(); },
   "br-kf": (el) => { const P = S.panel; P.kf = el.dataset.v || null; haptic("select"); renderPanel(); },
   "br-key": (el) => {
-    const P = S.panel, out = P.kf === "out", id = out ? P.ta : P.fa, v = kpApply(out ? (P.dir === "out" ? P.want : "") : P.amount, el.dataset.k, Math.min(brDec(id), 8));
+    const P = S.panel, out = P.kf === "out", id = out ? P.ta : P.fa, fiat = !out && brInFiat(P), v = kpApply(out ? (P.dir === "out" ? P.want : "") : fiat ? P.famt : P.amount, el.dataset.k, fiat ? 2 : Math.min(brDec(id), 8));
     if (v == null) return; haptic("select");
-    if (out) { P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); }
+    if (fiat) { P.famt = v; brF2C(P); P.pct = null; P.dir = "in"; P.want = null; }
+    else if (out) { P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); }
     else { P.amount = v; P.pct = null; P.dir = "in"; P.want = null; }
     patchPanel(); bridgeQuoteSoon();
   },
@@ -3864,9 +3865,11 @@ const actions = {
     actions["br-set"]({ dataset: { k: side, v: id } });
   },
   "br-set": (el) => { const P = S.panel, side = el.dataset.k === "from" ? "fa" : "ta", v = el.dataset.v; if (side === "fa") { if (v === P.ta) P.ta = P.fa; if (v !== P.fa) { P.amount = ""; P.pct = null; } } else if (v === P.fa) P.fa = P.ta; P[side] = v; P.pick = null; if (P.dir === "out") { P.refine = 0; P.amount = brFromWant(P); } renderPanel(); bridgeQuoteSoon(0); },
-  "br-pct": (el) => { const P = S.panel, m = brMax(P.fa), v = (m * Number(el.dataset.v)) / 100; P.pct = Number(el.dataset.v); P.dir = "in"; P.want = null; P.amount = v > 0 ? String(Math.floor(v * 1e6) / 1e6) : ""; renderPanel(); bridgeQuoteSoon(0); },
+  "br-pct": (el) => { const P = S.panel, m = brMax(P.fa), v = (m * Number(el.dataset.v)) / 100; P.pct = Number(el.dataset.v); P.dir = "in"; P.want = null; P.amount = v > 0 ? String(Math.floor(v * 1e6) / 1e6) : ""; if (P.fiat) brC2F(P); renderPanel(); bridgeQuoteSoon(0); },
+  // type in your currency or in the coin; the coin amount stays what's swapped either way
+  "br-fx": () => { const P = S.panel; if (!brFiatOk(P.fa)) return; P.fiat = !P.fiat; if (P.fiat) brC2F(P); else if (P.amount && !P.pct) P.amount = trimNum(Number(P.amount), Math.min(brDec(P.fa), 8)); P.kf = P.kf && "in"; renderPanel(); },
   "bx-nets-more": (el) => { const P = S.panel; P.netsOpen = { ...(P.netsOpen || {}), [el.dataset.k]: true }; renderPanel(); },
-  "br-flip": () => { const P = S.panel; [P.fa, P.ta] = [P.ta, P.fa]; P.amount = ""; P.pct = null; P.quote = null; P.dir = "in"; P.want = null; renderPanel(); },
+  "br-flip": () => { const P = S.panel; [P.fa, P.ta] = [P.ta, P.fa]; P.amount = ""; P.famt = ""; P.pct = null; P.quote = null; P.dir = "in"; P.want = null; renderPanel(); },
   "br-review": () => { const P = S.panel; if (!P.quote || P.quote.key !== brKey(P)) return; P.step = "review"; P.anim = true; renderPanel(); },
   "br-back": () => { S.panel.step = "form"; renderPanel(); },
   "br-go": () => bridgeNow(),
@@ -4300,7 +4303,7 @@ document.addEventListener("input", (e) => {
     // another network's address: switch once typing pauses (a paste is one event, so it switches at once), never mid-word
     clearTimeout(S.followT); const P0 = S.panel; S.followT = setTimeout(() => { if (S.panel === P0) sendFollowAddr(P0.to); }, e.inputType === "insertFromPaste" || !e.inputType ? 0 : 350); }
   else if (t.matches("[data-brq]")) { const P = S.panel; P.q = t.value; bxSearch(P); bxRedraw(P); }
-  else if (t.matches("[data-bramt]")) { const v = t.value.replace(",", ".").replace(/[^\d.]/g, ""); if (v !== t.value) t.value = v; S.panel.amount = v; S.panel.pct = null; S.panel.dir = "in"; S.panel.want = null; bridgeQuoteSoon(); }
+  else if (t.matches("[data-bramt]")) { const v = t.value.replace(",", ".").replace(/[^\d.]/g, ""); if (v !== t.value) t.value = v; if (brInFiat(S.panel)) { S.panel.famt = v; brF2C(S.panel); } else S.panel.amount = v; S.panel.pct = null; S.panel.dir = "in"; S.panel.want = null; bridgeQuoteSoon(); }
   else if (t.matches("[data-brout]")) { const P = S.panel, v = t.value.replace(",", ".").replace(/[^\d.]/g, ""); if (v !== t.value) t.value = v; P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); bridgeQuoteSoon(); }
   else if (t.matches("[data-bugtext]")) S.panel.text = t.value;
   else if (t.matches("[data-bugwho]")) S.panel.who = t.value;
@@ -5351,6 +5354,15 @@ const brHeld = (id) => {
   const it = worth().items.find((i) => i.k === k && (c === "usdc" ? i.a === "usdc" : i.a !== "usdc")); return it ? it.chq || 0 : 0;
 };
 const brPx = (id) => (brC(id) === "native" ? S.prices[NETS[brK(id)].cg]?.usd : brIsTok(id) ? S.tokPx?.[id] ?? brT(id)?.px ?? null : 1);
+// Typing the swap amount in your currency: one coin in it (null with no price), offered unless the coin already is that money.
+const brFx = (id) => { const p = brPx(id); return p ? p * curRate() : null; };
+const brFiatOk = (id) => brFx(id) != null && !(!brIsTok(id) && brC(id) !== "native" && curCode() === "USD");
+const brInFiat = (P) => !!P.fiat && brFiatOk(P.fa);
+// money typed → the coin amount, rounded down so it never spends more than you typed; and back, for showing it
+const brF2C = (P) => { const f = Number(P.famt || 0), r = brFx(P.fa); P.amount = f > 0 && r ? trimNum(f / r, Math.min(brDec(P.fa), 9)) : ""; P.famtFor = P.fa; };
+const brC2F = (P) => { const r = brFx(P.fa), n = Number(P.amount || 0); P.famt = n > 0 && r ? trimNum(n * r, 2) : ""; P.famtFor = P.fa; };
+// "$100" or "100 $": your currency's sign where your language puts it
+const fiatFmt = (v) => money0(0, { minimumFractionDigits: 0, maximumFractionDigits: 0 }).replace("0", v);
 /** Keep a little of the network's own coin behind for its fees (Tron needs more: contract calls burn TRX for energy). */
 // The network fee, in the network's own coin, when there's no quote yet to tell (a swap or bridge, approvals included).
 const BR_GAS = { solm: 0.003, ethm: 0.0002, basem: 0.00002, arbm: 0.00002, opm: 0.00002, polm: 0.1, bnbm: 0.0002, avaxm: 0.005, hypem: 0.002, tronm: 25, suim: 0.02, btcm: 0.00003 };
@@ -5487,13 +5499,16 @@ function bridgeView() {
 
   // ---- the form: number first. The amount big in the middle, each coin as one button (its network as a badge on the
   // logo and under the name), and on phones the keypad always open under it.
-  const quoting = P.quoting && raw && !over, pad = usePad();
+  const quoting = P.quoting && raw && !over, pad = usePad(), fiat = brInFiat(P);
+  if (fiat && (P.famtFor !== fa || P.dir === "out")) brC2F(P); // another coin picked, or the amount came from "You get"
   if (pad && !P.kf) P.kf = "in"; // the keypad always types somewhere: the amount you pay, unless you tapped the other
   const btn = !BRIDGE.on ? "Swaps open soon" : !raw ? "Enter an amount" : over ? `Not enough ${sym}` : gas ? `Not enough ${gas.unit} for the network fee` : P.qErr ? "No route right now" : !q ? "Getting the best price…" : "Review swap";
   const tokBtn = (side, id) => `<button class="sxb-tok" data-act="br-pick" data-v="${side}" aria-label="${side === "from" ? "Coin you pay" : "Coin you get"}"><span class="cstack">${bxLogo(id)}<span class="cmini">${coin(brK(id))}</span></span><span class="sxb-tn"><b>${esc(brSym(id))}</b><small>${esc(NETS[brK(id)].name)}</small></span>${I.chev}</button>`;
   const outV = P.dir === "out" ? P.want || "" : shown && raw ? bxPlain(outN, ta) : "";
-  const payAmt = pad ? `<button class="sxb-amt${P.kf === "in" ? " on" : ""}${P.amount ? "" : " zero"}" data-act="br-kf" data-v="in" aria-label="Amount you pay">${esc(P.amount || "0")}</button>`
-    : `<input class="sxb-amt" data-bramt inputmode="decimal" placeholder="0" value="${esc(P.amount || "")}" autocomplete="off" aria-label="Amount you pay"/>`;
+  const payV = fiat ? P.famt || "" : P.amount || "";
+  const payAmt = pad ? `<button class="sxb-amt${P.kf === "in" ? " on" : ""}${payV ? "" : " zero"}" data-act="br-kf" data-v="in" aria-label="Amount you pay">${esc(fiat ? fiatFmt(payV || "0") : payV || "0")}</button>`
+    : `<div class="sxb-in${fiat ? " fiat" : ""}">${fiat ? `<span class="sxb-cur">${esc(fiatFmt("").trim())}</span>` : ""}<input class="sxb-amt" data-bramt inputmode="decimal" placeholder="0" value="${esc(payV)}" autocomplete="off" aria-label="${fiat ? `Amount you pay in ${curCode()}` : "Amount you pay"}"/></div>`;
+  const fxSw = brFiatOk(fa) ? `<button class="fx-sw sxb-fx" data-act="br-fx" aria-label="${fiat ? `Type in ${esc(sym)}` : `Type in ${curCode()}`}"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>${fiat ? esc(sym) : curCode()}</button>` : "";
   const getAmt = pad ? `<button class="sxb-amt get${P.kf === "out" ? " on" : ""}${outV ? "" : " zero"}${quoting && P.dir !== "out" ? " ld" : ""}" data-act="br-kf" data-v="out" aria-label="Amount you get">${esc(outV || "0")}</button>`
     : `<input class="sxb-amt get${quoting && P.dir !== "out" ? " ld" : ""}" data-brout inputmode="decimal" placeholder="0" aria-label="Amount you get" value="${esc(outV)}" autocomplete="off"/>`;
   const line = raw && !over ? (q ? `<button class="sxb-line${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}"><span>${rateTxt}${fees > 0 ? ` · ≈ ${fees < 0.01 ? "< " + money(0.01) : money(fees)}` : ""}${q.seconds ? ` · ${brSecs(q.seconds)}` : ""}</span>${I.chev}</button>`
@@ -5504,7 +5519,8 @@ function bridgeView() {
       <div class="sxb-side">
         ${tokBtn("from", fa)}
         ${payAmt}
-        <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : money(inUsd || 0)} · <button class="link" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button></p>
+        <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : money(inUsd || 0)} · <button class="link" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button></p>
+        ${fxSw}
       </div>
       <div class="sxb-mid"><i></i><button class="sxb-flip br-flip" data-act="br-flip" aria-label="Switch"><svg viewBox="0 0 24 24"><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4"/></svg></button><i></i></div>
       <div class="sxb-side">

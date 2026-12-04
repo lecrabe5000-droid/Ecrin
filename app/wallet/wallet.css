@@ -5404,6 +5404,11 @@ html:root[data-theme="light"] .sxb-amt.on::after { background: #2f5bff; }
 html:root[data-skin="ecrin"] .sxb-amt.get { color: #c9d4ff; }
 html:root[data-skin="ecrin"] .sxb-tok { background: rgba(255, 255, 255, .08); border-color: rgba(190, 205, 255, .18); }
 html:root[data-skin="ecrin"] .sxb-mid i, html:root[data-skin="ecrin"] .sxb-flip { border-color: rgba(190, 205, 255, .22); } html:root[data-skin="ecrin"] .sxb-mid i { background: rgba(190, 205, 255, .16); }
+/* Swap: type in your currency */
+html:root[data-theme] #panel .sxb .sxb-fx { margin: 2px auto 0 !important; height: 28px; min-height: 28px; padding: 0 10px; font-size: 14px; }
+.sxb-in { display: flex; align-items: baseline; justify-content: center; width: 100%; }
+.sxb-in.fiat .sxb-amt { width: auto; min-width: 1ch; field-sizing: content; padding: 0 12px 0 2px; }
+.sxb-cur { font: 500 clamp(32px, 10vw, 44px)/1 var(--num, var(--font)); color: var(--dim); }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
