@@ -3113,7 +3113,7 @@ function vaultView() {
     </section>`;
   };
   // ---- Safe, redesigned: one gem, the total, two actions, what is leaving, what is inside, settings, history
-  const first = S.sxOpen !== S.panel; if (first) { S.sxOpen = S.panel; setTimeout(() => haptic("medium"), 120); setTimeout(() => haptic("light"), 720); }
+  const first = S.sxOpen !== S.panel; if (first) S.sxOpen = S.panel;
   const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
   const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
   const nx = pend[0], nxF = nx ? Math.max(0, Math.min(1, (nx.readyAt - t) / (nx.r.v.main.withdrawDelay || 86400))) : 0;
@@ -3121,11 +3121,13 @@ function vaultView() {
   // (one segment per coin); while a withdrawal waits, the track becomes that withdrawal's countdown, draining from the top.
   const skin = document.documentElement.dataset.theme === "light" ? "l" : document.documentElement.dataset.skin === "ecrin" ? "e" : "d";
   const PAL = { e: ["#ffffff", "#c9d4ff", "#8fa6ff", "#b9c6ff", "#6f86e8"], d: ["#c9d4ff", "#7d95e8", "#4d63c9", "#9fb3ff", "#3a4fae"], l: ["#1d33c9", "#5b7cff", "#8fa3ff", "#3a4fae", "#b9c6ff"] }[skin];
-  const DC = 158, DR = DC - 1.5, DL = 2 * Math.PI * DR, pt = (a, r) => `${(DC + Math.sin(a) * r).toFixed(2)} ${(DC - Math.cos(a) * r).toFixed(2)}`;
-  let ticks = "", big = ""; for (let i = 0; i < 120; i++) { const a = (i / 120) * 2 * Math.PI, B = i % 10 === 0, d = `M${pt(a, DC - 6)}L${pt(a, B ? DC - 18 : DC - 12)}`; if (B) big += d; else ticks += d; }
-  let at2 = 0; const segs2 = coins.slice(0, 5).map((c, i) => { const f = c.val / cv, len = Math.max(3, f * DL - 6); const d = `<circle class="zd-seg" cx="${DC}" cy="${DC}" r="${DR}" stroke="${PAL[i]}" stroke-dasharray="0 ${at2.toFixed(1)} ${len.toFixed(1)} ${DL.toFixed(1)}" style="--i:${i}"/>`; at2 += f * DL; return d; }).join("");
+  // Hairline style: a few faint concentric lines, 12 small hour dots, and one glowing line for what is inside
+  const DC = 158, DR = DC - 8, DL = 2 * Math.PI * DR, pt = (a, r) => [(DC + Math.sin(a) * r).toFixed(2), (DC - Math.cos(a) * r).toFixed(2)];
+  const lines = [[DC - 2, 1], [DC - 11, 3], [DC - 40, 4], [DC - 44, 5]].map(([r, k]) => `<circle class="zd-h h${k}" cx="${DC}" cy="${DC}" r="${r}"/>`).join("");
+  const dots = Array.from({ length: 12 }, (_, i) => { const [x, y] = pt((i / 12) * 2 * Math.PI, DC - 25); return `<circle class="zd-dot${i % 3 ? "" : " big"}" cx="${x}" cy="${y}" r="${i % 3 ? 1.3 : 2.2}"/>`; }).join("");
+  let at2 = 0; const segs2 = coins.slice(0, 5).map((c, i) => { const f = c.val / cv, len = Math.max(3, f * DL - (coins.length > 1 ? 10 : 0)); const d = `<circle class="zd-seg" cx="${DC}" cy="${DC}" r="${DR}" stroke="${PAL[i]}" stroke-dasharray="0 ${at2.toFixed(1)} ${len.toFixed(1)} ${DL.toFixed(1)}" style="--c:${PAL[i]}"/>`; at2 += f * DL; return d; }).join("");
   const track = nx ? `<circle class="zd-cd" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>` : segs2;
-  const gem = `<span class="zd" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><path class="zd-t" d="${ticks}"/><path class="zd-t big" d="${big}"/><circle class="zd-trk" cx="${DC}" cy="${DC}" r="${DR}"/><g transform="rotate(-90 ${DC} ${DC})" class="zd-ring">${track}</g><circle class="zd-in" cx="${DC}" cy="${DC}" r="${DC - 30}"/></svg>
+  const gem = `<span class="zd" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356"><circle class="zd-mk" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100"/></mask></defs><g class="zd-lines">${lines}${dots}</g><circle class="zd-h h2" cx="${DC}" cy="${DC}" r="${DR}"/><g transform="rotate(-90 ${DC} ${DC})"><g class="zd-ring" mask="url(#zdm)">${track}</g></g></svg>
     <i class="zd-glow"></i><svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
   const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
@@ -3150,10 +3152,14 @@ function vaultView() {
   const shareTxt = safes.length && w.total ? `${pct}% of everything you own` : "";
   const sub = [shareTxt, month >= 1 ? `+${mask(money(month))} this month` : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
   const kept = blocked.length ? `<p class="sz-kept"><b>${blocked.length === 1 ? "1 second chance" : `${blocked.length} second chances`}</b>${saved >= 1 ? ` · ${mask(money(saved))} stayed in your Safe` : ""}</p>` : "";
+  // Opening ("unlock"): the mark arrives, the ring draws round from the top, then the total counts up from zero and
+  // lands with one soft tap. Played once per visit, never with reduced motion or hidden balances.
+  const counting = first && !S.hide && total > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (first) { if (counting) requestAnimationFrame(() => safeCount(total)); else setTimeout(() => haptic("light"), 120); }
   return `${phead("Safe")}
   <div class="sx sz${first ? " in" : ""}">
     <section class="sx-hero zd-hero">${gem}</section>
-    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}${upd ? `<small class="sx-mut sz-upd" role="status"><i></i>${esc(upd)}</small>` : ""}
+    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${counting ? fig(money(0)) : mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}${upd ? `<small class="sx-mut sz-upd" role="status"><i></i>${esc(upd)}</small>` : ""}
       ${safes.length ? chips : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
     ${tiles}
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
@@ -3164,6 +3170,18 @@ function vaultView() {
     ${kept}
     <p class="sx-foot">On-chain · not audited · only you can move it</p>
   </div>`;
+}
+/** The Safe's total counts up from zero as the screen opens (0.35 s in, 0.8 s long, easing out), then taps once. */
+function safeCount(total, tries = 0) {
+  const el = document.querySelector(".sz .sx-fig"); if (!el) { if (tries < 30) requestAnimationFrame(() => safeCount(total, tries + 1)); return; }
+  const t0 = performance.now() + 350, D = 800;
+  const step = (now) => {
+    if (!el.isConnected) return;
+    const k = Math.max(0, Math.min(1, (now - t0) / D)), e = 1 - Math.pow(1 - k, 3);
+    el.innerHTML = mask(fig(money(k < 1 ? total * e : total)));
+    if (k < 1) requestAnimationFrame(step); else haptic("light");
+  };
+  requestAnimationFrame(step);
 }
 /** The Safe's story, newest first: opened, protected, withdrawals started, stopped and released, freezes. */
 function safeTimeline() {
