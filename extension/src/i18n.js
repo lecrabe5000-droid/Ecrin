@@ -644,3 +644,5 @@ FR_RE.push(
 );
 FR_RE.push([/^(\d+) networks · (.+)$/, "$1 réseaux · $2"]);
 Object.assign(FR, { "Search is busy right now. Try again in a moment.": "La recherche est occupée pour le moment. Réessayez dans un instant." });
+FR_RE.push([/^Your coins on (.+)$/, "Vos cryptos sur $1"], [/^Popular on (.+)$/, "Populaires sur $1"], [/^No coins on (.+) yet\.$/, "Aucune crypto sur $1 pour l'instant."], [/^No coin matches "(.*)" on (.+)\.$/, "Aucune crypto ne correspond à « $1 » sur $2."], [/^No coin matches "(.*)"\.$/, "Aucune crypto ne correspond à « $1 »."]);
+Object.assign(FR, { "All": "Tous", "No coin matches.": "Aucune crypto ne correspond." });
