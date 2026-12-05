@@ -5568,6 +5568,19 @@ html[data-theme="light"] .zd-mark { filter: drop-shadow(0 0 18px var(--mg)); }
 .nf-all .nf-row { padding-top: 16px; padding-bottom: 16px; }
 .nf-note { margin-top: 12px; line-height: 1.5; }
 
+/* Safe rules as a spec strip (0.30.82): one panel, three columns with hairline dividers, small labels above values;
+   a value that isn't set (0 trusted, no limit) is shown quietly. Opens Safe settings. */
+.sz .zd-spec { display: grid !important; grid-template-columns: minmax(0,1fr) 1px minmax(0,1fr) 1px minmax(0,1fr); align-items: center; width: 100%; margin: 20px 0 0; padding: 14px 4px; border-radius: 18px; font: inherit; color: inherit; cursor: pointer; text-align: center; }
+.zd-spec > i { height: 28px; background: rgba(var(--dt), .12); }
+.sz .zd-spec > span { min-width: 0; padding: 0 4px; text-align: center; }
+.zd-spec small { display: block; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.zd-spec b { display: block; margin-top: 5px; font-size: 17px; font-weight: 500; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.zd-spec b.off { color: var(--muted); font-weight: 400; }
+.zd-spec:active { transform: scale(.99); }
+.sz .zd-spec + .sx-acts { margin-top: 20px; }
+.sz.in .zd-spec { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) .72s both; }
+@media (prefers-reduced-motion: reduce) { .sz.in .zd-spec { animation: none !important; } }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
