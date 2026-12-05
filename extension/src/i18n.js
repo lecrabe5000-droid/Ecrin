@@ -647,3 +647,14 @@ Object.assign(FR, { "Search is busy right now. Try again in a moment.": "La rech
 FR_RE.push([/^Your coins on (.+)$/, "Vos cryptos sur $1"], [/^Popular on (.+)$/, "Populaires sur $1"], [/^No coins on (.+) yet\.$/, "Aucune crypto sur $1 pour l'instant."], [/^No coin matches "(.*)" on (.+)\.$/, "Aucune crypto ne correspond à « $1 » sur $2."], [/^No coin matches "(.*)"\.$/, "Aucune crypto ne correspond à « $1 »."]);
 Object.assign(FR, { "All": "Tous", "No coin matches.": "Aucune crypto ne correspond." });
 FR_RE.push([/^Apple didn't give this phone a notification address yet(.*)\. Check that notifications are on for Ecrin in the iPhone's Settings, then try again in a minute\.$/, "Apple n'a pas encore donné d'adresse de notification à ce téléphone$1. Vérifiez que les notifications sont activées pour Ecrin dans les Réglages de l'iPhone, puis réessayez dans une minute."]);
+Object.assign(FR, { "Notifications": "Notifications", "Everything below, with one switch": "Tout ce qui suit, d'un seul geste", "What you're told about": "Ce dont on vous prévient",
+  "Coins received": "Cryptos reçues", "What arrived, on which network": "Ce qui est arrivé, et sur quel réseau", "Coins sent": "Cryptos envoyées", "When your send is confirmed": "Quand votre envoi est confirmé",
+  "Safe alerts": "Alertes du Coffre", "A withdrawal starting, a rule change, money moving": "Un retrait qui commence, une règle qui change, de l'argent qui bouge", "By Telegram or email": "Par Telegram ou courriel",
+  "The prices you chose": "Les prix que vous avez choisis", "None": "Aucune", "Notifications on this device": "Notifications sur cet appareil",
+  "Blocked for Ecrin. Allow them in your device's settings.": "Bloquées pour Ecrin. Autorisez-les dans les réglages de votre appareil.",
+  "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open.": "Les alertes du Coffre et de prix vous parviennent même quand Ecrin est fermé. Les cryptos reçues et envoyées s'affichent quand Ecrin est ouvert.",
+  "Coins received and sent show while Ecrin is open or in the background.": "Les cryptos reçues et envoyées s'affichent quand Ecrin est ouvert ou en arrière-plan.",
+  "Notifications are on.": "Les notifications sont activées.", "Notifications are off.": "Les notifications sont désactivées.",
+  "Turn them on to get alerts with Ecrin closed.": "Activez-les pour recevoir les alertes quand Ecrin est fermé.",
+  "Settings → Notifications: a notification the moment a withdrawal starts, so you can cancel it in time.": "Réglages → Notifications : une notification dès qu'un retrait commence, pour l'annuler à temps." });
+FR_RE.push([/^Sent (.+) to (.+)$/, "Envoyé : $1 à $2"], [/^Notifications are on\. Safe alerts: (.+)$/, "Les notifications sont activées. Alertes du Coffre : $1"]);

@@ -263,7 +263,7 @@ async function eng() {
 }
 
 async function boot() {
-  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe"]); S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
+  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe"]); S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
   const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode"]);
   S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
@@ -2387,7 +2387,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -3231,6 +3231,35 @@ function assetsView() {
     <div class="vacts"><button class="btn" data-act="panel" data-p="send">${I.send}Send</button><button class="btn" data-act="panel" data-p="receive">${I.recv}Receive</button></div>`;
 }
 
+/** A notification from the wallet itself (received, sent), shown when Ecrin isn't in front: a browser or the computer. */
+function notifyHere(body) {
+  if (!document.hidden || window.Notification?.permission !== "granted" || globalThis.Capacitor?.isNativePlatform?.()) return;
+  try { new Notification("Ecrin Wallet", { body, icon: "/icon2-192.png" }); } catch (_) {}
+}
+/** Notifications count as on when the device allows them and at least one kind is on. */
+function notifOn() {
+  const perm = !globalThis.ECRIN_WEB || !window.Notification || Notification.permission === "granted";
+  return perm && (S.recvNotify !== false || S.sentNotify !== false || !!S.pushOn);
+}
+/** Notifications, in one place: one switch for everything, then each kind. */
+function notifsView() {
+  const row = (act, ic, label, sub, val, extra = "") => `<button class="srow nf-row" data-act="${act}" ${extra}><span>${ic}<span class="nf-t"><b>${label}</b><small>${sub}</small></span></span><span class="sv">${val}</span></button>`;
+  const onOff = (v) => `<span class="tsw${v ? " on" : ""}" aria-hidden="true"><i></i></span><span class="vh">${v ? "On" : "Off"}</span>`;
+  const blocked = globalThis.ECRIN_WEB && window.Notification && Notification.permission === "denied", all = notifOn();
+  const permOk = !globalThis.ECRIN_WEB || !window.Notification || Notification.permission === "granted";
+  const phonePush = globalThis.ECRIN_WEB && pushPossible(), pa = Object.values(S.palerts || {}).filter(Boolean).length;
+  return `${phead("Notifications")}
+    <div class="sets nf-all">${row("notifs-all", I.bell, "Notifications", blocked ? "Blocked for Ecrin. Allow them in your device's settings." : "Everything below, with one switch", S.pushBusy ? `<i class="spin"></i>` : onOff(all))}</div>
+    <div class="set-h">What you're told about</div>
+    <div class="sets">
+      ${row("tog", I.inbox, "Coins received", "What arrived, on which network", onOff(permOk && S.recvNotify !== false), 'data-k="recvNotify"')}
+      ${row("tog", I.send, "Coins sent", "When your send is confirmed", onOff(permOk && S.sentNotify !== false), 'data-k="sentNotify"')}
+      ${phonePush ? row("push-toggle", I.shield, "Safe alerts", "A withdrawal starting, a rule change, money moving", S.pushBusy ? `<i class="spin"></i>` : onOff(S.pushOn))
+        : row("panel", I.shield, "Safe alerts", "By Telegram or email", I.arrow, 'data-p="rules"')}
+      ${row("panel", I.spark, "Price alerts", "The prices you chose", `${pa || "None"} ${I.arrow}`, 'data-p="alerts"')}
+    </div>
+    <p class="fine pad nf-note">${phonePush ? "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open." : "Coins received and sent show while Ecrin is open or in the background."}</p>`;
+}
 function settingsView() {
   if (sideOk() && S.sideOn === undefined) { S.sideOn = false; sideOn().then((v) => { S.sideOn = v; if (S.panel?.p === "settings") renderPanel(); }); }
   const row = (act, ic, label, val = I.arrow, extra = "") => `<button class="srow" data-act="${act}" ${extra}><span>${ic}${label}</span><span class="sv">${val}</span></button>`;
@@ -3264,8 +3293,7 @@ function settingsView() {
       ${row("panel", I.users, "Contacts", `${Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0) || ""} ${I.arrow}`, 'data-p="contacts"')}
       ${row("report", I.bars, "Monthly report")}`)}
     ${sec("Home screen", `
-      ${globalThis.ECRIN_WEB && pushPossible() ? row("push-toggle", I.bell, "Safe alerts on this phone", S.pushBusy ? `<i class="spin"></i>` : onOff(S.pushOn)) : ""}
-      ${row("tog", I.inbox, "Notify when I receive coins", onOff(S.recvNotify !== false && !(globalThis.ECRIN_WEB && window.Notification && Notification.permission === "denied")), 'data-k="recvNotify"')}
+      ${row("panel", I.bell, "Notifications", `${notifOn() ? "On" : "Off"} ${I.arrow}`, 'data-p="notifs"')}
       ${row("tog", I.sound, "Sounds", onOff(S.sounds), 'data-k="sounds"')}
       ${row("tog", I.spark || I.sound, "Haptics", onOff(S.haptics !== false), 'data-k="haptics"')}
       ${sideOk() ? row("side-toggle", I.side, "Open in the side panel", onOff(S.sideOn), 'data-hint="side"') : ""}
@@ -3366,7 +3394,7 @@ const NEWS = [
   ["Help & support", "Settings → Help & support: quick answers, and a way to reach a person on the Ecrin team."],
   ["Withdraw anywhere, after a last look", "Choose your Wallet or any address, then review the amount, the destination and when it can leave before the countdown starts."],
   ["Report a problem", "Settings → Report a problem or an idea: it goes straight to the Ecrin team. Thank you to every tester."],
-  ["Safe alerts on your phone", "Settings → Safe alerts on this phone: a notification the moment a withdrawal starts, so you can cancel it in time."],
+  ["Safe alerts on your phone", "Settings → Notifications: a notification the moment a withdrawal starts, so you can cancel it in time."],
   ["Follow your money", "Every send, protect, withdrawal and swap now shows its journey live, then a receipt with the details."],
   ["Your Safe at a glance", "Anything leaving your Safe gets its own countdown ring and a big Cancel button, and the Safe keeps its history."],
   ["Every network in one place", "Tap the globe at the top of the home screen to see every network and what you hold on each."],
@@ -3858,12 +3886,12 @@ const actions = {
   tog: async (el) => {
     const k = el.dataset.k; await flipSwitch(el);
     if (k === "order") S.order = S.order === "name" ? "value" : "name";
-    else if (k === "recvNotify") {
+    else if (k === "recvNotify" || k === "sentNotify") {
       const blocked = globalThis.ECRIN_WEB && window.Notification && Notification.permission === "denied";
-      S.recvNotify = !(S.recvNotify !== false && !blocked); await local.set({ recvNotify: S.recvNotify }); renderPanel(); // flips what you see, at once
-      if (S.recvNotify && globalThis.ECRIN_WEB && window.Notification) {
+      S[k] = !(S[k] !== false && !blocked); await local.set({ [k]: S[k] }); renderPanel(); // flips what you see, at once
+      if (S[k] && globalThis.ECRIN_WEB && window.Notification) {
         const perm = Notification.permission === "default" ? await Notification.requestPermission().catch(() => "denied") : Notification.permission;
-        if (perm !== "granted") { S.recvNotify = false; toast("Notifications are blocked for Ecrin. Allow them in your phone's settings, then try again.", "err"); }
+        if (perm !== "granted") { S[k] = false; toast("Notifications are blocked for Ecrin. Allow them in your phone's settings, then try again.", "err"); }
       }
     }
     else if (k === "earlySafe" && !S.earlySafe && !confirm("Turn on the Safe on mainnet?\n\nIt holds real coins and has not been audited yet.")) { renderPanel(); return; }
@@ -3878,6 +3906,29 @@ const actions = {
     }
     if (k === "showNfts" && !S.showNfts && S.tab === "nfts") S.tab = "tokens";
     await local.set({ [k]: S[k] }); renderPanel(); render();
+  },
+  // Notifications, all at once: one permission, then received, sent and Safe alerts (and price alerts already set)
+  "notifs-all": async (el) => {
+    if (S.pushBusy) return; await flipSwitch(el);
+    if (notifOn()) {
+      S.recvNotify = false; S.sentNotify = false; await local.set({ recvNotify: false, sentNotify: false });
+      if (S.pushOn) { S.pushBusy = true; renderPanel(); try { await pushStop(); } catch (_) {} S.pushBusy = false; }
+      renderPanel(); return toast("Notifications are off.");
+    }
+    if (globalThis.ECRIN_WEB && window.Notification) {
+      const perm = Notification.permission === "default" ? await Notification.requestPermission().catch(() => "denied") : Notification.permission;
+      if (perm !== "granted") { renderPanel(); return toast("Notifications are blocked for Ecrin. Allow them in your phone's settings, then try again.", "err"); }
+    }
+    S.recvNotify = true; S.sentNotify = true; await local.set({ recvNotify: true, sentNotify: true });
+    let safeMsg = "";
+    if (globalThis.ECRIN_WEB && pushPossible() && !S.pushOn && pushTargets().length) {
+      S.pushBusy = true; renderPanel();
+      try { await pushStart(); } catch (e) { safeMsg = e.message; }
+      S.pushBusy = false;
+    }
+    if (paOk() && window.Notification?.permission === "granted") for (const [cg, v] of Object.entries(S.palerts || {})) if (v) await paSyncMove(cg, v);
+    renderPanel();
+    if (safeMsg) toast(`Notifications are on. Safe alerts: ${safeMsg}`, "err"); else toast("Notifications are on.", "win");
   },
   "push-toggle": async (el) => {
     if (S.pushBusy) return; await flipSwitch(el); S.pushBusy = true; renderPanel();
@@ -4337,7 +4388,7 @@ async function confirmSend() {
     S.lastTx = Date.now(); const e = await eng(); const sig = await e.send(a, to, units, { speed: P.speed, tag: P.tag || null }); S.lastTx = Date.now();
     await rememberDest(to); await countSpend(usd); await logActivity({ t: "send", a, n: units, to, sig: typeof sig === "string" ? sig : null });
     if (S.bal && S.net === net) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units) }; render(); }
-    haptic("success"); txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
+    haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`); txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
     refresh().then(() => { loadActivity(); loadAll(); });
   } catch (err) { console.warn(err); txPill(null); toast(errText(err), "err"); }
 }
@@ -4643,9 +4694,8 @@ function alertsView() {
       return `<div class="arow pa-row"><span class="cstack">${coin(LOGO[cg])}</span>
         <span class="ar-t"><b>${COIN_NAME[unit] || unit}</b><small>${p?.usd != null ? `${money(p.usd)}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(2)}%</span>` : ""}` : unit}</small></span>
         <span class="pa-seg" role="group" aria-label="${unit} alert">${[0, 5, 10].map((x) => `<button data-act="palert" data-cg="${cg}" data-v="${x}" aria-label="${x ? `${x}%` : "Off"}" aria-pressed="${v === x}"${v === x ? ' class="on"' : ""}>${x ? `${x}%` : `<svg class="pa-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M4.5 4.5l15 15"/></svg>`}</button>`).join("")}</span></div>`; }).join("")}</section>
-    ${canPush ? `<section class="list pa-push"><button class="arow" data-act="palert-notify" ${pushOn ? "disabled" : ""}><span class="pa-ic sm">${I.bell || I.check}</span>
-      <span class="ar-t"><b>Notify me outside the app</b><small>${pushOn ? "On: alerts reach you even when Ecrin is closed." : Notification.permission === "denied" ? "Blocked. Allow notifications for Ecrin in your phone's settings." : "Allow notifications so alerts reach you when Ecrin is closed."}</small></span>
-      <span class="pa-sw${pushOn ? " on" : ""}" aria-hidden="true"><i></i></span></button></section>` : `<p class="fine pad">Alerts show while Ecrin is open. On your phone, the Ecrin app can notify you even when it's closed.</p>`}`;
+    ${canPush ? `<section class="list pa-push"><button class="arow" data-act="panel" data-p="notifs"><span class="pa-ic sm">${I.bell || I.check}</span>
+      <span class="ar-t"><b>Notifications</b><small>${pushOn ? "On: alerts reach you even when Ecrin is closed." : "Turn them on to get alerts with Ecrin closed."}</small></span>${I.arrow}</button></section>` : `<p class="fine pad">Alerts show while Ecrin is open. On your phone, the Ecrin app can notify you even when it's closed.</p>`}`;
 }
 
 /* ------------------------------------------------------------------ names */
@@ -5356,7 +5406,7 @@ async function checkIncomingNow() {
   const g = got[0], n = (x) => x.toLocaleString("en-US", { maximumFractionDigits: g.i.dec });
   const label = `+${n(g.d)} ${g.i.unit}${got.length > 1 ? ` · +${got.length - 1} more` : ""}`;
   for (const x of got) if (["evm", "sui"].includes(NETS[x.i.k]?.fam)) logActivity({ t: "recv", a: x.i.a, n: Math.round(x.d * (x.i.a === "usdc" ? USDC_BASE : BASE)), k: x.i.k }).then(loadActivity);
-  if (document.hidden && window.Notification?.permission === "granted") try { new Notification("Ecrin Wallet", { body: `Received ${n(g.d)} ${g.i.unit} on ${g.i.net}`, icon: "/icon2-192.png" }); } catch (_) {}
+  notifyHere(`Received ${n(g.d)} ${g.i.unit} on ${g.i.net}`);
   // one animation at a time: a newer arrival replaces one that hasn't played yet, and nothing replays on re-render
   // what arrived, in dollars: the net worth counts up by that much, and that coin's part of the diamond glows
   const add = got.reduce((t, x) => { const amt = x.i.chq + (x.i.sav || 0), px = x.i.usd != null && amt > 0 ? x.i.usd / amt : 0; return t + x.d * px; }, 0);
@@ -6154,5 +6204,6 @@ function rulesView() {
       <button class="srow" data-act="al-tg"><span>${I.send}Telegram</span><span class="sv">Turn on ${I.ext}</span></button>
       <div class="srow mailrow"><span>${I.recv}Email</span><span class="mail-in"><input data-mail type="email" placeholder="you@example.com" autocomplete="email"/><button class="btn sm" data-act="al-mail">On</button></span></div>
     </div>
+    <div class="sets"><button class="srow" data-act="panel" data-p="notifs"><span>${I.bell}Notifications on this device</span><span class="sv">${S.pushOn ? "On" : "Off"} ${I.arrow}</span></button></div>
     <p class="fine pad">Alerts cover your Solana and Ethereum addresses on every network. If a withdrawal you didn't make shows up, open your Safe and cancel it.</p>`;
 }
