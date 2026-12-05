@@ -3148,7 +3148,7 @@ function vaultView() {
   // Rules at a glance (this network's Safe first): the pills open Safe settings.
   const cur = [safes.find((r) => r.k === S.net && !r.stale), safes.find((r) => !r.stale), safes.find((r) => r.k === S.net), safes[0]].find((r) => r?.v.main.withdrawDelay != null), tr = cur?.v.main.trusted?.length ?? cur?.v.main.tn ?? 0, lim = cur?.v.main.dailyLimit;
   // Rules at a glance, as three tiles that open Safe settings
-  const tiles = cur ? `<button class="sx-card zd-spec" data-act="panel" data-p="rules" aria-label="Safe settings"><span><small>Wait</small><b>${delay(cur.v.main.withdrawDelay)}</b></span><i></i><span><small>Trusted</small><b${tr ? "" : ' class="off"'}>${tr}</b></span><i></i><span><small>Daily limit</small><b${lim == null ? ' class="off"' : ""}>${lim == null ? "None" : `${mask(amt(lim, "native"))} ${NETS[cur.k].unit}`}</b></span></button>` : "";
+  const tiles = cur ? `<button class="zd-row" data-act="panel" data-p="rules" aria-label="Safe settings"><span><b>${delay(cur.v.main.withdrawDelay)}</b><small>to leave</small></span><i></i><span><b>${tr}</b><small>trusted</small></span><i></i><span><b>${lim == null ? "None" : `${mask(amt(lim, "native"))} ${NETS[cur.k].unit}`}</b><small>${lim == null ? "daily limit" : "a day, at most"}</small></span><em>${I.arrow}</em></button>` : "";
   const ready1 = nx && nx.readyAt - t <= 0;
   const chips = safes.length ? `<div class="zd-st"><span class="zd-lv"><i></i>${lvl[1]}</span><span class="zd-sep"></span><span>${!nx ? "Nothing leaving" : ready1 ? `${pend.length} ready to release` : `${pend.length} leaving · <b data-until="${nx.readyAt}">${hms(nx.readyAt - t)}</b>`}</span></div>` : "";
   const shareTxt = safes.length && w.total ? `${pct}% of everything you own` : "";

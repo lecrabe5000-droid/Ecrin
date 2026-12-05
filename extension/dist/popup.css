@@ -5580,3 +5580,22 @@ html[data-theme="light"] .zd-mark { filter: drop-shadow(0 0 18px var(--mg)); }
 .sz .zd-spec + .sx-acts { margin-top: 20px; }
 .sz.in .zd-spec { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) .72s both; }
 @media (prefers-reduced-motion: reduce) { .sz.in .zd-spec { animation: none !important; } }
+
+/* ---------- Safe screen rhythm (0.30.83): 32 between major blocks, 24-28 inside the money block, 12 between a
+   title and what it labels. The screen is a grid with a 12px gap, so each margin here is the gap wanted minus 12.
+   The dial fits its column exactly (never wider than the content). */
+.sz .sx-hero.zd-hero { height: auto; margin-top: 4px; }
+.sz .zd { width: min(316px, 100%); }
+.sz .zd-hero + .sx-tot { margin-top: 20px; }
+.sz .zd-st { margin-top: 14px; }
+.sz .zd-row { margin-top: 16px; margin-bottom: 0; }
+.sz .zd-row + .sx-acts { margin-top: 12px; }
+.sz .sx-acts { margin-bottom: 0; }
+.sz .sx-acts + .sz-out { margin-top: 16px; }
+.sz .sz-out + .sz-out { margin-top: 0; }
+.sz .sx-h { margin-top: 20px; margin-bottom: 0; }
+.sz .sx-h + .sx-card, .sz .sx-h + .sx-tl { margin-top: 0; }
+.sz .sx-list + .sx-set { margin-top: 0; }
+.sz .sx-acts + .sx-set, .sz .sz-out + .sx-set { margin-top: 20px; }
+.sz .sz-kept { margin-top: 20px; }
+#panel .sx.sz .sx-foot { margin-top: 20px !important; margin-bottom: 4px !important; }
