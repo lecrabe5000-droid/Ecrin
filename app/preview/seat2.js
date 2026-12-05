@@ -1,7 +1,7 @@
 // Preview landing: a film of the Ecrin Safe that plays with the scroll (frames rendered by tools/seat3d),
 // the page colour that changes behind it, and the words that come and go. Nothing plays by itself.
 (() => {
-  const N = 210, still = matchMedia("(prefers-reduced-motion: reduce)").matches, phone = matchMedia("(max-width: 860px)").matches;
+  const N = 240, still = matchMedia("(prefers-reduced-motion: reduce)").matches, phone = matchMedia("(max-width: 860px)").matches;
   const pad = (i) => String(i).padStart(3, "0");
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const film = document.querySelector("[data-film]"), cv = document.querySelector("[data-canvas]"), g = cv.getContext("2d");
@@ -11,7 +11,7 @@
 
   // ---- frames: the light set first (everything playable fast), then the sharp set, nearest the current frame first
   const lo = new Array(N), hi = new Array(N), xl = new Array(N);
-  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat/${dir}/f-${pad(i)}.webp?v=12`; });
+  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat3/${dir}/f-${pad(i)}.webp?v=12`; });
   const queue = async (set, dir, order, par = 6) => { let k = 0; await Promise.all(Array.from({ length: par }, async () => { while (k < order.length) await load(set, dir, order[k++]); })); };
   const around = (c) => Array.from({ length: N }, (_, i) => i).sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
   // desktop: every sharp frame, nearest first. Phones (sharp screens): only the sharp frames around where you are,
@@ -46,11 +46,11 @@
   const free = (id) => !jobs.has(id) && !((failed.get(id) || 0) > performance.now());
   function nextJob() {
     const c = Math.round(cur), dir = lastDir || 1;
-    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=12`, (b) => { blobs[i] = b; }];
-    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat/hi/f-${pad(i)}.webp?v=12`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat3/lo/f-${pad(i)}.webp?v=12`, (b) => { blobs[i] = b; }];
+    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat3/hi/f-${pad(i)}.webp?v=12`, (b) => { if (b) sharp[i] = b; }];
     const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
-    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat/${L.dir}/lo/f-${pad(k)}.webp?v=4`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
-    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat/lo/f-${pad(i)}.webp?v=12`, (b) => { blobs[i] = b; }];
+    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat3/${L.dir}/lo/f-${pad(k)}.webp?v=4`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
+    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat3/lo/f-${pad(i)}.webp?v=12`, (b) => { blobs[i] = b; }];
     return null;
   }
   function pump() {
@@ -64,7 +64,7 @@
     await queue(lo, "lo", around(0).slice(1));
     if (!phone) { queue(hi, "hi", around(Math.round(cur)).filter((i) => !hi[i]), 4);
       // the frames where each scene rests come first, so every scene lands sharp
-      if (wantXl()) for (const { r } of beats) { const c = Math.round(Math.min(1, r[1] > 1 ? 1 : r[0] <= 0 ? 0 : (r[0] + r[1]) / 2) * (N - 1)); for (let i = Math.max(0, c - 1); i <= Math.min(N - 1, c + 1); i++) if (!near.has("xl" + i)) { near.add("xl" + i); load(xl, "xl", i); } }
+      if (wantXl()) for (const { r } of beats) { const c = Math.round(fAt(Math.min(1, r[1] > 1 ? 1 : r[0] <= 0 ? 0 : (r[0] + r[1]) / 2))); for (let i = Math.max(0, c - 1); i <= Math.min(N - 1, c + 1); i++) if (!near.has("xl" + i)) { near.add("xl" + i); load(xl, "xl", i); } }
       setInterval(() => { if (wantXl()) nearby(xl, "xl"); }, 400); } else if ((devicePixelRatio || 1) > 1.5) { nearby(); setInterval(() => nearby(), 400); } })();
 
   // ---- the page colour through the film (light → ice → Ecrin blue → night)
@@ -112,13 +112,17 @@
   }
 
   // ---- drawing: between two frames, blended, so slow scrolling stays smooth
-  let cur = 0, target = 0, size = 0, dpr = 1, drawn = -1;
+  // each frame's time in the film: frames are spaced by how much moves on screen (dense where things travel,
+  // sparse where the scene rests), so two neighbouring frames are always close and blending them never doubles
+  const FT = [0,0.01554,0.02825,0.03793,0.04558,0.05198,0.05775,0.06296,0.06872,0.07539,0.08345,0.0933,0.10495,0.1182,0.13163,0.14466,0.15724,0.16952,0.18208,0.195,0.20823,0.22175,0.2354,0.24872,0.26134,0.27212,0.27989,0.28535,0.28954,0.29272,0.29523,0.29729,0.29907,0.30068,0.30215,0.30352,0.30478,0.30598,0.30711,0.30819,0.30924,0.31025,0.31123,0.31218,0.31311,0.31403,0.31493,0.31582,0.31671,0.31761,0.3185,0.3194,0.32031,0.32129,0.32238,0.32358,0.32489,0.3263,0.32779,0.32935,0.33099,0.33273,0.33461,0.33666,0.33896,0.3416,0.3448,0.34897,0.35542,0.3692,0.385,0.40018,0.41576,0.43175,0.44774,0.46285,0.47073,0.47541,0.47885,0.48165,0.48405,0.48618,0.48814,0.48997,0.49171,0.49337,0.49497,0.49648,0.49784,0.49904,0.50011,0.50109,0.50205,0.50296,0.50384,0.50472,0.5056,0.50648,0.50737,0.50828,0.50921,0.51015,0.51112,0.51211,0.51314,0.5142,0.51532,0.5165,0.51776,0.51914,0.52065,0.52235,0.5243,0.52664,0.52965,0.53408,0.54401,0.56,0.57552,0.58506,0.59059,0.59465,0.59798,0.60109,0.60498,0.61038,0.61851,0.62414,0.62799,0.63092,0.63331,0.63532,0.63707,0.63863,0.64006,0.64137,0.6426,0.64375,0.64486,0.64592,0.64694,0.64794,0.64891,0.64987,0.65083,0.65178,0.65275,0.65372,0.65473,0.65577,0.65688,0.65817,0.65966,0.66136,0.66323,0.6652,0.66709,0.66887,0.67062,0.67239,0.6743,0.67678,0.68022,0.6819,0.68316,0.68428,0.68533,0.68635,0.68736,0.68838,0.68943,0.69051,0.69166,0.69289,0.69428,0.69587,0.69775,0.70033,0.70425,0.715,0.72004,0.72813,0.74395,0.75962,0.77506,0.79051,0.8048,0.81577,0.82303,0.82531,0.82777,0.83028,0.83203,0.83384,0.83572,0.83768,0.83972,0.84185,0.84408,0.84642,0.84865,0.85098,0.85334,0.85567,0.85812,0.86051,0.86298,0.86544,0.86785,0.87036,0.87263,0.87497,0.87729,0.87947,0.88175,0.88393,0.8861,0.88836,0.89053,0.89278,0.89507,0.89734,0.89971,0.90219,0.90478,0.90751,0.91039,0.91345,0.9167,0.9202,0.92399,0.92813,0.9327,0.93784,0.94372,0.95065,0.95909,0.96995,0.98418,1];
+  const fAt = (p) => { if (p <= 0) return 0; if (p >= 1) return N - 1; let a = 0, b = N - 1; while (b - a > 1) { const m = (a + b) >> 1; if (FT[m] <= p) a = m; else b = m; } return a + (p - FT[a]) / (FT[b] - FT[a]); };
+  let cur = 0, target = 0, size = 0, dpr = 1, drawn = -1, idleAt = 0;
   // phones: each scene's 3D gets all the height its own words leave, centred in it, as big as that scene's
   // composition allows (the hero's loose coins sit well inside the frame; the coin rows reach its edges), and the
   // film glides between those placements as you scroll. The frame's soft transparent edges may tuck under the words.
   // where each resting scene actually sits in its square frame [left, top, right, bottom], measured from the frames'
   // transparency (with a little room for the resting loops' motion), in the beats' order
-  const BOX = [[0.1, 0.165, 0.9, 0.74], [0.1, 0.27, 0.9, 0.67], [0.075, 0.3, 0.925, 0.65], [0.05, 0.06, 0.935, 0.84], [0.15, 0.12, 0.85, 0.8], [0.1, 0.21, 0.9, 0.79]];
+  const BOX = [[0.169,0.27,0.883,0.729],[0.095,0.274,0.924,0.762],[0.281,0.231,0.722,0.749],[0.128,0.255,0.941,0.735],[0.199,0.16,0.801,0.789],[0.103,0.114,0.898,0.84]];
   let fits = [];
   const fitAt = (p) => { if (!fits.length) return null; const qs = fits.map((f) => f.q); if (p <= qs[0]) return fits[0];
     for (let i = 1; i < fits.length; i++) if (p <= qs[i]) { const a = fits[i - 1], b = fits[i], k0 = (p - a.q) / (b.q - a.q), k = k0 * k0 * (3 - 2 * k0); return { s: a.s + (b.s - a.s) * k, cy: a.cy + (b.cy - a.cy) * k }; }
@@ -160,12 +164,12 @@
 
   // ---- resting loops: where a scene comes to rest, it stays alive (rendered loops that start on the resting frame
   // itself and repeat without a seam); fetched only as you come near, played only once complete
-  const LOOPS = [[0, "hero"], [41, "delay"], [80, "cancel"], [117, "sleep"], [149, "lock"], [209, "every"]].map(([at, name]) => ({ at, dir: "loop-" + name, n: 108, fps: 24 })).map((L) => ({ ...L, frames: new Array(L.n), got: 0, asked: false }));
+  const LOOPS = [[0, "hero"], [19, "delay"], [70, "cancel"], [117, "sleep"], [179, "lock"], [239, "every"]].map(([at, name]) => ({ at, dir: "loop-" + name, n: 108, fps: 24 })).map((L) => ({ ...L, frames: new Array(L.n), got: 0, asked: false }));
   let live = null, liveA = 0, liveStart = 0, idleSince = 0, lastTarget = -1, lastT = 0;
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
     if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); pump(); return; }
-    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat/${L.dir}/${set}/f-${pad(i)}.webp?v=4`; } }
+    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat3/${L.dir}/${set}/f-${pad(i)}.webp?v=4`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
   function loopFrame(L, j) { if (!PB) { for (let d = 0; d < L.n; d++) { const f = L.frames[(j - d + L.n) % L.n]; if (f) return f; } return null; } // not there yet: hold the latest frame
@@ -203,12 +207,14 @@
   const frame = () => { try { step(); } catch (e) { console.warn(e); } requestAnimationFrame(frame); };
   const step = () => {
     const now = performance.now(), dt = Math.min(50, Math.max(1, now - (lastFT || now - 16.7))); lastFT = now;
-    const sy = scrollY, p = scroll(), oq = outroQ(); target = p * (N - 1);
+    const sy = scrollY, p = scroll(), oq = outroQ();
+    // once the page stops between two frames, the film settles on the nearer whole frame (sharp, never a blend)
+    if (p !== lastP || sy !== lastSY) idleAt = now; target = fAt(p); if (now - idleAt > 160) target = Math.round(target);
     if (target !== cur) lastDir = target > cur ? 1 : -1;
     if (PB) { keepNear(); pump(); }
     const tilting = tiltStep(dt);
     // still and nothing playing: nothing to do this frame
-    if (p === lastP && sy === lastSY && cur === target && !live && !tilting && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
+    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && !live && !tilting && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
     lastP = p; lastSY = sy;
     // desktop: the smooth scroller already eases, so the film follows it exactly (one motion, not two layered);
     // phones: the same easing whatever the screen's refresh rate (60 or 120 Hz)
@@ -226,7 +232,7 @@
     // one flick, one scene: each wheel gesture (or arrow key) plays the change to the next scene as one eased glide
     // and rests there. The trackpad's leftover momentum is swallowed, so a swipe never skips a scene. Past the last
     // scene the page scrolls freely into the reading section.
-    const rests = [0, ...beats.slice(1).map(({ r }) => Math.min(1, r[1] > 1 ? 1 : (r[0] + r[1]) / 2))].map((q) => Math.round(q * (N - 1)) / (N - 1));
+    const rests = [0, ...beats.slice(1).map(({ r }) => Math.min(1, r[1] > 1 ? 1 : (r[0] + r[1]) / 2))].map((q) => FT[Math.round(fAt(q))]);
     const span = () => filmSpan, restY = (q) => film.offsetTop + q * span();
     const pNow = () => clamp((lenis.scroll - film.offsetTop) / span());
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) * 0.5 + (0.5 - 0.5 * Math.cos(Math.PI * t)) * 0.5;
@@ -333,10 +339,10 @@
   // ---- where the Safe sits. Desktop: beside each scene's words, never over them. For each scene's resting frames
   // (and its resting loop), the left and right edge of what is drawn in 24 bands from top to bottom, so the words
   // are cleared exactly where they share height with the object; if there isn't room, the object gets smaller.
-  const BANDS = [[[-1,-1,-1,-1,0.329,0.329,0.338,0.246,0.229,0.233,0.242,0.125,0.117,0.121,0.238,0.238,0.242,0.446,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,0.675,0.688,0.688,0.783,0.792,0.646,0.871,0.879,0.879,0.858,0.754,0.758,0.75,0.512,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,0.333,0.217,0.196,0.196,0.112,0.112,0.183,0.183,0.212,0.321,-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.667,0.754,0.775,0.875,0.883,0.854,0.842,0.838,0.683,0.683,-1,-1,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,-1,0.354,0.342,0.196,0.192,0.104,0.083,0.083,0.096,0.358,-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,0.646,0.754,0.808,0.808,0.908,0.917,0.917,0.883,0.625,-1,-1,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,0.662,0.629,0.342,0.321,0.321,0.321,0.321,0.325,0.325,0.325,0.325,0.333,0.104,0.067,0.067,0.071,0.175,-1,-1,-1],[-1,-1,-1,-1,0.775,0.808,0.817,0.817,0.804,0.754,0.683,0.683,0.679,0.679,0.679,0.675,0.912,0.933,0.933,0.929,0.704,-1,-1,-1]],[[-1,-1,0.462,0.433,0.433,0.25,0.25,0.25,0.262,0.171,0.162,0.167,0.179,0.246,0.212,0.212,0.217,0.371,0.371,0.383,-1,-1,-1,-1],[-1,-1,0.504,0.533,0.721,0.725,0.725,0.796,0.829,0.829,0.829,0.762,0.792,0.804,0.804,0.796,0.662,0.662,0.662,0.454,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,0.346,0.342,0.342,0.342,0.342,0.342,0.346,0.346,0.358,-1,0.75,0.117,0.112,0.112,0.221,-1,-1,-1,-1],[-1,-1,-1,-1,-1,0.662,0.667,0.662,0.662,0.662,0.662,0.662,0.662,0.658,-1,0.767,0.888,0.888,0.883,0.512,-1,-1,-1,-1]]];
+  const BANDS = [[[-1,-1,-1,-1,-1,-1,0.2,0.179,0.179,0.18,0.181,0.182,0.184,0.184,0.185,0.186,0.198,0.418,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.529,0.56,0.755,0.825,0.852,0.866,0.872,0.868,0.859,0.839,0.792,0.539,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,0.134,0.106,0.105,0.106,0.106,0.108,0.109,0.11,0.111,0.112,0.114,0.131,0.724,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.495,0.532,0.762,0.848,0.879,0.9,0.909,0.914,0.909,0.898,0.876,0.831,0.729,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,0.465,0.43,0.302,0.291,0.291,0.292,0.292,0.294,0.294,0.295,0.295,0.296,0.305,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,0.535,0.57,0.7,0.712,0.711,0.711,0.71,0.71,0.709,0.709,0.708,0.708,0.702,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,0.148,0.138,0.138,0.139,0.14,0.141,0.142,0.144,0.145,0.145,0.15,0.302,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.551,0.564,0.818,0.879,0.909,0.921,0.931,0.93,0.92,0.906,0.874,0.799,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,0.432,0.336,0.288,0.255,0.232,0.219,0.211,0.209,0.21,0.214,0.225,0.244,0.271,0.31,0.375,-1,-1,-1,-1,-1],[-1,-1,-1,-1,0.568,0.664,0.712,0.745,0.768,0.781,0.789,0.791,0.79,0.786,0.775,0.756,0.729,0.69,0.625,-1,-1,-1,-1,-1]],[[-1,-1,0.494,0.314,0.298,0.298,0.171,0.17,0.184,0.122,0.112,0.114,0.338,0.136,0.135,0.148,0.232,0.231,0.246,0.38,-1,-1,-1,-1],[-1,-1,0.506,0.678,0.702,0.702,0.828,0.83,0.821,0.869,0.888,0.888,0.662,0.861,0.865,0.858,0.766,0.769,0.759,0.62,-1,-1,-1,-1]]];
   const NB = 24;
   let dfits = [], objX = innerWidth / 2, objY = innerHeight / 2, objS = 1, logoC = [30, 34];
-  function deskFit() { const W = innerWidth, H = stage.clientHeight || innerHeight, navB = 78, edge = 24, gap = 36;
+  function deskFit() { const W = innerWidth, H = stage.clientHeight || innerHeight, navB = 78, edge = 56, gap = 36;
     dfits = beats.map(({ el, r }, i) => {
       const q = i === 0 ? 0 : r[1] > 1 ? 1 : (r[0] + r[1]) / 2, [L, R] = BANDS[i] || BANDS[0], t = el.getBoundingClientRect();
       const base = W * (i === 0 ? 0.21 : i === 2 ? 0 : i === BANDS.length - 1 ? 0.12 : 0.17);
@@ -358,7 +364,7 @@
       if (p < b) { const k0 = (p - a) / (b - a), k = k0 * k0 * k0 * (k0 * (k0 * 6 - 15) + 10), A = dfits[i], B = dfits[i + 1]; return { cx: A.cx + (B.cx - A.cx) * k, dy: A.dy + (B.dy - A.dy) * k, s: A.s + (B.s - A.s) * k }; } }
     return dfits[dfits.length - 1]; };
   // the Safe's own centre in the frames (the hero's and the last scene's), as a share of the square
-  const SAFE_HERO = 0.44, SAFE_END = 0.4, SAFE_W = 0.32;
+  const SAFE_HERO = 0.5, SAFE_HERO_X = 0.353, SAFE_END = 0.492, SAFE_W = 0.32;
   function place(p, oq) {
     const W = innerWidth, H = stage.clientHeight || innerHeight;
     if (phone) { placePhone(p); const f = fitAt(p); objX = W / 2; objY = f ? f.cy : H / 2; objS = f ? f.s / size : 1; }
@@ -409,7 +415,7 @@
   let logoList = []; if (!still) setTimeout(() => getLogos().then((l) => { logoList = Array.isArray(l) ? l : []; }), 2500);
   function flyHome(btn) {
     if (still || !document.body.animate) return; const a = btn.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    const bx = objX, by = objY + (SAFE_HERO - 0.5) * size * objS, n = 7, mine = logoList.slice(0, n), dur = 1400;
+    const bx = objX + (SAFE_HERO_X - 0.5) * size * objS, by = objY + (SAFE_HERO - 0.5) * size * objS, n = 7, mine = logoList.slice(0, n), dur = 1400;
     for (let i = 0; i < n; i++) { const d = document.createElement("i"); d.className = "fly"; d.setAttribute("aria-hidden", "true"); if (mine[i]) d.innerHTML = mine[i][1]; document.body.append(d);
       const ang = (-160 + (i / (n - 1)) * 140) * Math.PI / 180, rr = 46 + (i % 3) * 16, mx = ax + Math.cos(ang) * rr, my = ay + Math.sin(ang) * rr - 26;
       // out of the button, then along a curve into the Safe (sampled, so the path bends while one easing runs it)

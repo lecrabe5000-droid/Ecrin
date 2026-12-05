@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const root = path.join(__dirname, '..', '..'), tmp = path.join(__dirname, '.build'), N = Number(process.env.N || 150), S = Number(process.env.S || 3600), OUT = Number(process.env.OUT || 2400); // rendered large, shrunk: crisper edges
 fs.mkdirSync(tmp, { recursive: true });
 (async () => {
-  await esbuild.build({ entryPoints: [path.join(__dirname, 'scene.js')], bundle: true, format: 'esm', outfile: path.join(tmp, 'scene.js'), absWorkingDir: path.join(root, 'extension'), nodePaths: [path.join(root, 'extension/node_modules')], logLevel: 'warning' });
+  await esbuild.build({ entryPoints: [path.join(__dirname, process.env.SCENE || 'scene.js')], bundle: true, format: 'esm', outfile: path.join(tmp, 'scene.js'), absWorkingDir: path.join(root, 'extension'), nodePaths: [path.join(root, 'extension/node_modules')], logLevel: 'warning' });
   const code = fs.readFileSync(path.join(tmp, 'scene.js'), 'utf8').replace(/<\/script/g, '<\\/script');
   const font = 'data:font/woff2;base64,' + fs.readFileSync(path.join(root, 'app/fonts/inter-tight-latin-800-normal.woff2')).toString('base64');
   const logos = fs.readFileSync(path.join(root, 'app/preview/logos.json'), 'utf8').replace(/<\/script/g, '<\\/script');
@@ -21,10 +21,16 @@ fs.mkdirSync(tmp, { recursive: true });
   await p.goto('file://' + path.join(tmp, 'index.html') + `?s=${S}${process.env.UP ? '&up=' + process.env.UP : ''}${process.env.RD ? '&rd=' + process.env.RD : ''}`); await p.waitForFunction(() => window.seatReady, null, { timeout: 90000 });
   const shot = async (t, file) => { const url = await p.evaluate((x) => window.seat.frame(x), t); fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64')); };
   // Nothing may touch the edge of the frame: every coin, the band and the tile keep a margin in all frames.
+  // TIMES: a JSON list of each frame's film time (frames spaced by how much moves), else evenly spaced
+  const TT = process.env.TIMES ? JSON.parse(fs.readFileSync(process.env.TIMES, 'utf8')) : null; if (TT && TT.length !== N) throw new Error('TIMES has ' + TT.length + ' entries, N is ' + N); const tAt = (i) => (TT ? TT[i] : i / (N - 1));
   const MIN = Number(process.env.MARGIN || 0.08); let worst = { worst: 1 }; const bad = [];
-  for (let i = 0; i < N; i++) { const m = await p.evaluate((x) => window.seat.margin(x), i / (N - 1)); if (m.worst < worst.worst) worst = { ...m, i }; if (process.env.CHECK && m.worst < MIN) bad.push(`${i}:${m.who}:${(m.worst * 100).toFixed(0)}`); }
+  for (let i = 0; i < N; i++) { const m = await p.evaluate((x) => window.seat.margin(x), tAt(i)); if (m.worst < worst.worst) worst = { ...m, i }; if (process.env.CHECK && m.worst < MIN) bad.push(`${i}:${m.who}:${(m.worst * 100).toFixed(0)}`); }
   if (process.env.CHECK) console.log('under the margin:', bad.join(' ') || 'none');
   console.log(`closest to the edge: ${worst.who} at frame ${worst.i} (margin ${(worst.worst * 100).toFixed(1)}%)`);
+  if (process.env.MOTION) { const M = Number(process.env.MOTION), res = []; let prev = await p.evaluate((x) => window.seat.pts(x), 0);
+    for (let i = 1; i <= M; i++) { const cur = await p.evaluate((x) => window.seat.pts(x), i / M); let d = 0; for (let k = 0; k < cur.length; k++) if (cur[k] && prev[k]) d = Math.max(d, Math.hypot(cur[k][0] - prev[k][0], cur[k][1] - prev[k][1])); res.push(+d.toFixed(5)); prev = cur; }
+    fs.writeFileSync(path.join(tmp, 'motion.json'), JSON.stringify(res)); console.log('motion written'); await b.close(); return; }
+  if (process.env.SAFE) { for (const t of process.env.SAFE.split(',').map(Number)) console.log('safe', t, JSON.stringify(await p.evaluate((x) => window.seat.safe(x), t))); await b.close(); return; }
   if (process.env.CHECK) { await b.close(); return; }
   if (worst.worst < MIN) { console.error(`refused: ${worst.who} comes within ${(worst.worst * 100).toFixed(1)}% of the edge (need ${MIN * 100}%)`); process.exitCode = 1; await b.close(); return; }
   if (process.env.TEST) {
@@ -34,22 +40,22 @@ fs.mkdirSync(tmp, { recursive: true });
     console.log('test frames in', tmp); await b.close(); return;
   }
   // resting loops (name:frame:count): the scene at that film frame, kept alive; frame 0 is the film frame itself
-  const LOOPS = (process.env.LOOPS ?? 'cancel:80:108').split(',').filter(Boolean).map((x) => { const [name, at, n] = x.split(':'); return { name, t: Number(at) / (N - 1), n: Number(n) }; });
+  const LOOPS = (process.env.LOOPS ?? 'cancel:80:108').split(',').filter(Boolean).map((x) => { const [name, at, n] = x.split(':'); return { name, t: tAt(Number(at)), n: Number(n) }; });
   for (const L of LOOPS) for (let i = 0; i < L.n; i++) { const m = await p.evaluate(([t, u]) => window.seat.restMargin(t, u), [L.t, i / L.n]); if (m.worst < MIN) { console.error(`refused: loop ${L.name} frame ${i}: ${m.who} within ${(m.worst * 100).toFixed(1)}% of the edge`); process.exitCode = 1; await b.close(); return; } }
   const t0 = Date.now();
   if (process.env.FILM !== '0') {
     const pngs = path.join(tmp, 'png'); fs.rmSync(pngs, { recursive: true, force: true }); fs.mkdirSync(pngs);
-    for (let i = 0; i < N; i++) { await shot(i / (N - 1), path.join(pngs, `f-${String(i).padStart(3, '0')}.png`)); if (i % 25 === 0) console.log(`frame ${i}/${N} · ${Math.round((Date.now() - t0) / 1000)} s`); }
-    execFileSync('python3', [path.join(__dirname, 'encode.py'), pngs, path.join(root, 'app/preview/seat'), String(OUT)], { stdio: 'inherit' });
+    for (let i = 0; i < N; i++) { await shot(tAt(i), path.join(pngs, `f-${String(i).padStart(3, '0')}.png`)); if (i % 25 === 0) console.log(`frame ${i}/${N} · ${Math.round((Date.now() - t0) / 1000)} s`); }
+    execFileSync('python3', [path.join(__dirname, 'encode.py'), pngs, path.join(root, 'app/preview/' + (process.env.DEST || 'seat') + ''), String(OUT)], { stdio: 'inherit' });
   }
   for (const L of LOOPS) {
     const dir = path.join(tmp, 'loop-' + L.name); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
     for (let i = 0; i < L.n; i++) { const url = await p.evaluate(([t, u]) => window.seat.restFrame(t, u), [L.t, i / L.n]); fs.writeFileSync(path.join(dir, `f-${String(i).padStart(3, '0')}.png`), Buffer.from(url.split(',')[1], 'base64')); }
     console.log(`loop ${L.name}: ${L.n} frames · ${Math.round((Date.now() - t0) / 1000)} s`);
-    execFileSync('python3', [path.join(__dirname, 'encode.py'), dir, path.join(root, 'app/preview/seat/loop-' + L.name), String(OUT)], { stdio: 'inherit' });
+    execFileSync('python3', [path.join(__dirname, 'encode.py'), dir, path.join(root, 'app/preview/' + (process.env.DEST || 'seat') + '/loop-' + L.name), String(OUT)], { stdio: 'inherit' });
   }
   await b.close();
   if (process.env.FILM === '0') return;
   const kb = (d) => Math.round(fs.readdirSync(d).reduce((s, f) => s + fs.statSync(path.join(d, f)).size, 0) / 1024);
-  console.log(`rendered ${N} frames · xl ${kb(path.join(root, 'app/preview/seat/xl'))} KB · hi ${kb(path.join(root, 'app/preview/seat/hi'))} KB · lo ${kb(path.join(root, 'app/preview/seat/lo'))} KB`);
+  console.log(`rendered ${N} frames · xl ${kb(path.join(root, 'app/preview/' + (process.env.DEST || 'seat') + '/xl'))} KB · hi ${kb(path.join(root, 'app/preview/' + (process.env.DEST || 'seat') + '/hi'))} KB · lo ${kb(path.join(root, 'app/preview/' + (process.env.DEST || 'seat') + '/lo'))} KB`);
 })();
