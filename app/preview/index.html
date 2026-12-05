@@ -1,11 +1,110 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
-  <title>Ecrin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ecrin · Self-custody, with a seatbelt</title>
+  <meta name="description" content="Ecrin is the self-custody wallet with a Safe. Nothing leaves your Safe without a delay you choose, so a drainer, a phishing link, a stolen key or a bad night all hit the same wall: time." />
   <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#eef0f5" />
+  <meta property="og:title" content="Ecrin · Self-custody, with a seatbelt" />
+  <meta property="og:description" content="A wallet with an on-chain Safe, on every major network. Every way out waits, and you can cancel any time." />
   <link rel="canonical" href="https://ecrinprotocol.app/" />
-  <meta http-equiv="refresh" content="0; url=/" />
+  <link rel="alternate" hreflang="en" href="https://ecrinprotocol.app/" />
+  <link rel="alternate" hreflang="fr" href="https://ecrinprotocol.app/fr/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Ecrin" />
+  <meta property="og:url" content="https://ecrinprotocol.app/" />
+  <meta property="og:image" content="https://ecrinprotocol.app/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Ecrin · Self-custody, with a seatbelt" />
+  <meta name="twitter:description" content="A wallet with an on-chain Safe, on every major network. Every way out waits, and you can cancel any time." />
+  <meta name="twitter:image" content="https://ecrinprotocol.app/og.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon2-180.png" />
+  <meta name="apple-mobile-web-app-title" content="Ecrin" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7.5' fill='%232F5BFF'/%3E%3Cpolygon points='16,6.91 23.7,16 16,25.09 8.3,16' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpolygon points='16,12.19 19.23,16 16,19.81 12.77,16' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="preload" href="/fonts/inter-tight-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/preview/seat/lo/f-000.webp?v=12" as="image" />
+  <link rel="stylesheet" href="/preview/seat2.css?v=1" />
 </head>
-<body><p>This page moved to <a href="/">ecrinprotocol.app</a>.</p></body>
+<body>
+  <header class="nav" data-nav>
+    <a class="brand" href="/" aria-label="Ecrin home"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7.5" fill="#2F5BFF"/><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="#fff"/></svg><b>Ecrin</b></a>
+    <nav><a href="#how">How it works</a><a href="#learn">Learn</a><a href="/security">Security</a><a class="lang" href="/fr/" hreflang="fr" lang="fr" aria-label="Lire en français">FR</a><a class="pill" href="/app">Open the app</a></nav>
+  </header>
+
+  <main>
+    <!-- One long scene: the film plays with the scroll, the background changes colour behind it, the words come and go -->
+    <section class="film" data-film>
+      <div class="stage">
+        <i class="wash" aria-hidden="true"></i>
+        <div class="studio" aria-hidden="true"><i class="spot"></i><i class="floor"></i><i class="grain"></i></div>
+        <div class="giant" aria-hidden="true"><span data-giant>ECRIN</span></div>
+        <canvas data-canvas aria-label="The Ecrin Safe: coins fly in and freeze around it"></canvas>
+
+        <div class="beat b1" data-beat="0,0.09">
+          <p class="k mono">Self-custody wallet · 13 networks</p>
+          <p class="live mono" data-live><i></i><span data-live-text>Leaving your Safe in <b data-tick>23:59:59</b></span><button type="button" data-live-cancel>Cancel</button></p>
+          <h1>Self-custody,<br />with a <em>seatbelt.</em></h1>
+          <p class="sub">Your keys, your coins. Plus the one thing every other wallet is missing: time to change your mind.</p>
+          <div class="cta"><a class="btn solid" href="/app">Open the app</a><a class="btn ghost" href="/demo">Try the demo</a></div>
+        </div>
+
+        <div class="beat b2 left" data-beat="0.12,0.27" id="how">
+          <p class="k mono">01 · The delay</p>
+          <h2>Every way out waits.</h2>
+          <p class="sub">A drainer, a phishing signature, a stolen key, a bad night. Anything leaving your Safe waits for the delay you chose.</p>
+          <div class="num"><b data-count="0,72,0.12,0.19">0</b><span>hours,<br />at most</span></div>
+        </div>
+
+        <div class="beat b3" data-beat="0.31,0.46">
+          <p class="k mono">02 · The cancel</p>
+          <h2>Saw it coming?<br />Cancel it.</h2>
+          <p class="sub">Until the delay runs out, the money hasn't left. One tap and it stays.</p>
+        </div>
+
+        <div class="beat b5 left" data-beat="0.5,0.62">
+          <p class="k mono">03 · Sleep on it</p>
+          <h2>Bad night?<br />It waits till morning.</h2>
+          <p class="sub">Urges fade in hours. Your money waits days. Set a delay, and a 3 a.m. decision becomes a 9 a.m. one.</p>
+          <p class="chip mono"><i></i>Can leave tomorrow at 9:00</p>
+        </div>
+
+        <div class="beat b6 left" data-beat="0.65,0.78">
+          <p class="k mono">04 · The lock</p>
+          <h2>Lock it.<br />Nothing leaves early.</h2>
+          <p class="sub">Pick a date. Until then nothing leaves, whoever asks. Turn on “no emergency exit” and that includes your guardian.</p>
+          <p class="chip mono"><i></i>Locked until <span data-lockdate>March 1</span></p>
+        </div>
+
+        <div class="beat b4" data-beat="0.82,1.01">
+          <p class="k mono">05 · Every network</p>
+          <h2>One Safe. Every coin.</h2>
+          <div class="stats"><div><b data-count="0,13,0.82,0.92">0</b><span>networks</span></div><div><b>0</b><span>keys we hold</span></div><div><b data-count="0,72,0.84,0.94">0</b><span>hours max delay</span></div></div>
+          <div class="cta"><a class="btn solid" href="/app">Open the app</a><a class="btn ghost" href="https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd">Add to Chrome</a></div>
+        </div>
+
+        <div class="prog" aria-hidden="true"><i data-prog></i></div>
+      </div>
+      <div class="outro-m" aria-hidden="true"></div>
+    </section>
+
+    <!-- Everything from the full site, in plain words: the ten subjects, each opening to its chapters (read from the home page, so the two never disagree) -->
+    <section class="read" id="learn">
+      <div class="read-head"><p class="k mono">Read everything</p><h2>Everything about Ecrin,<br />in plain words.</h2></div>
+      <div class="read-list" data-read><p class="read-wait">Loading… <a href="/">Read it on the main page</a></p></div>
+    </section>
+
+    <footer class="foot">
+      <p>Ecrin is in early access. The Safe is not audited yet.</p>
+      <nav><a href="/security">Security</a><a href="/support">Support</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/fr/" hreflang="fr" lang="fr">Français</a></nav>
+    </footer>
+  </main>
+
+  <script src="/preview/lenis.min.js?v=13"></script>
+  <script src="/preview/seat2.js?v=1"></script>
+</body>
 </html>
