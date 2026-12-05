@@ -30,10 +30,26 @@ if (globalThis.Capacitor?.isNativePlatform?.()) {
     N.requestPermission = async () => { try { perm = map((await FM.requestPermissions())?.receive); } catch (_) {} return perm; };
     globalThis.Notification = N; globalThis.PushManager = function () {};
     let sub = null;
+    // iPhone: Firebase can only give its token once Apple has given the phone its push address, which arrives a moment
+    // after the app starts. Wait for it (about 10 s at most) instead of failing at once; if Apple refused, say so plainly.
+    let apns = false; FM.addListener?.("apnsTokenReceived", () => { apns = true; });
+    const isIos = globalThis.Capacitor?.getPlatform?.() === "ios";
+    const token = async () => {
+      for (let i = 0; ; i++) {
+        try { const { token: t } = await FM.getToken(); if (t) return t; } catch (e) {
+          if (!isIos || !/apns/i.test(String(e?.message || e)) || i >= 10) {
+            const why = globalThis.__apnsErr ? ` (${globalThis.__apnsErr})` : "";
+            throw new Error(isIos && /apns/i.test(String(e?.message || e)) ? `Apple didn't give this phone a notification address yet${why}. Check that notifications are on for Ecrin in the iPhone's Settings, then try again in a minute.` : "Notifications couldn't be turned on. Try again.");
+          }
+        }
+        if (i >= 10) return "";
+        await new Promise((ok) => setTimeout(ok, apns ? 400 : 1000));
+      }
+    };
     const mk = (token) => ({ endpoint: "fcm:" + token, toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "fcm", auth: "fcm" } }; }, unsubscribe: async () => { try { await FM.deleteToken(); } catch (_) {} sub = null; return true; } });
     const pushManager = {
-      getSubscription: async () => { if (sub) return sub; if (perm !== "granted") return null; try { const { token } = await FM.getToken(); return token ? (sub = mk(token)) : null; } catch (_) { return null; } },
-      subscribe: async () => { const { token } = await FM.getToken(); if (!token) throw new Error("Notifications couldn't be turned on. Try again."); return (sub = mk(token)); },
+      getSubscription: async () => { if (sub) return sub; if (perm !== "granted") return null; try { const { token: t } = await FM.getToken(); return t ? (sub = mk(t)) : null; } catch (_) { return null; } },
+      subscribe: async () => { const t = await token(); if (!t) throw new Error("Notifications couldn't be turned on. Try again."); return (sub = mk(t)); },
     };
     const reg = { pushManager, active: { postMessage() {} }, showNotification: async () => {} };
     const sw = { register: async () => reg, getRegistration: async () => reg, ready: Promise.resolve(reg), controller: null, addEventListener() {} };

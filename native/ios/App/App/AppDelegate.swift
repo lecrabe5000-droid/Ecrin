@@ -23,6 +23,21 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+        // Apple refused a push address: hand its reason to the wallet, which shows it if you turn on Safe alerts.
+        let reason = error.localizedDescription.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\n", with: " ")
+        let hand: () -> Void = {
+            for scene in UIApplication.shared.connectedScenes {
+                guard let ws = scene as? UIWindowScene else { continue }
+                for w in ws.windows {
+                    if let vc = w.rootViewController as? CAPBridgeViewController {
+                        vc.webView?.evaluateJavaScript("window.__apnsErr = \"\(reason)\";", completionHandler: nil)
+                    }
+                }
+            }
+        }
+        // now, and again once the wallet has surely loaded (this can happen while the app is still starting)
+        DispatchQueue.main.async(execute: hand)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: hand)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
