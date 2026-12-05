@@ -5434,3 +5434,10 @@ html body #tabbar#tabbar.back-in { animation: tb-back .36s cubic-bezier(.22, 1, 
 .sz .sx-hero { perspective: 900px; }
 
 .bx-none .bx-code { display: block; margin-top: 6px; font-size: 11.5px; opacity: .55; letter-spacing: .04em; }
+
+/* coin picker: the network row folds away while you search */
+.bx-pnet { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .32s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, margin .32s cubic-bezier(.2, .8, .2, 1); }
+.bx-pnet > div { min-height: 0; overflow: hidden; }
+.bx-pick.q .bx-pnet { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.bx-pick.q .bx-pnet + .bx-search { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .bx-pnet { transition: none; } }

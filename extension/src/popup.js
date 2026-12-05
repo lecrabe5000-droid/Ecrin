@@ -4347,7 +4347,7 @@ document.addEventListener("input", (e) => {
   } else if (t.matches("[data-to]")) { const v = t.value.trim(); lookupTo(v); S.panel.to = v; S.panel.switched = null; patchPanel();
     // another network's address: switch once typing pauses (a paste is one event, so it switches at once), never mid-word
     clearTimeout(S.followT); const P0 = S.panel; S.followT = setTimeout(() => { if (S.panel === P0) sendFollowAddr(P0.to); }, e.inputType === "insertFromPaste" || !e.inputType ? 0 : 350); }
-  else if (t.matches("[data-brq]")) { const P = S.panel; P.q = t.value; bxSearch(P); bxRedraw(P); }
+  else if (t.matches("[data-brq]")) { const P = S.panel; P.q = t.value; bxSearch(P); bxRedraw(P); if (P.q) t.closest(".bx-pick")?.classList.add("q"); }
   else if (t.matches("[data-bramt]")) { const v = t.value.replace(",", ".").replace(/[^\d.]/g, ""); if (v !== t.value) t.value = v; if (brInFiat(S.panel)) { S.panel.famt = v; brF2C(S.panel); } else S.panel.amount = v; S.panel.pct = null; S.panel.dir = "in"; S.panel.want = null; bridgeQuoteSoon(); }
   else if (t.matches("[data-brout]")) { const P = S.panel, v = t.value.replace(",", ".").replace(/[^\d.]/g, ""); if (v !== t.value) t.value = v; P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); bridgeQuoteSoon(); }
   else if (t.matches("[data-bugtext]")) S.panel.text = t.value;
@@ -4358,6 +4358,10 @@ document.addEventListener("input", (e) => {
   else if (t.name === "pw" && t.closest("form")?.querySelector("[data-meter]")) { const m = t.closest("form").querySelector("[data-meter]"); m.dataset.s = strength(t.value); }
 });
 
+// The coin picker: tapping the search folds the network row away, so the results get the room; it comes back once
+// the search is empty and the keyboard is gone. (A search focused by itself on opening keeps the row until you type.)
+document.addEventListener("pointerdown", (e) => { const b = e.target.closest?.(".bx-search"); if (b) b.closest(".bx-pick")?.classList.add("q"); }, { passive: true });
+document.addEventListener("focusout", (e) => { const t = e.target; if (t?.matches?.("[data-brq]") && !t.value.trim()) setTimeout(() => { if (document.activeElement !== t) t.closest(".bx-pick")?.classList.remove("q"); }, 60); });
 // ------------------------------------------------------------------ gestures, like a native app
 // Swipe from the left edge: the screen follows your finger and goes back past a third (or a quick flick).
 // Swipe sideways on Home's list: Tokens ↔ Activity. Vertical scrolling is never taken over (the first 8px decide).
@@ -5512,8 +5516,8 @@ function bridgeView() {
 
   // ---- choosing a coin: search, your coins first, then every coin, filtered by network
   if (P.pick && S.sheetBuild) { const cur = P.pick === "from" ? fa : ta, many = (bxCoins(all).get(brGrp(cur)) || []).length > 1; return `
-    <div class="bx-pick">
-      ${many ? `<div class="list-h"><b>${esc(brSym(cur))} network</b></div>${bxNets(P.pick, cur, all)}` : ""}
+    <div class="bx-pick${P.q ? " q" : ""}">
+      ${many ? `<div class="bx-pnet"><div><div class="list-h"><b>${esc(brSym(cur))} network</b></div>${bxNets(P.pick, cur, all)}</div></div>` : ""}
       <label class="bx-search">${I.search || `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`}<input data-brq placeholder="Search a coin" value="${esc(P.q || "")}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>
       <div id="brlist">${bxList(P, all)}</div>
     </div>`; }
