@@ -5478,9 +5478,10 @@ html[data-theme="light"] .zd-h { stroke: rgba(var(--dt), .12); } html[data-theme
 .zd-dot { fill: rgba(var(--dt), .35); } .zd-dot.big { fill: rgba(var(--dt), .7); }
 html[data-theme="light"] .zd-dot { fill: rgba(var(--dt), .25); } html[data-theme="light"] .zd-dot.big { fill: rgba(var(--dt), .5); }
 .zd-mk { fill: none; stroke: #fff; stroke-width: 14; }
-.zd-seg { fill: none; stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
-html[data-theme="light"] .zd-seg { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 45%, transparent)); }
-.zd-cd { fill: none; stroke: var(--dc); stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--dc)); transition: stroke-dasharray 1s linear; }
+.zd-seg { fill: none; stroke-width: 2; stroke-linecap: round; }
+.zd-cd { fill: none; stroke: var(--dc); stroke-width: 2.2; stroke-linecap: round; transition: stroke-dasharray 1s linear; }
+/* the glow: a wider, faint copy of the same line (no live filter: smooth on phones) */
+.zd-gl { stroke-width: 8; opacity: .16; } html[data-theme="light"] .zd-gl { opacity: .1; }
 .sz .zd-hero + .sx-tot { margin-top: 18px; }
 .zd-glow { position: absolute; width: 82%; height: 82%; border-radius: 50%; background: radial-gradient(circle, var(--dg), transparent 65%); }
 .zd-mark { position: relative; width: 51%; overflow: visible; filter: drop-shadow(0 0 18px var(--mg)) drop-shadow(0 0 2px rgba(255,255,255,.4)); }
@@ -5508,6 +5509,40 @@ html[data-theme="light"] .zd-mark { filter: drop-shadow(0 0 18px var(--mg)); }
 .sz.in .zd-rules .sx-card { animation: sx-up .55s cubic-bezier(.2,.8,.2,1) both; }
 .sz.in .zd-rules .sx-card:nth-child(2) { animation-delay: .06s; } .sz.in .zd-rules .sx-card:nth-child(3) { animation-delay: .12s; }
 @media (prefers-reduced-motion: reduce) { .sz.in .zd-lines, .sz.in .zd-mk, .sz.in .zd-glow, .sz.in .zd-mark, .sz.in .zd-rules .sx-card { animation: none !important; opacity: 1; } }
+
+/* ---------- Safe opening, refined (0.30.79): one continuous timeline, gliding to rest (expo out). Ring: 0.25 s + 1.2 s,
+   led by a point of light; the hour dots light as it passes (delays from popup.js); total counts in the same window. */
+.sz .sx-fig { font-variant-numeric: tabular-nums; transition: transform .7s cubic-bezier(.16,1,.3,1); }
+.sz .sx-fig .dec { transition: opacity .5s ease; }
+.sz .sx-fig.zd-cnt { transform: translateY(2px); } .sz .sx-fig.zd-cnt .dec { opacity: 0; }
+.zd-mark { grid-area: 1 / 1; will-change: transform, opacity; }
+.zd-soft { opacity: 0; filter: blur(5px); }
+.zd-tip { opacity: 0; pointer-events: none; transform-box: view-box; transform-origin: 158px 158px; will-change: transform, opacity; }
+.zd-dial .t1 { stop-color: var(--m1); stop-opacity: .55; } .zd-dial .t2 { stop-color: var(--m1); stop-opacity: 0; }
+.zd-tc { fill: var(--m1); }
+.zd-dot { transform-box: fill-box; transform-origin: center; }
+.sz.in .zd-mark { animation: zd-focus .9s cubic-bezier(.16,1,.3,1) both; }
+.sz.in .zd-soft { animation: zd-unblur .9s cubic-bezier(.16,1,.3,1) both; }
+.sz.in .zd-glow { animation: zd-bloom 1.3s cubic-bezier(.16,1,.3,1) .15s both; }
+.sz.in .zd-lines { animation: zd-fade .8s ease .1s both; }
+.sz.in .zd-dot { animation: zd-lit .7s cubic-bezier(.16,1,.3,1) var(--t, .5s) both; }
+.sz.in .zd-mk { animation: zd-draw 1.2s cubic-bezier(.65,0,.35,1) .25s both; }
+.sz.in .zd-tip { animation: zd-tip 1.2s cubic-bezier(.65,0,.35,1) .25s both, zd-tipfade 1.45s linear .25s both; }
+.sz.in .sx-tot { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) .35s both; }
+.sz.in .zd-chips { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) .6s both; }
+.sz.in .zd-rules .sx-card { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) .7s both; }
+.sz.in .zd-rules .sx-card:nth-child(2) { animation-delay: .76s; } .sz.in .zd-rules .sx-card:nth-child(3) { animation-delay: .82s; }
+.sz.in .sx-acts { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) .9s both; }
+.sz.in .sz-out, .sz.in .sx-h, .sz.in .sx-list, .sz.in .sx-set { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) 1s both; }
+.sz.in .sx-tl, .sz.in .sz-kept, .sz.in .sx-foot { animation: zd-rise .9s cubic-bezier(.16,1,.3,1) 1.08s both; }
+@keyframes zd-focus { from { opacity: 0; transform: scale(1.04); } }
+@keyframes zd-unblur { 0% { opacity: .9; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes zd-bloom { from { opacity: 0; transform: scale(.7); } }
+@keyframes zd-lit { 0% { opacity: 0; transform: scale(.4); } 45% { opacity: 1; transform: scale(1.7); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes zd-tip { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes zd-tipfade { 0% { opacity: 0; } 6% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes zd-rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .sz.in .zd-soft, .sz.in .zd-tip, .sz.in .zd-dot, .sz.in .sx-tot, .sz.in .zd-chips, .sz.in .sx-acts, .sz.in .sz-out, .sz.in .sx-h, .sz.in .sx-list, .sz.in .sx-set, .sz.in .sx-tl, .sz.in .sz-kept, .sz.in .sx-foot { animation: none !important; } .sz.in .zd-soft, .sz.in .zd-tip { opacity: 0; } }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

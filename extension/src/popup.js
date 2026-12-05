@@ -3124,11 +3124,13 @@ function vaultView() {
   // Hairline style: a few faint concentric lines, 12 small hour dots, and one glowing line for what is inside
   const DC = 158, DR = DC - 8, DL = 2 * Math.PI * DR, pt = (a, r) => [(DC + Math.sin(a) * r).toFixed(2), (DC - Math.cos(a) * r).toFixed(2)];
   const lines = [[DC - 2, 1], [DC - 11, 3], [DC - 40, 4], [DC - 44, 5]].map(([r, k]) => `<circle class="zd-h h${k}" cx="${DC}" cy="${DC}" r="${r}"/>`).join("");
-  const dots = Array.from({ length: 12 }, (_, i) => { const [x, y] = pt((i / 12) * 2 * Math.PI, DC - 25); return `<circle class="zd-dot${i % 3 ? "" : " big"}" cx="${x}" cy="${y}" r="${i % 3 ? 1.3 : 2.2}"/>`; }).join("");
-  let at2 = 0; const segs2 = coins.slice(0, 5).map((c, i) => { const f = c.val / cv, len = Math.max(3, f * DL - (coins.length > 1 ? 10 : 0)); const d = `<circle class="zd-seg" cx="${DC}" cy="${DC}" r="${DR}" stroke="${PAL[i]}" stroke-dasharray="0 ${at2.toFixed(1)} ${len.toFixed(1)} ${DL.toFixed(1)}" style="--c:${PAL[i]}"/>`; at2 += f * DL; return d; }).join("");
-  const track = nx ? `<circle class="zd-cd" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>` : segs2;
-  const gem = `<span class="zd" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356"><circle class="zd-mk" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100"/></mask></defs><g class="zd-lines">${lines}${dots}</g><circle class="zd-h h2" cx="${DC}" cy="${DC}" r="${DR}"/><g transform="rotate(-90 ${DC} ${DC})"><g class="zd-ring" mask="url(#zdm)">${track}</g></g></svg>
-    <i class="zd-glow"></i><svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
+  // each hour dot lights as the ring's point of light passes it: the time the draw (eased) reaches its angle
+  const dots = Array.from({ length: 12 }, (_, i) => { const [x, y] = pt((i / 12) * 2 * Math.PI, DC - 25); return `<circle class="zd-dot${i % 3 ? "" : " big"}" cx="${x}" cy="${y}" r="${i % 3 ? 1.3 : 2.2}" style="--t:${(ZD_T0 + ZD_D * easeAt(i / 12)).toFixed(3)}s"/>`; }).join("");
+  let at2 = 0; const segs2 = coins.slice(0, 5).map((c, i) => { const f = c.val / cv, len = Math.max(3, f * DL - (coins.length > 1 ? 10 : 0)); const da = `stroke="${PAL[i]}" stroke-dasharray="0 ${at2.toFixed(1)} ${len.toFixed(1)} ${DL.toFixed(1)}"`, d = `<circle class="zd-seg zd-gl" cx="${DC}" cy="${DC}" r="${DR}" ${da}/><circle class="zd-seg" cx="${DC}" cy="${DC}" r="${DR}" ${da}/>`; at2 += f * DL; return d; }).join("");
+  const cdc = (k) => `<circle class="zd-cd${k}" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>`;
+  const track = nx ? cdc(" zd-gl") + cdc("") : segs2;
+  const gem = `<span class="zd" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><radialGradient id="zdtg"><stop offset="0" class="t1"/><stop offset="1" class="t2"/></radialGradient><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356"><circle class="zd-mk" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100"/></mask></defs><g class="zd-lines">${lines}${dots}</g><circle class="zd-h h2" cx="${DC}" cy="${DC}" r="${DR}"/><g transform="rotate(-90 ${DC} ${DC})"><g class="zd-ring" mask="url(#zdm)">${track}</g></g>${first ? `<g class="zd-tip"><circle class="zd-tg" cx="${DC}" cy="${DC - DR}" r="9" fill="url(#zdtg)"/><circle class="zd-tc" cx="${DC}" cy="${DC - DR}" r="2.2"/></g>` : ""}</svg>
+    <i class="zd-glow"></i>${first ? `<svg class="zd-mark zd-soft" viewBox="0 0 32 32"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg>` : ""}<svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
   const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
   const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
@@ -3159,7 +3161,7 @@ function vaultView() {
   return `${phead("Safe")}
   <div class="sx sz${first ? " in" : ""}">
     <section class="sx-hero zd-hero">${gem}</section>
-    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${counting ? fig(money(0)) : mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}${upd ? `<small class="sx-mut sz-upd" role="status"><i></i>${esc(upd)}</small>` : ""}
+    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig${counting ? " zd-cnt" : ""}">${counting ? fig(money(countFrom(total))) : mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}${upd ? `<small class="sx-mut sz-upd" role="status"><i></i>${esc(upd)}</small>` : ""}
       ${safes.length ? chips : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
     ${tiles}
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
@@ -3171,15 +3173,26 @@ function vaultView() {
     <p class="sx-foot">On-chain · not audited · only you can move it</p>
   </div>`;
 }
-/** The Safe's total counts up from zero as the screen opens (0.35 s in, 0.8 s long, easing out), then taps once. */
+/** The Safe's opening, one timeline (seconds): the ring draws from ZD_T0 for ZD_D on an ease-in-out curve, a point of
+ *  light leading it; each hour dot lights as the point passes; the total counts in the same window and lands with it. */
+const ZD_T0 = 0.25, ZD_D = 1.2;
+/** Time (0..1) at which the ease-in-out curve cubic-bezier(.65,0,.35,1) reaches progress y: so the dots match the light. */
+function easeAt(y) {
+  const b = (t, p1, p2) => 3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t;
+  let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (b(m, 0, 1) < y) lo = m; else hi = m; }
+  return b((lo + hi) / 2, 0.65, 0.35);
+}
+/** Where the count starts: the smallest number with as many digits as the total, so the figure never changes width. */
+const countFrom = (total) => { const d = String(Math.floor(total)).length; return d > 1 ? Math.pow(10, d - 1) : 0; };
+/** The total counts up with the ring (expo ease-out), then the cents fade in, it settles a touch, and one soft tap. */
 function safeCount(total, tries = 0) {
-  const el = document.querySelector(".sz .sx-fig"); if (!el) { if (tries < 30) requestAnimationFrame(() => safeCount(total, tries + 1)); return; }
-  const t0 = performance.now() + 350, D = 800;
+  const el = document.querySelector(".sz .sx-fig.zd-cnt"); if (!el) { if (tries < 30) requestAnimationFrame(() => safeCount(total, tries + 1)); return; }
+  const from = countFrom(total), t0 = performance.now() + 450, D = (ZD_T0 + ZD_D) * 1000 - 450;
   const step = (now) => {
     if (!el.isConnected) return;
-    const k = Math.max(0, Math.min(1, (now - t0) / D)), e = 1 - Math.pow(1 - k, 3);
-    el.innerHTML = mask(fig(money(k < 1 ? total * e : total)));
-    if (k < 1) requestAnimationFrame(step); else haptic("light");
+    const k = Math.max(0, Math.min(1, (now - t0) / D)), e = k === 1 ? 1 : 1 - Math.pow(2, -10 * k);
+    const html = mask(fig(money(from + (total - from) * e))); if (el.innerHTML !== html) el.innerHTML = html;
+    if (k < 1) requestAnimationFrame(step); else { const fin = mask(fig(money(total))); if (el.innerHTML !== fin) el.innerHTML = fin; requestAnimationFrame(() => { el.classList.remove("zd-cnt"); haptic("light"); }); }
   };
   requestAnimationFrame(step);
 }
