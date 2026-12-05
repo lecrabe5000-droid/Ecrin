@@ -3116,20 +3116,17 @@ function vaultView() {
   const first = S.sxOpen !== S.panel; if (first) { S.sxOpen = S.panel; setTimeout(() => haptic("medium"), 120); setTimeout(() => haptic("light"), 720); }
   const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
   const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
-  const SH = document.documentElement.dataset.theme === "light" ? ["#1d33c9", "#5b7cff", "#8fa3ff", "#3a4fae", "#b9c6ff"] : ["#c9d4ff", "#7d95e8", "#4d63c9", "#9fb3ff", "#3a4fae"], C = 2 * Math.PI * 136; let at = 0;
-  const segs = coins.slice(0, 5).map((c, i) => { const len = Math.max(4, (c.val / cv) * C - 10), d = `<circle class="sx-seg" cx="150" cy="150" r="136" stroke="${SH[i]}" stroke-dasharray="0 ${at.toFixed(1)} ${len.toFixed(1)} ${C.toFixed(1)}" style="--i:${i}"/>`; at += (c.val / cv) * C; return d; }).join("");
-  // The hero: Home's rounded diamond as a hairline frame, the gem drawn in fine cut lines. With nothing leaving, a light
-  // circles the frame; while a withdrawal waits, the frame's light is its countdown, starting at the top and draining.
-  const SZF = "M51.47 51.47A46 46 0 0 1 84 38H166A46 46 0 0 1 212 84V166A46 46 0 0 1 166 212H84A46 46 0 0 1 38 166V84A46 46 0 0 1 51.47 51.47Z";
-  // where the circling light is: opening, it starts after 1 s; a redraw picks it up where it was (it laps every 7 s)
-  const od = first ? 1 : -(((performance.now() - S.shT0) / 1000 - 1) % 7).toFixed(2);
   const nx = pend[0], nxF = nx ? Math.max(0, Math.min(1, (nx.readyAt - t) / (nx.r.v.main.withdrawDelay || 86400))) : 0;
-  const light = nx ? `<path class="sz-cd" d="${SZF}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/><path class="sz-cd sz-blur" d="${SZF}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>`
-    : safes.length ? `<path class="sz-orb" d="${SZF}" pathLength="100" style="--od:${od}s"/><path class="sz-orb sz-blur" d="${SZF}" pathLength="100" style="--od:${od}s"/>` : "";
-  const gem = `<svg class="sz-hero" viewBox="0 0 250 250" aria-hidden="true"><defs><linearGradient id="szg" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient><clipPath id="szc"><path d="M0 -40 30 -6 0 42 -30 -6Z"/></clipPath><radialGradient id="szs"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="szl"><stop offset="0" class="l1"/><stop offset="1" class="l2"/></radialGradient></defs>
-    <circle class="sz-glow" cx="125" cy="125" r="92" fill="url(#szl)"/>
-    <g transform="rotate(45 125 125)"><path class="sz-fr" d="${SZF}" pathLength="100"/><rect class="sz-fr2" x="52" y="52" width="146" height="146" rx="38"/>${light}</g>
-    <g transform="translate(125 125)"><g class="sz-stone"><path d="M0 -40 30 -6 0 42 -30 -6Z" fill="url(#szg)"/><g clip-path="url(#szc)"><ellipse class="sz-shine" cx="-6" cy="-14" rx="16" ry="30" fill="url(#szs)"/></g><path d="M-30 -6H30" class="o8"/><path d="M-15 -23-10 -6 0 42 10 -6 15 -23" class="o5"/><path d="M0 -40-10 -6M0 -40 10 -6" class="o4"/></g></g></svg>`;
+  // The hero (Dec 2026): an engraved dial with the Ecrin mark alone at its centre. Its outer track shows what is inside
+  // (one segment per coin); while a withdrawal waits, the track becomes that withdrawal's countdown, draining from the top.
+  const skin = document.documentElement.dataset.theme === "light" ? "l" : document.documentElement.dataset.skin === "ecrin" ? "e" : "d";
+  const PAL = { e: ["#ffffff", "#c9d4ff", "#8fa6ff", "#b9c6ff", "#6f86e8"], d: ["#c9d4ff", "#7d95e8", "#4d63c9", "#9fb3ff", "#3a4fae"], l: ["#1d33c9", "#5b7cff", "#8fa3ff", "#3a4fae", "#b9c6ff"] }[skin];
+  const DC = 158, DR = DC - 1.5, DL = 2 * Math.PI * DR, pt = (a, r) => `${(DC + Math.sin(a) * r).toFixed(2)} ${(DC - Math.cos(a) * r).toFixed(2)}`;
+  let ticks = "", big = ""; for (let i = 0; i < 120; i++) { const a = (i / 120) * 2 * Math.PI, B = i % 10 === 0, d = `M${pt(a, DC - 6)}L${pt(a, B ? DC - 18 : DC - 12)}`; if (B) big += d; else ticks += d; }
+  let at2 = 0; const segs2 = coins.slice(0, 5).map((c, i) => { const f = c.val / cv, len = Math.max(3, f * DL - 6); const d = `<circle class="zd-seg" cx="${DC}" cy="${DC}" r="${DR}" stroke="${PAL[i]}" stroke-dasharray="0 ${at2.toFixed(1)} ${len.toFixed(1)} ${DL.toFixed(1)}" style="--i:${i}"/>`; at2 += f * DL; return d; }).join("");
+  const track = nx ? `<circle class="zd-cd" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>` : segs2;
+  const gem = `<span class="zd" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><path class="zd-t" d="${ticks}"/><path class="zd-t big" d="${big}"/><circle class="zd-trk" cx="${DC}" cy="${DC}" r="${DR}"/><g transform="rotate(-90 ${DC} ${DC})" class="zd-ring">${track}</g><circle class="zd-in" cx="${DC}" cy="${DC}" r="${DC - 30}"/></svg>
+    <i class="zd-glow"></i><svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
   const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
   const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
@@ -3146,21 +3143,22 @@ function vaultView() {
   const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted", "limits", "alerts"].join(" · ");
   // Rules at a glance (this network's Safe first): the pills open Safe settings.
   const cur = [safes.find((r) => r.k === S.net && !r.stale), safes.find((r) => !r.stale), safes.find((r) => r.k === S.net), safes[0]].find((r) => r?.v.main.withdrawDelay != null), tr = cur?.v.main.trusted?.length ?? cur?.v.main.tn ?? 0, lim = cur?.v.main.dailyLimit;
-  // The gem's back: this network's rules (tap the gem to turn it over). Nothing to show before there's a Safe.
-  const lim0 = lim != null ? `${amt(lim, "native")} ${NETS[cur.k].unit} a day` : "";
-  const back = cur ? `<span class="sz-face sz-back" aria-hidden="${S.szBack ? "false" : "true"}"><svg class="sz-bfr" viewBox="0 0 250 250" aria-hidden="true"><g transform="rotate(45 125 125)"><path class="sz-bf1" d="${SZF}"/><rect class="sz-bf2" x="52" y="52" width="146" height="146" rx="38"/></g></svg>
-      <span class="sz-rules"><b class="sz-r1">${delay(cur.v.main.withdrawDelay)}</b><small>to leave</small><span class="sz-r2">${tr} trusted<br>${lim == null ? "No limit" : esc(lim0)}</span></span></span>` : "";
+  // Rules at a glance, as three tiles that open Safe settings
+  const tiles = cur ? `<button class="zd-rules" data-act="panel" data-p="rules" aria-label="Safe settings"><span class="sx-card"><b>${delay(cur.v.main.withdrawDelay)}</b><small>to leave</small></span><span class="sx-card"><b>${tr}</b><small>trusted</small></span><span class="sx-card"><b>${lim == null ? "None" : `${mask(amt(lim, "native"))} ${NETS[cur.k].unit}`}</b><small>${lim == null ? "daily limit" : "a day, at most"}</small></span></button>` : "";
+  const ready1 = nx && nx.readyAt - t <= 0, held = safes.filter((r) => r.v.main.balance > 0 || r.v.usdc?.balance > 0 || pend.some((x) => x.r === r)).length;
+  const chips = safes.length ? `<div class="sx-pills zd-chips"><span class="sx-pill"><i></i>${lvl[1]}</span><span class="sx-pill">${!nx ? "Nothing leaving" : ready1 ? `${pend.length} ready to release` : `${pend.length} leaving · <b data-until="${nx.readyAt}">${hms(nx.readyAt - t)}</b>`}</span>${held ? `<span class="sx-pill">${held} ${held === 1 ? "network" : "networks"}</span>` : ""}</div>` : "";
   const shareTxt = safes.length && w.total ? `${pct}% of everything you own` : "";
   const sub = [shareTxt, month >= 1 ? `+${mask(money(month))} this month` : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
   const kept = blocked.length ? `<p class="sz-kept"><b>${blocked.length === 1 ? "1 second chance" : `${blocked.length} second chances`}</b>${saved >= 1 ? ` · ${mask(money(saved))} stayed in your Safe` : ""}</p>` : "";
   return `${phead("Safe")}
   <div class="sx sz${first ? " in" : ""}">
-    <section class="sx-hero">${back ? `<button class="sz-flip${S.szBack ? " back" : ""}" data-act="sz-flip" aria-label="${S.szBack ? "Show your Safe" : "Show your Safe's rules"}"><span class="sz-tilt"><span class="sz-turn"><span class="sz-face">${gem}</span>${back}</span></span></button>` : `<span class="sz-tilt">${gem}</span>`}</section>
+    <section class="sx-hero zd-hero">${gem}</section>
     <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}${upd ? `<small class="sx-mut sz-upd" role="status"><i></i>${esc(upd)}</small>` : ""}
-      ${safes.length ? "" : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
+      ${safes.length ? chips : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
+    ${tiles}
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
-    ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
+    ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${coins.length > 1 ? `<div class="zd-alloc">${coins.slice(0, 5).map((c, i) => `<i style="flex:${Math.max(1, Math.round((c.val / cv) * 100))};background:${PAL[i]}"></i>`).join("")}</div>` : ""}${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
     ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
     ${kept}

@@ -5463,3 +5463,42 @@ html body #tabbar#tabbar.back-in { animation: tb-back .36s cubic-bezier(.22, 1, 
 @keyframes sz-upd { 50% { opacity: .15; } }
 @media (prefers-reduced-motion: reduce) { .sz-upd i { animation: none; } }
 .sx-btn[disabled] { opacity: .45; cursor: default; pointer-events: none; }
+
+/* ---------- Safe, instrument (Dec 2026): an engraved dial, the Ecrin mark alone at its centre, rules as three tiles.
+   Per appearance: --dt tick, --dk track, --dc countdown, --dg glow, mark gradient s1→s3. */
+.sz { --dt: 255,255,255; --dto: .14; --dtb: .38; --dk: rgba(255,255,255,.08); --dc: #5b84ff; --dg: rgba(91,132,255,.30); --m1: #fff; --m2: #c9d4ff; --m3: #8fa6ff; --mg: rgba(91,132,255,.55); }
+html[data-skin="ecrin"] .sz { --dc: #9fb6ff; --dg: rgba(120,150,255,.30); --m2: #dfe6ff; --m3: #a9bbff; --mg: rgba(120,150,255,.55); }
+html[data-theme="light"] .sz { --dt: 15,17,22; --dto: .14; --dtb: .32; --dk: rgba(15,17,22,.07); --dc: #3d6bff; --dg: rgba(61,107,255,.16); --m1: #5b84ff; --m2: #2f5bff; --m3: #1d33c9; --mg: rgba(61,107,255,.28); }
+.sz .sx-hero.zd-hero { height: min(330px, calc(88vw + 14px)); margin-top: 2px; }
+.zd { position: relative; width: min(316px, 84vw); aspect-ratio: 1; display: grid; place-items: center; }
+.zd-dial { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.zd-t { fill: none; stroke: rgba(var(--dt), var(--dto)); stroke-width: 1; }
+.zd-t.big { stroke: rgba(var(--dt), var(--dtb)); stroke-width: 1.4; }
+.zd-trk, .zd-in { fill: none; stroke: var(--dk); }
+.zd-trk { stroke-width: 2; }
+.zd-seg { fill: none; stroke-width: 2.4; stroke-linecap: round; }
+.zd-cd { fill: none; stroke: var(--dc); stroke-width: 2.6; stroke-linecap: round; filter: drop-shadow(0 0 5px var(--dc)); transition: stroke-dasharray 1s linear; }
+.zd-glow { position: absolute; width: 82%; height: 82%; border-radius: 50%; background: radial-gradient(circle, var(--dg), transparent 65%); }
+.zd-mark { position: relative; width: 51%; overflow: visible; filter: drop-shadow(0 0 18px var(--mg)) drop-shadow(0 0 2px rgba(255,255,255,.4)); }
+html[data-theme="light"] .zd-mark { filter: drop-shadow(0 0 18px var(--mg)); }
+.zd-mark .s1 { stop-color: var(--m1); } .zd-mark .s2 { stop-color: var(--m2); } .zd-mark .s3 { stop-color: var(--m3); }
+.zd-chips { margin-top: 12px; flex-wrap: wrap !important; }
+.zd-chips b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.zd-rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin: 18px 0 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.zd-rules .sx-card { margin: 0; padding: 12px; border-radius: 16px; min-width: 0; }
+.zd-rules b { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.zd-rules small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+.zd-rules:active .sx-card { transform: scale(.98); }
+.zd-alloc { display: flex; gap: 2px; height: 4px; border-radius: 4px; overflow: hidden; margin: 12px 0 4px; }
+.zd-alloc i { min-width: 3px; }
+.sz .sx-acts { margin-top: 14px; }
+/* Opening: the ticks fade in, the ring draws round, the mark rises into its light */
+.sz.in .zd-t { animation: sz-fadein .8s ease .05s both; opacity: 0; }
+.sz.in .zd-t.big { animation-delay: .15s; }
+.sz.in .zd-ring { animation: zd-ring 1.1s cubic-bezier(.45,0,.2,1) .25s both; transform-origin: 158px 158px; }
+.sz.in .zd-glow { animation: sx-glow 1.2s ease-out .2s both; }
+.sz.in .zd-mark { animation: sz-rise 1s cubic-bezier(.2,.8,.2,1) .1s both; }
+.sz.in .zd-rules .sx-card { animation: sx-up .55s cubic-bezier(.2,.8,.2,1) both; }
+.sz.in .zd-rules .sx-card:nth-child(2) { animation-delay: .06s; } .sz.in .zd-rules .sx-card:nth-child(3) { animation-delay: .12s; }
+@keyframes zd-ring { from { opacity: 0; transform: rotate(-40deg); } }
+@media (prefers-reduced-motion: reduce) { .sz.in .zd-t, .sz.in .zd-ring, .sz.in .zd-glow, .sz.in .zd-mark, .sz.in .zd-rules .sx-card { animation: none !important; opacity: 1; } }
