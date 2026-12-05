@@ -71,6 +71,16 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO TARGETED_DEVICE_FAMILY=1 \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             archive | tail -60; exit ${PIPESTATUS[0]}
+      - name: Put the push permission into the app
+        # The archive is built unsigned (Apple's cloud signs it at upload), so the app's entitlements, among them
+        # Apple's push permission (aps-environment), never got into it, and the cloud signing only keeps what the
+        # app already carries. A local placeholder signature with the entitlements carries them through.
+        working-directory: native/ios/App
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/Ecrin.xcarchive/Products/Applications/*.app | head -1); echo "App: $APP"
+          for F in "$APP"/Frameworks/*; do [ -e "$F" ] && codesign --force --sign - --timestamp=none "$F"; done
+          codesign --force --sign - --timestamp=none --entitlements App/App.entitlements "$APP"
+          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -A1 aps-environment || { echo "::error::aps-environment is still missing"; exit 1; }
       - name: Upload to App Store Connect
         run: |
           cat > "$RUNNER_TEMP/export.plist" <<EOF

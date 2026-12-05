@@ -3750,7 +3750,7 @@ html:root[data-theme] #panel .mo > .pfoot { bottom: -16px; padding-bottom: calc(
 
 /* Home shortcuts: one row, side by side; swipe for more (like major wallets) */
 html:root[data-theme] .home .shortcuts { display: flex !important; grid-template-columns: none !important; gap: 6px !important; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
-  margin: 0 -16px; padding: 4px 16px 6px !important; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); }
+  margin: 0 -16px; padding: 4px 16px 6px !important; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%); }
 html:root[data-theme] .home .shortcuts::-webkit-scrollbar { display: none; }
 html:root[data-theme] .home .shortcuts .sc { flex: 0 0 66px !important; min-width: 66px; scroll-snap-align: start; gap: 7px !important; font-size: 12px !important; white-space: nowrap; }
 html:root[data-theme] .home .shortcuts .sc span { width: 50px !important; height: 50px !important; }
@@ -4465,7 +4465,7 @@ html:root[data-theme] #panel .sx.br .sx-row { min-height: 52px; align-items: cen
 html:root[data-theme] #panel .sx.br .sx-usd { font-size: 14.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 html:root[data-theme] #panel .sx.br .sx-usd.zero { color: color-mix(in srgb, var(--muted) 60%, transparent); }
 html:root[data-theme] #panel .sx.br .sx-k { font-size: 13px; letter-spacing: .08em; }
-html:root[data-theme] #panel .sx.br .bx-nets { flex-wrap: nowrap; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px 2px; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); }
+html:root[data-theme] #panel .sx.br .bx-nets { flex-wrap: nowrap; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px 2px; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent); }
 html:root[data-theme] #panel .sx.br .bx-nets.all { flex-wrap: wrap; overflow: visible; mask-image: none; -webkit-mask-image: none; margin: 10px 0 0; padding: 0; }
 html:root[data-theme] #panel .sx.br .bx-nets .chip { height: 28px; padding: 0 10px 0 6px; font-size: 13.5px; gap: 5px; }
 html:root[data-theme] #panel .sx.br .bx-nets .chip .coin { width: 16px; height: 16px; }
@@ -5444,11 +5444,14 @@ html body #tabbar#tabbar.back-in { animation: tb-back .36s cubic-bezier(.22, 1, 
 .bx-pick > #brlist { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 16px; -webkit-overflow-scrolling: touch; }
 .bx-pick > #brlist::-webkit-scrollbar { display: none; }
 .bx-flt { flex: none; display: flex; gap: 7px; overflow-x: auto; margin: 2px -16px 12px; padding: 2px 16px; scrollbar-width: none; scroll-snap-type: x proximity;
-  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); }
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent); }
 .bx-flt::-webkit-scrollbar { display: none; }
 .bx-flt .chip { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 8px; border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--muted); font: 600 14px var(--font); white-space: nowrap; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
-.bx-flt .chip .coin { width: 18px; height: 18px; }
-.bx-flt .chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.bx-flt .chip .coin { width: 20px; height: 20px; flex: none; }
+/* the row stops with its first and last chips clear of the edge fade (Safari ignores a scroller's end padding, hence the spacer) */
+.bx-flt { scroll-padding-inline: 16px; }
+.bx-flt::after { content: ""; flex: none; width: 9px; }
+.bx-flt .chip > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
 .bx-flt .chip:first-child { padding-left: 11px; }
 .bx-flt .chip.on { background: rgba(79, 111, 255, .18); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(79, 111, 255, .65); }
 :root[data-theme="light"] .bx-flt .chip { background: rgba(0, 0, 0, .05); } :root[data-theme="light"] .bx-flt .chip.on { background: rgba(79, 111, 255, .12); }

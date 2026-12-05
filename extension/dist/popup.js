@@ -2619,7 +2619,7 @@ Message: ${r}.
       ${t("tog",P.eyeOff,"Hide balances of $1 or less",e(l.hideSmall),'data-k="hideSmall"')}
       ${t("tog",P.sort,"Order coins by",l.order==="name"?"Name":"Value",'data-k="order"')}`)}
     ${n("About",`
-      ${t("panel",P.sparkle,"What's new",`${mu} \xB7 12050441 ${P.arrow}`,'data-p="news"')}
+      ${t("panel",P.sparkle,"What's new",`${mu} \xB7 12050517 ${P.arrow}`,'data-p="news"')}
       <a class="srow" href="https://ecrinprotocol.app/" target="_blank"><span>${P.globe}Website</span><span class="sv">${P.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/how-it-works/" target="_blank"><span>${P.shield}How the Safe works</span><span class="sv">${P.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/security/" target="_blank"><span>${P.check}Security and audits</span><span class="sv">${P.ext}</span></a>
