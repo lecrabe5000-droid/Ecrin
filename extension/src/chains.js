@@ -130,9 +130,9 @@ function solEngine({ web3, acct, N, dev }) {
     },
     async vault() {
       if (!programId) return null;
-      const v = await client.fetchVault(me);
+      // the Safe and its USDC side are read together (one round trip, not two in a row)
+      const [v, t] = await Promise.all([client.fetchVault(me), tok.fetch(me).catch(() => null)]);
       if (!v) return null;
-      const t = await tok.fetch(me).catch(() => null);
       return { main: v, usdc: t };
     },
     /** What to keep back so "100%" still pays the network fee. */
@@ -331,9 +331,9 @@ function evmEngine({ ethers, acct, N, dev }) {
     },
     async vault() {
       if (!client) return null;
-      const v = await client.fetchVault(wallet.address);
+      const [v, u] = await Promise.all([client.fetchVault(wallet.address), N.tokens && vt ? vt.fetch(wallet.address).catch(() => null) : null]);
       if (!v) return null;
-      return { main: v, usdc: N.tokens && vt ? await vt.fetch(wallet.address).catch(() => null) : null };
+      return { main: v, usdc: u };
     },
     reserve: async (asset) => (asset === "native" ? gasUnits(21_000) : 0),
     feeText: () => "a little " + N.unit + " for gas",

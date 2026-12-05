@@ -5457,3 +5457,9 @@ html body #tabbar#tabbar.back-in { animation: tb-back .36s cubic-bezier(.22, 1, 
 :root[data-theme="light"] .bx-flt .chip { background: rgba(0, 0, 0, .05); } :root[data-theme="light"] .bx-flt .chip.on { background: rgba(79, 111, 255, .12); }
 .bx-pick .arow.busy { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .bx-flt .chip { transition: none; } }
+/* Safe: shown at once from the last visit, while every network catches up */
+.sz-upd { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12px; }
+.sz-upd i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .6; animation: sz-upd 1.2s ease-in-out infinite; }
+@keyframes sz-upd { 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .sz-upd i { animation: none; } }
+.sx-btn[disabled] { opacity: .45; cursor: default; pointer-events: none; }

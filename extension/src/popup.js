@@ -1758,7 +1758,11 @@ const ACT = { send: ["Sent", I.send], protect: ["Moved to Safe", I.protect], wit
 /** Balances from the last visit, per account and network mode: shown the instant the wallet opens, then replaced by
  *  live ones. Only amounts are kept (no keys, no addresses), in this device's own storage. */
 const snapKey = () => `snap:${S.mode || DEFAULT_MODE}:${curAcct()?.id || "hd0"}`;
-const slimV = (v) => (v ? { main: v.main ? { balance: v.main.balance, withdrawals: (v.main.withdrawals || []).map((x) => ({ amount: x.amount })) } : null, usdc: v.usdc ? { balance: v.usdc.balance, withdrawals: (v.usdc.withdrawals || []).map((x) => ({ amount: x.amount })) } : null } : null);
+// (the Safe screen shows it at once, marked as updating; nothing can be done with it until the live Safe confirms it)
+const ownAddr = (d) => [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean).some((m) => m === String(d) || m === String(d).toLowerCase());
+const slimW = (x) => ({ amount: x.amount, readyAt: x.readyAt, own: ownAddr(x.dest), ds: short(String(x.dest || "")) });
+const slimS = (m) => (m ? { balance: m.balance, withdrawals: (m.withdrawals || []).map(slimW), withdrawDelay: m.withdrawDelay, dailyLimit: m.dailyLimit ?? null, tn: m.trusted?.length || 0 } : null);
+const slimV = (v) => (v ? { main: slimS(v.main), usdc: v.usdc ? slimS(v.usdc) : null } : null);
 function saveSnap(rows) {
   try { const keep = rows.filter((r) => r.ok && r.b).map((r) => ({ k: r.k, b: JSON.parse(JSON.stringify(r.b, (_, x) => (typeof x === "bigint" ? Number(x) : x))), sv: slimV(r.v), ok: true, snap: true }));
     if (keep.length) local.set({ [snapKey()]: { at: Date.now(), rows: keep } }); } catch (_) {}
@@ -1766,18 +1770,40 @@ function saveSnap(rows) {
 async function restoreSnap() {
   if (S.all) return; try { const k = snapKey(), o = await local.get(k), sn = o[k]; if (sn?.rows?.length && !S.all) { S.all = sn.rows; S.snapAt = sn.at; } } catch (_) {}
 }
-async function loadAll() {
-  const { dev } = await local.get("dev"), acct = ACCT, mode = S.mode;
-  const rows = await Promise.all(netKeys().map(async (k) => {
+// One sweep at a time: asking again while one runs joins it (on a slow connection they used to pile up).
+// (only the same account and networks: after a switch, a fresh sweep starts)
+let allRun = null, allRunFor = null;
+function loadAll() { const who = [ACCT, S.mode]; if (allRun && allRunFor[0] === who[0] && allRunFor[1] === who[1]) return allRun;
+  const run = loadAllNow().finally(() => { if (allRun === run) allRun = null; }); allRun = run; allRunFor = who; return run; }
+const SLOW_MS = 6000, GIVE_UP_MS = 25000;
+async function loadAllNow() {
+  const { dev } = await local.get("dev"), acct = ACCT, mode = S.mode, keys = netKeys(), same = () => ACCT === acct && S.mode === mode;
+  // Each network shows on the Safe screen the moment it answers; one that takes long is named as slow, never waited on.
+  S.allWait = new Set(keys); S.allSlow = new Set();
+  let painting = 0; const repaint = () => { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; if (same() && S.panel?.p === "vault") renderPanel(); }); };
+  const slowT = setTimeout(() => { if (!same()) return; for (const k of S.allWait) S.allSlow.add(k); if (S.allSlow.size) repaint(); }, SLOW_MS);
+  const arrive = (row) => { if (!same()) return; S.allWait.delete(row.k); S.allSlow.delete(row.k);
+    if (!row.ok && (S.all || []).some((r) => r.k === row.k && r.ok)) { repaint(); return; } // keep what we had until the final sweep result
+    const cur = (S.all || []).slice(), i = cur.findIndex((r) => r.k === row.k); if (i >= 0) cur[i] = row; else cur.push(row); S.all = cur; repaint(); };
+  const rows = await Promise.all(keys.map(async (k) => {
+    const row = await Promise.race([readNet(k, dev), new Promise((r) => setTimeout(() => r({ k, ok: false, slow: true }), GIVE_UP_MS))]);
+    arrive(row); return row;
+  }));
+  clearTimeout(slowT); if (same()) { S.allWait = new Set(); S.allSlow = new Set(); }
+  finishAll(rows, acct, mode, dev);
+}
+async function readNet(k, dev) {
     try {
       const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
       const FAIL = {}, [b, v0, st] = await Promise.all([e.balances(), e.vault().catch(() => FAIL), e.staking && stakeable(k) ? e.staking.fetch().catch(() => null) : null]);
       if (st) (S.stakes ||= {})[k] = st;
       // a Safe that couldn't be read this time keeps its last reading (it would otherwise count as empty)
-      const prev = (S.all || []).find((r) => r.k === k && r.ok), v = v0 === FAIL ? prev?.v || prev?.sv || (k === S.net ? S.vault : null) || null : v0;
-      return { k, b, v, st, ok: true };
+      // (a reading from the last visit stays marked as such: shown, never acted on)
+      const prev = (S.all || []).find((r) => r.k === k && r.ok), v = v0 === FAIL ? prev?.v || (k === S.net ? S.vault : null) || null : v0;
+      return { k, b, v, sv: v0 === FAIL && !v ? prev?.sv : undefined, st, ok: true };
     } catch (_) { return { k, ok: false }; }
-  }));
+}
+function finishAll(rows, acct, mode, dev) {
   if (ACCT !== acct || S.mode !== mode) return; // switched account or networks while this was loading
   S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows);
   loadExtras(dev);
@@ -3038,13 +3064,17 @@ function createVaultView(title) {
 function vaultView() {
   if (noSafeHere()) return safeSoonView("Safe");
   const rows = S.all;
-  // Still loading (or only last visit's saved copy): the Safe's shape, shimmering, until the live numbers arrive.
-  if (!rows || rows.some((r) => r.snap)) return `${phead("Safe")}<div class="vcase safe-all"><div class="mv-top"><span class="mv-mark">${LOGO}<b>ECRIN</b></span><span class="mv-lvl">Every network</span></div><div class="sa-tot"><span class="lbl">Protected</span><b class="sk">&nbsp;</b></div></div>
+  // Nothing at all yet (first open on this device): the Safe's shape, shimmering. Otherwise it shows at once: last
+  // visit's copy and the networks that already answered, marked as updating until every network has.
+  if (!rows || !rows.some((r) => r.ok)) return `${phead("Safe")}<div class="vcase safe-all"><div class="mv-top"><span class="mv-mark">${LOGO}<b>ECRIN</b></span><span class="mv-lvl">Every network</span></div><div class="sa-tot"><span class="lbl">Protected</span><b class="sk">&nbsp;</b></div></div>
     <div class="sk-list">${[0, 1, 2].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
   const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
   const isMine = (d) => mine.includes(String(d)) || mine.includes(String(d).toLowerCase());
   const t = now() + (S.clockOff || 0), px = (k) => S.prices[NETS[k].cg]?.usd;
-  const live = rows.filter((r) => r.ok).map((r) => (r.k === S.net && S.vault !== undefined ? { ...r, v: S.vault } : r));
+  // a network's Safe from last visit (or one that couldn't be read just now) is shown, but marked stale: no buttons on it
+  const live = rows.filter((r) => r.ok).map((r) => (r.k === S.net && S.vault !== undefined ? { ...r, v: S.vault, stale: false } : r.v ? r : r.sv?.main ? { ...r, v: r.sv, stale: true } : r));
+  const stale = live.some((r) => r.v && r.stale), slowNames = [...(S.allSlow || [])].filter((k) => S.allWait?.has(k)).map((k) => NETS[k]?.name).filter(Boolean);
+  const upd = slowNames.length ? `${slowNames.slice(0, 2).join(" and ")}${slowNames.length > 2 ? ` +${slowNames.length - 2}` : ""} slow to answer · still trying` : stale || S.allWait?.size ? "Updating…" : "";
   const safes = live.filter((r) => r.v), closed = Object.values(NETS).filter((N) => netKeys().includes(N.key) && canSafe(N.key) && !safes.some((r) => r.k === N.key));
   const usdOf = (r) => ((r.v.main.balance / BASE) * (px(r.k) || 0)) + ((r.v.usdc?.balance || 0) / USDC_BASE);
   const total = safes.reduce((x, r) => x + usdOf(r), 0);
@@ -3054,7 +3084,7 @@ function vaultView() {
   const lvl = !safes.length ? ["off", "No shield yet"] : pct >= 70 ? ["max", "Fortress"] : pct >= 40 ? ["strong", "Strong"] : pct >= 15 ? ["mid", "Building"] : ["low", "Exposed"];
   if (!S.shT0) S.shT0 = performance.now();
   const el = performance.now() - S.shT0, intro = el < 2600 ? " intro" : "";
-  const pend = safes.flatMap((r) => [...r.v.main.withdrawals.map((x) => ({ ...x, a: "native", r })), ...(r.v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))]).sort((x, y) => x.readyAt - y.readyAt);
+  const pend = safes.flatMap((r) => [...r.v.main.withdrawals.map((x) => ({ ...x, a: "native", r })), ...(r.v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))]).filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt);
   const next = pend[0], dl = safes[0]?.v.main.withdrawDelay;
   const blocked = (S.activity || []).filter((e) => e.t === "cancel"), saved = blocked.reduce((t, e) => t + usdOfEntry(e), 0);
   const hms = clockTxt;
@@ -3106,16 +3136,16 @@ function vaultView() {
     const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
     return `<article class="sx-card sz-out${ready ? " ready" : ""}" style="--d:${i}"><div class="sx-row"><span class="sx-k">Leaving your Safe</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${x.readyAt}"`}>${ready ? "Ready" : hms(left)}</b></div>
       <div class="sx-row sz-amt"><b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<span class="sx-mut">${mask(money(usd))}</span>` : ""}</div>
-      <small class="sx-mut sz-when">${ready ? "You can release it now" : `Ready ${when}`} · to ${isMine(x.dest) ? "your Wallet" : esc(short(String(x.dest)))}</small>
+      <small class="sx-mut sz-when">${ready ? "You can release it now" : `Ready ${when}`} · to ${(x.dest === undefined ? x.own : isMine(x.dest)) ? "your Wallet" : esc(x.dest === undefined ? x.ds || "" : short(String(x.dest)))}</small>
       <svg class="sz-tr" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line class="b" x1="0" y1="1" x2="100" y2="1"/><line class="p" x1="0" y1="1" x2="100" y2="1" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
-      <div class="sx-row sz-foot"><span class="sz-two"><button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></span></div></article>`; }).join("");
+      <div class="sx-row sz-foot"><span class="sz-two">${x.r.stale ? `<button class="sz-b off" disabled>Release</button><button class="sz-b off" disabled>Cancel</button>` : `<button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>`}</span></div></article>`; }).join("");
   const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
   const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
   const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
   const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit; return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amt(e.n, e.a || "native"))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
   const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted", "limits", "alerts"].join(" · ");
   // Rules at a glance (this network's Safe first): the pills open Safe settings.
-  const cur = safes.find((r) => r.k === S.net) || safes[0], tr = cur?.v.main.trusted?.length || 0, lim = cur?.v.main.dailyLimit;
+  const cur = [safes.find((r) => r.k === S.net && !r.stale), safes.find((r) => !r.stale), safes.find((r) => r.k === S.net), safes[0]].find((r) => r?.v.main.withdrawDelay != null), tr = cur?.v.main.trusted?.length ?? cur?.v.main.tn ?? 0, lim = cur?.v.main.dailyLimit;
   // The gem's back: this network's rules (tap the gem to turn it over). Nothing to show before there's a Safe.
   const lim0 = lim != null ? `${amt(lim, "native")} ${NETS[cur.k].unit} a day` : "";
   const back = cur ? `<span class="sz-face sz-back" aria-hidden="${S.szBack ? "false" : "true"}"><svg class="sz-bfr" viewBox="0 0 250 250" aria-hidden="true"><g transform="rotate(45 125 125)"><path class="sz-bf1" d="${SZF}"/><rect class="sz-bf2" x="52" y="52" width="146" height="146" rx="38"/></g></svg>
@@ -3126,9 +3156,9 @@ function vaultView() {
   return `${phead("Safe")}
   <div class="sx sz${first ? " in" : ""}">
     <section class="sx-hero">${back ? `<button class="sz-flip${S.szBack ? " back" : ""}" data-act="sz-flip" aria-label="${S.szBack ? "Show your Safe" : "Show your Safe's rules"}"><span class="sz-tilt"><span class="sz-turn"><span class="sz-face">${gem}</span>${back}</span></span></button>` : `<span class="sz-tilt">${gem}</span>`}</section>
-    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}
+    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}${upd ? `<small class="sx-mut sz-upd" role="status"><i></i>${esc(upd)}</small>` : ""}
       ${safes.length ? "" : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
-    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw">${I.recv}Withdraw</button>` : ""}</div>
+    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
@@ -4020,7 +4050,7 @@ const actions = {
     const p = el.dataset.p;
     // Right after unlocking, balances can still be last visit's: Safe screens wait for the live Safe (never act on old data).
     // Not loaded yet at all (just opened) counts too: otherwise a network looks like it has no Safe and asks to open one.
-    const notLive = () => !S.all || S.all.some((r) => r.snap) || (S.vault === undefined && canSafe(S.net));
+    const slow = (k) => S.allSlow?.has(k), notLive = () => !S.all || S.all.some((r) => r.snap && !slow(r.k)) || [...(S.allWait || [])].some((k) => !slow(k)) || (S.vault === undefined && canSafe(S.net));
     if (["protect", "withdraw", "earn", "rules"].includes(p) && notLive()) { // the Safe page itself opens at once and shimmers while it loads
       toast("One moment: loading your Safe");
       for (let i = 0; i < 60 && notLive(); i++) await new Promise((r) => setTimeout(r, 250));
