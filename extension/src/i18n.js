@@ -643,3 +643,4 @@ FR_RE.push(
   [/^MC (\$\S+)$/, "Cap. $1"],
 );
 FR_RE.push([/^(\d+) networks · (.+)$/, "$1 réseaux · $2"]);
+Object.assign(FR, { "Search is busy right now. Try again in a moment.": "La recherche est occupée pour le moment. Réessayez dans un instant." });

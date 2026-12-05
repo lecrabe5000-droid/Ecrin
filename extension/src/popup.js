@@ -5638,6 +5638,19 @@ const bxFind = (q) => {
   }
   return out.sort((a, b) => a[0] - b[0] || Object.keys(b[1].on).length - Object.keys(a[1].on).length).slice(0, 25).map((y) => y[1]);
 };
+/** The live search without Ecrin's server: DexScreener straight from the phone, one row per token (its most liquid market). */
+const BX_DS = { ethereum: "ethm", base: "basem", arbitrum: "arbm", optimism: "opm", polygon: "polm", bsc: "bnbm", avalanche: "avaxm", solana: "solm", hyperevm: "hypem" };
+async function bxDirect(q) {
+  const r = await fetch("https://api.dexscreener.com/latest/dex/search?q=" + encodeURIComponent(q)); if (!r.ok) throw new Error("D" + r.status);
+  const best = new Map();
+  for (const p of (await r.json())?.pairs || []) {
+    const net = BX_DS[p?.chainId], b = p?.baseToken; if (!net || !b?.address) continue;
+    const key = `${net}:${String(b.address).toLowerCase()}`, liq = Number(p.liquidity?.usd) || 0, vol = Number(p.volume?.h24) || 0, was = best.get(key);
+    const row = { net, address: String(b.address), symbol: String(b.symbol || "").slice(0, 12), name: String(b.name || "").slice(0, 40), price: Number(p.priceUsd) || null, liq, vol: vol + (was?.vol || 0), mcap: Math.max(Number(p.marketCap) || Number(p.fdv) || 0, was?.mcap || 0), icon: /^https:\/\//.test(p.info?.imageUrl || "") ? p.info.imageUrl : "" };
+    if (!was || liq > was.liq) best.set(key, row); else { was.vol = row.vol; was.mcap = row.mcap; }
+  }
+  return [...best.values()].sort((a, b) => b.vol - a.vol || b.mcap - a.mcap || b.liq - a.liq).slice(0, 20);
+}
 /** Search as you type: the list on the device at once, then the live market search for everything else (one network each). */
 function bxSearch(P) {
   if (!S.coinIx) coinIndex().then(() => { if (S.panel === P && P.pick) bxRedraw(P); });
@@ -5645,10 +5658,16 @@ function bxSearch(P) {
   if (q.length < 2 || globalThis.ECRIN_DEMO || P.dxQ === q) { P.dxBusy = false; return; }
   P.dxBusy = true;
   S.bxT = setTimeout(async () => {
-    let list = [];
-    // the market data behind it is busy now and then for a moment: one quiet retry before showing nothing
-    const ask = () => fetch("https://ecrinprotocol.app/api/tokens?" + new URLSearchParams({ q, chain: "all" })).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
-    try { const d = await ask().catch(() => new Promise((ok) => setTimeout(ok, 1200)).then(() => (S.panel === P && String(P.q || "").trim() === q ? ask() : {}))); list = (d.tokens || []).filter((t) => t.net && t.address && t.symbol); } catch (_) {}
+    let list = [], err = "";
+    // Ecrin's search first (one quiet retry: the market data behind it is busy now and then); if Ecrin can't answer,
+    // the phone asks the market data (DexScreener) itself, so a busy server never leaves the search empty.
+    const ask = () => fetch("https://ecrinprotocol.app/api/tokens?" + new URLSearchParams({ q, chain: "all" })).then((r) => { if (!r.ok) throw new Error("E" + r.status); return r.json(); }).then((d) => d.tokens || []);
+    const still = () => S.panel === P && String(P.q || "").trim() === q;
+    try { list = await ask().catch(() => new Promise((ok) => setTimeout(ok, 1200)).then(() => (still() ? ask() : []))); }
+    catch (e) { const code = (x, c) => (new RegExp(`^${c}\\d+$`).test(x?.message || "") ? x.message : c + "N"); // the HTTP status, or N: no answer at all
+      err = code(e, "E"); try { list = still() ? await bxDirect(q) : []; err = ""; } catch (e2) { err += " · " + code(e2, "D"); } }
+    list = list.filter((t) => t.net && t.address && t.symbol);
+    P.dxErr = err;
     if (S.panel !== P || String(P.q || "").trim() !== q) return;
     P.dx = list.map((t) => ({ s: String(t.symbol).slice(0, 12), n: String(t.name || t.symbol).slice(0, 40), l: t.icon || "", p: t.price || null, vol: t.vol || 0, mcap: t.mcap || 0, on: { [t.net]: [t.address, null] } }));
     P.dxQ = q; P.dxBusy = false; bxRedraw(P);
@@ -5697,7 +5716,7 @@ function bxList(P, all) {
   const more = P.found.length ? `${listed.length ? `<div class="list-h"><b>${q ? "All coins" : "Popular coins"}</b></div><section class="list">${listed.map((c, i) => frow(c, i)).join("")}</section>` : ""}
       ${live.length ? `<div class="list-h"><b>More results</b></div><p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((c, i) => frow(c, listed.length + i)).join("")}</section>` : ""}` : "";
   const busy = q.length >= 2 && (P.dxBusy || (!globalThis.ECRIN_DEMO && P.dxQ !== String(P.q || "").trim())) ? `<p class="bx-none">Searching every network…</p>` : "";
-  if (!rows.length && !P.found.length) return busy || (q.length >= 2 && !S.coinIx && !S.coinIxFail ? `<p class="bx-none">Searching every network…</p>` : `<p class="bx-none">No coin matches "${esc(P.q || "")}".</p>`);
+  if (!rows.length && !P.found.length) return busy || (q.length >= 2 && !S.coinIx && !S.coinIxFail ? `<p class="bx-none">Searching every network…</p>` : (P.dxErr && P.dxQ === String(P.q || "").trim() ? `<p class="bx-none">Search is busy right now. Try again in a moment.<small class="bx-code">${esc(P.dxErr)}</small></p>` : `<p class="bx-none">No coin matches "${esc(P.q || "")}".${P.dx?.length && P.dxQ === String(P.q || "").trim() ? `<small class="bx-code">H${P.dx.length}</small>` : ""}</p>`));
   return `${mine.length ? `<div class="list-h"><b>Your coins</b></div><section class="list">${mine.map(row).join("")}</section>` : ""}${rest.length ? `<div class="list-h"><b>${mine.length ? "Other coins" : "Coins"}</b></div><section class="list">${rest.map(row).join("")}</section>` : ""}${more}${busy}`;
 }
 /** A token you swap to shows up in your wallet by itself: Solana lists every token; on Ethereum-style networks Ecrin follows it for you. */

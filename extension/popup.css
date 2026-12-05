@@ -5432,3 +5432,5 @@ html body #tabbar#tabbar.back-in { animation: tb-back .36s cubic-bezier(.22, 1, 
 .sz-shine { transform: translate(calc(var(--tx, 0) * 22px), calc(var(--ty, 0) * 18px)); }
 @media (prefers-reduced-motion: reduce) { .sz-turn { transition: none; } }
 .sz .sx-hero { perspective: 900px; }
+
+.bx-none .bx-code { display: block; margin-top: 6px; font-size: 11px; opacity: .55; letter-spacing: .04em; }
