@@ -5,6 +5,8 @@ const A = "../app", W = "www";
 fs.rmSync(W, { recursive: true, force: true }); fs.mkdirSync(W, { recursive: true });
 fs.cpSync(`${A}/wallet`, `${W}/wallet`, { recursive: true });
 fs.cpSync(`${A}/fonts`, `${W}/fonts`, { recursive: true });
+// The coin list for Swap's search, built in (the website doesn't let the app read its copy).
+fs.copyFileSync(`${A}/coins.json`, `${W}/coins.json`);
 for (const f of ["icon2-180.png", "icon2-192.png", "icon2-512.png"]) if (fs.existsSync(`${A}/${f}`)) fs.copyFileSync(`${A}/${f}`, `${W}/${f}`);
 // The website's service worker isn't needed inside the app.
 fs.writeFileSync(`${W}/wallet/sw-reg.js`, "/* native app: no service worker */\n");

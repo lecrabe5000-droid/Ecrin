@@ -5620,8 +5620,11 @@ const brKey = (P) => `${P.fa}>${P.ta}:${P.amount}`;
 /** Every coin Ecrin can swap to (LI.FI's verified tokens, grouped across networks): one file, loaded once, searched on this device. */
 function coinIndex() {
   if (S.coinIx) return Promise.resolve(S.coinIx);
-  return (S.coinIxP ||= fetch(/^https?:/.test(location.protocol) ? "/coins.json" : "https://ecrinprotocol.app/coins.json").then((r) => r.json())
-    .then((d) => (S.coinIx = Array.isArray(d?.coins) ? d.coins : [])).catch(() => { S.coinIxP = null; return []; }));
+  // The website and the phone apps carry the list themselves (the apps have it built in); the extension reads it from the website.
+  const own = /^https?:/.test(location.protocol) || !!globalThis.Capacitor?.isNativePlatform?.(), web = "https://ecrinprotocol.app/coins.json";
+  const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  return (S.coinIxP ||= (own ? get("/coins.json").catch(() => get(web)) : get(web))
+    .then((d) => { S.coinIxFail = false; return (S.coinIx = Array.isArray(d?.coins) ? d.coins : []); }).catch(() => { S.coinIxP = null; S.coinIxFail = true; return []; }));
 }
 // Coins people look for most, shown before you type.
 const BX_POPULAR = ["WBTC", "LINK", "UNI", "AAVE", "PEPE", "ARB", "SHIB", "LDO", "ONDO", "CRV"];
@@ -5643,7 +5646,9 @@ function bxSearch(P) {
   P.dxBusy = true;
   S.bxT = setTimeout(async () => {
     let list = [];
-    try { const d = await (await fetch("https://ecrinprotocol.app/api/tokens?" + new URLSearchParams({ q, chain: "all" }))).json(); list = (d.tokens || []).filter((t) => t.net && t.address && t.symbol); } catch (_) {}
+    // the market data behind it is busy now and then for a moment: one quiet retry before showing nothing
+    const ask = () => fetch("https://ecrinprotocol.app/api/tokens?" + new URLSearchParams({ q, chain: "all" })).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    try { const d = await ask().catch(() => new Promise((ok) => setTimeout(ok, 1200)).then(() => (S.panel === P && String(P.q || "").trim() === q ? ask() : {}))); list = (d.tokens || []).filter((t) => t.net && t.address && t.symbol); } catch (_) {}
     if (S.panel !== P || String(P.q || "").trim() !== q) return;
     P.dx = list.map((t) => ({ s: String(t.symbol).slice(0, 12), n: String(t.name || t.symbol).slice(0, 40), l: t.icon || "", p: t.price || null, vol: t.vol || 0, mcap: t.mcap || 0, on: { [t.net]: [t.address, null] } }));
     P.dxQ = q; P.dxBusy = false; bxRedraw(P);
@@ -5692,7 +5697,7 @@ function bxList(P, all) {
   const more = P.found.length ? `${listed.length ? `<div class="list-h"><b>${q ? "All coins" : "Popular coins"}</b></div><section class="list">${listed.map((c, i) => frow(c, i)).join("")}</section>` : ""}
       ${live.length ? `<div class="list-h"><b>More results</b></div><p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((c, i) => frow(c, listed.length + i)).join("")}</section>` : ""}` : "";
   const busy = q.length >= 2 && (P.dxBusy || (!globalThis.ECRIN_DEMO && P.dxQ !== String(P.q || "").trim())) ? `<p class="bx-none">Searching every network…</p>` : "";
-  if (!rows.length && !P.found.length) return busy || (q.length >= 2 && !S.coinIx ? `<p class="bx-none">Searching every network…</p>` : `<p class="bx-none">No coin matches "${esc(P.q || "")}".</p>`);
+  if (!rows.length && !P.found.length) return busy || (q.length >= 2 && !S.coinIx && !S.coinIxFail ? `<p class="bx-none">Searching every network…</p>` : `<p class="bx-none">No coin matches "${esc(P.q || "")}".</p>`);
   return `${mine.length ? `<div class="list-h"><b>Your coins</b></div><section class="list">${mine.map(row).join("")}</section>` : ""}${rest.length ? `<div class="list-h"><b>${mine.length ? "Other coins" : "Coins"}</b></div><section class="list">${rest.map(row).join("")}</section>` : ""}${more}${busy}`;
 }
 /** A token you swap to shows up in your wallet by itself: Solana lists every token; on Ethereum-style networks Ecrin follows it for you. */
