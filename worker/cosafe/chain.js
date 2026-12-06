@@ -3,14 +3,15 @@
 const BTC_API = { btc: ["https://mempool.space/testnet4/api"], btcm: ["https://mempool.space/api", "https://blockstream.info/api"] };
 const XRP_API = { xrp: ["https://s.altnet.rippletest.net:51234"], xrpm: ["https://s1.ripple.com:51234", "https://s2.ripple.com:51234", "https://xrplcluster.com"] };
 
-async function first(urls, fn) {
+// Each server gets a few tries of a few seconds each: Testnet4's server often lets a request hang.
+async function first(urls, fn, tries = 4) {
   let last;
-  for (const u of urls) { try { return await fn(u); } catch (e) { last = e; } }
+  for (let i = 0; i < tries; i++) for (const u of urls) { try { return await fn(u, AbortSignal.timeout(6000)); } catch (e) { last = e; } }
   throw last || new Error("unreachable");
 }
 async function xrpRpc(net, method, params) {
-  return first(XRP_API[net], async (u) => {
-    const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ method, params: [params] }) });
+  return first(XRP_API[net], async (u, signal) => {
+    const r = await fetch(u, { signal, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ method, params: [params] }) });
     const j = await r.json(); if (/^(slowDown|tooBusy|noNetwork|noCurrent|noClosed)$/.test(j?.result?.error || "")) throw new Error("busy");
     return j.result;
   });
@@ -19,8 +20,8 @@ async function xrpRpc(net, method, params) {
 export const realChain = {
   /** Confirmed and unconfirmed: what the Safe's coins add up to, in satoshis. */
   async btcBalance(net, address) {
-    return first(BTC_API[net], async (u) => {
-      const r = await fetch(`${u}/address/${address}`); if (!r.ok) throw new Error(String(r.status));
+    return first(BTC_API[net], async (u, signal) => {
+      const r = await fetch(`${u}/address/${address}`, { signal }); if (!r.ok) throw new Error(String(r.status));
       const j = await r.json(), c = j.chain_stats, m = j.mempool_stats;
       return c.funded_txo_sum - c.spent_txo_sum + m.funded_txo_sum - m.spent_txo_sum;
     });

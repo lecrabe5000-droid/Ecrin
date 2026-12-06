@@ -28,12 +28,13 @@ async function ask(priv, body) {
 }
 const refused = async (p, code) => { await assert.rejects(p, (e) => { assert.equal(e.code, code, `${e.code}: ${e.message}`); return true; }); console.log(`  refused as it should: ${code}`); };
 async function get(path) {
-  for (let i = 0; i < 5; i++) { const r = await fetch(`${CHAIN}/${path}`).catch(() => null); if (r?.ok) return r.json(); await sleep(3000); }
+  for (let i = 0; i < 15; i++) { const r = await fetch(`${CHAIN}/${path}`, { signal: AbortSignal.timeout(8000) }).catch(() => null); if (r?.ok) return r.json(); await sleep(1000); }
   throw new Error(`Bitcoin: ${path} gave no answer`);
 }
 async function broadcast(hex) {
-  const r = await fetch(`${CHAIN}/tx`, { method: "POST", body: hex }); const t = await r.text();
-  if (!r.ok) throw new Error(`Broadcast: ${t}`);
+  let r, t;
+  for (let i = 0; i < 15; i++) { r = await fetch(`${CHAIN}/tx`, { method: "POST", body: hex, signal: AbortSignal.timeout(8000) }).catch(() => null); if (r) { t = await r.text(); if (r.ok || r.status < 500) break; } await sleep(1000); }
+  if (!r?.ok && !/already|known/i.test(t || "")) throw new Error(`Broadcast: ${t}`);
   console.log(`  broadcast: ${t}`); return t;
 }
 const utxos = async (a) => (await get(`address/${a}/utxo`)).map((u) => ({ txid: u.txid, vout: u.vout, value: u.value }));
