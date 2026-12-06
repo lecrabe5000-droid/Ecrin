@@ -14,7 +14,7 @@ jobs:
     steps:
       - name: Settings present
         id: on
-        env: { T: "${{ secrets.SENTRY_AUTH_TOKEN }}", O: "${{ vars.SENTRY_ORG }}", P: "${{ vars.SENTRY_PROJECT }}" }
+        env: { T: "${{ secrets.SENTRY_AUTH_TOKEN }}", O: "${{ secrets.SENTRY_ORG || vars.SENTRY_ORG }}", P: "${{ secrets.SENTRY_PROJECT || vars.SENTRY_PROJECT }}" }
         run: |
           m=""; [ -n "$T" ] || m="$m secret SENTRY_AUTH_TOKEN"; [ -n "$O" ] || m="$m variable SENTRY_ORG"; [ -n "$P" ] || m="$m variable SENTRY_PROJECT"
           if [ -z "$m" ]; then echo go=1 >> "$GITHUB_OUTPUT"; else echo "::warning::Missing:$m (Settings → Secrets and variables → Actions). No source maps sent."; fi
@@ -33,7 +33,7 @@ jobs:
           echo "MATCH=1" >> "$GITHUB_ENV"; echo "VERSION=$(node -p "require('./extension/manifest.json').version")" >> "$GITHUB_ENV"
       - name: Send to Sentry
         if: steps.on.outputs.go == '1' && env.MATCH == '1'
-        env: { SENTRY_AUTH_TOKEN: "${{ secrets.SENTRY_AUTH_TOKEN }}", SENTRY_ORG: "${{ vars.SENTRY_ORG }}", SENTRY_PROJECT: "${{ vars.SENTRY_PROJECT }}" }
+        env: { SENTRY_AUTH_TOKEN: "${{ secrets.SENTRY_AUTH_TOKEN }}", SENTRY_ORG: "${{ secrets.SENTRY_ORG || vars.SENTRY_ORG }}", SENTRY_PROJECT: "${{ secrets.SENTRY_PROJECT || vars.SENTRY_PROJECT }}" }
         run: |
           R="ecrin-wallet@$VERSION"
           npx -y @sentry/cli@2 releases new "$R"
