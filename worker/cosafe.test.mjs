@@ -30,6 +30,10 @@ await refused(cs.handle(signRequest(thief, { op: "open", net: "btc", owner: OWN,
 let r = await ask(me, { op: "open", net: "btc", owner: OWN, recovery: REC, preset: "Gentle" });
 assert.equal(r.safe.withdrawDelay, 86400); assert.equal(r.address, d.address);
 const S = { net: "btc", safe: d.address };
+{ const m = await ask(me, { op: "mine", net: "btc", owner: OWN }); assert.deepEqual(m.safes.map((x) => x.address), [d.address]); assert.equal(m.safes[0].recovery, REC); } // found again from the wallet key alone
+await refused(ask(thief, { op: "mine", net: "btc", owner: OWN }), "NotOwner");
+{ const m = await ask(rec, { op: "byRecovery", net: "btc", recovery: REC }); assert.deepEqual(m.safes.map((x) => x.address), [d.address]); }
+await refused(ask(me, { op: "byRecovery", net: "btc", recovery: REC }), "NotGuardian");
 chain.bal[d.address] = 100_000;
 // a stranger can't ask anything, nor read it
 await refused(ask(thief, { op: "info", ...S }), "NotOwner");

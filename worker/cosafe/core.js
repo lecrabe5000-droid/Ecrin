@@ -60,6 +60,16 @@ export class CoSafe {
     if (body.op === "describe") return this.describe(body);
     if (!(Math.abs(nowMs - Number(body.ts)) < SKEW)) throw new R.RuleError("Expired", "Your device's clock seems off. Check its time and try again.");
     if (body.op === "open") return this.open(body, sig, now);
+    if (body.op === "mine") { // your Safes on this network, found from your wallet key alone (a restored phone)
+      if (!this.nets.has(body.net) || !isPub(body.owner) || !verifyRequest(body.owner, body, sig)) throw new R.RuleError("NotOwner", "That request wasn't signed by your wallet key.");
+      const list = (await this.store.get(`owner:${body.net}:${body.owner}`)) || [];
+      return { safes: await Promise.all(list.map(async (a) => { const s = await this.store.get(`${body.net}:${a}`); return { address: a, ecrin: s.ecrin, recovery: s.recovery }; })) };
+    }
+    if (body.op === "byRecovery") { // the Safes your recovery key guards on this network (to rescue them into a new one)
+      if (!this.nets.has(body.net) || !isPub(body.recovery) || !verifyRequest(body.recovery, body, sig)) throw new R.RuleError("NotGuardian", "That request wasn't signed by your recovery key.");
+      const list = (await this.store.get(`rec:${body.net}:${body.recovery}`)) || [];
+      return { safes: await Promise.all(list.map(async (a) => { const s = await this.store.get(`${body.net}:${a}`); return { address: a, owner: s.owner, ecrin: s.ecrin }; })) };
+    }
     const id = `${body.net}:${body.safe}`, s = await this.store.get(id);
     if (!s) throw new R.RuleError("NoVault", "There's no Safe at this address.");
     const who = verifyRequest(s.owner, body, sig) ? "owner" : verifyRequest(s.recovery, body, sig) ? "recovery" : null;
@@ -95,6 +105,10 @@ export class CoSafe {
     const s = { v: 1, net: body.net, address: d.address, owner: body.owner, recovery: body.recovery, ecrin: d.ecrin, lastTs: Number(body.ts), done: {},
       rules: R.createSafe({ preset: body.preset || "Gentle", lockUntil: Number(body.lockUntil || 0), now }) };
     await this.store.put(id, s);
+    const ix = `owner:${body.net}:${body.owner}`, list = (await this.store.get(ix)) || [];
+    if (!list.includes(d.address)) await this.store.put(ix, [...list, d.address]);
+    const rx = `rec:${body.net}:${body.recovery}`, rl = (await this.store.get(rx)) || [];
+    if (!rl.includes(d.address)) await this.store.put(rx, [...rl, d.address]);
     return { ...d, safe: await this.view(s) };
   }
 
