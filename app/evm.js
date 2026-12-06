@@ -69,15 +69,21 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
   const read = readProvider || new ethers.JsonRpcProvider(EVM.rpc, new ethers.Network(`ecrin-${EVM.chainId}`, EVM.chainId), { staticNetwork: true });
   const contract = new ethers.Contract(EVM.address, ABI, read);
 
+  // Tron reuses this client: EVM.toHex turns its T… addresses into the 0x form the contract speaks, EVM.show turns
+  // them back for display, EVM.decimals is 6 (TRX), and EVM.sendTx signs and sends a call the Tron way.
+  const toHex = EVM.toHex || ((a) => a), show = EVM.show || ((h) => h);
+  const H = (a) => ethers.getAddress(toHex(String(a).trim()));
   class Addr {
-    constructor(a) { this.a = ethers.getAddress(String(a).trim()); }
-    toBase58() { return this.a; }
-    toString() { return this.a; }
-    equals(o) { return !!o && String(o).toLowerCase() === this.a.toLowerCase(); }
+    constructor(a) { this.a = H(a); }
+    toBase58() { return show(this.a); }
+    toString() { return show(this.a); }
+    equals(o) { try { return !!o && H(o).toLowerCase() === this.a.toLowerCase(); } catch (_) { return false; } }
   }
   const key = (s) => { try { return s ? new Addr(s) : null; } catch (_) { return null; } };
-  const toWei = (units) => BigInt(Math.round(Number(units))) * GWEI;
-  const fromWei = (w) => Number(BigInt(w) / GWEI);
+  // The app counts 1e9 base units per coin everywhere; the chain counts 10^decimals (18 on Ethereum, 6 on Tron).
+  const DEC = Number(EVM.decimals ?? 18), SCALE = 10n ** BigInt(Math.abs(DEC - 9));
+  const toWei = (units) => (DEC >= 9 ? BigInt(Math.round(Number(units))) * SCALE : BigInt(Math.round(Number(units) / Number(SCALE))));
+  const fromWei = (w) => (DEC >= 9 ? Number(BigInt(w) / SCALE) : Number(BigInt(w) * SCALE));
   const orNull = (v, f) => (BigInt(v) === 0n ? null : f(v));
   const addrOrNull = (a) => (BigInt(a) === 0n ? null : new Addr(a));
 
@@ -96,13 +102,13 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     const zero = ethers.ZeroAddress;
     if (kind === "SetDailyLimit") return { kind: k, value: value === null ? 0n : toWei(value), addr: zero };
     if (kind === "SetLockedUntil") return { kind: k, value: BigInt(value ?? 0), addr: zero };
-    if (kind === "SetGuardian") return { kind: k, value: 0n, addr: value ? String(value) : zero };
-    if (kind === "AddTrusted" || kind === "RemoveTrusted") return { kind: k, value: 0n, addr: String(value) };
+    if (kind === "SetGuardian") return { kind: k, value: 0n, addr: value ? H(value) : zero };
+    if (kind === "AddTrusted" || kind === "RemoveTrusted") return { kind: k, value: 0n, addr: H(value) };
     return { kind: k, value: BigInt(value), addr: zero };
   }
 
   async function fetchVault(owner) {
-    const o = String(owner);
+    const o = H(owner);
     if (!(await contract.hasVault(o))) return null;
     const v = await contract.getVault(o);
     const withdrawals = v.withdrawals.map((w) => ({ id: Number(w.id), amount: fromWei(w.amount), dest: new Addr(w.dest), readyAt: Number(w.readyAt) }));
@@ -119,6 +125,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
 
   /** Signs with the wallet, waits for the receipt, returns the transaction hash. */
   async function tx(fn) {
+    if (EVM.sendTx) return EVM.sendTx(await fn(new Proxy({}, { get: (_, m) => (...a) => contract[m].populateTransaction(...a) })));
     const signer = await getSigner();
     const t = await fn(contract.connect(signer));
     const r = await t.wait();
@@ -128,9 +135,9 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
 
   /** One token's side of the Safe. Amounts are the token's base units (1e6 per USDC), no conversion. */
   function token(tokenAddr) {
-    const t = String(tokenAddr), erc = new ethers.Contract(t, ERC20, read);
+    const t = H(tokenAddr), erc = new ethers.Contract(t, ERC20, read);
     async function fetch(owner) {
-      const o = String(owner);
+      const o = H(owner);
       if (!(await contract.hasVault(o))) return null;
       const r = await contract.getTokenVault(o, t);
       const withdrawals = r.withdrawals.map((w) => ({ id: Number(w.id), amount: Number(w.amount), dest: new Addr(w.dest), readyAt: Number(w.readyAt) }));
@@ -143,25 +150,25 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     }
     return {
       fetch,
-      walletBalance: async (owner) => Number(await erc.balanceOf(String(owner))),
+      walletBalance: async (owner) => Number(await erc.balanceOf(H(owner))),
       ops: {
         // The Safe pulls the coins, so the wallet approves the amount first when it hasn't already.
         deposit: async (amount) => {
-          const signer = await getSigner(), me = await signer.getAddress();
+          const signer = await getSigner(), me = H(await signer.getAddress());
           if ((await erc.allowance(me, EVM.address)) < BigInt(amount)) {
-            const a = await erc.connect(signer).approve(EVM.address, BigInt(amount));
-            await a.wait();
+            if (EVM.sendTx) await EVM.sendTx(await erc.approve.populateTransaction(EVM.address, BigInt(amount)));
+            else await (await erc.connect(signer).approve(EVM.address, BigInt(amount))).wait();
           }
           return tx((c) => c.depositToken(t, BigInt(amount)));
         },
-        sendToTrusted: (dest, amount) => tx((c) => c.sendTokenToTrusted(t, String(dest), BigInt(amount))),
-        requestWithdrawal: (dest, amount) => tx((c) => c.requestTokenWithdrawal(t, String(dest), BigInt(amount))),
+        sendToTrusted: (dest, amount) => tx((c) => c.sendTokenToTrusted(t, H(dest), BigInt(amount))),
+        requestWithdrawal: (dest, amount) => tx((c) => c.requestTokenWithdrawal(t, H(dest), BigInt(amount))),
         cancelWithdrawal: (id) => tx((c) => c.cancelTokenWithdrawal(t, id)),
-        executeWithdrawal: (owner, id) => tx((c) => c.executeTokenWithdrawal(String(owner), t, id)),
-        guardianRelease: (owner, id) => tx((c) => c.guardianReleaseToken(String(owner), t, id)),
+        executeWithdrawal: (owner, id) => tx((c) => c.executeTokenWithdrawal(H(owner), t, id)),
+        guardianRelease: (owner, id) => tx((c) => c.guardianReleaseToken(H(owner), t, id)),
         proposeLimit: (limit) => tx((c) => c.proposeTokenLimit(t, limit === null ? 0n : BigInt(limit))),
         cancelChange: (id) => tx((c) => c.cancelTokenChange(t, id)),
-        applyChange: (owner, id) => tx((c) => c.applyTokenChange(String(owner), t, id)),
+        applyChange: (owner, id) => tx((c) => c.applyTokenChange(H(owner), t, id)),
       },
     };
   }
@@ -172,7 +179,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     const wstC = new ethers.Contract(EVM.args[1], LIDO_WST, read), queue = new ethers.Contract(EVM.args[2], LIDO_QUEUE, read);
     return {
       async fetch(owner) {
-        const o = String(owner);
+        const o = H(owner);
         if (!(await contract.hasVault(o))) return null;
         const r = await contract.getStake(o), ids = [...r.requests];
         const [value, st, feeBps, principal] = await Promise.all([r.wst > 0n ? wstC.getStETHByWstETH(r.wst) : 0n, ids.length ? queue.getWithdrawalStatus(ids) : [],
@@ -185,7 +192,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       ops: {
         stake: (units) => tx((c) => c.stakeEth(toWei(units))),
         unstake: (wst) => tx((c) => c.unstakeEth(BigInt(wst))),
-        claim: (owner, id) => tx((c) => c.claimUnstaked(String(owner), BigInt(id))),
+        claim: (owner, id) => tx((c) => c.claimUnstaked(H(owner), BigInt(id))),
       },
     };
   })() : null;
@@ -193,20 +200,20 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
   return {
     staking,
     key, fromWei, toWei, fetchVault, token, encodeChange, decodeChange, iface: contract.interface,
-    balance: async (k) => fromWei(await read.getBalance(String(k))),
+    balance: async (k) => fromWei(await read.getBalance(H(k))),
     chainTime: async () => (await read.getBlock("latest")).timestamp,
     ops: {
-      create: ({ kind, guardian, until }) => tx((c) => c.createVault(PRESETS[kind], guardian ? String(guardian) : ethers.ZeroAddress, until || 0)),
+      create: ({ kind, guardian, until }) => tx((c) => c.createVault(PRESETS[kind], guardian ? H(guardian) : ethers.ZeroAddress, until || 0)),
       deposit: (units) => tx((c) => c.deposit({ value: toWei(units) })),
-      sendToTrusted: (dest, units) => tx((c) => c.sendToTrusted(String(dest), toWei(units))),
-      requestWithdrawal: (dest, units) => tx((c) => c.requestWithdrawal(String(dest), toWei(units))),
+      sendToTrusted: (dest, units) => tx((c) => c.sendToTrusted(H(dest), toWei(units))),
+      requestWithdrawal: (dest, units) => tx((c) => c.requestWithdrawal(H(dest), toWei(units))),
       cancelWithdrawal: (id) => tx((c) => c.cancelWithdrawal(id)),
-      executeWithdrawal: (owner, id) => tx((c) => c.executeWithdrawal(String(owner), id)),
-      guardianRelease: (owner, id) => tx((c) => c.guardianRelease(String(owner), id)),
+      executeWithdrawal: (owner, id) => tx((c) => c.executeWithdrawal(H(owner), id)),
+      guardianRelease: (owner, id) => tx((c) => c.guardianRelease(H(owner), id)),
       proposeChange: (change) => tx((c) => c.proposeChange(encodeChange(change))),
       cancelChange: (id) => tx((c) => c.cancelChange(id)),
-      applyChange: (owner, id) => tx((c) => c.applyChange(String(owner), id)),
-      guardianApproveChange: (owner, id) => tx((c) => c.guardianApproveChange(String(owner), id)),
+      applyChange: (owner, id) => tx((c) => c.applyChange(H(owner), id)),
+      guardianApproveChange: (owner, id) => tx((c) => c.guardianApproveChange(H(owner), id)),
     },
   };
 }

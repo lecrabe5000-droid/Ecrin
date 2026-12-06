@@ -1,20 +1,24 @@
-// Tron for Ecrin Wallet: TRX and USDT (TRC-20), send and receive, on Nile (test) and mainnet. No Safe on Tron yet.
+// Tron for Ecrin Wallet: TRX and USDT (TRC-20), send and receive, on Nile (test) and mainnet. The Safe where the deploy-tron workflow recorded one (TRX for now).
 // Keys: the recovery phrase at m/44'/195'/0'/0/i (the path TronLink uses), secp256k1 like Ethereum.
 // Every transaction is built and signed here, byte by byte (Tron's protobuf format), so the server only relays it:
 // it can't change the receiver or the amount. The server is TronGrid's public API for the Nile test network.
 import { sha256 } from "@noble/hashes/sha256";
 import bs58 from "bs58";
 import { emitSent, viaProxy, fetchFirst } from "./netmode.js";
+import { createEvmClient, explainEvmError } from "../../app/evm.js";
+import { TRON_DEPLOYED } from "../../app/deployments-tron.js";
 
+// The Safe (evm/contracts/EcrinVaultTron.sol) where the deploy-tron workflow recorded one.
+const SAFE = { nile: TRON_DEPLOYED.nile || null, mainnet: TRON_DEPLOYED.mainnet || null };
 export const TRON = {
-  key: "tron", fam: "tron", name: "Tron", net: "Nile", unit: "TRX", cg: "tron", usdc: null, contract: null,
+  key: "tron", fam: "tron", name: "Tron", net: "Nile", unit: "TRX", cg: "tron", usdc: null, contract: SAFE.nile?.address || null, safe: SAFE.nile,
   api: "https://nile.trongrid.io", faucet: "https://nileex.io/join/getJoinPage",
   usdt: "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf", // Tether's test USDT on Nile
   explorer: (k, id) => `https://nile.tronscan.org/#/${k === "tx" ? "transaction" : k === "token" ? "token20" : "address"}/${id}`,
 };
 // Mainnet, real money. USDT is Tether's own contract (tether.to, supported protocols), checked on-chain (symbol USDT).
 export const TRON_MAIN = {
-  ...TRON, key: "tronm", net: "Mainnet", real: true, api: "https://api.trongrid.io", faucet: null,
+  ...TRON, key: "tronm", net: "Mainnet", real: true, api: "https://api.trongrid.io", faucet: null, contract: SAFE.mainnet?.address || null, safe: SAFE.mainnet,
   usdt: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
   explorer: (k, id) => `https://tronscan.org/#/${k === "tx" ? "transaction" : k === "token" ? "token20" : "address"}/${id}`,
 };
@@ -96,13 +100,60 @@ export function tronEngine({ ethers, acct, dev = {}, N = TRON }) {
     const r = await call("/wallet/triggerconstantcontract", { owner_address: me, contract_address: N.usdt, function_selector: "balanceOf(address)", parameter: hex(new Uint8Array(12)) + hex(me21.slice(1)), visible: true });
     return BigInt("0x" + (r.constant_result?.[0] || "0"));
   };
+  // ---- the Safe: the EVM Safe client, reading through Tron's contract-call API and sending Tron transactions.
+  const toHex = (a) => { const s = String(a).trim(); if (/^0x[0-9a-fA-F]{40}$/.test(s)) return s; const b = fromTron(s); if (!b) throw new Error("That isn't a Tron address."); return "0x" + hex(b.slice(1)); };
+  const owner41 = hex(me21);
+  /** Asks the contract without sending anything. A refusal carries the contract's error so it can be explained. */
+  async function simulate(to, data, sun = 0n) {
+    const r = await call("/wallet/triggerconstantcontract", { owner_address: owner41, contract_address: "41" + to.slice(2).toLowerCase(), data: data.slice(2), ...(sun > 0n ? { call_value: Number(sun) } : {}) });
+    const out = "0x" + (r.constant_result?.[0] || "");
+    if (r.result?.result === false || r.transaction?.ret?.[0]?.ret === "REVERT" || r.result?.message) {
+      let msg = r.result?.message || "refused"; try { if (/^[0-9a-f]+$/i.test(msg)) msg = new TextDecoder().decode(unhex(msg)); } catch (_) {}
+      const e = new Error(`Tron refused it: ${msg}`); e.data = out; e.code = "CALL_EXCEPTION"; throw e;
+    }
+    return { out, energy: Number(r.energy_used || 0) };
+  }
+  const reader = { provider: null, call: async (t) => (await simulate(t.to, t.data)).out };
+  /** Sends one Safe call: checks it first (so a refusal is explained before any fee), caps the fee near what the check
+   *  used, then waits for the block. Returns the transaction id. */
+  async function sendTx(t) {
+    const sun = BigInt(t.value || 0), to21 = unhex("41" + t.to.slice(2));
+    const { energy } = await simulate(t.to, t.data, sun);
+    const feeLimit = Math.min(Math.max(Math.ceil(energy * 1.5) * 210, 5 * SUN), 150 * SUN);
+    const id = await send(rawTx({ block: await block(), contractType: 31, typeName: "TriggerSmartContract", value: callValue(me21, to21, unhex(t.data), sun), feeLimit }));
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const r = await call("/wallet/gettransactioninfobyid", { value: id }).catch(() => null);
+      if (r?.blockNumber) {
+        if (r.receipt?.result && r.receipt.result !== "SUCCESS") throw new Error(r.receipt.result === "OUT_OF_ENERGY" ? "Tron ran out of energy for this. Add a little TRX for the fee and try again." : `It failed on Tron (${r.receipt.result}).`);
+        return id;
+      }
+    }
+    throw new Error("Tron is taking long to confirm this. Check your activity in a minute.");
+  }
+  const client = N.safe?.hex ? createEvmClient({ ethers, EVM: { ...N, address: N.safe.hex, decimals: 6, toHex, show: (h) => toTron(h), sendTx, staking: false }, readProvider: reader, getSigner: async () => ({ getAddress: async () => me }) }) : null;
+  const chainTime = async () => { const b = await call("/wallet/getnowblock", {}); return Math.floor(b.block_header.raw_data.timestamp / 1000); };
+  const safe = client ? {
+    hasVaults: true,
+    async vault() { const v = await client.fetchVault(me); return v ? { main: v, usdc: null } : null; },
+    createVault: (kind) => client.ops.create({ kind }),
+    protect: (asset, amount) => client.ops.deposit(amount),
+    request: (asset, dest, amount) => client.ops.requestWithdrawal(dest, amount),
+    cancel: (asset, id) => client.ops.cancelWithdrawal(id),
+    execute: (asset, id) => client.ops.executeWithdrawal(me, id),
+    chainTime,
+    propose: (c) => client.ops.proposeChange(c),
+    cancelChange: (id) => client.ops.cancelChange(id),
+    applyChange: (id) => client.ops.applyChange(me, id),
+  } : { vault: async () => null };
+
   return {
+    ...safe,
     N, address: me, key: (s) => (fromTron(s) ? String(s).trim() : null),
     isAddress: (s) => !!fromTron(s),
-    explain: (e) => ({ message: String(e?.message || e) }),
+    explain: (e) => (client ? explainEvmError(e, client.iface) : { message: String(e?.message || e) }),
     // Balances in the wallet's common unit (1e9 per coin), like the other networks.
     async balances() { const a = await call("/wallet/getaccount", { address: me, visible: true }); return { native: Number(a.balance || 0) * 1000, usdc: 0 }; },
-    vault: async () => null,
     reserve: (asset) => (asset === "native" ? 1.1 * SUN * 1000 : 0),
     feeText: () => "≈ 0.3 TRX (less with free daily bandwidth)",
     async send(asset, to, amount) {
