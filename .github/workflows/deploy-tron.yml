@@ -1,0 +1,71 @@
+name: deploy-tron
+
+# Run by hand: Actions → deploy-tron → Run workflow.
+# - nile: the Tron test network, with the testnet deployer key (EVM_DEPLOYER_KEY). Free test TRX: nileex.io.
+# - smoke-nile: tries the Nile Safe for real with the deployer's test coins (run again 24 h later to see payouts).
+# - mainnet: real money, MAINNET_DEPLOYER_KEY, only with TRON typed in the confirm box.
+# The deployer's Tron address is printed in the log; it's the same key as on the Ethereum-style networks.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        default: nile
+        options: [nile, smoke-nile, mainnet]
+      confirm:
+        description: For mainnet only, type TRON
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency: deploy-tron
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: evm/package-lock.json
+      - run: npm ci
+      - name: Test before deploying
+        if: inputs.action != 'smoke-nile'
+        run: npx hardhat test
+      - run: npx hardhat compile
+      - name: Deploy on Nile
+        if: inputs.action == 'nile'
+        env:
+          TRON_NET: nile
+          DEPLOYER_KEY: ${{ secrets.EVM_DEPLOYER_KEY || secrets.SEPOLIA_DEPLOYER_KEY }}
+        run: node scripts/deploy-tron.js
+      - name: Try the Nile Safe
+        if: inputs.action == 'smoke-nile' || inputs.action == 'nile'
+        env:
+          DEPLOYER_KEY: ${{ secrets.EVM_DEPLOYER_KEY || secrets.SEPOLIA_DEPLOYER_KEY }}
+        run: node scripts/smoke-tron.js
+      - name: Deploy on mainnet
+        if: inputs.action == 'mainnet'
+        env:
+          TRON_NET: mainnet
+          CONFIRM_MAINNET: ${{ inputs.confirm }}
+          DEPLOYER_KEY: ${{ secrets.MAINNET_DEPLOYER_KEY }}
+        run: |
+          [ "$CONFIRM_MAINNET" = TRON ] || { echo "::error::Type TRON in the confirm box to deploy on Tron mainnet. Nothing was deployed."; exit 1; }
+          node scripts/deploy-tron.js
+      - name: Point the website at it
+        if: always() && inputs.action != 'smoke-nile'
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/deployments-tron.js
+          git diff --cached --quiet || { git commit -m "Tron Safe: ${{ inputs.action }}"; git pull --rebase origin main && git push; }

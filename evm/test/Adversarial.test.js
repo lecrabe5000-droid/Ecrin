@@ -2,6 +2,7 @@
 // somewhere else, or at all, and what stops them. (Random sequences live in Stress.test.js; hostile tokens there too.)
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { deployVault } = require("./vault");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 
 const HOUR = 3600, DAY = 86400;
@@ -13,7 +14,7 @@ const ch = (kind, value = 0, addr = ZERO) => ({ kind, value, addr });
 
 async function deploy() {
   const [owner, guardian, bank, casino, thief, other] = await ethers.getSigners();
-  const vault = await (await ethers.getContractFactory("EcrinVault")).deploy(ZERO, ZERO, ZERO, 0);
+  const vault = await deployVault();
   const usdc = await (await ethers.getContractFactory("TestToken")).deploy("USDC", 0);
   for (const s of [owner, other]) { await usdc.mint(s.address, 10n ** 12n); await usdc.connect(s).approve(vault.target, ethers.MaxUint256); }
   return { vault, usdc, owner, guardian, bank, casino, thief, other };

@@ -1,6 +1,7 @@
 // Mirrors crates/vault-core/tests/rules.rs, plus the Ethereum-only cases (reentrancy, refused transfers).
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { deployVault } = require("./vault");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 
 const HOUR = 3600, DAY = 86400;
@@ -12,7 +13,7 @@ const ch = (kind, value = 0, addr = ZERO) => ({ kind, value, addr });
 
 async function deploy() {
   const [owner, guardian, bank, casino, thief] = await ethers.getSigners();
-  const vault = await (await ethers.getContractFactory("EcrinVault")).deploy(ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress, 0);
+  const vault = await deployVault();
   return { vault, owner, guardian, bank, casino, thief };
 }
 const idOf = async (tx, vault, event) => {

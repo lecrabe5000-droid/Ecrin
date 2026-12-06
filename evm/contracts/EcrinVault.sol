@@ -722,18 +722,18 @@ contract EcrinVault {
         t.spentToday = after_;
     }
 
-    function _payToken(address owner, address token, address dest, uint256 amount) private {
+    function _payToken(address owner, address token, address dest, uint256 amount) internal virtual {
         emit TokenSent(owner, token, dest, amount);
         _call(token, abi.encodeWithSelector(0xa9059cbb, dest, amount)); // transfer
     }
 
     /// Calls a token and accepts both standard tokens (return true) and ones that return nothing (USDT).
-    function _call(address token, bytes memory data) private {
+    function _call(address token, bytes memory data) internal {
         (bool ok, bytes memory ret) = token.call(data);
         if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
     }
 
-    function _held(address token) private view returns (uint256) {
+    function _held(address token) internal view returns (uint256) {
         (bool ok, bytes memory ret) = token.staticcall(abi.encodeWithSelector(0x70a08231, address(this))); // balanceOf
         if (!ok || ret.length < 32) revert InvalidValue();
         return abi.decode(ret, (uint256));

@@ -110,3 +110,20 @@ contract EvilToken {
         try vault.depositToken(address(this), 1) { reentered = true; } catch {}
     }
 }
+
+/// Tether's USDT on Tron: transfers work but answer `false`. `liar` makes it answer false while moving nothing.
+contract TronUsdt {
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    bool public liar;
+    function setLiar(bool v) external { liar = v; }
+    function mint(address to, uint256 a) external { balanceOf[to] += a; }
+    function approve(address s, uint256 a) external returns (bool) { allowance[msg.sender][s] = a; return true; }
+    function transferFrom(address f, address t, uint256 a) external returns (bool) {
+        allowance[f][msg.sender] -= a; balanceOf[f] -= a; balanceOf[t] += a; return true;
+    }
+    function transfer(address t, uint256 a) external returns (bool) {
+        if (!liar) { balanceOf[msg.sender] -= a; balanceOf[t] += a; }
+        return false;
+    }
+}

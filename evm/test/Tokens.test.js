@@ -1,6 +1,7 @@
 // Token vaults: USDC and other ERC-20s under the same rules as ETH.
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { deployVault } = require("./vault");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 
 const HOUR = 3600, DAY = 86400;
@@ -11,7 +12,7 @@ const usd = (n) => ethers.parseUnits(String(n), 6);
 
 async function deploy() {
   const [owner, guardian, bank, casino, thief, other] = await ethers.getSigners();
-  const vault = await (await ethers.getContractFactory("EcrinVault")).deploy(ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress, 0);
+  const vault = await deployVault();
   const T = await ethers.getContractFactory("TestToken");
   const usdc = await T.deploy("USDC", 0);
   for (const s of [owner, thief, other]) { await usdc.mint(s.address, usd(1000)); await usdc.connect(s).approve(vault.target, ethers.MaxUint256); }
