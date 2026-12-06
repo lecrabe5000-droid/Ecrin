@@ -77,17 +77,23 @@
   const FR = document.documentElement.lang === "fr";
   const WORDS = FR ? [[0, "ECRIN"], [0.065, "PAUSE"], [0.165, "ALERTE"], [0.268, "ANNULE"], [0.373, "VOLÉ"], [0.478, "CONFIANCE"], [0.583, "NUIT"], [0.688, "VERROU"], [0.793, "LIMITE"], [0.898, "TOUT"]]
     : [[0, "ECRIN"], [0.065, "WAIT"], [0.165, "ALERT"], [0.268, "CANCEL"], [0.373, "STOLEN"], [0.478, "TRUSTED"], [0.583, "SLEEP"], [0.688, "LOCKED"], [0.793, "LIMIT"], [0.898, "EVERY"]];
-  let lastDark = null, lastWord = "", lastBg = "";
-  const wash = document.querySelector(".wash");
+  let lastDark = null, lastWord = "", lastBg = "", sceneC = null, wA = null, wGate = 1;
+  const wash = document.querySelector(".wash"), WASH_MS = 950;
+  const easeIO = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const paint = (p) => {
-    // a change of scene: the new colour spreads out from the Safe in a soft circle (small shifts of tone just blend)
+    // a change of scene: the new colour spreads out from the Safe in a soft circle, on its own clock (the same
+    // pace however fast the scroll); small shifts of tone just blend with the scroll
     let i = 1; while (i < STOPS.length - 1 && p > STOPS[i][0]) i++;
     const [a0, ca] = STOPS[i - 1], [b0, cb] = STOPS[i], gapC = Math.hypot(ca[0] - cb[0], ca[1] - cb[1], ca[2] - cb[2]);
-    let base = colourAt(p), eff = base, R = 0;
-    if (!still && gapC > 60 && p > a0 && p < b0) { const k0 = clamp((p - a0) / (b0 - a0)), k = k0 < 0.5 ? 4 * k0 ** 3 : 1 - Math.pow(-2 * k0 + 2, 3) / 2, W = innerWidth, H = stage.clientHeight || innerHeight;
-      const far = Math.max(Math.hypot(objX, objY), Math.hypot(W - objX, objY), Math.hypot(objX, H - objY), Math.hypot(W - objX, H - objY)) + 140;
-      R = k * far; base = ca; eff = R > Math.hypot(objX - logoC[0], objY - logoC[1]) + 70 ? cb : ca;
-      put(wash, "background", `radial-gradient(circle at ${objX.toFixed(0)}px ${objY.toFixed(0)}px, rgb(${cb}) ${Math.max(0, R - 140).toFixed(0)}px, rgba(${cb},0) ${R.toFixed(0)}px)`); put(wash, "opacity", "1"); }
+    const big = !still && gapC > 60 && p > a0 && p < b0, sc = big ? (lastDir >= 0 ? cb : ca) : colourAt(p);
+    if (sceneC && !still && Math.hypot(sc[0] - sceneC[0], sc[1] - sceneC[1], sc[2] - sceneC[2]) > 60) wA = { from: wA ? wA.to : sceneC, to: sc, t0: performance.now() };
+    sceneC = sc;
+    let base = sc, eff = sc; wGate = 1;
+    if (wA) { const k = 1 - Math.pow(1 - clamp((performance.now() - wA.t0) / WASH_MS), 3), W = innerWidth, H = stage.clientHeight || innerHeight;
+      if (k >= 1) { wA = null; put(wash, "opacity", "0"); }
+      else { const far = Math.max(Math.hypot(objX, objY), Math.hypot(W - objX, objY), Math.hypot(objX, H - objY), Math.hypot(W - objX, H - objY)) + 140, R = k * far, to = wA.to.map(Math.round);
+        base = wA.from.map(Math.round); eff = k >= 0.72 ? to : base; wGate = clamp((k - 0.74) / 0.24);
+        put(wash, "background", `radial-gradient(circle at ${objX.toFixed(0)}px ${objY.toFixed(0)}px, rgb(${to}) ${Math.max(0, R - 140).toFixed(0)}px, rgba(${to},0) ${R.toFixed(0)}px)`); put(wash, "opacity", "1"); } }
     else put(wash, "opacity", "0");
     const [r, gg, b] = eff, L = (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255, dark = L < 0.45;
     const bg = `rgb(${base.join(",")})`; if (bg !== lastBg) { lastBg = bg; root.style.background = bg; document.body.style.background = bg; }
@@ -107,9 +113,9 @@
     const nw = document.createElement("span"); nw.className = "gw"; for (const ch of w) { const l = document.createElement("i"); l.textContent = ch; nw.append(l); } giant.append(nw);
     if (still || !now.length || !nw.animate) { now.forEach((e) => e.remove()); return; }
     for (const o of now) { o.classList.add("out"); const ls = [...o.children];
-      ls.forEach((l, i) => l.animate([{ translate: "0 0", opacity: 1 }, { translate: `0 ${-dir * 0.7}em`, opacity: 0 }], { duration: 460, delay: i * 26, easing: "cubic-bezier(.55,0,.8,.3)", fill: "forwards" }));
-      setTimeout(() => o.remove(), 470 + ls.length * 26); }
-    [...nw.children].forEach((l, i) => l.animate([{ translate: `0 ${dir * 0.7}em`, opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 820, delay: 120 + i * 40, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" }));
+      ls.forEach((l, i) => l.animate([{ translate: "0 0", opacity: 1 }, { opacity: 0, offset: 0.75 }, { translate: `0 ${-dir * 0.6}em`, opacity: 0 }], { duration: 340, delay: i * 16, easing: "cubic-bezier(.5,0,.75,0)", fill: "forwards" }));
+      setTimeout(() => o.remove(), 360 + ls.length * 16); }
+    [...nw.children].forEach((l, i) => l.animate([{ translate: `0 ${dir * 0.7}em`, opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 820, delay: (now.length ? 260 : 0) + i * 38, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" }));
   }
 
   // ---- drawing: between two frames, blended, so slow scrolling stays smooth
@@ -215,7 +221,7 @@
     if (PB) { keepNear(); pump(); }
     const tilting = tiltStep(dt);
     // still and nothing playing: nothing to do this frame
-    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && !live && !tilting && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
+    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && !live && !tilting && !wA && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
     lastP = p; lastSY = sy;
     // desktop: the smooth scroller already eases, so the film follows it exactly (one motion, not two layered);
     // phones: the same easing whatever the screen's refresh rate (60 or 120 Hz)
@@ -325,6 +331,8 @@
       put(el, "visibility", vis > 0 ? "visible" : "hidden"); put(el, "className", el.className.replace(/ ?\bon\b/g, "") + (vis > 0.5 ? " on" : ""));
       if (still) { put(el, "opacity", (vis * vis * (3 - 2 * vis)).toFixed(2)); continue; }
       put(el, "opacity", vis > 0 ? "1" : "0"); if (vis <= 0) continue;
+      // while a new colour spreads, the words wait for it to pass, so they never show in the old colour
+      put(el, "filter", wGate < 1 ? `opacity(${wGate.toFixed(2)})` : "none");
       if (inK < 1) showParts(parts, inK, 1); else showParts(parts, outK, -1); } }
 
   // ---- numbers that roll like an odometer: each digit is a strip turning, the tens carried as the units pass 9
