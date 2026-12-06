@@ -17,7 +17,7 @@ os.makedirs(out_dir, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.samples = SAMPLES; S.cycles.use_denoising = True
-S.cycles.denoiser = "OPENIMAGEDENOISE"; S.cycles.use_adaptive_sampling = True; S.cycles.adaptive_threshold = 0.02
+S.cycles.denoiser = "OPENIMAGEDENOISE"; S.cycles.use_adaptive_sampling = True; S.cycles.adaptive_threshold = 0.01
 S.cycles.max_bounces = 8; S.cycles.glossy_bounces = 4; S.cycles.transmission_bounces = 4; S.cycles.caustics_reflective = False; S.cycles.caustics_refractive = False
 S.render.film_transparent = True; S.render.resolution_x = S.render.resolution_y = SIZE; S.render.resolution_percentage = 100
 S.render.image_settings.file_format = "PNG"; S.render.image_settings.color_mode = "RGBA"
@@ -37,6 +37,8 @@ def srgb(h):
     return (lin((h >> 16) & 255), lin((h >> 8) & 255), lin(h & 255), 1)
 
 # ---------- materials ----------
+# STYLE=min (default): the minimal look: a slimmer Safe in soft satin blue, finer lines, a hairline dial and lock ring
+MIN = os.environ.get("STYLE", "min") == "min"
 def principled(name, color, metal=0.0, rough=0.3, coat=0.0, coat_rough=0.03, emit=None, emit_attr=None, emit_k=1.0, aniso=0.0, image=None, bump_img=None, alpha_attr=True):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; N = nt.nodes; L = nt.links
     b = N["Principled BSDF"]; b.inputs["Base Color"].default_value = srgb(color) if isinstance(color, int) else color
@@ -70,7 +72,7 @@ def emission(name, color, attr="op", k=1.0):
     L.new(op.outputs["Fac"], mx.inputs["Fac"]); L.new(tr.outputs[0], mx.inputs[1]); L.new(e.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], o.inputs["Surface"])
     return m
 
-BLUE = principled("ecrin blue", 0x1F45F0, metal=0.18, rough=0.36, coat=0.7, coat_rough=0.09)
+BLUE = principled("ecrin blue", 0x2148EE, metal=0.04, rough=0.44, coat=0.3, coat_rough=0.2) if MIN else principled("ecrin blue", 0x1F45F0, metal=0.18, rough=0.36, coat=0.7, coat_rough=0.09)
 WHITE = principled("mark", 0xFFFFFF, metal=0.0, rough=0.18, coat=1.0, coat_rough=0.04)
 GEM = principled("gem", 0xFFFFFF, metal=0.0, rough=0.06, coat=1.0, coat_rough=0.02, emit=0x7F9BFF, emit_attr="glow", emit_k=1.2)
 SEAM = principled("seam", 0x081556, metal=0.0, rough=0.6, emit=0x8FA8FF, emit_attr="glow", emit_k=9.0)
@@ -120,10 +122,10 @@ def resample(poly, n):  # n points evenly along a closed polyline
     return out
 
 # ---------- the Safe ----------
-TW, TD = 2.3, 1.05
+TW, TD = (2.3, 0.6) if MIN else (2.3, 1.05)
 tile = empty("tile")
 bpy.ops.mesh.primitive_cube_add(size=1); body = bpy.context.object; body.name = "body"; body.scale = (TW, TD, TW); bpy.ops.object.transform_apply(scale=True)
-bv = body.modifiers.new("bevel", "BEVEL"); bv.width = 0.3; bv.segments = 12; bv.limit_method = "NONE"; bv.harden_normals = False
+bv = body.modifiers.new("bevel", "BEVEL"); bv.width = 0.22 if MIN else 0.3; bv.segments = 16 if MIN else 12; bv.limit_method = "NONE"; bv.harden_normals = False
 body.data.materials.append(BLUE); body.parent = tile; body["op"] = 1.0
 # the door seam (a groove round the face) and the slot (a cut along the crest)
 seam_out, seam_in = resample(rrect(1.66, 0.29), 240), resample(rrect(1.62, 0.27), 240)
@@ -132,22 +134,22 @@ cut.location = (0, -TD / 2, 0); cut.display_type = "WIRE"; cut.hide_render = Tru
 bpy.ops.mesh.primitive_cube_add(size=1); slotcut = bpy.context.object; slotcut.scale = (1.02, 0.17, 0.5); slotcut.location = (0, 0, TW / 2); slotcut.hide_render = True
 bpy.ops.object.transform_apply(scale=True)
 sbv = slotcut.modifiers.new("b", "BEVEL"); sbv.width = 0.03; sbv.segments = 4
-for c in (cut, slotcut):
+for c in (slotcut,):  # the face stays clean: only the slot is cut (no door seam)
     bo = body.modifiers.new("cut " + c.name, "BOOLEAN"); bo.object = c; bo.operation = "DIFFERENCE"; bo.solver = "EXACT"
     c.parent = tile
 # the light inside: a glowing strip at the bottom of the seam groove and inside the slot
-glow_seam = obj_from(ring_mesh("seamglow", resample(rrect(1.655, 0.285), 240), resample(rrect(1.625, 0.275), 240)), "seamglow", SEAM, tile); glow_seam.location = (0, -TD / 2 + 0.022, 0)
+glow_seam = obj_from(ring_mesh("seamglow", resample(rrect(1.655, 0.285), 240), resample(rrect(1.625, 0.275), 240)), "seamglow", SEAM, tile); glow_seam.location = (0, -TD / 2 + 0.022, 0); bpy.data.objects.remove(glow_seam, do_unlink=True); bpy.data.objects.remove(cut, do_unlink=True)
 bpy.ops.mesh.primitive_plane_add(size=1); sl = bpy.context.object; sl.scale = (1.0, 0.15, 1); sl.location = (0, 0, TW / 2 - 0.16); bpy.ops.object.transform_apply(scale=True)
 sl.data.materials.append(SEAM); sl.parent = tile; sl["op"] = 1.0; sl["glow"] = 0.0
 # a light inside the slot, so the glow really lights the coin and the room above
 bpy.ops.object.light_add(type="AREA"); slot_light = bpy.context.object; slot_light.data.shape = "RECTANGLE"; slot_light.data.size = 0.9; slot_light.data.size_y = 0.12
 slot_light.data.color = (0.55, 0.65, 1.0); slot_light.location = (0, 0, TW / 2 - 0.05); slot_light.rotation_euler = (math.pi, 0, 0); slot_light.parent = tile
 # the mark: the white diamond outline raised on the face, and the gem
-U = TW / 30; A, B, SW = 7.7 * U, 9.09 * U, 1.7 * U; Dk = A * B / math.hypot(A, B)
+U = TW / 30; A, B, SW = 7.7 * U, 9.09 * U, (1.15 if MIN else 1.7) * U; Dk = A * B / math.hypot(A, B)
 def kite(t): f = (Dk + t) / Dk; return [(0, B * f), (A * f, 0), (0, -B * f), (-A * f, 0)]
 mo, mi = resample(rounded(kite(SW / 2), SW * 0.9), 400), resample(rounded(kite(-SW / 2), SW * 0.25), 400)
 mark = obj_from(ring_mesh("mark", mo, mi), "mark", WHITE, tile)
-ms = mark.modifiers.new("s", "SOLIDIFY"); ms.thickness = 0.06; ms.offset = 0
+ms = mark.modifiers.new("s", "SOLIDIFY"); ms.thickness = 0.035 if MIN else 0.06; ms.offset = 0
 mb = mark.modifiers.new("b", "BEVEL"); mb.width = 0.014; mb.segments = 5; mb.limit_method = "ANGLE"
 mark.location = (0, -TD / 2 - 0.026, 0)
 def gem_mesh():
@@ -161,7 +163,7 @@ def gem_mesh():
 gem = obj_from(gem_mesh(), "gem", GEM, tile, smooth=False); gem.location = tb(0, 0, TD / 2 + 0.03)
 
 # ---------- coins ----------
-CR, CT = 0.42, 0.12
+CR, CT = (0.42, 0.075) if MIN else (0.42, 0.12)
 def coin_obj(name, logo):
     root = empty("coin " + name)
     bpy.ops.mesh.primitive_cylinder_add(vertices=300, radius=CR, depth=CT); e = bpy.context.object; e.name = name + " edge"
@@ -202,17 +204,24 @@ def torus(R, r, mat, parent, segs=200):
     for p in t.data.polygons: p.use_smooth = True
     return t
 TR = 0.72
-torus(TR, 0.022, STEEL, timer)
-pl = obj_from(ring_mesh("plate", [(math.cos(a) * (TR + 0.15), math.sin(a) * (TR + 0.15)) for a in [i / 200 * math.tau for i in range(200)]], [(math.cos(a) * (TR - 0.06), math.sin(a) * (TR - 0.06)) for a in [i / 200 * math.tau for i in range(200)]]), "plate", STEEL_SATIN, timer)
-pls = pl.modifiers.new("s", "SOLIDIFY"); pls.thickness = 0.03; pls.offset = 0; pl.location = (0, 0.03, 0)
-for i in range(72):
+RING_MIN = MIN  # minimal dial: one fine satin hairline, twelve small marks, no wide steel plate
+torus(TR, 0.011 if RING_MIN else 0.022, STEEL_SATIN if RING_MIN else STEEL, timer)
+if RING_MIN:
+    for i in range(12):
+        a = i / 12 * math.tau
+        bpy.ops.mesh.primitive_cube_add(size=1); k = bpy.context.object; k.scale = (0.008, 0.008, 0.035)
+        rr = TR + 0.07; k.location = (math.sin(a) * rr, -0.005, math.cos(a) * rr); k.rotation_euler = (0, a, 0); k.data.materials.append(TICK); k.parent = timer; k["op"] = 1.0
+if not RING_MIN:
+  pl = obj_from(ring_mesh("plate", [(math.cos(a) * (TR + 0.15), math.sin(a) * (TR + 0.15)) for a in [i / 200 * math.tau for i in range(200)]], [(math.cos(a) * (TR - 0.06), math.sin(a) * (TR - 0.06)) for a in [i / 200 * math.tau for i in range(200)]]), "plate", STEEL_SATIN, timer)
+  pls = pl.modifiers.new("s", "SOLIDIFY"); pls.thickness = 0.03; pls.offset = 0; pl.location = (0, 0.03, 0)
+  for i in range(72):
     a = i / 72 * math.tau; big = i % 6 == 0
     bpy.ops.mesh.primitive_cube_add(size=1); k = bpy.context.object; k.scale = (0.014 if big else 0.009, 0.012, 0.08 if big else 0.04)
     rr = TR + 0.075; k.location = (math.sin(a) * rr, -0.005, math.cos(a) * rr); k.rotation_euler = (0, a, 0); k.data.materials.append(TICK); k.parent = timer; k["op"] = 1.0
 ARC_BLUE = emission("arc blue", 0x3F68FF, "op", 2.6); ARC_AMBER = emission("arc amber", 0xFFA94D, "op", 2.6); HEAD = emission("head", 0xFFFFFF, "op", 4.0)
-arc_curve = bpy.data.curves.new("arc", "CURVE"); arc_curve.dimensions = "3D"; arc_curve.bevel_depth = 0.03; arc_curve.bevel_resolution = 6
+arc_curve = bpy.data.curves.new("arc", "CURVE"); arc_curve.dimensions = "3D"; arc_curve.bevel_depth = 0.018 if MIN else 0.03; arc_curve.bevel_resolution = 6
 arc = bpy.data.objects.new("arc", arc_curve); S.collection.objects.link(arc); arc.parent = timer; arc["op"] = 1.0; arc_curve.materials.append(ARC_BLUE)
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.05, segments=24, ring_count=12); head = bpy.context.object; head.data.materials.append(HEAD); head.parent = timer; head["op"] = 1.0
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.035 if MIN else 0.05, segments=24, ring_count=12); head = bpy.context.object; head.data.materials.append(HEAD); head.parent = timer; head["op"] = 1.0
 # scene 9: the limit you set on a calm day (a steel stop on the dial) and what tried to go past it (a faint arc)
 ghost_curve = bpy.data.curves.new("ghost", "CURVE"); ghost_curve.dimensions = "3D"; ghost_curve.bevel_depth = 0.02; ghost_curve.bevel_resolution = 6
 ghost = bpy.data.objects.new("ghost", ghost_curve); S.collection.objects.link(ghost); ghost.parent = timer; ghost["op"] = 1.0
@@ -235,10 +244,11 @@ def time_left(p, warm):
 
 # ---------- the lock bezel (heavy machined ring with teeth) ----------
 bezel = empty("bezel"); BR = 1.9
-torus(BR, 0.06, STEEL, bezel, 320); torus(BR + 0.2, 0.012, STEEL_SATIN, bezel, 320)
-for i in range(120):
-    a = i / 120 * math.tau; big = i % 10 == 0
-    bpy.ops.mesh.primitive_cube_add(size=1); k = bpy.context.object; k.scale = (0.014, 0.02, 0.11 if big else 0.05)
+torus(BR, 0.014 if MIN else 0.06, STEEL_SATIN if MIN else STEEL, bezel, 320)
+if not MIN: torus(BR + 0.2, 0.012, STEEL_SATIN, bezel, 320)
+for i in range(12 if MIN else 120):
+    a = i / (12 if MIN else 120) * math.tau; big = MIN or i % 10 == 0
+    bpy.ops.mesh.primitive_cube_add(size=1); k = bpy.context.object; k.scale = (0.008, 0.01, 0.045) if MIN else (0.014, 0.02, 0.11 if big else 0.05)
     rr = BR + 0.11; k.location = (math.sin(a) * rr, 0, math.cos(a) * rr); k.rotation_euler = (0, a, 0); k.data.materials.append(STEEL); k.parent = bezel; k["op"] = 1.0
 bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.07, depth=0.16); idx = bpy.context.object; idx.location = (0, 0, BR + 0.33); idx.rotation_euler = (0, math.pi, 0)
 idx.data.materials.append(principled("index", 0x2F5BFF, metal=0.3, rough=0.2, emit=0x2F5BFF, emit_k=2.0)); idx.parent = bezel; idx["op"] = 1.0
@@ -464,7 +474,7 @@ def pose(t, u=None):
     if dial_on > 0.01:
         put(timer, Matrix.Translation(Vector((p[0], p[1], p[2] + 0.06))) @ Matrix.Scale(cs, 4))
         if t < R_[5]: time_left(kf(t, [[0, 0.985], [0.06, 0.96], [R_[1], 0.62], [R_[2], 0.5], [W(2)[0] + 0.01, 0.5], [W(2)[0] + 0.03, 0.02]]), False)
-        elif t < R_[7]: time_left(kf(t, [[W(5)[1], 0.97], [R_[6], 0.9], [W(6)[0], 0.86]]), True)
+        elif t < R_[7]: time_left(max(0.004, 0.9 * out(seg(t, W(5)[1] + 0.004, R_[6]))) if t <= R_[6] else kf(t, [[R_[6], 0.9], [W(6)[0], 0.86]]), True)  # the night fills in as you arrive
         else:  # 09: you set the stop on a calm day; a send tries to go past it and halts there
             sa = 0.55 * out(seg(t, W(7)[1] - 0.01, W(7)[1] + 0.012)); tgt = 0.86 * ease(seg(t, W(7)[1] + 0.014, R_[8] - 0.004))
             time_left(max(0.004, min(tgt, sa) - 0.012 * math.sin(math.pi * clamp((tgt - sa) / 0.12))), False)
@@ -483,7 +493,7 @@ def pose(t, u=None):
     # ---- the Safe answers when the coin is home: light along the seam and through the slot
     homeNow = hk * (1 - toRing); flash = math.sin(math.pi * seg(homeNow, 0.78, 1.0))
     G = clamp((homeNow - 0.85) / 0.15) + 0.7 * flash
-    for o in (glow_seam, sl, gem): o["glow"] = G
+    for o in (sl, gem): o["glow"] = G
     slot_light.data.energy = 30 * G; slot_light.hide_render = G < 0.01
     # ---- 03 alerts: the card rises beside the coin; rings go out from the Safe (they keep going in the resting loop)
     a3 = go(t, 1) * (1 - ease(seg(t, W(2)[0], W(2)[0] + 0.015)))
@@ -582,6 +592,13 @@ if MODE == "probe":
     res = []
     for t in TS: pose(t); res.append(probe())
     json.dump(res, open(os.path.join(out_dir, "probe.json"), "w")); print("probed", len(TS))
+elif MODE.startswith("intro:"):  # the page's opening: the first scene while the time left draws in round the dial
+    Nn = int(MODE.split(":")[1]); p1 = None
+    for k in range(Nn):
+        fp = os.path.join(out_dir, "f-%03d.png" % k)
+        if os.environ.get("SKIP") and os.path.exists(fp) and os.path.getsize(fp) > 0: continue
+        pose(0.0); e = k / (Nn - 1)  # even steps; the page eases the playback
+        time_left(max(0.004, 0.985 * e), False); S.render.filepath = fp; bpy.ops.render.render(write_still=True); print("rendered", k, flush=True)
 elif MODE.startswith("rest:"):
     _, T, Nn = MODE.split(":"); T, Nn = float(T), int(Nn)
     for k in range(Nn):
