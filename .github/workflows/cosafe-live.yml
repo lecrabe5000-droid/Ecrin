@@ -1,0 +1,30 @@
+name: cosafe-live
+
+# Run by hand: Actions → cosafe-live → Run workflow.
+# Tries the Bitcoin/XRP Safe for real on a test network against Ecrin's live co-signer, with keys made for
+# the run and thrown away after. xrp-testnet: coins from the public XRP Ledger testnet faucet.
+on:
+  workflow_dispatch:
+    inputs:
+      net:
+        description: Which Safe
+        type: choice
+        default: xrp-testnet
+        options: [xrp-testnet]
+
+concurrency: cosafe-live
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: XRP Safe on the testnet
+        if: inputs.net == 'xrp-testnet'
+        run: node tools/cosafe-live/xrp.mjs
