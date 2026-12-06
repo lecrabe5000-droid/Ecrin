@@ -7,6 +7,7 @@ import { toTron, fromTron } from "./tron.js";
 import { suiAddress, normAddr } from "./sui.js";
 import { btcAddress, btcIsAddress } from "./btc.js";
 import { xrpAddress, xrpParse } from "./xrp.js";
+import { isRecoveryWords } from "./cosafe.js";
 import { emitSent } from "./netmode.js";
 import { ed25519 } from "@noble/curves/ed25519";
 export { NETS, BASE, USDC_BASE, modeNets };
@@ -51,10 +52,10 @@ export function engine({ acct, net }) {
       reclaim: (item, to = "safe") => act(() => { const x = B.stakes.find((y) => y.id === item.id), back = x.principal + (x.earned || 0); B.vault.main.balance += back; B.stakes = B.stakes.filter((y) => y.id !== item.id);
         if (to === "wallet") B.vault.main.withdrawals.push({ id: B.id++, amount: back, dest: address, readyAt: now() + B.vault.main.withdrawDelay }); }),
     } : null,
-    createVault: (kind) => act(() => {
+    createVault: async (kind, opts = {}) => { if (N.cosafe && N.fam === "xrp") for (const i of [0, 1, 2]) { opts.onStep?.(i); await wait(900); } opts.onStep?.(3); return act(() => {
       const d = kind === "gentle" ? 24 * 3600 : 72 * 3600;
       B.vault = { main: { balance: 0, withdrawDelay: d, ruleDelay: 7 * 86400, dailyLimit: null, lockedUntil: null, withdrawals: [], trusted: [], changes: [] }, usdc: { balance: 0, dailyLimit: null, withdrawals: [], changes: [] } };
-    }),
+    }); },
     protect: (a, amount) => act(() => { B[a] -= amount; side(a).balance += amount; }),
     // like the contracts: a withdrawal can start while the Safe is frozen, but it can't be ready before the freeze ends
     request: (a, dest, amount) => act(() => { side(a).withdrawals.push({ id: B.id++, amount, dest, readyAt: Math.max(now() + B.vault.main.withdrawDelay, B.vault.main.lockedUntil || 0) }); }),
@@ -69,5 +70,11 @@ export function engine({ acct, net }) {
     }),
     cancelChange: (id) => act(() => { B.vault.main.changes = B.vault.main.changes.filter((x) => x.id !== id); }),
     applyChange: (id) => act(() => { const m = B.vault.main, x = m.changes.find((y) => y.id === id); if (x && x.readyAt <= now()) { x.apply?.(); m.changes = m.changes.filter((y) => y.id !== id); } }),
+    // Bitcoin and XRP: the co-signed Safe, pretend (any 12 valid words are the recovery key here)
+    ...(N.cosafe ? { cosafe: N.fam, finishSetup: async () => null, recovery: {
+      check: async (w) => isRecoveryWords(w),
+      release: (w, id) => { if (!isRecoveryWords(w)) throw new Error("Those aren't 12 valid recovery words. Check each word and its order."); return act(() => { const t = B.vault.main, x = t.withdrawals.find((y) => y.id === Number(id)); t.withdrawals = t.withdrawals.filter((y) => y.id !== Number(id)); t.balance -= x.amount; B.native += x.amount; }); },
+      rescueInto: async (w) => { if (!isRecoveryWords(w)) throw new Error("Those aren't 12 valid recovery words. Check each word and its order."); return []; },
+    } } : {}),
   };
 }

@@ -79,8 +79,9 @@ export function btcEngine({ acct, N, dev = {} }) {
   const me = btc.p2wpkh(key.pub, NET), address = me.address;
   async function get(path, asText) {
     let last;
-    for (const a of apis) {
-      try { const r = await fetch(a + path, { cache: "no-store" }); if (!r.ok) throw new Error(`Bitcoin server error (${r.status})`); return asText ? r.text() : r.json(); } catch (e) { last = e; }
+    // a few rounds, a few seconds each: a Bitcoin server can let a request hang
+    for (let i = 0; i < 3; i++) for (const a of apis) {
+      try { const r = await fetch(a + path, { cache: "no-store", signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error(`Bitcoin server error (${r.status})`); return asText ? r.text() : r.json(); } catch (e) { last = e; }
     }
     throw last || new Error("Bitcoin servers are unreachable right now.");
   }
@@ -119,7 +120,7 @@ export function btcEngine({ acct, N, dev = {} }) {
       tx.sign(key.priv); tx.finalize();
       const raw = hex.encode(tx.extract());
       let id = null, last;
-      for (const a of apis) { try { const res = await fetch(a + "/tx", { method: "POST", body: raw }); const t = await res.text(); if (!res.ok) throw new Error(t || `refused (${res.status})`); id = t.trim(); break; } catch (e) { last = e; } }
+      for (const a of apis) { try { const res = await fetch(a + "/tx", { method: "POST", body: raw, signal: AbortSignal.timeout(15_000) }); const t = await res.text(); if (!res.ok) throw new Error(t || `refused (${res.status})`); id = t.trim(); break; } catch (e) { last = e; } }
       if (!id) throw new Error(`Bitcoin refused the transaction: ${String(last?.message || last).slice(0, 160)}`);
       emitSent(id); return id;
     },
@@ -131,7 +132,7 @@ export function btcEngine({ acct, N, dev = {} }) {
       t.sign(key.priv); t.finalize();
       const raw = hex.encode(t.extract());
       let id = null, last;
-      for (const a of apis) { try { const res = await fetch(a + "/tx", { method: "POST", body: raw }); const x = await res.text(); if (!res.ok) throw new Error(x || `refused (${res.status})`); id = x.trim(); break; } catch (e) { last = e; } }
+      for (const a of apis) { try { const res = await fetch(a + "/tx", { method: "POST", body: raw, signal: AbortSignal.timeout(15_000) }); const x = await res.text(); if (!res.ok) throw new Error(x || `refused (${res.status})`); id = x.trim(); break; } catch (e) { last = e; } }
       if (!id) throw new Error(`Bitcoin refused the transaction: ${String(last?.message || last).slice(0, 160)}`);
       emitSent(id); return id;
     },

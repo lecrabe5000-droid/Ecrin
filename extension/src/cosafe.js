@@ -52,11 +52,12 @@ export function withCoSafe(base, { acct, N, dev = {} }) {
   }
   // The chain, for the Safe's own coins and transactions (through Ecrin's server first, like the rest of the wallet)
   async function btcGet(path) {
-    let last; for (const a of apis) { try { const r = await fetch(a + path, { cache: "no-store" }); if (!r.ok) throw new Error(`Bitcoin server error (${r.status})`); return r.json(); } catch (e) { last = e; } }
+    // a few rounds of every server, a few seconds each: Bitcoin's test network often lets a request hang
+    let last; for (let i = 0; i < 3; i++) for (const a of apis) { try { const r = await fetch(a + path, { cache: "no-store", signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error(`Bitcoin server error (${r.status})`); return r.json(); } catch (e) { last = e; } }
     throw last || new Error("Bitcoin servers are unreachable right now.");
   }
   async function btcPush(raw) {
-    let last; for (const a of apis) { try { const r = await fetch(a + "/tx", { method: "POST", body: raw }); const t = await r.text(); if (!r.ok) throw new Error(t || `refused (${r.status})`); emitSent(t.trim()); return t.trim(); } catch (e) { last = e; } }
+    let last; for (let i = 0; i < 3; i++) for (const a of apis) { try { const r = await fetch(a + "/tx", { method: "POST", body: raw, signal: AbortSignal.timeout(10_000) }); const t = await r.text(); if (!r.ok) { if (r.status < 500) throw Object.assign(new Error(t || `refused (${r.status})`), { final: true }); throw new Error(t); } emitSent(t.trim()); return t.trim(); } catch (e) { last = e; if (e.final) break; } }
     throw new Error(`Bitcoin refused the transaction: ${String(last?.message || last).slice(0, 160)}`);
   }
   async function btcRate() { try { const f = await btcGet("/v1/fees/recommended"); if (f?.halfHourFee) return Math.min(200, Math.max(1, Number(f.halfHourFee))); } catch (_) {} return 5; }

@@ -16,6 +16,7 @@ import { translate, trText, LANGS } from "./i18n.js";
 import { toTron } from "./tron.js";
 import { btcAddress } from "./btc.js";
 import { xrpAddress } from "./xrp.js";
+import { newRecoveryWords, isRecoveryWords, normWords, recoveryPub } from "./cosafe.js";
 import * as btcLib from "@scure/btc-signer";
 import { suiAddress } from "./sui.js";
 import { ed25519 } from "@noble/curves/ed25519";
@@ -2280,7 +2281,8 @@ function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !=
 function openPanel(p, opts = {}) {
   // One Swap for everything, like other wallets: any coin to any coin, on one network or across them. Jupiter's screen
   // (every Solana token) is still there for tokens the main one doesn't list.
-  if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") { S.shT0 = 0; S.szBack = false; } S.cvT0 = 0; const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
+  if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") { S.shT0 = 0; S.szBack = false; } S.cvT0 = 0;
+  if (p === "protect" && isCo(S.net) && !S.vault && !(S.all || []).find((r) => r.k === S.net)?.v) { p = "cosafe"; opts = { k: S.net, a: opts.a || "native" }; } const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
 /** Back: first a step back inside the current screen, then the previous screen, then home. */
 function goBack() {
   const P = S.panel; if (!P) return;
@@ -2388,7 +2390,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -2976,7 +2978,9 @@ function moveView() {
    same rules, the first time you protect something there. */
 // Test networks have their Safe; on mainnet a Safe contract (Base) only shows to someone who turned on early access
 // in Settings, knowing it has not been audited yet.
-const canSafe = (k) => { const N = NETS[k]; return !!N?.contract && (!N.real || !!S.earlySafe); };
+const canSafe = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || !!S.earlySafe); };
+/** Bitcoin and XRP: a co-signed Safe, opened on its own (it needs its recovery key first), never in a batch. */
+const isCo = (k) => !!NETS[k]?.cosafe;
 // Every network with an open Safe. The network you're on uses its fresh copy (S.vault), so callers never read a
 // stale or empty one right after a change there.
 const openRows = () => (S.all || []).filter((r) => r.ok).map((r) => (r.k === S.net && S.vault !== undefined ? { ...r, v: S.vault } : r)).filter((r) => r.v?.main);
@@ -3019,10 +3023,10 @@ function safeKind() { const r = S.vault ? { v: S.vault } : openRows()[0]; return
 const feeFloor = (k) => (NETS[k].fam === "sol" ? 3_000_000 : 1);
 async function openSafeEverywhere(kind) {
   const { dev } = await local.get("dev"), rows = S.all || [], done = [], skipped = [];
-  if (!canSafe(S.net)) { const k = netKeys().find(canSafe); if (!k) throw new Error("The Safe isn't available on this network yet."); await useNet(k); }
+  if (!canSafe(S.net) || isCo(S.net)) { const k = netKeys().find((x) => canSafe(x) && !isCo(x)); if (!k) throw new Error("The Safe isn't available on this network yet."); await useNet(k); }
   // this network first: if it fails, say why and stop
   if (!S.vault) { await (await eng()).createVault(kind); done.push(S.net); }
-  for (const k of netKeys().filter((k) => k !== S.net && canSafe(k))) {
+  for (const k of netKeys().filter((k) => k !== S.net && canSafe(k) && !isCo(k))) {
     const r = rows.find((x) => x.k === k); if (!r?.ok || r.v) continue;
     if (!((r.b?.native || 0) > feeFloor(k))) { skipped.push(k); continue; }
     try { await engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} }).createVault(kind); done.push(k); } catch (e) { console.warn("open", k, e); skipped.push(k); }
@@ -4181,9 +4185,51 @@ const actions = {
     // Opened from Protect: carry straight on to protecting, no detour through a done screen.
     if (back === "protect" && S.panel === P && P.step === "done") { P.step = "form"; if (!(P.opened?.done?.length > 1)) toast("Your Safe is open", "win"); const e = await eng(); P.reserve = await e.reserve(P.asset); renderPanel(); }
   },
-  "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return; P.sent = units;
+  "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return; if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
     txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } return e.protect(P.asset, units); }, null, { t: "protect", a: P.asset, n: units }); },
   "safe-pick": (el) => { openPanel("pick", { back: el.dataset.p }); },
+  // Opening a Bitcoin or XRP Safe, and its recovery key
+  "co-step": (el) => { const P = S.panel, to = el.dataset.s; P.err = null;
+    if (to === "words") P.words ||= newRecoveryWords();
+    if (to === "quiz") { const a = Math.floor(Math.random() * 12); let b = Math.floor(Math.random() * 11); if (b >= a) b++; P.q = [a, b].sort((x, y) => x - y); }
+    P.cs = to; renderPanel(); },
+  "co-chk": () => { S.panel.ok = !S.panel.ok; renderPanel(); },
+  "co-quiz": () => { const P = S.panel, w = P.words.split(" ");
+    P.qv = Object.fromEntries(P.q.map((i) => [i, document.querySelector(`[data-co-q="${i}"]`)?.value || ""]));
+    const bad = P.q.some((i) => normWords(P.qv[i]) !== w[i]);
+    if (bad) { P.err = "That doesn't match. Check your paper."; return renderPanel(); }
+    P.rec = recoveryPub(P.words); P.words = P.qv = null; P.err = null; P.cs = "kind"; renderPanel(); },
+  "co-enter": () => { const P = S.panel, v = document.querySelector("[data-co-w]")?.value || "";
+    if (!isRecoveryWords(v)) { P.err = "Those aren't 12 valid recovery words. Check each word and its order."; return renderPanel(); }
+    P.rec = recoveryPub(v); P.words = null; P.err = null; P.cs = "kind"; renderPanel(); },
+  "co-kind": (el) => { S.panel.kind = el.dataset.k; renderPanel(); },
+  "co-open": async () => { const P = S.panel; if (!P.rec) return; P.cs = "opening"; P.at = 0; P.err = null; renderPanel();
+    try {
+      if (S.net !== P.k) await useNet(P.k);
+      const e = await eng(); await e.createVault(P.kind || "strong", { recovery: P.rec, onStep: (i) => { P.at = i; if (S.panel === P) renderPanel(); } });
+      P.at = 9; if (S.panel === P) renderPanel(); haptic("success");
+      S.vault = (await e.vault().catch(() => null)) || S.vault; await logActivity({ t: "vault" }); S.all = null; loadAll();
+      toast(`Your ${coName(P.k)} Safe is open`, "win");
+      if (S.panel === P) { S.panel = null; openPanel("protect", { a: P.a || "native" }); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); }
+    } catch (x) { P.cs = "kind"; P.err = (await eng()).explain?.(x)?.message || x.message; if (S.panel === P) renderPanel(); }
+  },
+  "co-net": (el) => { const P = S.panel; P.k = el.dataset.n; P.err = P.msg = null; renderPanel(); },
+  "co-mode": (el) => { const P = S.panel; P.mode = el.dataset.m; P.err = P.msg = null; renderPanel(); },
+  "co-wid": (el) => { S.panel.wid = el.dataset.id; renderPanel(); },
+  "co-run": async (el) => { const P = S.panel, m = el.dataset.m, box = document.querySelector("[data-co-w]"), words = box?.value || ""; P.err = P.msg = null;
+    if (!isRecoveryWords(words)) { P.err = "Those aren't 12 valid recovery words. Check each word and its order."; return renderPanel(); }
+    const k = P.k || (openVaults().find((r) => isCo(r.k) && r.k === S.net) || openVaults().find((r) => isCo(r.k))).k;
+    P.busy = true; renderPanel();
+    try {
+      if (S.net !== k) await useNet(k);
+      const e = await eng();
+      if (m === "check") { if (await e.recovery.check(words)) P.msg = "These words are this Safe's recovery key."; else P.err = "These words aren't this Safe's recovery key."; }
+      if (m === "release") { await e.recovery.release(words, el.dataset.id); await logActivity({ t: "release", k }); P.msg = "Released. It's on its way."; P.mode = null; loadAll(); }
+      if (m === "rescue") { const d = await e.recovery.rescueInto(words); P.msg = d.length ? `Moved from ${d.length === 1 ? "your old Safe" : `${d.length} old Safes`}. It arrives in a few minutes.` : "No other Safe of these words has anything to move."; P.mode = null; loadAll(); }
+      haptic(P.err ? "error" : "success");
+    } catch (x) { P.err = x.message; haptic("error"); }
+    P.busy = false; if (S.panel === P) renderPanel();
+  },
   faucet: async (el) => {
     const N = NETS[S.net]; if (N.key !== "sol" || !ENG?.address) return window.open(N.faucet, "_blank");
     if (S.fauBusy) return; S.fauBusy = true;
@@ -5670,7 +5716,7 @@ function bridgeView() {
       <div class="sxb-side">
         ${tokBtn("from", fa)}
         ${payAmt}
-        <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : money(inUsd || 0)} · <button class="link" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button></p>
+        <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : money(inUsd || 0)} <button class="sxb-max" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button></p>
         ${fxSw}
       </div>
       <div class="sxb-mid"><i></i><button class="sxb-flip br-flip" data-act="br-flip" aria-label="Switch"><svg viewBox="0 0 24 24"><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4"/></svg></button><i></i></div>
@@ -5922,6 +5968,79 @@ function fromRow() {
   const P = S.panel, N = NETS[S.net], a = P.asset || "native";
   return `<button class="from" data-act="pick-coin">${coinOn(a)}<span><b>${a === "usdc" ? "USDC" : N.unit}</b><small>on ${N.name}</small></span>${I.chev}</button>`;
 }
+/** Opening a Bitcoin or XRP Safe: how its three keys work, the recovery words (shown once, then checked), the waiting
+ *  time, and for XRP the three steps on the ledger. The words live only in this panel and are dropped once checked. */
+const coName = (k) => (NETS[k].fam === "btc" ? "Bitcoin" : "XRP");
+function cosafeView() {
+  const P = S.panel, k = P.k || S.net, N = NETS[k], nm = coName(k), title = `${nm} Safe`, st = P.cs || "intro";
+  const err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "";
+  if (st === "intro") return `${phead(title)}<div class="co pad-x">
+    <div class="co-keys" aria-hidden="true"><svg viewBox="0 0 316 200" preserveAspectRatio="none"><path d="M128 25 L66 110 M188 25 L250 110 M90 141 H226"/></svg>
+      <div class="co-k" style="left:50%;top:0"><i><svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12.5" rx="3"/><path d="M15.5 12.75h2M6.5 6.5l8.5-2.5 1 2.5"/></svg></i><b>Your wallet</b><small>signs every move</small></div>
+      <div class="co-k" style="left:18%;top:116px"><i><svg viewBox="0 0 24 24"><path d="M12 3.5l7 8.5-7 8.5-7-8.5z"/><path d="M12 9.2l2.3 2.8-2.3 2.8-2.3-2.8z" fill="currentColor" stroke="none"/></svg></i><b>Ecrin</b><small>keeps the wait</small></div>
+      <div class="co-k" style="left:82%;top:116px"><i><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg></i><b>Recovery key</b><small>12 words, on paper</small></div></div>
+    <h2 class="co-h">Any two keys move it</h2>
+    <div class="co-pts"><p>You and Ecrin: withdrawals leave after your wait, and you can cancel them the whole time.</p><p>You and your recovery key: you can always move your ${N.fam === "btc" ? "bitcoin" : "XRP"}, even without Ecrin.</p><p>Ecrin alone, or a thief alone, can never move it.</p></div>
+    <p class="fine co-fine">Not audited. Use small amounts while it's new.</p></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-step" data-s="words">Continue</button></div>`;
+  if (st === "words") return `${phead("Recovery key")}<div class="co pad-x">
+    <h2 class="co-h">Write these 12 words down</h2>
+    <p class="sub co-c">They're your Safe's spare key, separate from your Wallet's words. Ecrin never sees them, and they won't be shown again.</p>
+    <div class="co-words">${(() => { const w = P.words.split(" "); return [0, 6, 1, 7, 2, 8, 3, 9, 4, 10, 5, 11].map((i) => `<span><em>${i + 1}</em>${w[i]}</span>`).join(""); })()}</div>
+    <button class="co-chk${P.ok ? " on" : ""}" data-act="co-chk" role="checkbox" aria-checked="${!!P.ok}"><i>${P.ok ? I.check : ""}</i><span>I wrote them on paper and keep them away from this device.</span></button>
+    <button class="co-link" data-act="co-step" data-s="enter">I already have Safe recovery words</button></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-step" data-s="quiz" ${P.ok ? "" : "disabled"}>Next: check two words</button></div>`;
+  if (st === "quiz") return `${phead("Check two words")}<div class="co pad-x">
+    <p class="sub co-c">Type two of your words, so you know they're written down right.</p>
+    <div class="stack">${P.q.map((i) => `<label class="fld"><span>Word ${i + 1}</span><input data-co-q="${i}" value="${esc(P.qv?.[i] || "")}" autocapitalize="off" autocomplete="off" spellcheck="false"/></label>`).join("")}</div>${err}
+    <button class="co-link" data-act="co-step" data-s="words">See the words again</button></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-quiz">Continue</button></div>`;
+  if (st === "enter") return `${phead("Recovery key")}<div class="co pad-x">
+    <p class="sub co-c">Type the 12 words of the recovery key you already use for an Ecrin Safe. They stay on this device.</p>
+    <label class="fld"><span>12 words, in order</span><textarea data-co-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>${err}</div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-enter">Continue</button></div>`;
+  if (st === "kind") { const kd = P.kind || "strong";
+    return `${phead(title)}<div class="co pad-x">
+    <h2 class="co-h">How long should withdrawals wait?</h2>
+    <p class="sub co-c">You can cancel a withdrawal the whole time it waits. Making the wait longer later applies at once; making it shorter waits a week.</p>
+    <div class="co-opts">${[["gentle", "Gentle", "24 h", "Lighter protection"], ["strong", "Strong", "72 h", "Recommended"]].map(([v, a, b, c]) => `<button class="co-opt${kd === v ? " on" : ""}" data-act="co-kind" data-k="${v}" aria-pressed="${kd === v}"><b>${a}</b><strong>${b}</strong><small>${c}</small></button>`).join("")}</div>
+    ${N.fam === "xrp" ? `<p class="fine co-fine">Opening moves about 1.3 XRP into the Safe: 1.2 XRP stays there for good (the XRP Ledger's reserve for an account and its keys).</p>` : ""}${err}</div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-open">Open my Safe</button></div>`; }
+  // opening
+  const at = P.at || 0, steps = N.fam === "xrp" ? [["Safe account created", "1.2 XRP stays there for good: the XRP Ledger's reserve."], ["Adding the three keys", "Your wallet, Ecrin and your recovery key; any two."], ["Switching off the Safe's own key", "After this, only two of the three keys can move it."]] : [["Opening your Safe", "Its address comes from your three keys."]];
+  return `${phead(title)}<div class="co pad-x">
+    <svg class="co-dia" viewBox="0 0 150 174" aria-hidden="true"><path class="b" d="M75 4 L146 87 L75 170 L4 87 Z" pathLength="100"/><path class="p" d="M75 4 L146 87 L75 170 L4 87 Z" pathLength="100" style="stroke-dasharray:${Math.round((Math.min(at, steps.length) / steps.length) * 100)} 100"/><path d="M75 62 L96 87 L75 112 L54 87 Z" class="m"/><path d="M75 78 L83 87 L75 96 L67 87 Z" class="c"/></svg>
+    <h2 class="co-h">Setting up your Safe</h2>
+    <div class="co-steps" role="status">${steps.map(([b, sm], i) => `<div class="co-st ${i < at ? "d" : i === at ? "w" : "n"}"><i>${i < at ? I.check : ""}</i><span><b>${b}</b><small>${sm}</small></span></div>`).join("")}</div>
+    <p class="fine co-fine">${N.fam === "xrp" ? "About 10 seconds. Keep the app open." : "A moment."}</p></div>`;
+}
+/** Safe settings → Recovery key: what the 12 words can do. They're typed here, used on this device, and forgotten. */
+function corecView() {
+  const P = S.panel, rows = openVaults().filter((r) => isCo(r.k));
+  if (!S.all) return `${phead("Recovery key")}<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`;
+  if (!rows.length) return `${phead("Recovery key")}<p class="sub pad">Open a Bitcoin or XRP Safe first.</p>`;
+  const k = P.k && rows.some((r) => r.k === P.k) ? P.k : (rows.find((r) => r.k === S.net) || rows[0]).k, r = rows.find((x) => x.k === k), N = NETS[k];
+  const chips = rows.length > 1 ? `<div class="co-nets">${rows.map((x) => `<button class="chip${x.k === k ? " on" : ""}" data-act="co-net" data-n="${x.k}">${coName(x.k)}</button>`).join("")}</div>` : "";
+  const err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "", ok = P.msg ? `<p class="co-ok" role="status">${esc(P.msg)}</p>` : "";
+  const words = `<label class="fld"><span>Your 12 recovery words</span><textarea data-co-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>`;
+  if (P.mode === "release") { const ws = r.v.main.withdrawals || [], pick = ws.find((w) => String(w.id) === String(P.wid)) || ws[0];
+    return `${phead("Release a withdrawal")}<div class="co pad-x">${chips}
+      ${ws.length ? `<p class="sub co-c">Your recovery key and Ecrin send a waiting withdrawal now, instead of after the wait.</p>
+        <div class="co-ws">${ws.map((w) => `<button class="co-w${w === pick ? " on" : ""}" data-act="co-wid" data-id="${w.id}"><b>${amt(w.amount, "native")} ${N.unit}</b><small>to ${esc(short(String(w.dest)))}</small></button>`).join("")}</div>${words}${err}${ok}</div>
+        <div class="pfoot"><button class="btn primary xl" data-act="co-run" data-m="release" data-id="${pick.id}" ${P.busy ? "disabled" : ""}>${P.busy ? "Releasing…" : "Release now"}</button></div>`
+      : `<p class="sub co-c">No withdrawal is waiting in your ${coName(k)} Safe.</p>${ok}</div>`}`; }
+  if (P.mode === "rescue") return `${phead("Move to a new Safe")}<div class="co pad-x">${chips}
+    <p class="sub co-c">For a lost or stolen phone. On your new wallet, open a ${coName(k)} Safe with the same recovery words, then come here: everything in your old Safe moves into this one.</p>${words}${err}${ok}</div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-run" data-m="rescue" ${P.busy ? "disabled" : ""}>${P.busy ? "Moving…" : "Move everything here"}</button></div>`;
+  if (P.mode === "check") return `${phead("Check my recovery key")}<div class="co pad-x">${chips}
+    <p class="sub co-c">Type your words to see they're this Safe's recovery key.</p>${words}${err}${ok}</div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-run" data-m="check" ${P.busy ? "disabled" : ""}>Check</button></div>`;
+  const item = (m, ic, b, sm) => `<button class="srow co-row" data-act="co-mode" data-m="${m}"><span>${ic}<span class="co-rt"><b>${b}</b><small>${sm}</small></span></span><span class="sv">${I.arrow}</span></button>`;
+  return `${phead("Recovery key")}<div class="co pad-x">${chips}
+    <p class="sub co-c">For when this phone is lost or stolen, or Ecrin isn't there. You'll type your 12 words on this screen; they stay on this device.</p>
+    <div class="sets">${item("release", I.send, "Release a waiting withdrawal", "Now, instead of after the wait")}${item("rescue", `<svg viewBox="0 0 24 24"><path d="M12 3.5l7 8.5-7 8.5-7-8.5z"/><path d="M12 9.2l2.3 2.8-2.3 2.8-2.3-2.8z"/></svg>`, "Move everything to a new Safe", "For a lost or stolen phone")}${item("check", I.words, "Check my recovery key", "Type the words to see they match")}</div>
+    ${ok}<p class="fine co-fine">If Ecrin ever stops, your Wallet and your recovery key can still move everything, with no wait.</p></div>`;
+}
 function pickView() {
   const P = S.panel, w = worth(), need = P.back === "withdraw" ? "sav" : P.back === "receive" ? null : "chq";
   // Protect only offers coins on networks where a Safe can live (the Safe program or contract is deployed there).
@@ -5945,7 +6064,7 @@ function pickView() {
       if (i.merged) { const isOpen = P.openG === i.merged; return `<button class="arow pk-u${isOpen ? " open" : ""}" data-act="pick-grp" data-g="${i.merged}" aria-expanded="${isOpen}"><span class="cstack">${coin(i.coin)}</span><span class="ar-t"><b>${i.name}</b><small>${i.net}</small></span>${right(i)}</button>
         ${isOpen ? `<div class="pk-nets">${i.nets.map((x, j) => `<button class="arow sub" data-act="pick-go" data-n="${x.k}" data-a="${x.a}" data-p="${P.back}"><span class="cstack">${coin(x.k)}</span><span class="ar-t"><b>on ${x.net}</b><small>${need && j === 0 && amt(x) > 0 ? "most here" : "&nbsp;"}</small></span>${right(x)}</button>`).join("")}</div>` : ""}`; }
       return `<button class="arow" data-act="pick-go" data-n="${i.k}" data-a="${i.a}" data-p="${P.back}"><span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>
-      <span class="ar-t"><b>${i.name}</b><small>${i.net}</small></span>${right(i)}</button>`; }).join("") : `<div class="empty">${I.recv}<b>Nothing here yet</b><span>${need === "sav" ? "Your Safe is empty." : isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}</span></div>`}</section>`;
+      <span class="ar-t"><b>${i.name}${P.back === "protect" && isCo(i.k) ? ` <em class="co-tag">2 of 3 keys</em>` : ""}</b><small>${i.net}</small></span>${right(i)}</button>`; }).join("") : `<div class="empty">${I.recv}<b>Nothing here yet</b><span>${need === "sav" ? "Your Safe is empty." : isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}</span></div>`}</section>`;
 }
 
 /* ------------------------------------------------------------------ the token page */
@@ -6173,6 +6292,7 @@ function rulesView() {
       ${row("guardian", I.shield, "Guardian", (() => { const g = [vs.some((r) => r.k === "sol") && ["Solana", guard("sol")], vs.some((r) => famOf(r.k) === "evm") && ["Ethereum", guard("evm")]].filter(Boolean); return g.length === 1 ? g[0][1] : g.map(([n, v]) => `${n}: ${v}`).join(" · "); })())}
       ${row("trust", I.check, "Trusted addresses", trusted.length ? `${trusted.length}` : "None")}
       ${row("freeze", I.lock, "Freeze", lockTxt)}
+      ${vs.some((r) => isCo(r.k)) ? `<button class="srow" data-act="panel" data-p="corec"><span>${I.words}Recovery key</span><span class="sv">${esc(vs.filter((r) => isCo(r.k)).map((r) => NETS[r.k].fam === "btc" ? "Bitcoin" : "XRP").join(" · "))} ${I.arrow}</span></button>` : ""}
       ${sv.length ? row("strict", I.shield, "Strict options", [stOn("trustedWaits") && "Trusted wait", stOn("noExit") && "No exit"].filter(Boolean).join(" · ") || "Off") : ""}
     </div>
     ${pending.length ? `<div class="list-h"><b>Waiting changes</b><span>cancel any time</span></div><section class="list">${(() => {
