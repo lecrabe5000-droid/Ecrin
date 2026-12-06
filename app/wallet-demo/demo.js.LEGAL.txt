@@ -1,7 +1,6 @@
 Bundled license information:
 
 @scure/base/lib/index.js:
-@scure/base/lib/index.js:
   /*! scure-base - MIT License (c) 2022 Paul Miller (paulmillr.com) */
 
 @solana/buffer-layout/lib/Layout.js:

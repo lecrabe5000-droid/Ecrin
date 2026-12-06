@@ -18,11 +18,22 @@ for (const d of ["icons", "fonts"]) fs.cpSync(d, `${out}/${d}`, { recursive: tru
 // source maps to Sentry (readable crash reports), so the maps never need to be published (SOURCEMAPS=1 makes them).
 const STAMP = process.env.ECRIN_BUILD_STAMP || new Date().toISOString().slice(5, 16).replace(/[-T:]/g, "");
 if (!process.env.ECRIN_BUILD_STAMP) fs.writeFileSync("build-stamp.txt", STAMP + "\n");
+// The Safe helpers shared with the co-signer (../app/cosafe) always use the wallet's own libraries, never the top
+// folder's: every build then makes the very same files (here, on GitHub and in the phone builds).
+const ownLibs = { name: "own-libs", setup(b) {
+  const dir = new URL(".", import.meta.url).pathname;
+  b.onResolve({ filter: /^[@a-z]/ }, async (a) => {
+    if (a.pluginData?.own || !a.importer || !a.importer.includes("/app/cosafe/")) return;
+    const r = await b.resolve(a.path, { kind: a.kind, resolveDir: dir, pluginData: { own: true } });
+    return r.errors.length ? undefined : { path: r.path };
+  });
+} };
 const opts = {
   entryPoints: { popup: "src/popup.js", bg: "src/bg.js" },
   bundle: true, format: "esm", outdir: out, minify: true, target: "chrome116", platform: "browser",
   // the Safe helpers shared with the co-signer (../app/cosafe) use the wallet's own libraries
   nodePaths: [new URL("./node_modules", import.meta.url).pathname],
+  plugins: [ownLibs],
   // Code that's only needed sometimes (WalletConnect, the QR scanner) lives in its own files and loads when used.
   splitting: true, chunkNames: "chunks/[name]-[hash]",
   define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __ECRIN_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync("manifest.json", "utf8")).version), __ECRIN_BUILD__: JSON.stringify(STAMP) },
@@ -126,7 +137,7 @@ if (!process.argv.includes("--watch")) {
   const D = "../app/wallet-demo";
   fs.mkdirSync(D, { recursive: true }); fs.rmSync(`${D}/chunks`, { recursive: true, force: true });
   const demoChains = { name: "demo-chains", setup(b) { b.onResolve({ filter: /^\.\/chains\.js$/ }, (a) => (a.importer.endsWith("popup.js") ? { path: new URL("./src/demo-chains.js", import.meta.url).pathname } : undefined)); } };
-  await build({ ...opts, entryPoints: { demo: "src/popup.js" }, outdir: D, inject: ["src/demo-shim.js", "src/shims.js"], plugins: [demoChains] });
+  await build({ ...opts, entryPoints: { demo: "src/popup.js" }, outdir: D, inject: ["src/demo-shim.js", "src/shims.js"], plugins: [demoChains, ownLibs] });
   // The popup's stylesheet, scoped to a 360 × 600 device on the page, fonts from the site.
   let css = scaleType(fs.readFileSync("popup.css", "utf8"), EXT_TYPE).replace(/url\("fonts\//g, 'url("/fonts/');
   css = css.replace("html, body { width: 360px; height: 600px; overflow: hidden; }", ".device { position: relative; width: 360px; height: 600px; overflow: hidden; transform: translateZ(0); border-radius: 30px; background: var(--bg); color: var(--ink); font: 500 14px/1.45 var(--font); }");
