@@ -225,3 +225,6 @@ html { overflow-x: clip; }
 @media (max-width: 860px) { .fly { width: 34px; height: 34px; } }
 @media (min-width: 1500px) { .b1 { max-width: 700px; } .b4 { max-width: 780px; } }
 @media (min-width: 861px) { .beat.wide { max-width: 600px; } }
+
+/* counting numbers: whole digits of even width, so nothing beside them moves */
+.cnt { display: inline-block; font-variant-numeric: tabular-nums; }

@@ -36,7 +36,7 @@
     for (const i of order) { const src = sharp[i] || blobs[i], tag = sharp[i] ? "hi" : "lo", have = bmps.get(i); if (src && (!have || have.w !== cv.width || (tag === "hi" && have.tag !== "hi"))) decodeInto(bmps, i, src, tag); }
     for (const [i, b] of bmps) if (i < c - 16 || i > c + 16) { b.close?.(); bmps.delete(i); } }
   // big sharp desktop screens: the extra-sharp set too, around where you are (the whole set would be heavy)
-  const wantXl = () => !phone && size * dpr > 1700;
+  const wantXl = () => !phone && size * dpr > 1000;
   // phones: one download queue that always serves where you are first. Each free slot takes, in order: the light
   // frames around the playhead (more ahead in the direction of travel), then their sharp versions on sharp screens,
   // then the resting loop of the scene you're in, then the rest of the film. A fast scroll never waits behind
@@ -46,8 +46,12 @@
   const free = (id) => !jobs.has(id) && !((failed.get(id) || 0) > performance.now());
   function nextJob() {
     const c = Math.round(cur), dir = lastDir || 1;
-    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=2`, (b) => { blobs[i] = b; }];
-    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat4/hi/f-${pad(i)}.webp?v=2`, (b) => { if (b) sharp[i] = b; }];
+    // the sharp frames right where you are come first (the extra-sharp set when the canvas is bigger than the sharp one),
+    // then the light ones a little further, then the sharp ones further ahead
+    const sd = cv.width > 1000 ? "xl" : "hi";
+    for (let d = 0; d <= 4; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=2`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && !sharp[i] && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=2`, (b) => { blobs[i] = b; }];
+    for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=2`, (b) => { if (b) sharp[i] = b; }];
     const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
     if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat4/${L.dir}/lo/f-${pad(k)}.webp?v=4`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
     for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=2`, (b) => { blobs[i] = b; }];
@@ -336,14 +340,16 @@
       if (inK < 1) showParts(parts, inK, 1); else showParts(parts, outK, -1); } }
 
   // ---- numbers that roll like an odometer: each digit is a strip turning, the tens carried as the units pass 9
-  const odo = counts.map(({ el, r }) => { const digits = String(Math.max(r[0], r[1])).length; el.innerHTML = "<span style=\"display:inline-block;font:inherit;letter-spacing:inherit;margin:0\">0</span>"; const dw = el.firstChild.getBoundingClientRect().width;
-    el.textContent = ""; el.classList.add("odo"); el.setAttribute("aria-label", String(r[1])); const cols = [];
-    for (let j = digits - 1; j >= 0; j--) { const c = document.createElement("span"), st = document.createElement("span"); c.className = "od"; st.className = "ods"; c.setAttribute("aria-hidden", "true");
-      st.innerHTML = "01234567890".split("").map((d) => `<i>${d}</i>`).join(""); c.append(st); el.append(c); cols.push({ j, c, st }); }
-    if (dw) el.style.setProperty("--dw", dw + "px"); return { r, cols }; });
-  function renderCounts(p) { for (const { r, cols } of odo) { const [from, to, a, b] = r, k = clamp((p - a) / (b - a)), v = from + (to - from) * (still ? k : 1 - Math.pow(1 - k, 3));
-    for (const { j, c, st } of cols) { const P = 10 ** j, whole = Math.floor(v / P + 1e-9) % 10, carry = j === 0 ? v - Math.floor(v + 1e-9) : Math.max(0, (v % P) - (P - 1)), pos = whole + carry;
-      put(st, "translate", `0 ${(-pos * 100 / 11).toFixed(3)}%`); if (j > 0) { const show = clamp(v - (P - 1)); put(c, "--k", show.toFixed(3)); } } } }
+  // ---- numbers: when their scene arrives they count up once, on their own clock (whole digits, easing out like
+  // the wallet's balance); scrolled back above the scene, they reset
+  const odo = counts.map(({ el, r }) => { el.classList.add("cnt"); el.setAttribute("aria-label", String(r[1])); el.textContent = String(r[1]);
+    const w = el.getBoundingClientRect().width; if (w) el.style.minWidth = Math.ceil(w) + "px"; el.textContent = String(r[0]); return { el, r, on: false, raf: 0, tm: 0 }; });
+  function runCount(c, up) { cancelAnimationFrame(c.raf); clearTimeout(c.tm); const [from, to] = c.r, set = (v) => { const t = String(v); if (c.el.textContent !== t) c.el.textContent = t; };
+    if (!up || still) { set(up ? to : from); return; }
+    c.tm = setTimeout(() => { const t0 = performance.now(), D = 1400;
+      const f = (now) => { const k = clamp((now - t0) / D); set(k >= 1 ? to : Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) c.raf = requestAnimationFrame(f); };
+      c.raf = requestAnimationFrame(f); }, 180); }
+  function renderCounts(p) { for (const c of odo) { const on = p >= c.r[2]; if (on !== c.on) { c.on = on; runCount(c, on); } } }
 
   // ---- where the Safe sits. Desktop: beside each scene's words, never over them. For each scene's resting frames
   // (and its resting loop), the left and right edge of what is drawn in 24 bands from top to bottom, so the words
