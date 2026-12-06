@@ -14,13 +14,13 @@ export async function sweep({ ev, shot, wait, words, back = async () => {}, tap 
   const report = [];
 
   // 1. First run: welcome, then restore the test wallet
-  await wait(3000); await shot("01-welcome");
+  await wait(3000); await shot("01-welcome"); log(`first screen: ${await acts()}`);
   if ((await acts()).includes("tour-skip")) { await click("[data-act=tour-skip]"); await wait(900); }
   await shot("02-start");
   await click("[data-act=start-import]"); await wait(900);
   for (let i = 0; i < 12; i++) await fill(`[data-w="${i}"]`, words[i]);
   await fill("input[name=pw]", "sweep-test-pass-1"); await wait(400); await shot("03-import");
-  await ev(`document.querySelector('form')?.requestSubmit()`); await wait(6000);
+  log("restoring the test wallet"); await ev(`document.querySelector('form')?.requestSubmit()`); await wait(6000); log(`after restoring: ${await acts()}`);
   for (let i = 0; i < 4 && !(await acts()).includes("tb-home"); i++) { await click("[data-act=tour-next], [data-act=goal-skip], [data-act=ob-hide]"); await wait(1200); }
   await closeAll();
   report.push(`wallet restored: ${(await acts()).includes("tb-home") ? "yes" : "no"}`);

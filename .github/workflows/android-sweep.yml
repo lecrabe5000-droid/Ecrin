@@ -47,6 +47,12 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: adb install -r native/android/app/build/outputs/apk/release/app-release.apk && node tools/android-sweep/run.mjs sweep-out
+      - name: Small copies of the screenshots in the log (for reading the run without downloading)
+        if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          cat sweep-out/report.txt 2>/dev/null || true
+          for f in sweep-out/*.png; do [ -f "$f" ] || continue; n=$(basename "$f" .png); convert "$f" -resize 360x -quality 72 "/tmp/$n.jpg" && echo "SHOT $n $(base64 -w0 "/tmp/$n.jpg")"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-sweep, path: sweep-out }
