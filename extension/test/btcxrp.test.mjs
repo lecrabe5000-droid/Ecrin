@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import * as web3 from "@solana/web3.js";
 import { ethers } from "ethers";
 import { secp256k1 } from "@noble/curves/secp256k1";
-import { decode } from "ripple-binary-codec";
+import { decode, encodeForSigning } from "ripple-binary-codec";
+import { sha512 } from "@noble/hashes/sha512";
 import { classicAddressToXAddress } from "ripple-address-codec";
 import { deriveAccount } from "../src/keyring.js";
 import { btcAddress, btcIsAddress, plan, vbytes, BTC, BTC_MAIN, DUST, btcBridgeCheck } from "../src/btc.js";
@@ -48,6 +49,8 @@ const tx = { TransactionType: "Payment", Account: me, Destination: "rHb9CJAWyB4r
 const { blob, hash } = xrpSign(tx, A.xrp.priv), back = decode(blob);
 for (const k of Object.keys(tx)) assert.equal(String(back[k]), String(tx[k]), k);
 assert.ok(secp256k1.verify(secp256k1.Signature.fromDER(back.TxnSignature), hash, A.xrp.pub, { lowS: true }));
+// the hash is SHA-512-half of exactly the codec's signing bytes, which already start with "STX\0" (once, not twice)
+{ const sb = encodeForSigning(tx); assert.ok(sb.startsWith("53545800")); assert.equal(Buffer.from(hash).toString("hex"), Buffer.from(sha512(Buffer.from(sb, "hex"))).toString("hex").slice(0, 64)); }
 // A whole Bitcoin transaction, built and signed the way the wallet does: inputs from our address, both outputs right.
 {
   const NET = btcLib.NETWORK, me = btcLib.p2wpkh(A.btc.pub, NET), q = plan(U, 100_000n, 10);

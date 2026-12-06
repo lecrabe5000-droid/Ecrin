@@ -35,11 +35,10 @@ export function xrpParse(s) {
   if (isValidXAddress(v)) { const x = xAddressToClassicAddress(v); return { to: x.classicAddress, tag: x.tag === false ? null : x.tag }; }
   return null;
 }
-/** Signs a transaction object: secp256k1 over SHA-512-half of "STX\0" + its signing bytes, DER, low-S. */
+/** Signs a transaction object: secp256k1 over SHA-512-half of its signing bytes ("STX\0" + the transaction; the codec
+ *  already puts the prefix in front, so it must not be added again), DER, low-S. */
 export function xrpSign(tx, priv) {
-  const data = unhex(encodeForSigning(tx)), pre = new Uint8Array(4 + data.length);
-  pre.set([0x53, 0x54, 0x58, 0x00]); pre.set(data, 4);
-  const hash = sha512(pre).slice(0, 32);
+  const hash = sha512(unhex(encodeForSigning(tx))).slice(0, 32);
   const sig = secp256k1.sign(hash, priv, { lowS: true });
   const signed = { ...tx, TxnSignature: sig.toDERHex().toUpperCase() };
   return { blob: encode(signed), hash };
