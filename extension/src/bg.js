@@ -50,23 +50,36 @@ async function broadcast(origin, fam, event, data) {
 
 // Requests waiting for you in an Ecrin window.
 const pending = new Map();
+// A small number on the toolbar icon while a site is waiting for you.
+const badge = () => { chrome.action.setBadgeBackgroundColor?.({ color: "#2F5BFF" }).catch?.(() => {}); chrome.action.setBadgeText({ text: pending.size ? String(pending.size) : "" }).catch(() => {}); };
+const settle = (id) => { pending.delete(id); badge(); };
+/** Brings an open request's window to the front; false if that window is gone. */
+async function raise(p) {
+  if (!p.win) return true; // still opening
+  try { await chrome.windows.update(p.win, { focused: true, drawAttention: true }); return true; } catch (_) { return false; }
+}
 async function approve(req) {
-  // One open request per site: a page can't flood the screen with approval windows.
-  for (const p of pending.values()) if (p.req.origin === req.origin) throw err(4001, "Ecrin Wallet already has a request open for this site. Answer it first.");
+  // One open request per site: a page can't flood the screen with approval windows. Clicking again brings the
+  // waiting window to the front (it may have opened behind the browser); a request whose window is gone is dropped.
+  for (const [oid, p] of pending) if (p.req.origin === req.origin) {
+    if (await raise(p)) throw err(4001, "Ecrin Wallet already has a request open for this site. Answer it in the Ecrin window.");
+    settle(oid); p.reject(REJECT());
+  }
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
-    pending.set(id, { req, resolve, reject, win: null });
+    pending.set(id, { req, resolve: (v) => { settle(id); resolve(v); }, reject: (e) => { settle(id); reject(e); }, win: null }); badge();
     chrome.windows.getLastFocused().catch(() => null).then((w) => {
       const W = 380, H = 640;
-      const pos = w && w.width ? { left: Math.max(0, (w.left || 0) + w.width - W - 24), top: Math.max(0, (w.top || 0) + 72) } : {};
+      // In front of the browser, centred on it, so it can't open unseen behind it
+      const pos = w && w.width ? { left: Math.max(0, Math.round((w.left || 0) + (w.width - W) / 2)), top: Math.max(0, Math.round((w.top || 0) + Math.max(40, (w.height - H) / 2))) } : {};
       const opts = { url: chrome.runtime.getURL(`popup.html#approve=${id}`), type: "popup", width: W, height: H, focused: true };
-      // Top right of the current window when possible; Chrome's own placement if that would be off screen.
       return chrome.windows.create({ ...opts, ...pos }).catch(() => chrome.windows.create(opts));
-    }).then((win) => { const p = pending.get(id); if (p) p.win = win.id; }).catch((e) => { pending.delete(id); reject(err(4900, "Couldn't open Ecrin Wallet: " + e.message)); });
+    }).then((win) => { const p = pending.get(id); if (p) { p.win = win.id; chrome.windows.update(win.id, { focused: true, drawAttention: true }).catch(() => {}); } })
+      .catch((e) => { settle(id); reject(err(4900, "Couldn't open Ecrin Wallet: " + e.message)); });
   });
 }
 chrome.windows.onRemoved.addListener((wid) => {
-  for (const [id, p] of pending) if (p.win === wid) { pending.delete(id); p.reject(REJECT()); }
+  for (const [id, p] of pending) if (p.win === wid) { settle(id); p.reject(REJECT()); }
 });
 
 async function siteInfo(origin) {
@@ -112,7 +125,12 @@ async function handleEvm(origin, method, params) {
     case "wallet_getPermissions": return connected ? [{ parentCapability: "eth_accounts" }] : [];
     case "wallet_revokePermissions": { const s = await getSites(); if (s[origin]) { s[origin].evm = false; await setSites(s); } broadcast(origin, "evm", "accountsChanged", []); return null; }
     case "wallet_switchEthereumChain": case "wallet_addEthereumChain": {
-      const want = byChain(BigInt(params?.[0]?.chainId ?? "0x0"));
+      let want = byChain(BigInt(params?.[0]?.chainId ?? "0x0"));
+      const mainWant = !want && mode !== "main" && evmOfMode("main").find((n) => BigInt(n.chainId) === BigInt(params?.[0]?.chainId ?? "0x0"));
+      if (mainWant) { // the site uses a real-money network while Ecrin is in Testnet mode: ask, rather than fail unseen
+        await approve({ fam: "evm", kind: "mode", origin, site: await siteInfo(origin), chainId: mainWant.chainId, netName: mainWant.name });
+        await chrome.storage.local.set({ netMode: "main" }); want = mainWant;
+      }
       if (!want) throw err(4902, `Ecrin Wallet doesn't have that network in ${mode === "main" ? "Mainnet" : "Testnet"} mode. Networks: ${EVMS.map((n) => `${n.name}${mode === "main" ? "" : " " + n.net}`).join(", ")}.`);
       const s = await getSites(); s[origin] = { ...(s[origin] || {}), chainId: want.chainId }; await setSites(s);
       if (want.chainId !== net.chainId) broadcast(origin, "evm", "chainChanged", hex(want.chainId));
@@ -194,10 +212,11 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (!fromWallet(sender)) return;
   if (m.type === "autolock" && m.until) chrome.alarms.create("lock", { when: m.until });
   if (m.type === "lock") { chrome.alarms.clear("lock"); lock(); }
+  if (m.type === "approval-waiting") { const p = [...pending.values()].find((x) => x.win); if (!p) { reply(false); return; } raise(p).then(reply); return true; }
   if (m.type === "approval-get") { const p = pending.get(m.id); reply(p ? { ...p.req, id: m.id } : null); return; }
   if (m.type === "approval-done") {
     const p = pending.get(m.id);
-    if (p) { pending.delete(m.id); if (m.ok) p.resolve(m.result); else p.reject(m.error ? err(m.error.code ?? -32603, m.error.message) : REJECT()); }
+    if (p) { if (m.ok) p.resolve(m.result); else p.reject(m.error ? err(m.error.code ?? -32603, m.error.message) : REJECT()); }
     reply(true); return;
   }
   if (m.type === "site-disconnect") {

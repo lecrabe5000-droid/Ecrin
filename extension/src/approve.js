@@ -216,7 +216,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
   /* ---------- signing, once you approve ---------- */
   async function sign(req) {
     const A = getAcct();
-    if (req.kind === "connect") return true;
+    if (req.kind === "connect" || req.kind === "mode") return true;
     if (req.fam === "evm") {
       if (req.kind === "sign") { const s = String(req.message ?? ""); return A.evm.signMessage(/^0x[0-9a-f]*$/i.test(s) ? ethers.getBytes(s) : s); }
       if (req.kind === "typed") { const d = JSON.parse(req.data), types = { ...d.types }; delete types.EIP712Domain; return A.evm.signTypedData(d.domain || {}, types, d.message || {}); }
@@ -244,7 +244,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
   }
 
   async function preview(req) {
-    if (req.kind === "connect") return {};
+    if (req.kind === "connect" || req.kind === "mode") return {};
     if (req.kind === "sign" || req.kind === "solmsg") return previewMessage(req.fam === "evm" ? req.message : req.message, req.fam, req.site.host);
     if (req.kind === "typed") return previewTyped(req, req.site.host);
     if (req.kind === "tx") return previewEvmTx(req);
