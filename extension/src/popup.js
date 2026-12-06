@@ -1,6 +1,7 @@
 // Ecrin Wallet popup. Two accounts on every network: Wallet (spend instantly) and Safe (the
 // Ecrin vault: anything leaving waits its delay and can be cancelled). One recovery phrase, encrypted on disk;
 // while unlocked it sits only in the browser's memory (chrome.storage.session) and is wiped by auto-lock.
+import { startCrashReports } from "./crash.js";
 import { usedIndexes } from "./discover.js";
 import * as web3 from "@solana/web3.js";
 import { ethers } from "ethers";
@@ -264,7 +265,7 @@ async function eng() {
 }
 
 async function boot() {
-  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe"]); S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
+  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash"]); S.noCrash = !!pr.noCrash; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
   const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode"]);
   S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
@@ -286,6 +287,8 @@ async function boot() {
   if (!AP.id && !globalThis.ECRIN_DEMO) { try { if (await chrome.runtime.sendMessage({ type: "approval-waiting" })) return window.close(); } catch (_) {} }
   S.hide = !!st.hide;
   applyTheme();
+  // Crash reports (private: see crash.js), loaded after the wallet has drawn; never in the demo.
+  if (!globalThis.ECRIN_DEMO) setTimeout(() => startCrashReports({ version: VERSION, platform: globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.getPlatform() : IS_EXT ? "extension" : "web", mode: () => S.mode, screen: () => S.panel?.p || "", allowed: () => !S.noCrash }), 2500);
   if (!st.box) { if (AP.id) { S.req = { gone: true, nowallet: true }; return go("approve"); } if (!(await local.get("toured")).toured && !globalThis.ECRIN_DEMO) S.tour = 0; return go("welcome"); }
   const ses = await session.get(["phrase", "until"]);
   if (ses.phrase && ses.until > Date.now()) { await useAccount(ses.phrase); await touch(); return AP.id ? startApproval() : home(); }
@@ -3285,6 +3288,7 @@ function settingsView() {
       ${row("tog", I.eyeOff, "Hide balances of $1 or less", onOff(S.hideSmall), 'data-k="hideSmall"')}
       ${row("tog", I.sort, "Order coins by", S.order === "name" ? "Name" : "Value", 'data-k="order"')}`)}
     ${sec("About", `
+      ${row("tog", I.bug || I.shield, "Send crash reports", onOff(!S.noCrash), 'data-k="noCrash"')}
       ${row("panel", I.sparkle, "What's new", `${VERSION}${typeof __ECRIN_BUILD__ !== "undefined" ? ` · ${__ECRIN_BUILD__}` : ""} ${I.arrow}`, 'data-p="news"')}
       <a class="srow" href="https://ecrinprotocol.app/" target="_blank"><span>${I.globe}Website</span><span class="sv">${I.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/how-it-works/" target="_blank"><span>${I.shield}How the Safe works</span><span class="sv">${I.ext}</span></a>

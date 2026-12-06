@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - name: Build the wallet and copy it into the app
-        run: (cd extension && npm ci && node build.mjs) && (cd native && npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync android)
+        run: (cd extension && npm ci && ECRIN_BUILD_STAMP="$(tr -d '\n' < build-stamp.txt)" node build.mjs) && (cd native && npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync android)
       - name: Test build settings (WebView debugging on; Firebase config if present)
         env: { G: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
         run: |
@@ -45,8 +45,8 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: adb install -r native/android/app/build/outputs/apk/release/app-release.apk && node tools/android-sweep/run.mjs sweep-out
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
+          script: sleep 25 && adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS && adb install -r native/android/app/build/outputs/apk/release/app-release.apk && node tools/android-sweep/run.mjs sweep-out
       - name: Small copies of the screenshots in the log (for reading the run without downloading)
         if: always()
         run: |

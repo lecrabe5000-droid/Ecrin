@@ -23,7 +23,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - name: Build the phone wallet
         working-directory: extension
-        run: npm ci && node build.mjs
+        run: npm ci && ECRIN_BUILD_STAMP="$(tr -d '\n' < build-stamp.txt)" node build.mjs
       - name: Copy it into the app
         working-directory: native
         run: npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync android
@@ -44,7 +44,7 @@ jobs:
         with: { node-version: 22 }
       - name: Build the phone wallet
         working-directory: extension
-        run: npm ci && node build.mjs
+        run: npm ci && ECRIN_BUILD_STAMP="$(tr -d '\n' < build-stamp.txt)" node build.mjs
       - name: Copy it into the app
         working-directory: native
         run: npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync ios

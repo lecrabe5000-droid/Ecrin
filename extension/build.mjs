@@ -14,6 +14,10 @@ const EXT_TYPE = { 9: 9.5, 9.5: 10, 10: 10.5, 10.5: 11, 11: 11.5, 11.5: 12, 12: 
 fs.writeFileSync(`${out}/popup.css`, scaleType(fs.readFileSync("popup.css", "utf8"), EXT_TYPE));
 for (const d of ["icons", "fonts"]) fs.cpSync(d, `${out}/${d}`, { recursive: true });
 
+// The build stamp shown in Settings, kept in build-stamp.txt: GitHub rebuilds the very same files from it to send their
+// source maps to Sentry (readable crash reports), so the maps never need to be published (SOURCEMAPS=1 makes them).
+const STAMP = process.env.ECRIN_BUILD_STAMP || new Date().toISOString().slice(5, 16).replace(/[-T:]/g, "");
+if (!process.env.ECRIN_BUILD_STAMP) fs.writeFileSync("build-stamp.txt", STAMP + "\n");
 const opts = {
   entryPoints: { popup: "src/popup.js", bg: "src/bg.js" },
   bundle: true, format: "esm", outdir: out, minify: true, target: "chrome116", platform: "browser",
@@ -21,8 +25,8 @@ const opts = {
   nodePaths: [new URL("./node_modules", import.meta.url).pathname],
   // Code that's only needed sometimes (WalletConnect, the QR scanner) lives in its own files and loads when used.
   splitting: true, chunkNames: "chunks/[name]-[hash]",
-  define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __ECRIN_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync("manifest.json", "utf8")).version), __ECRIN_BUILD__: JSON.stringify(new Date().toISOString().slice(5, 16).replace(/[-T:]/g, "")) },
-  inject: ["src/shims.js"], legalComments: "linked", logLevel: "warning",
+  define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __ECRIN_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync("manifest.json", "utf8")).version), __ECRIN_BUILD__: JSON.stringify(STAMP) },
+  inject: ["src/shims.js"], legalComments: "linked", logLevel: "warning", sourcemap: "external", // always made (they change the chunk names), then deleted unless SOURCEMAPS=1
 };
 if (process.argv.includes("--watch")) { const c = await context(opts); await c.watch(); console.log("watching…"); }
 else {
@@ -128,4 +132,8 @@ if (!process.argv.includes("--watch")) {
   css = css.replace("html, body { width: 360px; height: 600px; overflow: hidden; }", ".device { position: relative; width: 360px; height: 600px; overflow: hidden; transform: translateZ(0); border-radius: 30px; background: var(--bg); color: var(--ink); font: 500 14px/1.45 var(--font); }");
   fs.writeFileSync(`${D}/wallet.css`, css);
   console.log("demo → app/wallet-demo/");
+}
+// Source maps are only for Sentry (GitHub sends them); never published with the wallet.
+if (!process.env.SOURCEMAPS && !process.argv.includes("--watch")) for (const d of ["dist", "../app/wallet", "../app/wallet-demo"]) {
+  if (fs.existsSync(d)) for (const f of fs.readdirSync(d, { recursive: true })) if (String(f).endsWith(".map")) fs.rmSync(`${d}/${f}`);
 }

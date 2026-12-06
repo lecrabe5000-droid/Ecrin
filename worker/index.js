@@ -11,14 +11,22 @@ import { handleTokens } from "./tokens.js";
 import { handlePrices } from "./prices.js";
 import { handleBuy } from "./buy.js";
 import { handleBridge } from "./bridge.js";
+import { handleErr, reportServerError } from "./sentry.js";
 
 export { AlertHub };
 
 const CANONICAL = "ecrinprotocol.app";
 const hub = (env) => env.HUB.get(env.HUB.idFromName("main"));
 
-export default {
-  async fetch(request, env) {
+const worker = {
+  // Unexpected errors are reported to Sentry (the route only, nothing from the request), then answered with a plain 500.
+  async fetch(request, env, ctx) {
+    try { return await worker.__route(request, env); } catch (e) {
+      ctx?.waitUntil?.(reportServerError(env, e, new URL(request.url).pathname));
+      return Response.json({ error: "Something went wrong on Ecrin's server. Please try again." }, { status: 500 });
+    }
+  },
+  async __route(request, env) {
     const url = new URL(request.url);
     if (url.hostname === "www." + CANONICAL || /^solana-vault\.[^.]+\.workers\.dev$/.test(url.hostname)) {
       url.protocol = "https:";
@@ -90,6 +98,7 @@ export default {
       const body = url.pathname === "/api/coin-search" ? { coins: (j.coins || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, symbol: c.symbol, thumb: c.thumb || c.large, market_cap_rank: c.market_cap_rank })) } : j;
       const res = Response.json(body, { headers: cors }); await cache.put(key, res.clone()); return res;
     }
+    if (url.pathname === "/api/err") return handleErr(request, env);
     if (url.pathname === "/api/buy" || url.pathname === "/api/buy/status") return handleBuy(request, env);
     if (url.pathname.startsWith("/api/bridge/")) return handleBridge(request, env);
     const route = { "/api/faucet": "/faucet", "/api/alerts/start": "/start", "/api/alerts/status": "/status", "/api/alerts/email": "/email", "/api/alerts/confirm": "/confirm", "/api/alerts/unsub": "/unsub", "/api/telegram": "/telegram", "/api/waitlist": "/waitlist", "/api/waitlist/confirm": "/wconfirm", "/api/stats": "/stats", "/api/price-alert": "/pricealert", "/api/price-alert/remove": "/pricealertdel", "/api/price-alerts": "/pricealerts", "/api/push/key": "/pushkey", "/api/push/subscribe": "/pushsub", "/api/push/unsubscribe": "/pushunsub", "/api/report": "/report", "/api/cosafe": "/cosafe" }[url.pathname];
@@ -119,3 +128,4 @@ export default {
     ctx.waitUntil(hub(env).fetch("https://hub/tick", { method: "POST" }));
   },
 };
+export default worker;

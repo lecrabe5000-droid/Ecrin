@@ -22,7 +22,7 @@ jobs:
           m=""; [ -n "$K" ] || m="$m ANDROID_UPLOAD_KEYSTORE"; [ -n "$P" ] || m="$m ANDROID_UPLOAD_PASSWORD"; [ -n "$G" ] || m="$m GOOGLE_SERVICES_JSON"
           [ -z "$m" ] || { echo "::error::Missing secrets:$m"; exit 1; }
       - name: Build the wallet and copy it into the app
-        run: (cd extension && npm ci && node build.mjs) && (cd native && npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync android)
+        run: (cd extension && npm ci && ECRIN_BUILD_STAMP="$(tr -d '\n' < build-stamp.txt)" node build.mjs) && (cd native && npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync android)
       - name: Firebase config and upload key
         env: { K: "${{ secrets.ANDROID_UPLOAD_KEYSTORE }}", G: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
         run: |

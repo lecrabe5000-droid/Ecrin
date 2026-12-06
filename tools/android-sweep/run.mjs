@@ -10,7 +10,8 @@ const OUT = process.argv[2] || "sweep-out", APP = "app.ecrinprotocol.wallet";
 mkdirSync(OUT, { recursive: true });
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8" });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = async (name) => { writeFileSync(`${OUT}/${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 })); };
+const calm = () => { try { adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS"); } catch {} };
+const shot = async (name) => { calm(); await wait(300); writeFileSync(`${OUT}/${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 })); };
 
 // Throwaway recovery words for this run only (test networks; nothing is ever sent to them)
 const req = createRequire(new URL("../../extension/package.json", import.meta.url));
@@ -18,18 +19,24 @@ const { generateMnemonic } = req("@scure/bip39"), { wordlist } = req("@scure/bip
 const words = generateMnemonic(wordlist).split(" ");
 
 // The launch: what shows before the wallet draws (the splash and its colour)
-adb("shell", "am", "force-stop", APP);
+adb("shell", "am", "force-stop", APP); adb("logcat", "-c");
 adb("shell", "am", "start", "-n", `${APP}/.MainActivity`);
 for (const [ms, name] of [[300, "a"], [900, "b"], [2500, "c"]]) { await wait(ms); await shot(`00-launch-${name}`); }
 
 // Connect to the app's WebView
-let sock;
-for (let i = 0; i < 40 && !sock; i++) { sock = adb("shell", "cat", "/proc/net/unix").match(/@(webview_devtools_remote_\d+)/)?.[1]; if (!sock) await wait(500); }
-if (!sock) throw new Error("The app's WebView can't be reached (is WebView debugging on in this build?)");
-adb("forward", "tcp:9222", `localabstract:${sock}`);
+// The app's WebView, found again on every reconnect (if the app restarted, it has a new one)
+async function forward() {
+  let sock;
+  for (let i = 0; i < 40 && !sock; i++) { sock = [...adb("shell", "cat", "/proc/net/unix").matchAll(/@(webview_devtools_remote_(\d+))/g)].map((m) => m[1]).pop(); if (!sock) await wait(500); }
+  if (!sock) throw new Error("The app's WebView can't be reached (is WebView debugging on in this build?)");
+  try { adb("forward", "--remove", "tcp:9222"); } catch {}
+  adb("forward", "tcp:9222", `localabstract:${sock}`); return sock;
+}
+const crashLog = (why) => { try { const l = adb("logcat", "-d", "-b", "crash", "-b", "main", "*:E"); const keep = l.split("\n").filter((x) => /AndroidRuntime|FATAL|ecrinprotocol|chromium|Capacitor|Exception|ANR/.test(x)).slice(-80).join("\n"); writeFileSync(`${OUT}/logcat-${why}.txt`, keep); console.log(`--- Android log (${why}) ---\n${keep.slice(-6000)}`); } catch (e) { console.log("no log", e.message); } };
 // The app can reload its page (or the WebView can change): every call has a time limit, and a lost connection reconnects.
 let ws, id = 0; const pending = new Map(), errors = [];
 async function connect() {
+  await forward();
   let page;
   for (let i = 0; i < 40 && !page; i++) { page = await fetch("http://127.0.0.1:9222/json").then((r) => r.json()).then((l) => l.find((t) => t.type === "page" && /localhost/.test(t.url)) || l.find((t) => t.type === "page")).catch(() => null); if (!page) await wait(500); }
   if (!page) throw new Error("No page in the app's WebView");
@@ -45,11 +52,11 @@ await connect();
 const ev = async (expression) => {
   for (let i = 0; i < 3; i++) {
     const d = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (d.lost) { console.log("connection lost, reconnecting"); try { ws.close(); } catch {} await wait(1500); await connect().catch((e) => console.log(e.message)); continue; }
+    if (d.lost) { console.log("connection lost, reconnecting"); if (i === 0) { crashLog("lost"); await shot(`lost-${Date.now() % 100000}`); console.log(`app running: ${adb("shell", "pidof", APP).trim() || "no"}`); } try { ws.close(); } catch {} await wait(1500); await connect().catch((e) => console.log(e.message)); continue; }
     if (d.result?.exceptionDetails) throw new Error(d.result.exceptionDetails.exception?.description || "evaluate failed");
     return d.result?.result?.value;
   }
-  throw new Error("The app stopped answering");
+  crashLog("gave-up"); throw new Error("The app stopped answering");
 };
 
 const back = async () => { adb("shell", "input", "keyevent", "4"); };

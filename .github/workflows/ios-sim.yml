@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Build the wallet and copy it into the app
-        run: (cd extension && npm ci && node build.mjs) && (cd native && npm ci && node build-www.mjs && npx cap sync ios)
+        run: (cd extension && npm ci && ECRIN_BUILD_STAMP="$(tr -d '\n' < build-stamp.txt)" node build.mjs) && (cd native && npm ci && node build-www.mjs && npx cap sync ios)
       - name: Firebase config
         env:
           GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
