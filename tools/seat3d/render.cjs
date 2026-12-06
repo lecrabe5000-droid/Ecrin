@@ -27,6 +27,8 @@ fs.mkdirSync(tmp, { recursive: true });
   for (let i = 0; i < N; i++) { const m = await p.evaluate((x) => window.seat.margin(x), tAt(i)); if (m.worst < worst.worst) worst = { ...m, i }; if (process.env.CHECK && m.worst < MIN) bad.push(`${i}:${m.who}:${(m.worst * 100).toFixed(0)}`); }
   if (process.env.CHECK) console.log('under the margin:', bad.join(' ') || 'none');
   console.log(`closest to the edge: ${worst.who} at frame ${worst.i} (margin ${(worst.worst * 100).toFixed(1)}%)`);
+  if (process.env.DUMP) { const ts = process.env.DUMP === 'all' ? [...Array(N).keys()].map(tAt) : process.env.DUMP.split(',').map(Number); const out = [];
+    for (const t of ts) out.push(await p.evaluate((x) => window.seat.dump(x), t)); fs.writeFileSync(process.env.DUMP_OUT || path.join(tmp, 'dump.json'), JSON.stringify({ logos: await p.evaluate(() => window.seat.logos()), frames: out })); console.log('dumped', out.length); await b.close(); return; }
   if (process.env.MOTION) { const M = Number(process.env.MOTION), res = []; let prev = await p.evaluate((x) => window.seat.pts(x), 0);
     for (let i = 1; i <= M; i++) { const cur = await p.evaluate((x) => window.seat.pts(x), i / M); let d = 0; for (let k = 0; k < cur.length; k++) if (cur[k] && prev[k]) d = Math.max(d, Math.hypot(cur[k][0] - prev[k][0], cur[k][1] - prev[k][1])); res.push(+d.toFixed(5)); prev = cur; }
     fs.writeFileSync(path.join(tmp, 'motion.json'), JSON.stringify(res)); console.log('motion written'); await b.close(); return; }

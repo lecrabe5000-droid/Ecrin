@@ -1,7 +1,7 @@
 // Preview landing: a film of the Ecrin Safe that plays with the scroll (frames rendered by tools/seat3d),
 // the page colour that changes behind it, and the words that come and go. Nothing plays by itself.
 (() => {
-  const N = 240, still = matchMedia("(prefers-reduced-motion: reduce)").matches, phone = matchMedia("(max-width: 860px)").matches;
+  const N = 330, still = matchMedia("(prefers-reduced-motion: reduce)").matches, phone = matchMedia("(max-width: 860px)").matches;
   const pad = (i) => String(i).padStart(3, "0");
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const film = document.querySelector("[data-film]"), cv = document.querySelector("[data-canvas]"), g = cv.getContext("2d");
@@ -11,7 +11,7 @@
 
   // ---- frames: the light set first (everything playable fast), then the sharp set, nearest the current frame first
   const lo = new Array(N), hi = new Array(N), xl = new Array(N);
-  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat3/${dir}/f-${pad(i)}.webp?v=12`; });
+  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat4/${dir}/f-${pad(i)}.webp?v=2`; });
   const queue = async (set, dir, order, par = 6) => { let k = 0; await Promise.all(Array.from({ length: par }, async () => { while (k < order.length) await load(set, dir, order[k++]); })); };
   const around = (c) => Array.from({ length: N }, (_, i) => i).sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
   // desktop: every sharp frame, nearest first. Phones (sharp screens): only the sharp frames around where you are,
@@ -46,11 +46,11 @@
   const free = (id) => !jobs.has(id) && !((failed.get(id) || 0) > performance.now());
   function nextJob() {
     const c = Math.round(cur), dir = lastDir || 1;
-    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat3/lo/f-${pad(i)}.webp?v=12`, (b) => { blobs[i] = b; }];
-    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat3/hi/f-${pad(i)}.webp?v=12`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=2`, (b) => { blobs[i] = b; }];
+    if (hiScreen) for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && blobs[i] !== undefined && free("hi" + i)) return ["hi" + i, `/preview/seat4/hi/f-${pad(i)}.webp?v=2`, (b) => { if (b) sharp[i] = b; }];
     const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
-    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat3/${L.dir}/lo/f-${pad(k)}.webp?v=4`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
-    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat3/lo/f-${pad(i)}.webp?v=12`, (b) => { blobs[i] = b; }];
+    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat4/${L.dir}/lo/f-${pad(k)}.webp?v=4`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
+    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=2`, (b) => { blobs[i] = b; }];
     return null;
   }
   function pump() {
@@ -69,13 +69,14 @@
 
   // ---- the page colour through the film (light → ice → Ecrin blue → night)
   // light → ice → Ecrin blue → warm amber night → graphite → night
-  const STOPS = [[0, [238, 240, 245]], [0.1, [228, 234, 251]], [0.27, [228, 234, 251]], [0.31, [24, 44, 168]], [0.45, [24, 44, 168]], [0.5, [44, 26, 12]], [0.61, [44, 26, 12]], [0.65, [30, 33, 40]], [0.78, [30, 33, 40]], [0.82, [11, 13, 20]], [1, [11, 13, 20]]];
+  const STOPS = [[0, [238, 240, 245]], [0.06, [238, 240, 245]], [0.075, [228, 234, 251]], [0.155, [228, 234, 251]], [0.175, [233, 235, 251]], [0.255, [233, 235, 251]], [0.28, [24, 44, 168]], [0.36, [24, 44, 168]], [0.385, [14, 16, 34]], [0.465, [14, 16, 34]], [0.49, [236, 239, 245]], [0.57, [236, 239, 245]], [0.595, [44, 26, 12]], [0.675, [44, 26, 12]], [0.7, [30, 33, 40]], [0.78, [30, 33, 40]], [0.805, [240, 242, 247]], [0.885, [240, 242, 247]], [0.91, [11, 13, 20]], [1, [11, 13, 20]]];
   // the studio light behind the tile, in each scene's own colour: [colour, strength]
-  const SPOTS = [[0, [255, 255, 255, 0.95]], [0.1, [255, 255, 255, 0.85]], [0.27, [255, 255, 255, 0.85]], [0.31, [120, 150, 255, 0.62]], [0.45, [120, 150, 255, 0.62]], [0.5, [255, 168, 80, 0.32]], [0.61, [255, 168, 80, 0.32]], [0.65, [170, 182, 210, 0.22]], [0.78, [170, 182, 210, 0.22]], [0.82, [80, 110, 255, 0.22]], [1, [80, 110, 255, 0.22]]];
+  const SPOTS = [[0, [255, 255, 255, 0.95]], [0.06, [255, 255, 255, 0.95]], [0.075, [255, 255, 255, 0.85]], [0.255, [255, 255, 255, 0.85]], [0.28, [120, 150, 255, 0.62]], [0.36, [120, 150, 255, 0.62]], [0.385, [150, 160, 230, 0.2]], [0.465, [150, 160, 230, 0.2]], [0.49, [255, 255, 255, 0.85]], [0.57, [255, 255, 255, 0.85]], [0.595, [255, 168, 80, 0.32]], [0.675, [255, 168, 80, 0.32]], [0.7, [170, 182, 210, 0.22]], [0.78, [170, 182, 210, 0.22]], [0.805, [255, 255, 255, 0.9]], [0.885, [255, 255, 255, 0.9]], [0.91, [80, 110, 255, 0.22]], [1, [80, 110, 255, 0.22]]];
   const lerpStops = (L, p) => { for (let i = 1; i < L.length; i++) if (p <= L[i][0]) { const [a, ca] = L[i - 1], [b, cb] = L[i], k = (p - a) / Math.max(1e-6, b - a); return ca.map((v, j) => v + (cb[j] - v) * k); } return L[L.length - 1][1]; };
   const colourAt = (p) => lerpStops(STOPS, p).map(Math.round);
   const FR = document.documentElement.lang === "fr";
-  const WORDS = FR ? [[0, "ECRIN"], [0.11, "PAUSE"], [0.29, "ANNULE"], [0.48, "NUIT"], [0.63, "VERROU"], [0.8, "TOUT"]] : [[0, "ECRIN"], [0.11, "WAIT"], [0.29, "CANCEL"], [0.48, "SLEEP"], [0.63, "LOCKED"], [0.8, "EVERY"]];
+  const WORDS = FR ? [[0, "ECRIN"], [0.065, "PAUSE"], [0.165, "ALERTE"], [0.268, "ANNULE"], [0.373, "VOLÉ"], [0.478, "CONFIANCE"], [0.583, "NUIT"], [0.688, "VERROU"], [0.793, "LIMITE"], [0.898, "TOUT"]]
+    : [[0, "ECRIN"], [0.065, "WAIT"], [0.165, "ALERT"], [0.268, "CANCEL"], [0.373, "STOLEN"], [0.478, "TRUSTED"], [0.583, "SLEEP"], [0.688, "LOCKED"], [0.793, "LIMIT"], [0.898, "EVERY"]];
   let lastDark = null, lastWord = "", lastBg = "";
   const wash = document.querySelector(".wash");
   const paint = (p) => {
@@ -114,7 +115,7 @@
   // ---- drawing: between two frames, blended, so slow scrolling stays smooth
   // each frame's time in the film: frames are spaced by how much moves on screen (dense where things travel,
   // sparse where the scene rests), so two neighbouring frames are always close and blending them never doubles
-  const FT = [0,0.01554,0.02825,0.03793,0.04558,0.05198,0.05775,0.06296,0.06872,0.07539,0.08345,0.0933,0.10495,0.1182,0.13163,0.14466,0.15724,0.16952,0.18208,0.195,0.20823,0.22175,0.2354,0.24872,0.26134,0.27212,0.27989,0.28535,0.28954,0.29272,0.29523,0.29729,0.29907,0.30068,0.30215,0.30352,0.30478,0.30598,0.30711,0.30819,0.30924,0.31025,0.31123,0.31218,0.31311,0.31403,0.31493,0.31582,0.31671,0.31761,0.3185,0.3194,0.32031,0.32129,0.32238,0.32358,0.32489,0.3263,0.32779,0.32935,0.33099,0.33273,0.33461,0.33666,0.33896,0.3416,0.3448,0.34897,0.35542,0.3692,0.385,0.40018,0.41576,0.43175,0.44774,0.46285,0.47073,0.47541,0.47885,0.48165,0.48405,0.48618,0.48814,0.48997,0.49171,0.49337,0.49497,0.49648,0.49784,0.49904,0.50011,0.50109,0.50205,0.50296,0.50384,0.50472,0.5056,0.50648,0.50737,0.50828,0.50921,0.51015,0.51112,0.51211,0.51314,0.5142,0.51532,0.5165,0.51776,0.51914,0.52065,0.52235,0.5243,0.52664,0.52965,0.53408,0.54401,0.56,0.57552,0.58506,0.59059,0.59465,0.59798,0.60109,0.60498,0.61038,0.61851,0.62414,0.62799,0.63092,0.63331,0.63532,0.63707,0.63863,0.64006,0.64137,0.6426,0.64375,0.64486,0.64592,0.64694,0.64794,0.64891,0.64987,0.65083,0.65178,0.65275,0.65372,0.65473,0.65577,0.65688,0.65817,0.65966,0.66136,0.66323,0.6652,0.66709,0.66887,0.67062,0.67239,0.6743,0.67678,0.68022,0.6819,0.68316,0.68428,0.68533,0.68635,0.68736,0.68838,0.68943,0.69051,0.69166,0.69289,0.69428,0.69587,0.69775,0.70033,0.70425,0.715,0.72004,0.72813,0.74395,0.75962,0.77506,0.79051,0.8048,0.81577,0.82303,0.82531,0.82777,0.83028,0.83203,0.83384,0.83572,0.83768,0.83972,0.84185,0.84408,0.84642,0.84865,0.85098,0.85334,0.85567,0.85812,0.86051,0.86298,0.86544,0.86785,0.87036,0.87263,0.87497,0.87729,0.87947,0.88175,0.88393,0.8861,0.88836,0.89053,0.89278,0.89507,0.89734,0.89971,0.90219,0.90478,0.90751,0.91039,0.91345,0.9167,0.9202,0.92399,0.92813,0.9327,0.93784,0.94372,0.95065,0.95909,0.96995,0.98418,1];
+  const FT = [0,0.00518,0.01034,0.01547,0.02056,0.0256,0.03057,0.03546,0.04026,0.04491,0.04926,0.05321,0.05678,0.06001,0.06322,0.06675,0.07064,0.07493,0.07961,0.08447,0.08943,0.09445,0.09953,0.10466,0.10982,0.115,0.12007,0.12514,0.1302,0.13524,0.14026,0.14525,0.15021,0.1549,0.15851,0.16118,0.16344,0.16538,0.1671,0.16878,0.17074,0.17313,0.17612,0.17997,0.18471,0.18972,0.19475,0.1998,0.20486,0.20993,0.215,0.22004,0.22507,0.23008,0.23508,0.24005,0.24498,0.24988,0.25406,0.25662,0.25845,0.26002,0.26138,0.26297,0.26445,0.26556,0.26657,0.2676,0.26847,0.26926,0.2701,0.27153,0.27339,0.27542,0.27707,0.27871,0.28052,0.28271,0.28572,0.28981,0.29483,0.29986,0.30489,0.30993,0.31496,0.32,0.32506,0.33011,0.33516,0.3402,0.34522,0.35022,0.3552,0.36012,0.36483,0.36916,0.37309,0.37675,0.3807,0.38507,0.38981,0.39477,0.39978,0.4048,0.40984,0.41489,0.41994,0.425,0.43001,0.43503,0.44004,0.44505,0.45006,0.45507,0.46007,0.46498,0.46947,0.47339,0.47677,0.47954,0.48158,0.48384,0.48647,0.48961,0.49154,0.49276,0.49396,0.49548,0.49723,0.4988,0.50039,0.50218,0.50436,0.50711,0.51063,0.515,0.51997,0.52499,0.53,0.53507,0.54014,0.54521,0.55027,0.55533,0.56038,0.56543,0.56945,0.57237,0.57449,0.57616,0.5776,0.57932,0.5813,0.58303,0.58426,0.58524,0.58598,0.58672,0.58762,0.58864,0.58962,0.59075,0.59223,0.59401,0.59621,0.59911,0.60324,0.60768,0.61153,0.61491,0.61784,0.62111,0.62513,0.62993,0.635,0.63857,0.64366,0.64874,0.65381,0.65887,0.6639,0.66892,0.67355,0.67661,0.67869,0.68029,0.68177,0.68338,0.68471,0.6857,0.68666,0.68769,0.68856,0.68937,0.69029,0.69167,0.69344,0.69536,0.69682,0.69827,0.6999,0.70174,0.70391,0.70658,0.70957,0.71357,0.71666,0.71915,0.72157,0.72411,0.72701,0.73066,0.73506,0.74,0.74488,0.74933,0.75416,0.75917,0.76416,0.76913,0.77407,0.77833,0.78153,0.78379,0.78558,0.78715,0.78858,0.79021,0.79239,0.79407,0.79529,0.79613,0.79692,0.79796,0.79902,0.79997,0.80132,0.80299,0.80508,0.80774,0.81142,0.81535,0.82007,0.82487,0.82989,0.83493,0.83996,0.845,0.85005,0.85507,0.86006,0.86498,0.86983,0.87458,0.87922,0.88373,0.88646,0.88829,0.89015,0.89193,0.89355,0.89502,0.89672,0.8982,0.89977,0.90116,0.90245,0.90387,0.90517,0.90652,0.90797,0.90951,0.9109,0.9124,0.91393,0.91547,0.91687,0.91823,0.91958,0.92094,0.92226,0.92345,0.92467,0.9259,0.92717,0.92841,0.92959,0.93079,0.93201,0.93322,0.93439,0.93547,0.93656,0.93765,0.93874,0.93982,0.94082,0.94185,0.9429,0.94399,0.94512,0.94624,0.94732,0.94845,0.94963,0.95085,0.9521,0.95326,0.95449,0.95576,0.95708,0.95839,0.95966,0.961,0.96241,0.96387,0.9654,0.96701,0.96871,0.97051,0.97243,0.9745,0.97672,0.97914,0.98179,0.98472,0.98797,0.9916,0.99562,1];
   const fAt = (p) => { if (p <= 0) return 0; if (p >= 1) return N - 1; let a = 0, b = N - 1; while (b - a > 1) { const m = (a + b) >> 1; if (FT[m] <= p) a = m; else b = m; } return a + (p - FT[a]) / (FT[b] - FT[a]); };
   let cur = 0, target = 0, size = 0, dpr = 1, drawn = -1, idleAt = 0;
   // phones: each scene's 3D gets all the height its own words leave, centred in it, as big as that scene's
@@ -122,7 +123,7 @@
   // film glides between those placements as you scroll. The frame's soft transparent edges may tuck under the words.
   // where each resting scene actually sits in its square frame [left, top, right, bottom], measured from the frames'
   // transparency (with a little room for the resting loops' motion), in the beats' order
-  const BOX = [[0.169,0.27,0.883,0.729],[0.095,0.274,0.924,0.762],[0.281,0.231,0.722,0.749],[0.128,0.255,0.941,0.735],[0.199,0.16,0.801,0.789],[0.103,0.114,0.898,0.84]];
+  const BOX = [[0.146,0.274,0.887,0.733],[0.075,0.288,0.93,0.775],[0.095,0.2,0.877,0.829],[0.287,0.296,0.715,0.745],[0.203,0.197,0.797,0.825],[0.111,0.271,0.854,0.652],[0.109,0.262,0.929,0.742],[0.201,0.153,0.799,0.769],[0.11,0.293,0.868,0.728],[0.114,0.094,0.891,0.871]];
   let fits = [];
   const fitAt = (p) => { if (!fits.length) return null; const qs = fits.map((f) => f.q); if (p <= qs[0]) return fits[0];
     for (let i = 1; i < fits.length; i++) if (p <= qs[i]) { const a = fits[i - 1], b = fits[i], k0 = (p - a.q) / (b.q - a.q), k = k0 * k0 * (3 - 2 * k0); return { s: a.s + (b.s - a.s) * k, cy: a.cy + (b.cy - a.cy) * k }; }
@@ -164,12 +165,12 @@
 
   // ---- resting loops: where a scene comes to rest, it stays alive (rendered loops that start on the resting frame
   // itself and repeat without a seam); fetched only as you come near, played only once complete
-  const LOOPS = [[0, "hero"], [19, "delay"], [70, "cancel"], [117, "sleep"], [179, "lock"], [239, "every"]].map(([at, name]) => ({ at, dir: "loop-" + name, n: 108, fps: 24 })).map((L) => ({ ...L, frames: new Array(L.n), got: 0, asked: false }));
+  const LOOPS = [].map(([at, name]) => ({ at, dir: "loop-" + name, n: 108, fps: 24 })).map((L) => ({ ...L, frames: new Array(L.n), got: 0, asked: false }));
   let live = null, liveA = 0, liveStart = 0, idleSince = 0, lastTarget = -1, lastT = 0;
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
     if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); pump(); return; }
-    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat3/${L.dir}/${set}/f-${pad(i)}.webp?v=4`; } }
+    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat4/${L.dir}/${set}/f-${pad(i)}.webp?v=4`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
   function loopFrame(L, j) { if (!PB) { for (let d = 0; d < L.n; d++) { const f = L.frames[(j - d + L.n) % L.n]; if (f) return f; } return null; } // not there yet: hold the latest frame
@@ -339,13 +340,13 @@
   // ---- where the Safe sits. Desktop: beside each scene's words, never over them. For each scene's resting frames
   // (and its resting loop), the left and right edge of what is drawn in 24 bands from top to bottom, so the words
   // are cleared exactly where they share height with the object; if there isn't room, the object gets smaller.
-  const BANDS = [[[-1,-1,-1,-1,-1,-1,0.2,0.179,0.179,0.18,0.181,0.182,0.184,0.184,0.185,0.186,0.198,0.418,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.529,0.56,0.755,0.825,0.852,0.866,0.872,0.868,0.859,0.839,0.792,0.539,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,0.134,0.106,0.105,0.106,0.106,0.108,0.109,0.11,0.111,0.112,0.114,0.131,0.724,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.495,0.532,0.762,0.848,0.879,0.9,0.909,0.914,0.909,0.898,0.876,0.831,0.729,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,0.465,0.43,0.302,0.291,0.291,0.292,0.292,0.294,0.294,0.295,0.295,0.296,0.305,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,0.535,0.57,0.7,0.712,0.711,0.711,0.71,0.71,0.709,0.709,0.708,0.708,0.702,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,0.148,0.138,0.138,0.139,0.14,0.141,0.142,0.144,0.145,0.145,0.15,0.302,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.551,0.564,0.818,0.879,0.909,0.921,0.931,0.93,0.92,0.906,0.874,0.799,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,0.432,0.336,0.288,0.255,0.232,0.219,0.211,0.209,0.21,0.214,0.225,0.244,0.271,0.31,0.375,-1,-1,-1,-1,-1],[-1,-1,-1,-1,0.568,0.664,0.712,0.745,0.768,0.781,0.789,0.791,0.79,0.786,0.775,0.756,0.729,0.69,0.625,-1,-1,-1,-1,-1]],[[-1,-1,0.494,0.314,0.298,0.298,0.171,0.17,0.184,0.122,0.112,0.114,0.338,0.136,0.135,0.148,0.232,0.231,0.246,0.38,-1,-1,-1,-1],[-1,-1,0.506,0.678,0.702,0.702,0.828,0.83,0.821,0.869,0.888,0.888,0.662,0.861,0.865,0.858,0.766,0.769,0.759,0.62,-1,-1,-1,-1]]];
+  const BANDS = [[[-1,-1,-1,-1,-1,-1,0.188,0.157,0.156,0.157,0.158,0.16,0.16,0.162,0.163,0.164,0.173,0.366,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.539,0.576,0.782,0.838,0.864,0.876,0.877,0.876,0.865,0.841,0.792,0.527,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,-1,0.09,0.085,0.085,0.086,0.088,0.088,0.09,0.091,0.092,0.093,0.099,0.279,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,0.539,0.783,0.858,0.892,0.911,0.919,0.92,0.919,0.908,0.887,0.849,0.762,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,0.433,0.434,0.434,-1,0.107,0.105,0.106,0.107,0.108,0.109,0.11,0.111,0.112,0.139,0.539,-1,-1,-1,-1],[-1,-1,-1,-1,-1,0.712,0.712,0.712,-1,0.769,0.816,0.843,0.859,0.866,0.867,0.865,0.856,0.837,0.806,0.751,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,-1,0.328,0.298,0.297,0.299,0.301,0.303,0.306,0.308,0.31,0.323,0.485,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,0.601,0.702,0.705,0.703,0.701,0.699,0.697,0.695,0.692,0.688,0.666,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,0.494,0.468,0.347,0.295,0.261,0.238,0.223,0.215,0.213,0.214,0.228,0.23,0.249,0.276,0.318,0.397,-1,-1,-1,-1],[-1,-1,-1,-1,0.506,0.542,0.655,0.705,0.739,0.762,0.777,0.785,0.787,0.786,0.772,0.77,0.751,0.724,0.682,0.604,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,0.147,0.121,0.121,0.123,0.124,0.126,0.128,0.129,0.131,0.156,-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.459,0.481,0.481,0.481,0.769,0.833,0.844,0.844,0.833,0.782,-1,-1,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,0.135,0.119,0.119,0.119,0.121,0.122,0.123,0.124,0.126,0.126,0.129,0.181,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,0.556,0.574,0.805,0.874,0.903,0.917,0.919,0.919,0.91,0.889,0.847,0.54,-1,-1,-1,-1,-1,-1]],[[-1,-1,-1,0.478,0.403,0.325,0.28,0.25,0.23,0.217,0.212,0.211,0.212,0.219,0.233,0.255,0.287,0.336,0.43,-1,-1,-1,-1,-1],[-1,-1,-1,0.495,0.597,0.675,0.72,0.75,0.77,0.783,0.788,0.789,0.788,0.781,0.767,0.745,0.713,0.664,0.57,-1,-1,-1,-1,-1]],[[-1,-1,-1,-1,-1,-1,-1,0.125,0.12,0.12,0.122,0.122,0.124,0.124,0.126,0.126,0.131,0.319,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,0.526,0.728,0.808,0.839,0.855,0.858,0.858,0.851,0.832,0.794,0.486,-1,-1,-1,-1,-1,-1]],[[-1,-1,0.381,0.373,0.232,0.228,0.235,0.149,0.138,0.14,0.344,0.131,0.124,0.128,0.226,0.187,0.187,0.214,0.3,0.302,0.46,-1,-1,-1],[-1,-1,0.619,0.627,0.768,0.772,0.765,0.853,0.864,0.861,0.656,0.874,0.881,0.876,0.655,0.821,0.822,0.804,0.7,0.698,0.54,-1,-1,-1]]];
   const NB = 24;
   let dfits = [], objX = innerWidth / 2, objY = innerHeight / 2, objS = 1, logoC = [30, 34];
   function deskFit() { const W = innerWidth, H = stage.clientHeight || innerHeight, navB = 78, edge = 56, gap = 36;
     dfits = beats.map(({ el, r }, i) => {
       const q = i === 0 ? 0 : r[1] > 1 ? 1 : (r[0] + r[1]) / 2, [L, R] = BANDS[i] || BANDS[0], t = el.getBoundingClientRect();
-      const base = W * (i === 0 ? 0.21 : i === 2 ? 0 : i === BANDS.length - 1 ? 0.12 : 0.17);
+      const base = W * (i === 0 ? 0.21 : el.classList.contains("b3") ? 0 : i === beats.length - 1 ? 0.12 : 0.17);
       const rows = L.map((l, j) => (l < 0 ? null : { j, l, r: R[j] })).filter(Boolean), top = Math.min(...rows.map((x) => x.j)) / NB, bot = (Math.max(...rows.map((x) => x.j)) + 1) / NB;
       let last = null;
       for (let s = 1; s >= 0.6; s -= 0.02) { const z = size * s;
@@ -364,7 +365,7 @@
       if (p < b) { const k0 = (p - a) / (b - a), k = k0 * k0 * k0 * (k0 * (k0 * 6 - 15) + 10), A = dfits[i], B = dfits[i + 1]; return { cx: A.cx + (B.cx - A.cx) * k, dy: A.dy + (B.dy - A.dy) * k, s: A.s + (B.s - A.s) * k }; } }
     return dfits[dfits.length - 1]; };
   // the Safe's own centre in the frames (the hero's and the last scene's), as a share of the square
-  const SAFE_HERO = 0.5, SAFE_HERO_X = 0.353, SAFE_END = 0.492, SAFE_W = 0.32;
+  const SAFE_HERO = 0.497, SAFE_HERO_X = 0.366, SAFE_END = 0.49, SAFE_W = 0.31;
   function place(p, oq) {
     const W = innerWidth, H = stage.clientHeight || innerHeight;
     if (phone) { placePhone(p); const f = fitAt(p); objX = W / 2; objY = f ? f.cy : H / 2; objS = f ? f.s / size : 1; }

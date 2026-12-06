@@ -171,10 +171,10 @@ html { overflow-x: clip; }
 /* the ending: the stage stays pinned a little longer while the Safe flies into the logo, and the reading section
    rises over it */
 :root { --outro: 90vh; }
-.film { height: calc(1000vh + var(--outro)); }
+.film { height: calc(1500vh + var(--outro)); }
 .outro-m { position: absolute; left: 0; bottom: 0; width: 1px; height: var(--outro); visibility: hidden; pointer-events: none; }
 .read { position: relative; z-index: 5; margin-top: calc(var(--outro) * -0.55); }
-@media (max-width: 860px) { .film { height: calc(880vh + var(--outro)); } }
+@media (max-width: 860px) { .film { height: calc(1300vh + var(--outro)); } }
 
 /* the colour of the next scene, spreading from the Safe */
 .wash { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
@@ -224,3 +224,4 @@ html { overflow-x: clip; }
 @media (max-width: 860px) { .b1, .b2.left, .b3, .b4, .b5.left, .b6.left { translate: none; } .b3 { bottom: max(22px, env(safe-area-inset-bottom)); } }
 @media (max-width: 860px) { .fly { width: 34px; height: 34px; } }
 @media (min-width: 1500px) { .b1 { max-width: 700px; } .b4 { max-width: 780px; } }
+@media (min-width: 861px) { .beat.wide { max-width: 600px; } }
