@@ -3118,19 +3118,17 @@ function vaultView() {
   const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
   const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
   const nx = pend[0], nxF = nx ? Math.max(0, Math.min(1, (nx.readyAt - t) / (nx.r.v.main.withdrawDelay || 86400))) : 0;
-  // The hero (Dec 2026): an engraved dial with the Ecrin mark alone at its centre. Its outer track shows what is inside
-  // (one segment per coin); while a withdrawal waits, the track becomes that withdrawal's countdown, draining from the top.
+  // The hero: the Ecrin mark alone, bright, inside one faint hairline diamond (the mark's own shape, larger). The diamond
+  // shows what is inside (one segment per coin); while a withdrawal waits, it becomes that withdrawal's countdown, a line
+  // of light draining along the edge from the top.
   const skin = document.documentElement.dataset.theme === "light" ? "l" : document.documentElement.dataset.skin === "ecrin" ? "e" : "d";
   const PAL = { e: ["#ffffff", "#c9d4ff", "#8fa6ff", "#b9c6ff", "#6f86e8"], d: ["#c9d4ff", "#7d95e8", "#4d63c9", "#9fb3ff", "#3a4fae"], l: ["#1d33c9", "#5b7cff", "#8fa3ff", "#3a4fae", "#b9c6ff"] }[skin];
   // Hairline style: a few faint concentric lines, 12 small hour dots, and one glowing line for what is inside
-  const DC = 158, DR = DC - 8, DL = 2 * Math.PI * DR, pt = (a, r) => [(DC + Math.sin(a) * r).toFixed(2), (DC - Math.cos(a) * r).toFixed(2)];
-  const lines = [[DC - 2, 1], [DC - 11, 3], [DC - 40, 4], [DC - 44, 5]].map(([r, k]) => `<circle class="zd-h h${k}" cx="${DC}" cy="${DC}" r="${r}"/>`).join("");
-  // each hour dot lights as the ring's point of light passes it: the time the draw (eased) reaches its angle
-  const dots = Array.from({ length: 12 }, (_, i) => { const [x, y] = pt((i / 12) * 2 * Math.PI, DC - 25); return `<circle class="zd-dot${i % 3 ? "" : " big"}" cx="${x}" cy="${y}" r="${i % 3 ? 1.3 : 2.2}" style="--t:${(ZD_T0 + ZD_D * easeAt(i / 12)).toFixed(3)}s"/>`; }).join("");
-  let at2 = 0; const segs2 = coins.slice(0, 5).map((c, i) => { const f = c.val / cv, len = Math.max(3, f * DL - (coins.length > 1 ? 10 : 0)); const da = `stroke="${PAL[i]}" stroke-dasharray="0 ${at2.toFixed(1)} ${len.toFixed(1)} ${DL.toFixed(1)}"`, d = `<circle class="zd-seg zd-gl" cx="${DC}" cy="${DC}" r="${DR}" ${da}/><circle class="zd-seg" cx="${DC}" cy="${DC}" r="${DR}" ${da}/>`; at2 += f * DL; return d; }).join("");
-  const cdc = (k) => `<circle class="zd-cd${k}" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100" data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"/>`;
-  const track = nx ? cdc(" zd-gl") + cdc("") : segs2;
-  const gem = `<span class="zd" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><radialGradient id="zdtg"><stop offset="0" class="t1"/><stop offset="1" class="t2"/></radialGradient><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356"><circle class="zd-mk" cx="${DC}" cy="${DC}" r="${DR}" pathLength="100"/></mask></defs><g class="zd-lines">${lines}${dots}</g><circle class="zd-h h2" cx="${DC}" cy="${DC}" r="${DR}"/><g transform="rotate(-90 ${DC} ${DC})"><g class="zd-ring" mask="url(#zdm)">${track}</g></g>${first ? `<g class="zd-tip"><circle class="zd-tg" cx="${DC}" cy="${DC - DR}" r="9" fill="url(#zdtg)"/><circle class="zd-tc" cx="${DC}" cy="${DC - DR}" r="2.2"/></g>` : ""}</svg>
+  // the diamond: from the top, clockwise (the mark's proportions: 0.847 as wide as it is tall)
+  const DP = "M158 22 L273 158 L158 294 L43 158 Z", dia = (cls, extra = "") => `<path class="${cls}" d="${DP}" pathLength="100" ${extra}/>`;
+  const cdc = (k) => dia(`zd-cd${k}`, `data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"`);
+  const track = nx ? cdc(" zd-gl") + cdc("") : "";
+  const gem = `<span class="zd zd-dia" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356">${dia("zd-mk")}</mask></defs>${dia("zd-h h2")}<g class="zd-ring" mask="url(#zdm)">${track}</g></svg>
     <i class="zd-glow"></i>${first ? `<svg class="zd-mark zd-soft" viewBox="0 0 32 32"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg>` : ""}<svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
   const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });

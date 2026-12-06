@@ -5599,3 +5599,14 @@ html[data-theme="light"] .zd-mark { filter: drop-shadow(0 0 18px var(--mg)); }
 .sz .sx-acts + .sx-set, .sz .sz-out + .sx-set { margin-top: 20px; }
 .sz .sz-kept { margin-top: 20px; }
 #panel .sx.sz .sx-foot { margin-top: 20px !important; margin-bottom: 4px !important; }
+
+/* Safe hero, diamond (option B): one faint hairline diamond round the bright mark, no circle; the coins and the
+   countdown run along its edge */
+.zd-dia .zd-dial path { stroke-linejoin: round; }
+.zd-dia .zd-h.h2 { stroke-width: 1; stroke: rgba(var(--dt), .2); }
+html[data-theme="light"] .zd-dia .zd-h.h2 { stroke: rgba(var(--dt), .16); }
+.zd-dia .zd-seg, .zd-dia .zd-cd { stroke-width: 2; }
+.zd-dia .zd-cd:not(.zd-gl) { filter: drop-shadow(0 0 5px var(--dc)); }
+.zd.zd-dia { width: min(256px, 70vw); }
+.zd-dia .zd-glow { width: 74%; height: 74%; }
+.zd-dia .zd-mark { width: 32%; }
