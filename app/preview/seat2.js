@@ -140,11 +140,17 @@
     return fits[fits.length - 1]; };
   // the scene (not the whole square) fills the room its words leave: kept 12 px from the screen's sides and clear
   // of the words, and centred in that room
-  const phoneFit = () => { const navH = 64, h = stage.clientHeight || innerHeight;
-    fits = beats.map(({ el, r }, i) => { const [x0, y0, x1, y1] = BOX[i] || [0.08, 0.08, 0.92, 0.92], avail = Math.max(200, h - navH - el.offsetHeight - 26);
+  // The middle scenes' words all start at one height (set by the tallest of them), so the headline never jumps
+  // between scenes; their 3D shares one zoom and keeps clear of the screen's sides, so it doesn't pump or crowd.
+  const phoneFit = () => { const navH = 64, h = stage.clientHeight || innerHeight, last = beats.length - 1, mid = (i) => i > 0 && i < last;
+    const pad = parseFloat(getComputedStyle(beats[0].el).bottom) || 22, tallest = Math.max(...beats.filter((b, i) => mid(i)).map((b) => b.el.offsetHeight));
+    const tTop = Math.round(h - pad - tallest); stage.style.setProperty("--tTop", tTop + "px");
+    fits = beats.map(({ el, r }, i) => { const [x0, y0, x1, y1] = BOX[i] || [0.08, 0.08, 0.92, 0.92], avail = Math.max(200, mid(i) ? tTop - navH - 14 : h - navH - el.offsetHeight - 26);
       const q = i === 0 ? 0 : r[1] > 1 ? 1 : (r[0] + r[1]) / 2;
-      const s = Math.max(240, Math.min((innerWidth / 2 - 12) / Math.max(0.5 - x0, x1 - 0.5), avail / (y1 - y0)));
-      return { q, s, cy: navH + avail / 2 + (0.5 - (y0 + y1) / 2) * s }; });
+      const s = Math.max(240, Math.min(innerWidth * 0.41 / Math.max(0.5 - x0, x1 - 0.5), avail / (y1 - y0)));
+      return { q, s, avail, c: (y0 + y1) / 2 }; });
+    const sMid = Math.min(...fits.filter((f, i) => mid(i)).map((f) => f.s));
+    fits.forEach((f, i) => { if (mid(i)) f.s = sMid; f.cy = navH + f.avail / 2 + (0.5 - f.c) * f.s; });
     return Math.max(...fits.map((f) => f.s)); };
   // placed with transforms only (the GPU moves and scales it; nothing is laid out again)
   let giantShift = 0;
@@ -161,8 +167,26 @@
     for (const [img, w] of layers) { if (!img || w < 0.004 || !img.width) continue; g.globalAlpha = Math.min(1, w); g.globalCompositeOperation = first ? "source-over" : "lighter"; g.drawImage(img, 0, 0, cv.width, cv.height); first = false; }
     g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
   }
+  // ---- the opening: the first scene's ring draws in once, on its own clock (as in the wallet's Safe), then the film
+  // takes over. Its first frame (an empty ring) shows from the start, so the full ring never flashes before it.
+  const IN_N = 24, IN_D = 1200, IN_WAIT = 1800;
+  let intro = still ? null : { frames: new Array(IN_N), got: 0, t0: 0, play: false, born: performance.now() };
+  const introEase = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  function introStart() { if (!intro) return; const set = wantXl() || (phone && cv.width > 1000) ? "xl" : "hi";
+    for (let k = 0; k < IN_N; k++) { const im = new Image(); im.decoding = "async";
+      im.onload = () => { intro.frames[k] = im; if (++intro.got === IN_N) setTimeout(() => { if (intro && scroll() < 0.002) { intro.t0 = performance.now(); intro.play = true; } else intro = null; drawn = -1; }, 250); else if (k === 0) { drawn = -1; draw(true); } };
+      im.onerror = () => { intro = null; drawn = -1; draw(true); }; im.src = `/preview/seat4/intro/${set}/f-${pad(k)}.webp?v=1`; }
+    // too slow to arrive, or the page has already moved: the film as it is
+    setTimeout(() => { if (intro && !intro.play) { intro = null; drawn = -1; draw(true); } }, IN_WAIT); }
+  function drawIntro() { if (!intro) return false;
+    if (intro.play && scroll() > 0.002) { intro = null; return false; }
+    if (!intro.play) { if (intro.frames[0]) { mixDraw([[intro.frames[0], 1]]); } return true; }
+    const k = clamp((performance.now() - intro.t0) / IN_D), f = introEase(k) * (IN_N - 1), i = Math.floor(f), kk = f - i;
+    const a = intro.frames[i], b = intro.frames[Math.min(IN_N - 1, i + 1)]; mixDraw(b && b !== a && kk > 0.01 ? [[a, 1 - kk], [b, kk]] : [[a, 1]]);
+    if (k >= 1) { intro = null; drawn = -1; } return true; }
   function draw(force) {
     const f = clamp(cur, 0, N - 1), i = Math.floor(f), k = f - i, key = Math.round(f * 40);
+    if (drawIntro()) return;
     if (!force && !live && key === drawn) return; drawn = key;
     const a = pick(i), b0 = pick(Math.min(N - 1, i + 1)), b = b0 === a ? null : b0; if (!a) { drawn = -1; return; }
     const fw = 1 - liveA, layers = b && k > 0.01 ? [[a, (1 - k) * fw], [b, k * fw]] : [[a, fw]];
@@ -225,7 +249,7 @@
     if (PB) { keepNear(); pump(); }
     const tilting = tiltStep(dt);
     // still and nothing playing: nothing to do this frame
-    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && !live && !tilting && !wA && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
+    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && !live && !tilting && !wA && !(intro && intro.play) && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
     lastP = p; lastSY = sy;
     // desktop: the smooth scroller already eases, so the film follows it exactly (one motion, not two layered);
     // phones: the same easing whatever the screen's refresh rate (60 or 120 Hz)
@@ -326,6 +350,8 @@
     return out; };
   const showParts = (parts, k, dir) => { const n = parts.length, sg = Math.min(0.085, 0.5 / Math.max(1, n - 1)), span = 1 - (n - 1) * sg;
     parts.forEach((pt, i) => { const t = ease3(clamp((k - (dir > 0 ? i : n - 1 - i) * sg) / span)), u = 1 - t;
+      // phones: a plain fade with a small rise coming in, fading in place going out (no rolling, no blur)
+      if (phone) { put(pt.el, "opacity", t.toFixed(3)); put(pt.el, "translate", u < 0.001 || dir < 0 ? "none" : `0 ${(u * 10).toFixed(1)}px`); return; }
       if (pt.w) { put(pt.el, "translate", u < 0.001 ? "none" : `0 ${(u * dir * 118).toFixed(2)}%`); }
       else { put(pt.el, "opacity", t.toFixed(3)); put(pt.el, "translate", u < 0.001 ? "none" : `0 ${(u * dir * 20).toFixed(1)}px`); put(pt.el, "filter", u < 0.01 ? "none" : `blur(${(u * 9).toFixed(1)}px)`); } }); };
   for (const b of beats) b.parts = partsOf(b.el);
@@ -443,7 +469,7 @@
       cv.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.16)", offset: 0.25 }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" }); }, dur * 0.93 + (n - 1) * 50);
   }
 
-  resize(); requestAnimationFrame(frame);
+  resize(); introStart(); requestAnimationFrame(frame);
 
   // ---- read everything: the subjects and their chapters, kept in /preview/read.html
   const list = document.querySelector("[data-read]");

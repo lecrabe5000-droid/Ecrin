@@ -228,3 +228,5 @@ html { overflow-x: clip; }
 
 /* counting numbers: whole digits of even width, so nothing beside them moves */
 .cnt { display: inline-block; font-variant-numeric: tabular-nums; }
+/* phones: the middle scenes' words start at one height (--tTop, set by seat2.js); no giant background word */
+@media (max-width: 860px) { .giant { display: none; } .wm { overflow: visible; } .b2.left, .b3, .b5.left, .b6.left { top: var(--tTop, auto); bottom: auto; } }
