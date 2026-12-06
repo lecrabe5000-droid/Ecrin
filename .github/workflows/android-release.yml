@@ -49,6 +49,7 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: app.ecrinprotocol.wallet
           releaseFiles: native/android/app/build/outputs/bundle/release/*.aab
+          mappingFile: native/android/app/build/outputs/mapping/release/mapping.txt
           track: ${{ inputs.track || 'internal' }}
           status: ${{ inputs.status || 'draft' }}
       - name: Remove the key

@@ -13,7 +13,7 @@
     "allowNavigation": []
   },
   "android": {
-    "backgroundColor": "#0c0d0f",
+    "backgroundColor": "#08134a",
     "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false,

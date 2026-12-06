@@ -18,8 +18,11 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // shrunk and obfuscated; the matching deobfuscation file goes to Google Play with each build
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // the native libraries' debug symbols go inside the app bundle, for Play's crash reports
+            ndk { debugSymbolLevel 'FULL' }
         }
     }
 }
