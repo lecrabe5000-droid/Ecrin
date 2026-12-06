@@ -25,7 +25,9 @@ async function main() {
   const usdt20 = "0x" + tw.address.toHex(USDT).slice(2);
 
   async function view(to, iface, fn, args = []) {
-    const r = await tw.transactionBuilder.triggerConstantContract(to, "", { rawParameter: "", input: iface.encodeFunctionData(fn, args).slice(2) }, [], me);
+    let r;
+    try { r = await tw.transactionBuilder.triggerConstantContract(to, "", { rawParameter: "", input: iface.encodeFunctionData(fn, args).slice(2) }, [], me); }
+    catch (e) { return { error: String(e?.message || e) }; } // TronWeb throws when the contract refuses
     if (!r.result?.result) return { error: r.result?.message ? Buffer.from(r.result.message, "hex").toString() : "refused" };
     const out = "0x" + (r.constant_result?.[0] || "");
     try { return { value: iface.decodeFunctionResult(fn, out) }; } catch { return { error: "reverted " + out.slice(0, 10) }; }
