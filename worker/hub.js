@@ -11,13 +11,19 @@ import { faucetSend } from "./faucet.js";
 import { handlePrices } from "./prices.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
 import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm } from "./push.js";
+import { CoSafe } from "./cosafe/core.js";
+import { realChain } from "./cosafe/chain.js";
+import { RuleError } from "./cosafe/rules.js";
 import { alertLinks, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
-const NET_NAME = Object.fromEntries(Object.entries(NETS).map(([k, n]) => [k, n.name]));
-const isEvm = (net) => net !== "sol";
+// The Bitcoin and XRP Safes (kept by the co-signer, ./cosafe): alerts follow each Safe's own address on its own network.
+const COSAFE_NAME = { btc: "Bitcoin Testnet4", btcm: "Bitcoin", xrp: "XRP Ledger Testnet", xrpm: "XRP Ledger" };
+const NET_NAME = { ...Object.fromEntries(Object.entries(NETS).map(([k, n]) => [k, n.name])), ...COSAFE_NAME };
+const isCoSafe = (net) => net in COSAFE_NAME;
+const isEvm = (net) => net !== "sol" && !isCoSafe(net);
 /** One switch covers every network of a family: a Solana wallet's alerts, or an Ethereum address on all EVM networks. */
-const famWhere = (net) => (isEvm(net) ? "net != 'sol'" : "net = 'sol'");
+const famWhere = (net) => (isCoSafe(net) ? `net = '${net}'` : isEvm(net) ? "net != 'sol' AND net NOT IN ('btc', 'btcm', 'xrp', 'xrpm')" : "net = 'sol'");
 const SOL_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/, ETH_ADDR = /^0x[0-9a-fA-F]{40}$/, EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const token = (n = 24) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
@@ -91,6 +97,37 @@ export class AlertHub extends DurableObject {
     // Price alerts: one notification when a coin goes above or below a price, then the alert is gone.
     this.sql.exec("CREATE TABLE IF NOT EXISTS price_alerts (endpoint TEXT, p256dh TEXT, auth TEXT, lang TEXT, cg TEXT, dir TEXT, price REAL, created INTEGER, PRIMARY KEY (endpoint, cg, dir, price))");
     try { this.sql.exec("ALTER TABLE price_alerts ADD COLUMN last TEXT"); } catch (_) {}
+    this.sql.exec("CREATE TABLE IF NOT EXISTS cosafes (id TEXT PRIMARY KEY, data TEXT)");
+  }
+
+  // --- The co-signer for the Bitcoin and XRP Safes (./cosafe/core.js). Off until COSIGNER_SEED is set in Cloudflare.
+  // One request at a time, so two requests for the same Safe can never both pass the same rule.
+  async cosafe(request) {
+    if (!this.env.COSIGNER_SEED) return json({ error: "The Bitcoin and XRP Safes aren't open yet." }, 503);
+    if (!this.cs) {
+      const sql = this.sql, nets = String(this.env.COSAFE_NETS || "btc,xrp").split(",").map((x) => x.trim()).filter((x) => /^(btc|xrp)m?$/.test(x));
+      const store = { get: async (id) => { const r = sql.exec("SELECT data FROM cosafes WHERE id = ?", id).toArray()[0]; return r ? JSON.parse(r.data) : null; },
+        put: async (id, v) => { sql.exec("INSERT INTO cosafes (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data", id, JSON.stringify(v)); } };
+      this.cs = new CoSafe({ seed: this.env.COSIGNER_SEED, store, chain: realChain, nets, alert: (s, kind, d) => this.cosafeAlert(s, kind, d) });
+    }
+    const body = await request.json().catch(() => null);
+    const run = (this.csQueue || Promise.resolve()).then(() => this.cs.handle(body || {}));
+    this.csQueue = run.catch(() => {});
+    try { return json(await run); }
+    catch (e) { if (e instanceof RuleError) return json({ error: e.message, code: e.code }, 400); console.error(e); return json({ error: "Ecrin's co-signer couldn't answer right now. Try again." }, 502); }
+  }
+  async cosafeAlert(s, kind, d) {
+    const coin = s.net.startsWith("btc") ? "BTC" : "XRP", div = coin === "BTC" ? 1e8 : 1e6, amt = (a) => `${Number(BigInt(a)) / div} ${coin}`;
+    const when = (t) => { const h = Math.max(0, Math.round((t - Date.now() / 1000) / 3600)); return h >= 48 ? `${Math.round(h / 24)} d` : `${h} h`; };
+    const text = (fr) => {
+      const head = `🛡 <b>${fr ? "Coffre" : "Safe"} ${esc(short(s.address))}</b> · ${NET_NAME[s.net]}\n`;
+      if (kind === "request") return head + (fr ? `Retrait demandé : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>. Il pourra partir dans ${when(d.readyAt)}.\nCe n'est pas vous ? Annulez-le dans Ecrin.` : `Withdrawal requested: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>. It can leave in ${when(d.readyAt)}.\nNot you? Cancel it in Ecrin.`);
+      if (kind === "cancel") return head + (fr ? "Un retrait a été annulé. L'argent reste dans le coffre." : "A withdrawal was cancelled. The money stays in the Safe.");
+      if (kind === "change") return head + (fr ? "Un changement de règle a été demandé. Il attend avant de s'appliquer.\nCe n'est pas vous ? Annulez-le dans Ecrin." : "A rule change was requested. It waits before it applies.\nNot you? Cancel it in Ecrin.");
+      if (kind === "rescue") return head + (fr ? "Votre clé de récupération déplace tout vers un nouveau coffre." : "Your recovery key is moving everything to a new Safe.");
+      return null;
+    };
+    await this.notify(s.net, { col: "owner", val: s.address }, (lang) => { const t = text(lang === "fr"); return t ? { text: t, links: [] } : null; }).catch((e) => console.error(e));
   }
 
   get(k) { return this.sql.exec("SELECT v FROM kv WHERE k = ?", k).toArray()[0]?.v ?? null; }
@@ -219,6 +256,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/pricealert" && request.method === "POST") return this.priceAlertAdd(await request.json());
       if (url.pathname === "/pricealertdel" && request.method === "POST") return this.priceAlertDel(await request.json());
       if (url.pathname === "/pricealerts" && request.method === "POST") return this.priceAlertList(await request.json());
+      if (url.pathname === "/cosafe" && request.method === "POST") return await this.cosafe(request);
       if (url.pathname === "/pushkey") return json({ key: vapidPublic((await this.vapid()).publicJwk) });
       if (url.pathname === "/pushsub" && request.method === "POST") return this.pushSubscribe(await request.json());
       if (url.pathname === "/pushunsub" && request.method === "POST") { const { endpoint } = await request.json(); this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", String(endpoint || "")); return json({ ok: true }); }
@@ -228,6 +266,7 @@ export class AlertHub extends DurableObject {
 
   validVault(net, owner, vault) {
     if (!(net in NET_NAME)) return "Unknown network";
+    if (isCoSafe(net)) return this.sql.exec("SELECT 1 FROM cosafes WHERE id = ?", `${net}:${owner}`).toArray().length ? null : "There's no Safe at this address";
     if (net === "sol" ? !(SOL_ADDR.test(owner || "") && SOL_ADDR.test(vault || "")) : !ETH_ADDR.test(owner || "")) return "That address isn't valid";
     return null;
   }
@@ -283,7 +322,7 @@ export class AlertHub extends DurableObject {
     // Every wallet in this request shares one moment, so one click confirms them all.
     const now = Date.now(), t = token();
     todo.forEach((x, i) => this.sql.exec("INSERT OR REPLACE INTO emails (email, net, owner, vault, token, confirmed, created, lang) VALUES (?, ?, ?, ?, ?, 0, ?, ?)", email, x.net, x.owner, x.vault || "", i ? token() : t, now, lang));
-    const fr = lang === "fr", what = todo.map((x) => `<b>${esc(short(x.owner))}</b> (${isEvm(x.net) ? (fr ? "tous les réseaux Ethereum" : "every Ethereum network") : "Solana"})`).join(fr ? " et " : " and ");
+    const fr = lang === "fr", what = todo.map((x) => `<b>${esc(short(x.owner))}</b> (${isCoSafe(x.net) ? NET_NAME[x.net] : isEvm(x.net) ? (fr ? "tous les réseaux Ethereum" : "every Ethereum network") : "Solana"})`).join(fr ? " et " : " and ");
     const ok = await this.mail(email, fr ? "Confirmez vos alertes Ecrin" : "Confirm your Ecrin alerts", emailPage({
       body: fr ? `Confirmez que vous voulez un courriel dès qu'il se passe quelque chose dans ${todo.length > 1 ? "les coffres" : "le coffre"} ${what} : retraits, dépôts et changements de règles.<br><br>Si vous n'avez rien demandé, ignorez ce courriel et rien ne sera envoyé.`
         : `Confirm that you want an email the moment anything happens to ${todo.length > 1 ? "vaults" : "vault"} ${what}: withdrawals, deposits and rule changes.<br><br>If you didn't ask for this, ignore this email and nothing will be sent.`,

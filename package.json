@@ -13,5 +13,13 @@
     "mocha": "^10.8.2",
     "ts-mocha": "^10.0.0",
     "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
+    "@scure/base": "1.2.6",
+    "@scure/btc-signer": "1.8.1",
+    "ripple-address-codec": "5.0.0",
+    "ripple-binary-codec": "2.4.1"
   }
 }
