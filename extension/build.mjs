@@ -17,6 +17,8 @@ for (const d of ["icons", "fonts"]) fs.cpSync(d, `${out}/${d}`, { recursive: tru
 const opts = {
   entryPoints: { popup: "src/popup.js", bg: "src/bg.js" },
   bundle: true, format: "esm", outdir: out, minify: true, target: "chrome116", platform: "browser",
+  // the Safe helpers shared with the co-signer (../app/cosafe) use the wallet's own libraries
+  nodePaths: [new URL("./node_modules", import.meta.url).pathname],
   // Code that's only needed sometimes (WalletConnect, the QR scanner) lives in its own files and loads when used.
   splitting: true, chunkNames: "chunks/[name]-[hash]",
   define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __ECRIN_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync("manifest.json", "utf8")).version), __ECRIN_BUILD__: JSON.stringify(new Date().toISOString().slice(5, 16).replace(/[-T:]/g, "")) },

@@ -2627,7 +2627,7 @@ Message: ${r}.
       ${t("tog",j.eyeOff,"Hide balances of $1 or less",e(l.hideSmall),'data-k="hideSmall"')}
       ${t("tog",j.sort,"Order coins by",l.order==="name"?"Name":"Value",'data-k="order"')}`)}
     ${n("About",`
-      ${t("panel",j.sparkle,"What's new",`${zf} \xB7 12062315 ${j.arrow}`,'data-p="news"')}
+      ${t("panel",j.sparkle,"What's new",`${zf} \xB7 12062317 ${j.arrow}`,'data-p="news"')}
       <a class="srow" href="https://ecrinprotocol.app/" target="_blank"><span>${j.globe}Website</span><span class="sv">${j.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/how-it-works/" target="_blank"><span>${j.shield}How the Safe works</span><span class="sv">${j.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/security/" target="_blank"><span>${j.check}Security and audits</span><span class="sv">${j.ext}</span></a>

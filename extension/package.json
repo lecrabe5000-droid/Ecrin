@@ -9,6 +9,7 @@
     "test": "node test/shadow.test.mjs && node test/btcxrp.test.mjs && node test/bridgesign.test.mjs && node test/keyring.test.mjs && node test/sui.test.mjs && node test/swapguard.test.mjs && node test/polyfee.test.mjs && node ../worker/sw.test.mjs && node ../worker/rpcempty.test.mjs && node ../worker/bridge.test.mjs && node ../worker/swapfee.test.mjs && node ../worker/swapwhy.test.mjs && node ../worker/tokens.test.mjs && node ../worker/btcxrp.test.mjs"
   },
   "dependencies": {
+    "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
     "@reown/walletkit": "1.6.0",
     "@scure/bip39": "1.6.0",
