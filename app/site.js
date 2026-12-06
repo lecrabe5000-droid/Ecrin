@@ -312,13 +312,14 @@
   } else els.forEach((el) => el.classList.add("in"));
 
   // Scroll: progress bar, and the hero card settling back (a slight zoom out) as you leave it.
-  const bar = document.querySelector(".progress i"), heroCard = null; // the hero never moves on scroll
+  const bar = document.querySelector(".progress i"), nav = document.querySelector(".nav"), heroCard = null; // the hero never moves on scroll
   let ticking = false;
   const onScroll = () => {
     if (ticking) return; ticking = true;
     requestAnimationFrame(() => {
       const y = scrollY, max = root.scrollHeight - innerHeight;
       if (bar) bar.style.setProperty("--p", max > 0 ? (y / max).toFixed(4) : 0);
+      nav?.classList.toggle("solid", y > 8); // clear over the page top, frosted once the page moves under it
       if (heroCard && y < innerHeight * 1.4) {
         const k = Math.min(1, y / (innerHeight * 0.9));
         heroCard.style.setProperty("--hz", (1 - k * 0.06).toFixed(4));
