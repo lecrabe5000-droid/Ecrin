@@ -3075,7 +3075,6 @@ function vaultView() {
   // a network's Safe from last visit (or one that couldn't be read just now) is shown, but marked stale: no buttons on it
   const live = rows.filter((r) => r.ok).map((r) => (r.k === S.net && S.vault !== undefined ? { ...r, v: S.vault, stale: false } : r.v ? r : r.sv?.main ? { ...r, v: r.sv, stale: true } : r));
   const stale = live.some((r) => r.v && r.stale), slowNames = [...(S.allSlow || [])].filter((k) => S.allWait?.has(k)).map((k) => NETS[k]?.name).filter(Boolean);
-  const upd = slowNames.length ? `${slowNames.slice(0, 2).join(" and ")}${slowNames.length > 2 ? ` +${slowNames.length - 2}` : ""} slow to answer · still trying` : stale || S.allWait?.size ? "Updating…" : "";
   const safes = live.filter((r) => r.v), closed = Object.values(NETS).filter((N) => netKeys().includes(N.key) && canSafe(N.key) && !safes.some((r) => r.k === N.key));
   const usdOf = (r) => ((r.v.main.balance / BASE) * (px(r.k) || 0)) + ((r.v.usdc?.balance || 0) / USDC_BASE);
   const total = safes.reduce((x, r) => x + usdOf(r), 0);
@@ -3128,9 +3127,8 @@ function vaultView() {
   const DP = "M158 22 L273 158 L158 294 L43 158 Z", dia = (cls, extra = "") => `<path class="${cls}" d="${DP}" pathLength="100" ${extra}/>`;
   const cdc = (k) => dia(`zd-cd${k}`, `data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"`);
   const track = nx ? cdc(" zd-gl") + cdc("") : "";
-  const gem = `<span class="zd zd-dia" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356">${dia("zd-mk")}</mask></defs>${dia("zd-h h2")}<g class="zd-ring" mask="url(#zdm)">${track}</g></svg>
+  const gem = `<span class="zd zd-dia" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356">${dia("zd-mk")}</mask></defs>${dia("zd-h h2")}<g class="zd-ring" mask="url(#zdm)">${track}</g><g class="zd-run">${[9, 5, 2.5, 1].map((l) => dia("zd-rn", `style="stroke-dasharray:0 ${100 - l} ${l} 0;animation-delay:-${((Date.now() % 8000) / 1000).toFixed(2)}s"`)).join("")}</g></svg>
     <i class="zd-glow"></i>${first ? `<svg class="zd-mark zd-soft" viewBox="0 0 32 32"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg>` : ""}<svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
-  const month = (S.activity || []).filter((e) => (e.t === "protect" || e.t === "auto") && e.at > Date.now() - 30 * 86400e3).reduce((a, e) => a + usdOfEntry(e), 0);
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
   const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
     const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -3139,7 +3137,7 @@ function vaultView() {
       <small class="sx-mut sz-when">${ready ? "You can release it now" : `Ready ${when}`} · to ${(x.dest === undefined ? x.own : isMine(x.dest)) ? "your Wallet" : esc(x.dest === undefined ? x.ds || "" : short(String(x.dest)))}</small>
       <svg class="sz-tr" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line class="b" x1="0" y1="1" x2="100" y2="1"/><line class="p" x1="0" y1="1" x2="100" y2="1" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
       <div class="sx-row sz-foot"><span class="sz-two">${x.r.stale ? `<button class="sz-b off" disabled>Release</button><button class="sz-b off" disabled>Cancel</button>` : `<button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>`}</span></div></article>`; }).join("");
-  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
+  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.some((n) => slowNames.includes(n)) ? `<span class="sz-slow" role="status">${c.nets.length > 1 ? `${c.nets.filter((n) => slowNames.includes(n)).join(" · ")} · ` : ""}slow to answer</span>` : c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
   const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
   const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
   const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit; return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amt(e.n, e.a || "native"))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
@@ -3150,17 +3148,14 @@ function vaultView() {
   const tiles = cur ? `<button class="zd-row" data-act="panel" data-p="rules" aria-label="Safe settings"><span><b>${delay(cur.v.main.withdrawDelay)}</b><small>to leave</small></span><i></i><span><b>${tr}</b><small>trusted</small></span><i></i><span><b>${lim == null ? "None" : `${mask(amt(lim, "native"))} ${NETS[cur.k].unit}`}</b><small>${lim == null ? "daily limit" : "a day, at most"}</small></span><em>${I.arrow}</em></button>` : "";
   const ready1 = nx && nx.readyAt - t <= 0;
   const chips = safes.length ? `<div class="zd-st"><span class="zd-lv"><i></i>${lvl[1]}</span><span class="zd-sep"></span><span>${!nx ? "Nothing leaving" : ready1 ? `${pend.length} ready to release` : `${pend.length} leaving · <b data-until="${nx.readyAt}">${hms(nx.readyAt - t)}</b>`}</span></div>` : "";
-  const shareTxt = safes.length && w.total ? `${pct}% of everything you own` : "";
-  const sub = [shareTxt, month >= 1 ? `+${mask(money(month))} this month` : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
   const kept = blocked.length ? `<p class="sz-kept"><b>${blocked.length === 1 ? "1 second chance" : `${blocked.length} second chances`}</b>${saved >= 1 ? ` · ${mask(money(saved))} stayed in your Safe` : ""}</p>` : "";
   // Opening ("unlock"): the mark arrives, the ring draws round from the top, then the total counts up from zero and
   // lands with one soft tap. Played once per visit, never with reduced motion or hidden balances.
-  const counting = first && !S.hide && total > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (first) { if (counting) requestAnimationFrame(() => safeCount(total)); else setTimeout(() => haptic("light"), 120); }
+  if (first) setTimeout(() => haptic("light"), 120);
   return `${phead("Safe")}
   <div class="sx sz${first ? " in" : ""}">
     <section class="sx-hero zd-hero">${gem}</section>
-    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig${counting ? " zd-cnt" : ""}">${counting ? fig(money(countFrom(total))) : mask(fig(money(total)))}</b>${sub ? `<small class="sx-mut sz-sub">${sub}</small>` : ""}${upd ? `<small class="sx-mut sz-upd" role="status"><i></i>${esc(upd)}</small>` : ""}
+    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>
       ${safes.length ? chips : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
     ${tiles}
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
@@ -3180,20 +3175,6 @@ function easeAt(y) {
   const b = (t, p1, p2) => 3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t;
   let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (b(m, 0, 1) < y) lo = m; else hi = m; }
   return b((lo + hi) / 2, 0.65, 0.35);
-}
-/** Where the count starts: the smallest number with as many digits as the total, so the figure never changes width. */
-const countFrom = (total) => { const d = String(Math.floor(total)).length; return d > 1 ? Math.pow(10, d - 1) : 0; };
-/** The total counts up with the ring (expo ease-out), then the cents fade in, it settles a touch, and one soft tap. */
-function safeCount(total, tries = 0) {
-  const el = document.querySelector(".sz .sx-fig.zd-cnt"); if (!el) { if (tries < 30) requestAnimationFrame(() => safeCount(total, tries + 1)); return; }
-  const from = countFrom(total), t0 = performance.now() + 450, D = (ZD_T0 + ZD_D) * 1000 - 450;
-  const step = (now) => {
-    if (!el.isConnected) return;
-    const k = Math.max(0, Math.min(1, (now - t0) / D)), e = k === 1 ? 1 : 1 - Math.pow(2, -10 * k);
-    const html = mask(fig(money(from + (total - from) * e))); if (el.innerHTML !== html) el.innerHTML = html;
-    if (k < 1) requestAnimationFrame(step); else { const fin = mask(fig(money(total))); if (el.innerHTML !== fin) el.innerHTML = fin; requestAnimationFrame(() => { el.classList.remove("zd-cnt"); haptic("light"); }); }
-  };
-  requestAnimationFrame(step);
 }
 /** The Safe's story, newest first: opened, protected, withdrawals started, stopped and released, freezes. */
 function safeTimeline() {

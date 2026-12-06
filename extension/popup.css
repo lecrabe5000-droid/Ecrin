@@ -5610,3 +5610,14 @@ html[data-theme="light"] .zd-dia .zd-h.h2 { stroke: rgba(var(--dt), .16); }
 .zd.zd-dia { width: min(256px, 70vw); }
 .zd-dia .zd-glow { width: 74%; height: 74%; }
 .zd-dia .zd-mark { width: 32%; }
+/* A point of light travels round the diamond, clockwise from the top, one slow loop every 8 s: a bright head and a
+   fading tail (four dashes, each the end of a 100-long pattern, so all end at the same point). It arrives after the opening; still with reduced motion. */
+.zd-rn { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; animation: zd-run 8s linear infinite; }
+.zd-rn:nth-child(1) { opacity: .1; } .zd-rn:nth-child(2) { opacity: .22; } .zd-rn:nth-child(3) { opacity: .45; }
+.zd-rn:nth-child(4) { stroke-width: 2.6; filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px var(--dc)); }
+html[data-theme="light"] .zd-rn { stroke: var(--dc); } html[data-theme="light"] .zd-rn:nth-child(4) { filter: drop-shadow(0 0 5px var(--dg)); }
+@keyframes zd-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+.zd-run { animation: zd-run-in 1.2s ease-out both; }
+.sz.in .zd-run { animation-delay: 1.5s; }
+@keyframes zd-run-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .zd-run { display: none; } }
