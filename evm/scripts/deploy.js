@@ -27,8 +27,13 @@ async function main() {
   if (cfg.real && process.env.CONFIRM_MAINNET !== network.name.toUpperCase()) throw new Error("Mainnet deploys run only from the deploy-evm-mainnet workflow, confirmed with the network's name.");
   // A deployer that has already sent something here, with no Safe recorded, may have deployed it already (a run that
   // failed after sending). Stop rather than put a second copy at another address; record the first one instead.
-  if (cfg.real && !have && (await ethers.provider.getTransactionCount(deployer.address)) > 0 && process.env.DEPLOY_ANYWAY !== "1") {
-    throw new Error(`The deployer has already sent a transaction on ${network.name}, but no Safe is recorded for it. It may already be deployed at ${ethers.getCreateAddress({ from: deployer.address, nonce: 0 })}: check, and record it in app/deployments-evm.js.`);
+  // Plain transfers (HyperEVM's HYPE to HyperCore, for one) don't count: only an earlier send that left a contract behind.
+  if (cfg.real && !have && process.env.DEPLOY_ANYWAY !== "1") {
+    const sent = await ethers.provider.getTransactionCount(deployer.address);
+    for (let n = 0; n < sent; n++) {
+      const at = ethers.getCreateAddress({ from: deployer.address, nonce: n });
+      if ((await ethers.provider.getCode(at)) !== "0x") throw new Error(`The deployer already made a contract on ${network.name} at ${at}, but no Safe is recorded for it. Check it, and record it in app/deployments-evm.js if it is the Safe.`);
+    }
   }
 
   // The USDC the site will offer on this network must really be a 6-decimal USDC (networks without one show the coin only).
