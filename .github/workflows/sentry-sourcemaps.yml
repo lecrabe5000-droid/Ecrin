@@ -15,7 +15,9 @@ jobs:
       - name: Settings present
         id: on
         env: { T: "${{ secrets.SENTRY_AUTH_TOKEN }}", O: "${{ vars.SENTRY_ORG }}", P: "${{ vars.SENTRY_PROJECT }}" }
-        run: '[ -n "$T" ] && [ -n "$O" ] && [ -n "$P" ] && echo go=1 >> "$GITHUB_OUTPUT" || echo "::notice::SENTRY_AUTH_TOKEN, SENTRY_ORG or SENTRY_PROJECT not set: no source maps sent"'
+        run: |
+          m=""; [ -n "$T" ] || m="$m secret SENTRY_AUTH_TOKEN"; [ -n "$O" ] || m="$m variable SENTRY_ORG"; [ -n "$P" ] || m="$m variable SENTRY_PROJECT"
+          if [ -z "$m" ]; then echo go=1 >> "$GITHUB_OUTPUT"; else echo "::warning::Missing:$m (Settings → Secrets and variables → Actions). No source maps sent."; fi
       - uses: actions/checkout@v4
         if: steps.on.outputs.go == '1'
       - uses: actions/setup-node@v4
