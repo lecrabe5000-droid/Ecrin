@@ -28,7 +28,12 @@ for (const [ms, name] of [[300, "a"], [900, "b"], [2500, "c"]]) { await wait(ms)
 // The app's WebView, found again on every reconnect (if the app restarted, it has a new one)
 async function forward() {
   let sock;
-  for (let i = 0; i < 40 && !sock; i++) { sock = [...adb("shell", "cat", "/proc/net/unix").matchAll(/@(webview_devtools_remote_(\d+))/g)].map((m) => m[1]).pop(); if (!sock) await wait(500); }
+  // Ecrin's own WebView: its debug socket carries the app's process id (other apps on the phone have their own)
+  for (let i = 0; i < 120 && !sock; i++) {
+    let pid = ""; try { pid = adb("shell", "pidof", APP).trim().split(/\s+/)[0]; } catch {}
+    if (pid) { const all = [...adb("shell", "cat", "/proc/net/unix").matchAll(/@(webview_devtools_remote_(\d+))/g)]; sock = all.find((m) => m[2] === pid)?.[1]; }
+    if (!sock) await wait(500);
+  }
   if (!sock) throw new Error("The app's WebView can't be reached (is WebView debugging on in this build?)");
   try { adb("forward", "--remove", "tcp:9222"); } catch {}
   adb("forward", "tcp:9222", `localabstract:${sock}`); return sock;
@@ -39,7 +44,7 @@ let ws, closed = false, id = 0; const pending = new Map(), errors = [];
 async function connect() {
   await forward();
   let page;
-  for (let i = 0; i < 40 && !page; i++) { page = await fetch("http://127.0.0.1:9222/json").then((r) => r.json()).then((l) => l.find((t) => t.type === "page" && /localhost/.test(t.url)) || l.find((t) => t.type === "page")).catch(() => null); if (!page) await wait(500); }
+  for (let i = 0; i < 120 && !page; i++) { page = await fetch("http://127.0.0.1:9222/json").then((r) => r.json()).then((l) => l.find((t) => t.type === "page" && /localhost/.test(t.url)) || l.find((t) => t.type === "page")).catch(() => null); if (!page) await wait(500); }
   if (!page) throw new Error("No page in the app's WebView");
   ws = new WebSocket(page.webSocketDebuggerUrl); closed = false;
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
