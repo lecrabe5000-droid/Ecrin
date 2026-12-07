@@ -22,14 +22,14 @@
   <meta name="twitter:description" content="A wallet with an on-chain Safe, on every major network. Every way out waits, and you can cancel any time." />
   <meta name="twitter:image" content="https://ecrinprotocol.app/og.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="/icon2-180.png" />
+  <link rel="apple-touch-icon" href="/icon2-180.png?v=3" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
-  <link rel="icon" href="/favicon.ico" sizes="48x48" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon2-192.png" />
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon2-192.png?v=3" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7.5' fill='%232F5BFF'/%3E%3Cpolygon points='16,6.91 23.7,16 16,25.09 8.3,16' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpolygon points='16,12.19 19.23,16 16,19.81 12.77,16' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="preload" href="/fonts/inter-tight-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/preview/seat/lo/f-000.webp?v=11" as="image" />
-  <link rel="stylesheet" href="/preview/seat.css?v=14" />
+  <link rel="preload" href="/preview/seat4/lo/f-000.webp?v=6" as="image" />
+  <link rel="stylesheet" href="/preview/seat2.css?v=3" />
 </head>
 <body>
   <header class="nav" data-nav>
@@ -41,11 +41,12 @@
     <!-- One long scene: the film plays with the scroll, the background changes colour behind it, the words come and go -->
     <section class="film" data-film>
       <div class="stage">
+        <i class="wash" aria-hidden="true"></i>
         <div class="studio" aria-hidden="true"><i class="spot"></i><i class="floor"></i><i class="grain"></i></div>
         <div class="giant" aria-hidden="true"><span data-giant>ECRIN</span></div>
         <canvas data-canvas aria-label="The Ecrin Safe: coins fly in and freeze around it"></canvas>
 
-        <div class="beat b1" data-beat="0,0.09">
+        <div class="beat b1" data-beat="0,0.055">
           <p class="k mono">Self-custody wallet · 13 networks</p>
           <p class="live mono" data-live><i></i><span data-live-text>Leaving your Safe in <b data-tick>23:59:59</b></span><button type="button" data-live-cancel>Cancel</button></p>
           <h1>Self-custody,<br />with a <em>seatbelt.</em></h1>
@@ -53,42 +54,71 @@
           <div class="cta"><a class="btn solid" href="/app">Open the app</a><a class="btn ghost" href="/demo">Try the demo</a></div>
         </div>
 
-        <div class="beat b2 left" data-beat="0.12,0.27" id="how">
+        <div class="beat b2 left" data-beat="0.075,0.155" id="how">
           <p class="k mono">01 · The delay</p>
           <h2>Every way out waits.</h2>
           <p class="sub">A drainer, a phishing signature, a stolen key, a bad night. Anything leaving your Safe waits for the delay you chose.</p>
-          <div class="num"><b data-count="0,72,0.12,0.19">0</b><span>hours,<br />at most</span></div>
+          <div class="num"><b data-count="0,72,0.075,0.108">0</b><span>hours,<br />at most</span></div>
         </div>
 
-        <div class="beat b3" data-beat="0.31,0.46">
-          <p class="k mono">02 · The cancel</p>
+        <div class="beat b5 left" data-beat="0.175,0.255">
+          <p class="k mono">02 · Alerts</p>
+          <h2>You're warned.<br />Even away.</h2>
+          <p class="sub">The moment something asks to leave, the wallet shows it, and Telegram or email alerts reach you wherever you are.</p>
+          <p class="chip mono"><i></i>Withdrawal requested · 71:59 left</p>
+        </div>
+
+        <div class="beat b3" data-beat="0.28,0.36">
+          <p class="k mono">03 · The cancel</p>
           <h2>Saw it coming?<br />Cancel it.</h2>
           <p class="sub">Until the delay runs out, the money hasn't left. One tap and it stays.</p>
         </div>
 
-        <div class="beat b5 left" data-beat="0.5,0.62">
-          <p class="k mono">03 · Sleep on it</p>
+        <div class="beat b5 left" data-beat="0.385,0.465">
+          <p class="k mono">04 · The rules</p>
+          <h2>A stolen key<br />isn't enough.</h2>
+          <p class="sub">Anything that makes your Safe easier to empty waits days: a shorter delay, a higher limit, a new trusted address. A thief can't rush it, and you see it coming.</p>
+          <p class="chip mono"><i></i>Change pending · applies in 7 days</p>
+        </div>
+
+        <div class="beat b5 left" data-beat="0.49,0.57">
+          <p class="k mono">05 · Trusted addresses</p>
+          <h2>Trusted sends are instant.<br />Within a limit.</h2>
+          <p class="sub">Send to an address you trusted earlier, right away. It still counts toward your daily limit, and adding a new trusted address waits days.</p>
+        </div>
+
+        <div class="beat b5 left" data-beat="0.595,0.675">
+          <p class="k mono">06 · Sleep on it</p>
           <h2>Bad night?<br />It waits till morning.</h2>
           <p class="sub">Urges fade in hours. Your money waits days. Set a delay, and a 3 a.m. decision becomes a 9 a.m. one.</p>
           <p class="chip mono"><i></i>Can leave tomorrow at 9:00</p>
         </div>
 
-        <div class="beat b6 left" data-beat="0.65,0.78">
-          <p class="k mono">04 · The lock</p>
+        <div class="beat b6 left" data-beat="0.70,0.78">
+          <p class="k mono">07 · The lock</p>
           <h2>Lock it.<br />Nothing leaves early.</h2>
           <p class="sub">Pick a date. Until then nothing leaves, whoever asks. Turn on “no emergency exit” and that includes your guardian.</p>
           <p class="chip mono"><i></i>Locked until <span data-lockdate>March 1</span></p>
         </div>
 
-        <div class="beat b4" data-beat="0.82,1.01">
-          <p class="k mono">05 · Every network</p>
+        <div class="beat b5 left wide" data-beat="0.805,0.885">
+          <p class="k mono">08 · Your limit</p>
+          <h2>Set it on a calm day.<br />It holds on a bad one.</h2>
+          <p class="sub">Choose a daily limit while you're thinking clearly. Anything above it doesn't go. Lowering it is instant; raising it waits.</p>
+          <p class="chip mono"><i></i>Above your daily limit · not sent</p>
+        </div>
+
+        <div class="beat b4" data-beat="0.91,1.01">
+          <p class="k mono">09 · Every network</p>
           <h2>One Safe. Every coin.</h2>
-          <div class="stats"><div><b data-count="0,13,0.82,0.92">0</b><span>networks</span></div><div><b>0</b><span>keys we hold</span></div><div><b data-count="0,72,0.84,0.94">0</b><span>hours max delay</span></div></div>
+          <p class="sub">No admin key, no pause switch. If our site disappeared, your Safe would still work.</p>
+          <div class="stats"><div><b data-count="0,13,0.91,0.97">0</b><span>networks</span></div><div><b>0</b><span>keys we hold</span></div><div><b data-count="0,72,0.92,0.98">0</b><span>hours max delay</span></div></div>
           <div class="cta"><a class="btn solid" href="/app">Open the app</a><a class="btn ghost" href="https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd">Add to Chrome</a></div>
         </div>
 
         <div class="prog" aria-hidden="true"><i data-prog></i></div>
       </div>
+      <div class="outro-m" aria-hidden="true"></div>
     </section>
 
     <!-- Everything from the full site, in plain words: the ten subjects, each opening to its chapters (read from the home page, so the two never disagree) -->
@@ -104,6 +134,6 @@
   </main>
 
   <script src="/preview/lenis.min.js?v=13"></script>
-  <script src="/preview/seat.js?v=32"></script>
+  <script src="/preview/seat2.js?v=8"></script>
 </body>
 </html>

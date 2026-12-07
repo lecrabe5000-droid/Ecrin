@@ -22,14 +22,14 @@
   <meta name="twitter:description" content="Un portefeuille avec un Safe on-chain, sur tous les grands réseaux. Chaque sortie attend, et vous pouvez annuler en tout temps." />
   <meta name="twitter:image" content="https://ecrinprotocol.app/og.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="/icon2-180.png" />
+  <link rel="apple-touch-icon" href="/icon2-180.png?v=3" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
-  <link rel="icon" href="/favicon.ico" sizes="48x48" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon2-192.png" />
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon2-192.png?v=3" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7.5' fill='%232F5BFF'/%3E%3Cpolygon points='16,6.91 23.7,16 16,25.09 8.3,16' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpolygon points='16,12.19 19.23,16 16,19.81 12.77,16' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="preload" href="/fonts/inter-tight-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/preview/seat/lo/f-000.webp?v=11" as="image" />
-  <link rel="stylesheet" href="/preview/seat.css?v=14" />
+  <link rel="preload" href="/preview/seat4/lo/f-000.webp?v=6" as="image" />
+  <link rel="stylesheet" href="/preview/seat2.css?v=3" />
 </head>
 <body>
   <header class="nav" data-nav>
@@ -41,11 +41,12 @@
     <!-- One long scene: the film plays with the scroll, the background changes colour behind it, the words come and go -->
     <section class="film" data-film>
       <div class="stage">
+        <i class="wash" aria-hidden="true"></i>
         <div class="studio" aria-hidden="true"><i class="spot"></i><i class="floor"></i><i class="grain"></i></div>
         <div class="giant" aria-hidden="true"><span data-giant>ECRIN</span></div>
         <canvas data-canvas aria-label="Le Safe Ecrin : des cryptos arrivent et figent autour de lui"></canvas>
 
-        <div class="beat b1" data-beat="0,0.09">
+        <div class="beat b1" data-beat="0,0.055">
           <p class="k mono">Portefeuille autonome · 13 réseaux</p>
           <p class="live mono" data-live><i></i><span data-live-text>Sort de votre Safe dans <b data-tick>23:59:59</b></span><button type="button" data-live-cancel>Annuler</button></p>
           <h1>L'autonomie,<br />avec une <em>ceinture.</em></h1>
@@ -53,42 +54,71 @@
           <div class="cta"><a class="btn solid" href="/app">Ouvrir l'app</a><a class="btn ghost" href="/demo">Essayer la démo</a></div>
         </div>
 
-        <div class="beat b2 left" data-beat="0.12,0.27" id="how">
+        <div class="beat b2 left" data-beat="0.075,0.155" id="how">
           <p class="k mono">01 · Le délai</p>
           <h2>Chaque sortie attend.</h2>
           <p class="sub">Un drainer, une signature d'hameçonnage, une clé volée, une mauvaise soirée. Tout ce qui sort de votre Safe attend le délai que vous avez choisi.</p>
-          <div class="num"><b data-count="0,72,0.12,0.19">0</b><span>hours,<br />at most</span></div>
+          <div class="num"><b data-count="0,72,0.075,0.108">0</b><span>heures,<br />au plus</span></div>
         </div>
 
-        <div class="beat b3" data-beat="0.31,0.46">
-          <p class="k mono">02 · L'annulation</p>
+        <div class="beat b5 left" data-beat="0.175,0.255">
+          <p class="k mono">02 · Alertes</p>
+          <h2>Vous êtes prévenu.<br />Même au loin.</h2>
+          <p class="sub">Dès que quelque chose demande à sortir, le portefeuille vous le montre, et les alertes par Telegram ou courriel vous rejoignent où que vous soyez.</p>
+          <p class="chip mono"><i></i>Retrait demandé · 71:59 restantes</p>
+        </div>
+
+        <div class="beat b3" data-beat="0.28,0.36">
+          <p class="k mono">03 · L'annulation</p>
           <h2>Vous l'avez vu venir?<br />Annulez.</h2>
           <p class="sub">Tant que le délai court, l'argent n'est pas sorti. Un toucher, et il reste.</p>
         </div>
 
-        <div class="beat b5 left" data-beat="0.5,0.62">
-          <p class="k mono">03 · La nuit porte conseil</p>
+        <div class="beat b5 left" data-beat="0.385,0.465">
+          <p class="k mono">04 · Les règles</p>
+          <h2>Une clé volée<br />ne suffit pas.</h2>
+          <p class="sub">Tout ce qui rend votre Safe plus facile à vider attend des jours : un délai plus court, une limite plus haute, une nouvelle adresse de confiance. Un voleur ne peut pas presser les choses, et vous le voyez venir.</p>
+          <p class="chip mono"><i></i>Changement en attente · s'applique dans 7 jours</p>
+        </div>
+
+        <div class="beat b5 left" data-beat="0.49,0.57">
+          <p class="k mono">05 · Adresses de confiance</p>
+          <h2>Les envois de confiance sont immédiats.<br />Dans une limite.</h2>
+          <p class="sub">Envoyez tout de suite à une adresse que vous avez approuvée plus tôt. Ça compte quand même dans votre limite quotidienne, et ajouter une nouvelle adresse de confiance attend des jours.</p>
+        </div>
+
+        <div class="beat b5 left" data-beat="0.595,0.675">
+          <p class="k mono">06 · La nuit porte conseil</p>
           <h2>Mauvaise soirée?<br />Ça attend au matin.</h2>
           <p class="sub">Les pulsions passent en quelques heures. Votre argent attend des jours. Avec un délai, une décision de 3 h du matin devient une décision de 9 h.</p>
           <p class="chip mono"><i></i>Peut sortir demain à 9 h</p>
         </div>
 
-        <div class="beat b6 left" data-beat="0.65,0.78">
-          <p class="k mono">04 · Le verrou</p>
+        <div class="beat b6 left" data-beat="0.70,0.78">
+          <p class="k mono">07 · Le verrou</p>
           <h2>Verrouillez.<br />Rien ne sort avant.</h2>
           <p class="sub">Choisissez une date. D'ici là, rien ne sort, peu importe qui le demande. Activez « aucune sortie d'urgence » et ça vaut aussi pour votre gardien.</p>
           <p class="chip mono"><i></i>Verrouillé jusqu'au <span data-lockdate>1er mars</span></p>
         </div>
 
-        <div class="beat b4" data-beat="0.82,1.01">
-          <p class="k mono">05 · Tous les réseaux</p>
+        <div class="beat b5 left wide" data-beat="0.805,0.885">
+          <p class="k mono">08 · Votre limite</p>
+          <h2>Fixez-la un jour calme.<br />Elle tient les mauvais jours.</h2>
+          <p class="sub">Choisissez une limite quotidienne à tête reposée. Ce qui la dépasse ne part pas. La baisser est immédiat; la hausser attend.</p>
+          <p class="chip mono"><i></i>Au-dessus de votre limite · non envoyé</p>
+        </div>
+
+        <div class="beat b4" data-beat="0.91,1.01">
+          <p class="k mono">09 · Tous les réseaux</p>
           <h2>Un Safe. Toutes vos cryptos.</h2>
-          <div class="stats"><div><b data-count="0,13,0.82,0.92">0</b><span>réseaux</span></div><div><b>0</b><span>clés détenues par nous</span></div><div><b data-count="0,72,0.84,0.94">0</b><span>heures de délai max</span></div></div>
+          <p class="sub">Aucune clé d'administration, aucun bouton pause. Si notre site disparaissait, votre Safe fonctionnerait encore.</p>
+          <div class="stats"><div><b data-count="0,13,0.91,0.97">0</b><span>réseaux</span></div><div><b>0</b><span>clés détenues par nous</span></div><div><b data-count="0,72,0.92,0.98">0</b><span>heures de délai max</span></div></div>
           <div class="cta"><a class="btn solid" href="/app">Ouvrir l'app</a><a class="btn ghost" href="https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd">Ajouter à Chrome</a></div>
         </div>
 
         <div class="prog" aria-hidden="true"><i data-prog></i></div>
       </div>
+      <div class="outro-m" aria-hidden="true"></div>
     </section>
 
     <!-- Everything from the full site, in plain words: the ten subjects, each opening to its chapters (read from the home page, so the two never disagree) -->
@@ -109,6 +139,6 @@
   </main>
 
   <script src="/preview/lenis.min.js?v=13"></script>
-  <script src="/preview/seat.js?v=32"></script>
+  <script src="/preview/seat2.js?v=8"></script>
 </body>
 </html>
