@@ -8,10 +8,11 @@ import { sweep } from "./steps.mjs";
 
 const OUT = process.argv[2] || "sweep-out", APP = "app.ecrinprotocol.wallet";
 mkdirSync(OUT, { recursive: true });
-const adb = (...a) => execFileSync("adb", a, { encoding: "utf8" });
+// Every adb call has a time limit: a stuck emulator must fail the run, not hang it for the whole job.
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", timeout: 30_000 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const calm = () => { try { adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS"); } catch {} };
-const shot = async (name) => { calm(); await wait(300); writeFileSync(`${OUT}/${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 })); };
+const shot = async (name) => { calm(); await wait(300); writeFileSync(`${OUT}/${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 30_000 })); };
 
 // Throwaway recovery words for this run only (test networks; nothing is ever sent to them)
 const req = createRequire(new URL("../../extension/package.json", import.meta.url));
@@ -34,25 +35,32 @@ async function forward() {
 }
 const crashLog = (why) => { try { const l = adb("logcat", "-d", "-b", "crash", "-b", "main", "*:E"); const keep = l.split("\n").filter((x) => /AndroidRuntime|FATAL|ecrinprotocol|chromium|Capacitor|Exception|ANR/.test(x)).slice(-80).join("\n"); writeFileSync(`${OUT}/logcat-${why}.txt`, keep); console.log(`--- Android log (${why}) ---\n${keep.slice(-6000)}`); } catch (e) { console.log("no log", e.message); } };
 // The app can reload its page (or the WebView can change): every call has a time limit, and a lost connection reconnects.
-let ws, id = 0; const pending = new Map(), errors = [];
+let ws, closed = false, id = 0; const pending = new Map(), errors = [];
 async function connect() {
   await forward();
   let page;
   for (let i = 0; i < 40 && !page; i++) { page = await fetch("http://127.0.0.1:9222/json").then((r) => r.json()).then((l) => l.find((t) => t.type === "page" && /localhost/.test(t.url)) || l.find((t) => t.type === "page")).catch(() => null); if (!page) await wait(500); }
   if (!page) throw new Error("No page in the app's WebView");
-  ws = new WebSocket(page.webSocketDebuggerUrl);
+  ws = new WebSocket(page.webSocketDebuggerUrl); closed = false;
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails?.exception?.description?.split("\n")[0] || d.params.exceptionDetails?.text); };
-  ws.onclose = () => { for (const r of pending.values()) r({ lost: true }); pending.clear(); };
+  ws.onclose = () => { closed = true; for (const r of pending.values()) r({ lost: true }); pending.clear(); };
   await cdp("Runtime.enable");
   console.log(`connected to ${page.url}`);
 }
-const cdp = (method, params = {}, ms = 20_000) => new Promise((r) => { const n = ++id; const t = setTimeout(() => { pending.delete(n); r({ lost: true }); }, ms); pending.set(n, (d) => { clearTimeout(t); r(d); }); try { ws.send(JSON.stringify({ id: n, method, params })); } catch { clearTimeout(t); pending.delete(n); r({ lost: true }); } });
+const cdp = (method, params = {}, ms = 20_000) => new Promise((r) => { const n = ++id; const t = setTimeout(() => { pending.delete(n); r({ slow: true }); }, ms); pending.set(n, (d) => { clearTimeout(t); r(d); }); try { ws.send(JSON.stringify({ id: n, method, params })); } catch { clearTimeout(t); pending.delete(n); r({ lost: true }); } });
 await connect();
+// A slow answer is not a lost app: setting up a wallet does heavy password work, and an emulator without a GPU can take
+// a minute. Wait while the connection is open; reconnect only if it really closed.
 const ev = async (expression) => {
-  for (let i = 0; i < 3; i++) {
-    const d = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (d.lost) { console.log("connection lost, reconnecting"); if (i === 0) { crashLog("lost"); await shot(`lost-${Date.now() % 100000}`); console.log(`app running: ${adb("shell", "pidof", APP).trim() || "no"}`); } try { ws.close(); } catch {} await wait(1500); await connect().catch((e) => console.log(e.message)); continue; }
+  for (let i = 0, slow = 0; i < 3; ) {
+    const d = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, 60_000);
+    if (d.slow && !closed && slow < 3) { slow++; console.log(`app busy, waiting (${slow})`); continue; }
+    if (d.slow || d.lost) {
+      i++; console.log(d.slow ? "app not answering, reconnecting" : "connection lost, reconnecting");
+      if (i === 1) { crashLog("lost"); await shot(`lost-${Date.now() % 100000}`).catch(() => {}); try { console.log(`app running: ${adb("shell", "pidof", APP).trim() || "no"}`); } catch { console.log("app running: no"); } }
+      try { ws.close(); } catch {} await wait(1500); await connect().catch((e) => console.log(e.message)); continue;
+    }
     if (d.result?.exceptionDetails) throw new Error(d.result.exceptionDetails.exception?.description || "evaluate failed");
     return d.result?.result?.value;
   }
