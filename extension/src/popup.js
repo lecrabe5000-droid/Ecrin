@@ -1,7 +1,7 @@
 // Ecrin Wallet popup. Two accounts on every network: Wallet (spend instantly) and Safe (the
 // Ecrin vault: anything leaving waits its delay and can be cancelled). One recovery phrase, encrypted on disk;
 // while unlocked it sits only in the browser's memory (chrome.storage.session) and is wiped by auto-lock.
-import { startCrashReports } from "./crash.js";
+import { startCrashReports, reportMessage } from "./crash.js";
 import { usedIndexes } from "./discover.js";
 import * as web3 from "@solana/web3.js";
 import { ethers } from "ethers";
@@ -3526,15 +3526,53 @@ function revealView() {
 
 // ------------------------------------------------------------------ actions
 
-function toast(text, kind = "") { if (kind === "err") { S.lastErr = { text: String(text).slice(0, 160), at: Date.now(), net: S.net }; haptic("error"); } const t = $("#toast"); t.innerHTML = `<i class="t-ic" aria-hidden="true"></i><span>${esc(trText(text, S.lang))}</span>`; t.className = "toast show " + kind; clearTimeout(t._t); t._t = setTimeout(() => (t.className = "toast " + kind), 2600); }
+/** Every in-app notification: a glass card from the top, with an icon for its kind (success, error, info, busy), a
+ *  short title and, when there's more to say, one line under it. Swipe it up or tap it to dismiss. */
+const NTF_IC = {
+  win: `<svg viewBox="0 0 24 24"><path class="ntf-draw" d="M6.5 12.5l3.6 3.6 7.4-8.2"/></svg>`,
+  err: `<svg viewBox="0 0 24 24"><path d="M12 6.2v7.4"/><path d="M12 17.6h.01"/></svg>`,
+  info: `<svg viewBox="0 0 24 24"><path d="M12 10.4v7.4"/><path d="M12 6.4h.01"/></svg>`,
+  busy: `<i class="ntf-spin"></i>`,
+};
+const NTF_TECH = /Failed to execute|TypeError|ReferenceError|SyntaxError|is not a function|Cannot read prop|of undefined|of null|DOMException|SecurityError|NotAllowedError|\bat \w+ \(|code=|reason=|0x[0-9a-fA-F]{40,}|^\s*[{[]|"\w+":|\bundefined\b/;
+function ntfSplit(t) {
+  t = String(t).trim(); if (t.length <= 46) return [t.replace(/\.$/, ""), ""];
+  const m = t.slice(0, 80).match(/^(.{6,}?[.:!?])\s+(.+)$/s) || t.match(/^(.{6,72}?[.:!?])\s+(.+)$/s);
+  return m ? [m[1].replace(/[.:]$/, ""), t.slice(m[1].length).trim()] : [t, ""];
+}
+function toast(text, kind = "") {
+  let msg = String(text ?? "");
+  if (kind === "err" && NTF_TECH.test(msg)) { // never show a raw technical error: say it plainly, keep the detail for the crash reports
+    reportMessage(msg); msg = /writeText|clipboard/i.test(msg) ? "Couldn't copy. Long-press it to copy instead." : "Something went wrong. Nothing was sent.";
+  }
+  if (kind === "err") { S.lastErr = { text: msg.slice(0, 160), at: Date.now(), net: S.net }; haptic("error"); }
+  // no kind given: something under way (…), a short confirmation (success), or information
+  const k = NTF_IC[kind] ? kind : /(…|\.\.\.)$/.test(msg) ? "busy" : msg.length <= 60 && !/\b(can't|cannot|couldn't|not|no|won't|isn't|aren't|wait|first|only|try)\b|\?/i.test(msg) ? "win" : "info";
+  const [title, detail] = ntfSplit(trText(msg, S.lang));
+  const host = $("#ntf") || (() => { const d = document.createElement("div"); d.id = "ntf"; d.setAttribute("role", "status"); d.setAttribute("aria-live", "polite"); (document.querySelector(".device") || document.body).append(d); return d; })();
+  const dur = k === "err" ? 6000 : k === "busy" ? 12000 : k === "win" ? 2600 : 3400 + Math.min(2000, detail.length * 20);
+  const c = document.createElement("div"); c.className = `ntf k-${k}`;
+  c.innerHTML = `<span class="ntf-ic" aria-hidden="true">${NTF_IC[k]}</span><span class="ntf-t"><b>${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</span><i class="ntf-bar" style="animation-duration:${dur}ms"></i>`;
+  for (const o of host.querySelectorAll(".ntf:not(.out)")) { o.classList.add("out"); clearTimeout(o._t); setTimeout(() => o.remove(), 260); }
+  host.append(c); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add("in")));
+  const bye = () => { if (c.classList.contains("out")) return; c.classList.add("out"); c.style.transform = ""; clearTimeout(c._t); setTimeout(() => c.remove(), 320); };
+  c._t = setTimeout(bye, dur); c.addEventListener("click", bye);
+  // swipe it up to dismiss
+  let y0 = null; c.addEventListener("pointerdown", (e) => { y0 = e.clientY; c.setPointerCapture?.(e.pointerId); });
+  c.addEventListener("pointermove", (e) => { if (y0 == null) return; const dy = Math.min(0, e.clientY - y0); c.style.transform = `translate(-50%, ${dy}px)`; });
+  c.addEventListener("pointerup", (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; if (dy < -24) bye(); else c.style.transform = ""; });
+}
+// Not enough of the network's own coin to pay its fee: said plainly, never "try again"
+const GAS_RE = /insufficient funds|INSUFFICIENT_FUNDS|insufficient balance for (gas|fee)|gas required exceeds|exceeds (the )?balance|not enough (gas|funds|balance)|intrinsic gas|Not enough balance for this swap|fee payer|insufficient (native|gas)/i;
+const gasText = (k = S.net) => { const N = NETS[k] || NETS[S.net]; return `Not enough ${N.unit} on ${N.name} to pay the network fee. Nothing was sent. ${isMain() ? `Add a little ${N.unit} on ${N.name}, or try a smaller amount.` : "Use Receive to get free test coins."}`; };
 const errText = (e, k = S.net) => { // k: the network the transaction was on (a swap from Polygon while Solana is selected)
   const raw = String(e?.shortMessage || e?.message || e);
   if (globalThis.navigator && navigator.onLine === false) return "You're offline. Nothing was sent. Reconnect, then try again.";
+  if (GAS_RE.test(raw)) return gasText(k);
   if (/block height exceeded|blockhash not found|transaction expired|TransactionExpired/i.test(raw)) return "This took too long to reach the network, so it expired and nothing was sent. Try again.";
   if (/slippage|price (impact|moved)|0x1771|SlippageToleranceExceeded|Too little received|INSUFFICIENT_OUTPUT_AMOUNT/i.test(raw)) return "The price moved before the swap went through, so nothing was swapped. Get a new quote and try again.";
   if (/429|too many requests|rate.?limit/i.test(raw)) return `The ${isMain() ? "" : "test "}network is getting too many requests right now. Wait a few seconds, then try again.`;
   if (/failed to fetch|fetch failed|networkerror|network error|load failed|timed? ?out|ECONN|\b50[234]\b|server error/i.test(raw)) return `The ${isMain() ? "" : "test "}network is busy right now. Check Activity in a minute, and try again if it didn't go through.`;
-  if (/insufficient funds/i.test(raw)) return `Not enough ${NETS[k]?.unit || NETS[S.net].unit} on ${NETS[k]?.name || NETS[S.net].name} for this and the network fee. ${isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}`;
   if (/user rejected|user denied|rejected the request|cancell?ed by (the )?user|NotAllowedError/i.test(raw)) return "Cancelled. Nothing was sent.";
   if (/nonce too low|replacement (transaction )?underpriced|already known|nonce has already been used/i.test(raw)) return "Your last transaction is still going through. Wait a minute, then try again.";
   if (/no record of a prior credit|AccountNotFound|insufficient lamports|attempt to debit an account but found no record/i.test(raw)) return `Your Wallet needs a little ${NETS[S.net].unit} to pay the network fee. ${isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}`;
@@ -3920,7 +3958,8 @@ const actions = {
     // Swap from a coin's page: that coin is what you get; you pay with your biggest other holding.
     if (p === "swap" && isMain()) return swapToCoin(P);
     await useNet(k); openPanel(p, { a }); if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(a); renderPanel(); } },
-  "tk-net": (el) => { const P = S.panel; if (!P || P.p !== "tok" || P.sel === el.dataset.k) return; P.sel = el.dataset.k; patchPanel(); },
+  "tk-net": (el) => { const P = S.panel; if (!P || P.p !== "tok") return; P.sel = el.dataset.k; P.netPop = false; renderPanel(); },
+  "tk-netpop": () => { const P = S.panel; if (!P || P.p !== "tok") return; P.netPop = !P.netPop; renderPanel(); },
   "mkt-all": () => { S.mktAll = !S.mktAll; render(); },
   "pick-grp": (el) => { const g = el.dataset.g; S.panel.openG = S.panel.openG === g ? null : g; S.panel.picking ? renderPanel() : patchPanel(); },
   "pick-coin": () => { const P = S.panel; if (!P) return; P.picking = true; P.sheetFresh = true; renderPanel(); },
@@ -4093,7 +4132,7 @@ const actions = {
     bxPrices(ids);
     actions["br-set"]({ dataset: { k: side, v: id } });
   },
-  "br-set": (el) => { const P = S.panel, side = el.dataset.k === "from" ? "fa" : "ta", v = el.dataset.v; if (side === "fa") { if (v === P.ta) P.ta = P.fa; if (v !== P.fa) { P.amount = ""; P.pct = null; } } else if (v === P.fa) P.fa = P.ta; P[side] = v; P.pick = null; if (P.dir === "out") { P.refine = 0; P.amount = brFromWant(P); } renderPanel(); bridgeQuoteSoon(0); },
+  "br-set": (el) => { const P = S.panel, side = el.dataset.k === "from" ? "fa" : "ta", v = el.dataset.v; P.netPop = null; if (side === "fa") { if (v === P.ta) P.ta = P.fa; if (v !== P.fa) { P.amount = ""; P.pct = null; } } else if (v === P.fa) P.fa = P.ta; P[side] = v; P.pick = null; if (P.dir === "out") { P.refine = 0; P.amount = brFromWant(P); } renderPanel(); bridgeQuoteSoon(0); },
   "br-pct": (el) => { const P = S.panel, m = brMax(P.fa), v = (m * Number(el.dataset.v)) / 100; P.pct = Number(el.dataset.v); P.dir = "in"; P.want = null; P.amount = v > 0 ? String(Math.floor(v * 1e6) / 1e6) : ""; if (P.fiat) brC2F(P); renderPanel(); bridgeQuoteSoon(0); },
   // type in your currency or in the coin; the coin amount stays what's swapped either way
   "br-fx": () => { const P = S.panel; if (!brFiatOk(P.fa)) return; P.fiat = !P.fiat; if (P.fiat) brC2F(P); else if (P.amount && !P.pct) P.amount = trimNum(Number(P.amount), Math.min(brDec(P.fa), 8)); P.kf = P.kf && "in"; renderPanel(); },
@@ -4106,6 +4145,7 @@ const actions = {
     bxRedraw(P); const L = $("#brlist"); if (L) L.scrollTop = 0; if (L && !pressReduced.matches) L.animate([{ opacity: 0.35, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)" });
   },
   "br-id": (el) => { const P = S.panel; if (!P?.pick || !el.dataset.v) return; bxChoose(P, el, el.dataset.v); },
+  "bx-netpop": (el) => { const P = S.panel; if (!P) return; P.netPop = P.netPop === el.dataset.k ? null : el.dataset.k; renderPanel(); },
   "bx-nets-more": (el) => { const P = S.panel; P.netsOpen = { ...(P.netsOpen || {}), [el.dataset.k]: true }; renderPanel(); },
   "br-flip": () => { const P = S.panel; [P.fa, P.ta] = [P.ta, P.fa]; P.amount = ""; P.famt = ""; P.pct = null; P.quote = null; P.dir = "in"; P.want = null; renderPanel(); },
   "br-review": () => { const P = S.panel; if (!P.quote || P.quote.key !== brKey(P)) return; P.step = "review"; P.anim = true; renderPanel(); },
@@ -5765,7 +5805,7 @@ function brFromWant(P) {
 }
 function bridgeQuoteSoon(ms = 450, quiet = false) {
   const P = S.panel; if (!P || P.p !== "bridge") return;
-  clearTimeout(S.brT); clearTimeout(S.brRe); const mine = (P.qSeq = (P.qSeq || 0) + 1); P.qErr = null;
+  clearTimeout(S.brT); clearTimeout(S.brRe); const mine = (P.qSeq = (P.qSeq || 0) + 1); P.qErr = null; P.qGas = false;
   if (P.quote) P.lastQ = { ...P.quote, pair: `${P.fa}>${P.ta}` }; // keeps the last price on screen while the new one loads
   if (!quiet) P.quote = null;
   const raw = toRaw(P.amount, brDec(P.fa)); if (!raw || !BRIDGE.on || !P.ta || Number(P.amount) > brHeld(P.fa) + 1e-12) { P.quoting = false; patchPanel(); return; }
@@ -5781,7 +5821,7 @@ function bridgeQuoteSoon(ms = 450, quiet = false) {
         d = { toAmount: String(outRaw), toAmountMin: String((outRaw * 995n) / 1000n), seconds: brK(P.fa) === brK(P.ta) ? 15 : 40, feesUSD: 0.03, gasUSD: 0.01, tool: "Across", bridge: "demo" };
       } else {
         const r = await fetch(`${BRIDGE.api}/quote?` + new URLSearchParams({ from: brK(P.fa), to: brK(P.ta), fromCoin: brC(P.fa), toCoin: brC(P.ta), amount: String(raw), fromAddress: brAddr(brK(P.fa)), toAddress: brAddr(brK(P.ta)) }), { cache: "no-store" });
-        d = await r.json().catch(() => ({})); if (!r.ok || !d.toAmount) throw new Error(d.error || "No route right now. Try another amount or coin.");
+        d = await r.json().catch(() => ({})); if (!r.ok || !d.toAmount) { const er = new Error(d.code === "BALANCE" || GAS_RE.test(d.error || "") ? gasText(brK(P.fa)) : d.error || "No route right now. Try another amount or coin."); er.gas = d.code === "BALANCE" || GAS_RE.test(d.error || ""); throw er; }
       }
       if (P.qSeq !== mine || S.panel !== P || brKey(P) !== key) return;
       P.quote = { ...d, key, at: Date.now(), inAmt: Number(P.amount) };
@@ -5791,7 +5831,7 @@ function bridgeQuoteSoon(ms = 450, quiet = false) {
         P.refine = (P.refine || 0) + 1; const amt2 = brUp(Number(P.amount) * (want / got) * (got < want ? 1.0008 : 1), P.fa);
         if (amt2 && amt2 !== P.amount) { P.amount = amt2; P.quoting = false; return bridgeQuoteSoon(0); }
       }
-    } catch (e) { if (P.qSeq === mine && !quiet) { P.qErr = e.message || "No route right now"; P.quote = null; } }
+    } catch (e) { if (P.qSeq === mine && !quiet) { P.qErr = e.message || "No route right now"; P.qGas = !!e.gas; P.quote = null; } }
     if (P.qSeq === mine && S.panel === P) {
       P.quoting = false; if (P.step !== "sending" && P.step !== "done") renderPanel();
       // Prices move: refresh quietly every 25 seconds while you look at it.
@@ -5868,7 +5908,7 @@ function bridgeView() {
   const quoting = P.quoting && raw && !over, pad = usePad(), fiat = brInFiat(P);
   if (fiat && (P.famtFor !== fa || P.dir === "out")) brC2F(P); // another coin picked, or the amount came from "You get"
   if (pad && !P.kf) P.kf = "in"; // the keypad always types somewhere: the amount you pay, unless you tapped the other
-  const btn = !BRIDGE.on ? "Swaps open soon" : !raw ? "Enter an amount" : over ? `Not enough ${sym}` : gas ? `Not enough ${gas.unit} for the network fee` : P.qErr ? "No route right now" : !q ? "Getting the best price…" : "Review swap";
+  const btn = !BRIDGE.on ? "Swaps open soon" : !raw ? "Enter an amount" : over ? `Not enough ${sym}` : gas ? `Not enough ${gas.unit} for the network fee` : P.qGas && P.qErr ? `Not enough ${NETS[brK(fa)].unit} for the network fee` : P.qErr ? "No route right now" : !q ? "Getting the best price…" : "Review swap";
   const tokBtn = (side, id) => `<button class="sxb-tok" data-act="br-pick" data-v="${side}" aria-label="${side === "from" ? "Coin you pay" : "Coin you get"}"><span class="cstack">${bxLogo(id)}<span class="cmini">${coin(brK(id))}</span></span><span class="sxb-tn"><b>${esc(brSym(id))}</b><small>${esc(NETS[brK(id)].name)}</small></span>${I.chev}</button>`;
   const outV = P.dir === "out" ? P.want || "" : shown && raw ? bxPlain(outN, ta) : "";
   const payV = fiat ? P.famt || "" : P.amount || "";
@@ -5883,14 +5923,14 @@ function bridgeView() {
   return `${phead("Swap")}
     <div class="sx br bx sxb${pad ? " padded" : ""}">
       <div class="sxb-side">
-        ${tokBtn("from", fa)}${bxSideNets("from", fa, all)}
+        <div class="sxb-trow">${tokBtn("from", fa)}${bxNetBtn(P, "from", fa, all)}</div>
         ${payAmt}
         <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : money(inUsd || 0)} <button class="sxb-max" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button></p>
         ${fxSw}
       </div>
       <div class="sxb-mid"><i></i><button class="sxb-flip br-flip" data-act="br-flip" aria-label="Switch"><svg viewBox="0 0 24 24"><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4"/></svg></button><i></i></div>
       <div class="sxb-side">
-        ${tokBtn("to", ta)}${bxSideNets("to", ta, all)}
+        <div class="sxb-trow">${tokBtn("to", ta)}${bxNetBtn(P, "to", ta, all)}</div>
         ${getAmt}
         ${line}
         ${q && raw && !over ? `<div class="bx-q in sxb-q${P.qOpen ? " open" : ""}">
@@ -5926,8 +5966,13 @@ const bxNets = (side, id, all) => {
   const more = many ? `<button class="chip more" data-act="bx-nets-more" data-k="${side}" aria-label="Show all ${ids.length} networks">+${ids.length - shown.length}</button>` : "";
   return `<div class="bx-nets${open ? " all" : ""}" role="radiogroup" aria-label="Network">${shown.map((x) => { const h = brHeld(x); return `<button class="chip${x === id ? " on" : ""}" role="radio" aria-checked="${x === id}" data-act="br-set" data-k="${side}" data-v="${x}">${coin(brK(x))}${esc(NETS[brK(x)].name)}${h > 0 && side === "from" && h * (brPx(x) || 0) >= 0.01 ? `<em>${bxNum(h, x)}</em>` : ""}</button>`; }).join("")}${more}</div>`;
 };
-/** On the swap form: the coin's networks as chips under it, only when it's on more than one (one tap moves it). */
-const bxSideNets = (side, id, all) => ((bxCoins(all).get(brGrp(id)) || []).length > 1 ? bxNets(side, id, all).replace('class="bx-nets', 'class="bx-nets sxb-nets') : "");
+/** On the swap form, next to a coin on several networks: a small button (its network, how many) that opens the
+ *  networks over the form, so the form never grows taller than the screen. */
+const bxNetBtn = (P, side, id, all) => { const n = (bxCoins(all).get(brGrp(id)) || []).length; if (n < 2) return "";
+  const isOpen = P.netPop === side, was = P.netsOpen?.[side]; if (isOpen) P.netsOpen = { ...(P.netsOpen || {}), [side]: true };
+  const pop = isOpen ? `<div class="sxb-pop" role="dialog" aria-label="Network">${bxNets(side, id, all).replace('class="bx-nets', 'class="bx-nets sxb-popn')}</div>` : "";
+  if (isOpen && !was) P.netsOpen[side] = false;
+  return `<button class="sxb-netb${isOpen ? " on" : ""}" data-act="bx-netpop" data-k="${side}" aria-expanded="${isOpen}" aria-label="Network: ${esc(NETS[brK(id)].name)}, ${n} networks">${coin(brK(id))}<b>${n}</b>${I.chev}</button>${pop}`; };
 /** A coin amount the way people read it: 2 decimals for dollar coins, 4 from 1 up, 6 significant digits below 1. */
 const bxNum = (v, id) => { const n = Number(v) || 0, L = S.lang === "fr" ? "fr-CA" : "en-US";
   return brC(id) === "usdc" || brC(id) === "usdt" || (brIsTok(id) && /USD/i.test(brSym(id))) ? n.toLocaleString(L, { maximumFractionDigits: 2 }) : Math.abs(n) >= 1 ? n.toLocaleString(L, { maximumFractionDigits: 4 }) : n.toLocaleString(L, { maximumSignificantDigits: 6 }); };
@@ -6117,7 +6162,7 @@ async function bridgeNow() {
     else {
       // A fresh quote for the transaction itself (prices move), with the same checks.
       const r = await fetch(`${BRIDGE.api}/quote?` + new URLSearchParams({ from, to, fromCoin: coinK, toCoin: brC(ta), amount: String(raw), fromAddress: brAddr(from), toAddress: brAddr(to) }), { cache: "no-store" });
-      d = await r.json().catch(() => ({})); if (!r.ok || !d.tx) throw new Error(d.error || "LI.FI couldn't build this swap. Try again.");
+      d = await r.json().catch(() => ({})); if (!r.ok || !d.tx) throw new Error(d.code === "BALANCE" || GAS_RE.test(d.error || "") ? gasText(from) : d.error || "LI.FI couldn't build this swap. Try again.");
       if (BigInt(d.fromAmount) !== raw) throw new Error("The swap quote changed the amount. Ecrin refused it.");
       if (d.toAmountMin && P.quote.toAmount && BigInt(d.toAmountMin) < (BigInt(P.quote.toAmount) * 97n) / 100n) throw new Error("The price moved more than 3% since your review. Check the new price and try again.");
       sig = await e.bridgeSend({ tx: d.tx, approval: d.approval, fromToken: d.fromToken, fromAmount: d.fromAmount });
@@ -6311,8 +6356,9 @@ function tokenView() {
   if (isMain() && !S.coinIx && !S.coinIxFail) coinIndex().then(() => S.panel?.p === "tok" && renderPanel());
   const onNets = coinNets(P.u, name, list);
   if (!onNets.includes(P.sel)) P.sel = onNets.includes(P.n) ? P.n : onNets[0];
-  const netPick = onNets.length > 1 ? `<div class="bx-nets tk-netpick" role="radiogroup" aria-label="Network">${onNets.map((k) => { const h = list.filter((i) => i.k === k).reduce((a, i) => a + i.chq + i.sav, 0);
-    return `<button class="chip${k === P.sel ? " on" : ""}" role="radio" aria-checked="${k === P.sel}" data-act="tk-net" data-k="${k}">${coin(k)}${esc(NETS[k].name)}${h > 0 ? `<em>${mask(n(h, dec))}</em>` : ""}</button>`; }).join("")}</div>` : "";
+  const netPick = onNets.length > 1 && P.netPop ? `<div class="sxb-pop tk-pop" role="dialog" aria-label="Network"><div class="bx-nets sxb-popn" role="radiogroup" aria-label="Network">${onNets.map((k) => { const h = list.filter((i) => i.k === k).reduce((a, i) => a + i.chq + i.sav, 0);
+    return `<button class="chip${k === P.sel ? " on" : ""}" role="radio" aria-checked="${k === P.sel}" data-act="tk-net" data-k="${k}">${coin(k)}${esc(NETS[k].name)}${h > 0 ? `<em>${mask(n(h, dec))}</em>` : ""}</button>`; }).join("")}</div></div>` : "";
+  const netBtn = onNets.length > 1 ? `<button class="tk-netb${P.netPop ? " on" : ""}" data-act="tk-netpop" aria-expanded="${!!P.netPop}" aria-label="Network: ${esc(NETS[P.sel].name)}, ${onNets.length} networks">${coin(P.sel)}<span>on ${esc(NETS[P.sel].name)}</span>${I.chev}</button>` : "";
   // This coin's own activity only, read from each entry's own network (not the one you have selected): ETH's page shows
   // ETH moves and swaps in or out of ETH; opened from one network's row, only that network.
   const unitOf = (e) => e.sym || (e.a === "usdc" ? "USDC" : NETS[e.k]?.unit);
@@ -6320,7 +6366,7 @@ function tokenView() {
   const when = (ms) => new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric" });
   const savPct = tot.amt ? Math.round((tot.sav / tot.amt) * 100) : 0;
   return `<div class="tk-page" style="--cc:${cc}">${phead(`<span class="tk-ht">${icon}${esc(name)}</span>`)}
-    <div class="tk-top">${icon}<span><b>${esc(name)}</b><small>${esc(P.u)}${onNets.length > 1 ? ` · ${onNets.length} networks` : nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small></span></div>${netPick}
+    <div class="tk-top">${icon}<span><b>${esc(name)}</b>${onNets.length > 1 ? `<small class="tk-sub2">${esc(P.u)} · ${netBtn}</small>` : `<small>${esc(P.u)}${nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small>`}</span>${netPick}</div>
     <div class="tk-px" data-tkpx>${px != null ? fig(money(px)) : "—"}</div>
     <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${rl}</span>` : "&nbsp;"}</div>
     ${chart}${ranges}

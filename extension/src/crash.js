@@ -29,3 +29,5 @@ export async function startCrashReports({ version, platform, mode, allowed, scre
     });
   } catch (_) { /* crash reports are never worth breaking the wallet for */ }
 }
+/** A message for the crash reports (a technical error the user was spared), when they're switched on. */
+export function reportMessage(msg) { try { if (on && Sentry) Sentry.captureMessage(String(msg).slice(0, 300), "warning"); } catch (_) {} }

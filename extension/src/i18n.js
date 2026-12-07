@@ -739,3 +739,10 @@ Object.assign(FR, {
   "That's this wallet's own recovery phrase: its accounts are already here (New account).": "C'est la phrase de récupération de ce portefeuille : ses comptes sont déjà ici (Nouveau compte).",
 });
 FR_RE.push([/^Word (\d+) isn't a recovery word$/, "Le mot $1 n'est pas un mot de récupération"], [/^All (\d+) words look right$/, "Les $1 mots semblent bons"], [/^(\d+) of (12|24)$/, "$1 sur $2"]);
+FR_RE.push([/^Not enough (\S+) on (.+) to pay the network fee\. Nothing was sent\. Add a little (\S+) on (.+), or try a smaller amount\.$/, "Pas assez de $1 sur $2 pour payer les frais de réseau. Rien n'a été envoyé. Ajoutez un peu de $3 sur $4, ou essayez un montant plus petit."],
+  [/^Not enough (\S+) on (.+) to pay the network fee\. Nothing was sent\. Use Receive to get free test coins\.$/, "Pas assez de $1 sur $2 pour payer les frais de réseau. Rien n'a été envoyé. Utilisez Recevoir pour obtenir des jetons de test gratuits."]);
+FR_RE.push([/^Not enough (\S+) for the network fee$/, "Pas assez de $1 pour les frais de réseau"]);
+FR_RE.push([/^on (Ethereum|Base|Arbitrum|Optimism|Polygon|BNB Chain|Avalanche|HyperEVM|Solana|Sui|TRON|Tron|Bitcoin|XRP Ledger|Hyperliquid)$/, "sur $1"]);
+Object.assign(FR, { "That doesn't look like a private key. Paste a Solana key (from Phantom or Solflare) or an Ethereum key (64 characters).": "Ça ne ressemble pas à une clé privée. Collez une clé Solana (de Phantom ou Solflare) ou une clé Ethereum (64 caractères).",
+  "Something went wrong. Nothing was sent.": "Un problème est survenu. Rien n'a été envoyé.", "Couldn't copy. Long-press it to copy instead.": "Copie impossible. Faites un appui long pour copier." });
+FR_RE.push([/^Account (\d+) added$/, "Compte $1 ajouté"]);
