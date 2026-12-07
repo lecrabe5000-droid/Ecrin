@@ -704,3 +704,6 @@ Object.assign(FR, {
 FR_RE.unshift([/^Test coins with no value · (\d+) networks$/, "Cryptos de test sans valeur · $1 réseaux"], [/^Added to help us fix it: version (.+?), (.+), (.+?)(, the last error)?\. Never your recovery phrase, keys or balances\.$/, (m, v, n, pf, e) => `Ajouté pour nous aider à corriger : version ${v}, ${n}, ${pf}${e ? ", la dernière erreur" : ""}. Jamais votre phrase de récupération, vos clés ni vos soldes.`]);
 Object.assign(FR, { "Rules apply to your Safe on every network.": "Les règles s'appliquent à votre Safe sur tous les réseaux." });
 Object.assign(FR, { "Freeze": "Gel", "e.g. 5": "ex. 5", "e.g. 0.5": "ex. 0,5" });
+Object.assign(FR, { "You can cancel any time before": "Vous pouvez annuler jusque-là" });
+FR_RE.unshift([/^Your Safe is frozen until (.+), so this arrives (.+)$/, "Votre Safe est gelé jusqu'au $1 : ceci arrive le $2"]);
+Object.assign(FR, { "Review": "Vérifier", "Slide to start the countdown": "Glissez pour lancer le compte à rebours", "Start the countdown": "Lancer le compte à rebours" });

@@ -10,7 +10,7 @@ export async function sweep({ ev, shot, wait, words, back = async () => {}, tap 
   const panel = () => ev(`(()=>{const p=document.querySelector('#panel');if(!p||!p.offsetParent||!p.children.length)return 'none';return (p.querySelector('.phead, h1, h2')?.textContent||'panel').trim().slice(0,40)})()`);
   const closeAll = async () => { for (let i = 0; i < 6; i++) { if ((await click("#panel [data-act=close]")) === "missing") break; await wait(450); } };
   const rect = (sel) => ev(`(()=>{const e=document.querySelector(${J(sel)});if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,dpr:devicePixelRatio}})()`);
-  const step = async (name, fn) => { try { await fn(); await wait(1000); await shot(name); log(`✓ ${name} · ${await panel()}`); } catch (e) { log(`✗ ${name}: ${e.message}`); } };
+  const step = async (name, fn) => { try { await fn(); await wait(2500); await shot(name); log(`✓ ${name} · ${await panel()}`); } catch (e) { log(`✗ ${name}: ${e.message}`); } };
   const report = [];
 
   // 1. First run: welcome, then restore the test wallet
