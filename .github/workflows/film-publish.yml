@@ -1,0 +1,28 @@
+name: film-publish
+# Encodes the frames a film-render run saved and puts only the page's frames on the film-render branch
+# (a branch with no history: nothing else from the repository, so no workflow files are pushed).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { description: "film-render run id", required: true }
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: "${{ runner.temp }}/a", run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - name: Encode and push the frames alone
+        run: |
+          pip install -q pillow
+          mkdir -p "$RUNNER_TEMP/fin" "$RUNNER_TEMP/intro" "$RUNNER_TEMP/out"
+          for d in "$RUNNER_TEMP"/a/frames-*; do case "$d" in *intro) cp "$d"/*.png "$RUNNER_TEMP/intro/";; *) cp "$d"/*.png "$RUNNER_TEMP/fin/";; esac; done
+          n=$(ls "$RUNNER_TEMP/fin" | wc -l); echo "film frames: $n, intro frames: $(ls "$RUNNER_TEMP/intro" | wc -l)"; [ "$n" = 330 ] || { echo "::error::expected 330 film frames"; exit 1; }
+          python3 tools/seat3d/encode.py "$RUNNER_TEMP/fin" "$RUNNER_TEMP/out/app/preview/seat4" 1440
+          python3 tools/seat3d/encode.py "$RUNNER_TEMP/intro" "$RUNNER_TEMP/out/app/preview/seat4/intro" 1440
+          cd "$RUNNER_TEMP/out" && git init -q -b film-render && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Film frames (render run ${{ inputs.run_id }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" film-render
