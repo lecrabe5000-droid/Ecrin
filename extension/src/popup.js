@@ -6406,3 +6406,15 @@ function rulesView() {
       return groups.map((g) => { const at = Math.max(...g.items.map((c) => c.readyAt)), ready = at <= t, list = g.items.map((c) => `${c.k}:${c.id}`).join(","), n = g.items.length;
         return `<div class="wrow ${ready ? "ready" : ""}"><span class="cstack">${coin(g.items[0].k)}${n > 1 ? `<span class="cmini wr-n">${n}</span>` : ""}</span><span class="wr-t"><b>${esc(g.key)}</b><small>${n > 1 ? `${n} networks` : NETS[g.items[0].k].name}</small></span><span class="wr-r"><b class="cd">${ready ? "Ready" : dur(at - t)}</b>${ready ? `<button class="btn sm primary" data-act="rc-apply" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Apply</button>` : ""}<button class="btn sm danger" data-act="rc-cancel" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Cancel</button></span></div>`; }).join(""); })()}</section>` : ""}`;
 }
+
+// Android's back button and back gesture (the app asks this first): close what's on top, like the ‹ arrow.
+// Returns false only on the home screen with nothing open, and the app then goes to the background.
+globalThis.ecrinBack = () => {
+  const bg = [...document.querySelectorAll(".ask-bg")].at(-1); if (bg) { bg.click(); return true; }
+  const sbk = document.querySelector("#panel .sheet-bk"); if (sbk) { sbk.click(); return true; }
+  if (!S.panel) return false;
+  const pane = [...document.querySelectorAll("#panel .pane")].at(-1);
+  const b = pane?.querySelector(".phead .ib") || pane?.querySelector("[data-act=close]");
+  if (b) b.click(); else closePanel();
+  return true;
+};

@@ -48,9 +48,10 @@ export async function sweep({ ev, shot, wait, words, back = async () => {}, tap 
   await tour("dark");
 
   // Android's own: the back button closes a screen (and doesn't leave the app); the keyboard over a field
-  await click("[data-act=panel][data-p=send]"); await wait(1000);
-  await back(); await wait(1500);
-  report.push(`back button closes a screen: ${(await panel()) === "none" ? "yes" : "no, still on " + (await panel())}`);
+  for (const [name, open] of [["Send", () => click("[data-act=panel][data-p=send]")], ["Receive", () => click("[data-act=panel][data-p=receive]")], ["Settings", () => click("button[aria-label=Settings]")], ["Swap tab", () => click("#tabbar button[aria-label=Swap]")]]) {
+    await open(); await wait(1500); await back(); await wait(1800);
+    report.push(`back button on ${name}: ${(await panel()) === "none" ? "closes it, stays in the app" : "still on " + (await panel())}`);
+  }
   await shot("30-after-back");
   await fake("safe-pick", { p: "protect" }); await wait(900);
   await fake("pick-go", { n: "btc", a: "native", p: "protect" }); await wait(1200); await wait(900); await click("[data-act=co-step][data-s=words]"); await wait(700);

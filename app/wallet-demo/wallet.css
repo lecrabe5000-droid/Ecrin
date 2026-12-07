@@ -5728,3 +5728,10 @@ body.grow-open #root, :root[data-theme] body.grow-open #root { transition: trans
 #panel.in .pane.grow:not(#z) { transform: none !important; }
 html body.grow-open #tabbar#tabbar.back-in { animation-delay: 0s; animation-duration: .34s; }
 @media (prefers-reduced-motion: reduce) { body.grow-open #root { transition: filter .2s !important; } #panel .pane.grow:not(#z) { transform: none !important; } }
+/* 0.30.95 — home is dimmed under a coin page by a dark layer that fades, not a brightness filter: on iPhone a filtered
+   screen draws slightly darker, so removing the filter at the end of going back made home jump a step lighter. */
+body.grow-open #root:not(#z), :root[data-theme] body.grow-open #root:not(#z), body.stacked.grow-open #root:not(#z), :root[data-theme] body.stacked.grow-open #root:not(#z) { filter: none !important; }
+body.grow-open #root:not(#z), :root[data-theme] body.grow-open #root:not(#z) { transition: transform .36s cubic-bezier(.2, .9, .2, 1), border-radius .36s ease !important; }
+#panel::before { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .36s ease; }
+body.stacked.grow-open #panel::before { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { #panel::before { transition: opacity .2s ease; } }

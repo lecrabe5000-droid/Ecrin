@@ -47,7 +47,7 @@ async function connect() {
   for (let i = 0; i < 120 && !page; i++) { page = await fetch("http://127.0.0.1:9222/json").then((r) => r.json()).then((l) => l.find((t) => t.type === "page" && /localhost/.test(t.url)) || l.find((t) => t.type === "page")).catch(() => null); if (!page) await wait(500); }
   if (!page) throw new Error("No page in the app's WebView");
   ws = new WebSocket(page.webSocketDebuggerUrl); closed = false;
-  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  await new Promise((r, j) => { const t = setTimeout(() => j(new Error("The app's page didn't answer the connection")), 15_000); ws.onopen = () => { clearTimeout(t); r(); }; ws.onerror = (e) => { clearTimeout(t); j(e); }; });
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails?.exception?.description?.split("\n")[0] || d.params.exceptionDetails?.text); };
   ws.onclose = () => { closed = true; for (const r of pending.values()) r({ lost: true }); pending.clear(); };
   await cdp("Runtime.enable");

@@ -5,6 +5,7 @@ import android.os.SystemClock;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -18,6 +19,18 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
+        // Back button and back gesture: the wallet closes what's on top (a screen, a step, a sheet). Only on the
+        // home screen with nothing open does the app go to the background (it stays open, as Android users expect).
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = bridge.getWebView();
+                if (wv == null) { moveTaskToBack(true); return; }
+                wv.evaluateJavascript("(globalThis.ecrinBack && globalThis.ecrinBack()) ? 1 : 0", (v) -> {
+                    if (!"1".equals(v)) moveTaskToBack(true);
+                });
+            }
+        });
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
