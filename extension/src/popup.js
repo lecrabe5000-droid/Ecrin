@@ -160,7 +160,7 @@ function avatar(addr) {
 // ------------------------------------------------------------------ amounts
 
 const A = (a) => (a === "usdc" ? { id: "usdc", unit: "USDC", base: USDC_BASE, dec: 2 } : { id: "native", unit: NETS[S.net].unit, base: BASE, dec: NETS[S.net].unit === "SOL" ? 4 : 5 });
-const amt = (units, a) => { const x = A(a), v = units / x.base; return v.toLocaleString("en-US", { minimumFractionDigits: x.dec === 2 ? 2 : 0, maximumFractionDigits: x.dec }); };
+const amt = (units, a) => { const x = A(a), v = units / x.base; return v.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { minimumFractionDigits: x.dec === 2 ? 2 : 0, maximumFractionDigits: x.dec }); };
 const usdOf = (units, a) => (a === "usdc" ? units / USDC_BASE : S.prices[NETS[S.net].cg]?.usd != null ? (units / BASE) * S.prices[NETS[S.net].cg].usd : null);
 // Amounts are kept in US dollars and shown in the currency you pick (Settings → Currency), at today's rate.
 const CURS = [["USD", "US dollar"], ["EUR", "Euro"], ["CAD", "Canadian dollar"], ["GBP", "British pound"], ["CHF", "Swiss franc"], ["AUD", "Australian dollar"], ["JPY", "Japanese yen"]];
@@ -1585,7 +1585,7 @@ function homeMore() {
   const all = S.activity || [];
   const recent = ""; void all; // the Activity tab right above already lists everything
   const sc = [...(stakeNets().length ? [["earn", "Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ["swap", "Swap", I.swap, 'data-act="panel" data-p="swap"'], ["buy", "Buy", I.card, 'data-act="panel" data-p="buy"'], ["req", "Request", I.recv, 'data-act="home-req"'],
-    ["ct", "Contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', 'data-act="panel" data-p="contacts"'], ...(globalThis.ECRIN_WEB ? [["wc", "Apps", I.link, 'data-act="panel" data-p="wc"']] : globalThis.ECRIN_DEMO ? [] : [["sites", "Sites", I.link, 'data-act="panel" data-p="sites"']]), ["al", "Alerts", I.bell, 'data-act="panel" data-p="alerts"']];
+    ["ct", "Contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', 'data-act="panel" data-p="contacts"'], ...(globalThis.ECRIN_WEB ? [["wc", "Apps", I.link, 'data-act="panel" data-p="wc"']] : globalThis.ECRIN_DEMO ? [] : [["sites", "Sites", I.link, 'data-act="panel" data-p="sites"']]), ["al", "Price alerts", I.bell, 'data-act="panel" data-p="alerts"']];
   return `${recent ? `<div class="list-h"><b>Recent activity</b><button class="see-all" data-act="tab" data-t="activity">See all</button></div><div class="tab-body"><section class="list recent">${recent}</section></div>` : ""}
     <div class="list-h"><b>Shortcuts</b></div>
     <div class="shortcuts">${sc.map(([k, l, ic, a]) => `<button class="sc sc-${k}" ${a}><span>${ic}</span>${l}</button>`).join("")}</div>
@@ -1690,7 +1690,7 @@ const SRCH_ACTS = () => [
 ];
 const SRCH_SETS = () => [
   ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="reveal"'],
-  ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications telegram email", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'],
+  ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'], ["Safe alerts", "alerts safe withdrawal notifications telegram email", I.shield, 'data-act="srch-go" data-x="panel" data-p="salerts"'],
   ["Currency", "currency dollar euro cad pound yen fiat", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
   ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="settings"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="settings"'],
   ["Haptics and sounds", "haptics vibration sounds", I.sound, 'data-act="srch-go" data-x="settings"'], ["Token permissions", "token permissions approvals revoke allowance", I.ban, 'data-act="srch-go" data-x="perms"'],
@@ -1937,7 +1937,7 @@ function permsView() {
       <button class="btn sm danger" data-act="revoke" data-f="evm" data-i="${i}">Revoke</button></div>`);
   const all = [...sol, ...evm];
   return `${phead("Permissions")}
-    <p class="fine">Sites you used may still be allowed to move your tokens without asking again. Drainers rely on old permissions you forgot about. Revoke any you don't need.</p>
+    <p class="p-intro">Sites you used may still be allowed to move your tokens without asking again. Drainers rely on old permissions you forgot about. Revoke any you don't need.</p>
     <section class="list">${all.length ? all.join("") : `<div class="empty art">${emptyArt("safe")}<b>No open permissions</b><span>Nobody can move your tokens without asking you first.</span></div>`}</section>
     ${P.permits ? `<p class="fine pad">You also signed ${P.permits} permit${P.permits > 1 ? "s" : ""} (off-chain signatures). They expire on their own and can't be listed here.</p>` : ""}`;
 }
@@ -1947,7 +1947,7 @@ function addTokView() {
   const pv = P.info;
   if (P.res === undefined && !P.addr) setTimeout(searchTok, 0); // suggestions for this network as soon as the screen opens
   return `${phead("Add a token")}<div class="pad">
-    <p class="fine">Search a token by name, or paste its contract address. Several tokens can share a name: the price tells you which one is real.</p>
+    <p class="p-intro">Search a token by name, or paste its contract address. Several tokens can share a name: the price tells you which one is real.</p>
     <div class="fld"><span>Network</span>
       <button type="button" class="dd" data-act="dd" aria-expanded="${!!P.dd}">${coin(k)}<b>${N.name}</b><small>${N.net}</small>${I.chev}</button>
       ${P.dd ? `<div class="dd-menu" role="listbox">${evm.map((n) => `<button type="button" role="option" class="dd-o${n === k ? " on" : ""}" data-act="dd-pick" data-n="${n}">${coin(n)}<b>${NETS[n].name}</b><small>${NETS[n].net}</small>${n === k ? I.check : ""}</button>`).join("")}</div>` : ""}
@@ -2394,7 +2394,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, tok: tokenView, rules: rulesView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -2671,13 +2671,17 @@ async function askReviewSoon() {
   try { const n = ((await chrome.storage.local.get("okTx")).okTx || 0) + 1; await chrome.storage.local.set({ okTx: n }); if (n === 3 || n === 20) setTimeout(() => R.ask().catch(() => {}), 2500); } catch (_) {}
 }
 const MO_IC = { send: I.send, protect: I.protect, withdraw: I.clock, swap: I.swap, keep: I.shield, stake: I.spark, release: `<svg class="mo-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path class="shk" d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/><circle cx="12" cy="16" r="1.3"/></svg>` };
+// Opened without its details (an old notification, say): a plain note, never a script error.
+const motionGone = (title) => `${phead(title)}<div class="cv"><div class="cv-art">${I.clock}</div><h2>Details not available</h2><p class="sub">This movement isn't on this device anymore. Your Safe's history shows every withdrawal.</p></div><div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="vault">Open my Safe</button></div>`;
 function releasedView() {
+  if (!NETS[S.panel?.k] || S.panel.amount == null) return motionGone("Safe");
   const P = S.panel, N = NETS[P.k], u = P.a === "usdc" ? "USDC" : N.unit, usd = usdOf(P.amount, P.a), me = String(ENG?.address || ""), out = P.dest && P.dest !== me;
   return motionView(P, { kind: "release", N, title: ["Releasing from your Safe", out ? "Sent from your Safe" : "Back in your Wallet"], amount: `${amt(P.amount, P.a)} ${u}`, usd: usd != null ? money(usd) : "",
     line: out ? `Safe → <span class="mono">${esc(short(P.dest))}</span>` : "Safe → Wallet", note: out ? "It waited the full delay and has now left your Safe." : "It waited the full delay. It's in your Wallet now, ready to spend.",
     rows: [...(P.waited ? [["Waited", delay(P.waited)]] : []), ["To", out ? `<span class="mono">${esc(short(P.dest))}</span>` : "Your Wallet"]] });
 }
 function keptView() {
+  if (!NETS[S.panel?.k] || S.panel.amount == null) return motionGone("Safe");
   const P = S.panel, N = NETS[P.k], u = P.a === "usdc" ? "USDC" : N.unit, usd = usdOf(P.amount, P.a);
   return motionView(P, { kind: "keep", N, title: ["Cancelling", "Withdrawal cancelled"], amount: `${amt(P.amount, P.a)} ${u}`, usd: usd != null ? money(usd) : "",
     line: "Stays in your Safe", note: "Nothing left your Safe. To move it out again, a new withdrawal waits the full delay.",
@@ -2730,7 +2734,7 @@ function addrsView() {
   const card = (k, a, title, note, nets) => `<article class="ad-card">
       <header class="ad-h">${coin(k)}<span><b>${title}</b><small>${note}</small></span><button class="ib sm" data-act="qr-for" data-n="${k}" aria-label="Show QR code">${I.qr}</button></header>
       <div class="ad-a mono" data-notr>${groups(a)}</div>
-      ${nets ? `<div class="ad-nets">${nets.map((n) => `<span title="${esc(NETS[n].name)}">${coin(n)}<small>${esc(NETS[n].name)}</small></span>`).join("")}</div>` : ""}
+      ${nets ? `<div class="ad-nets">${nets.map((n) => `<span title="${esc(nname(NETS[n]))}">${coin(n)}<small>${esc(nname(NETS[n]))}</small></span>`).join("")}</div>` : ""}
       <button class="ad-copy" data-act="copy" data-v="${esc(a)}">${I.copy}<span>Copy address</span></button>
     </article>`;
   const evmNets = netKeys().filter((k) => NETS[k].fam === "evm");
@@ -2830,7 +2834,7 @@ function acctsView() {
         ${a.id !== "hd0" ? `<button class="btn sm ghost danger" data-act="acct-remove" data-id="${a.id}">${a.kind === "key" || a.kind === "phrase" ? "Remove" : "Hide"}</button>` : ""}</div>` : ""}`).join("")}</section>
     <div class="acc-acts">
       <button class="btn" data-act="acct-add">${I.plus}Add account</button>
-      <button class="btn ghost" data-act="acct-discover" ${S.discovering ? "disabled" : ""}>${S.discovering ? `<i class="spin"></i>Checking account ${(S.discoverAt || 1) + 1}…` : `${I.search}Find accounts with activity`}</button>
+      <button class="btn ghost" data-act="acct-discover" ${S.discovering ? "disabled" : ""}>${S.discovering ? `<i class="spin"></i>Checking account ${(S.discoverAt || 1) + 1}…` : `${I.search}Find used accounts`}</button>
       <button class="btn" data-act="acct-new-wallet">${I.plus}New wallet</button>
       <button class="btn" data-act="panel" data-p="acctNew">${I.key}Import a wallet</button>
     </div>
@@ -3149,7 +3153,7 @@ function vaultView() {
   const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
   const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
   const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit; return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amt(e.n, e.a || "native"))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
-  const sum = [dl ? `${delay(dl)} wait` : "Waiting time", "trusted", "limits", "alerts"].join(" · ");
+  const sum = "Delay, limits, guardian";
   // Rules at a glance (this network's Safe first): the pills open Safe settings.
   const cur = [safes.find((r) => r.k === S.net && !r.stale), safes.find((r) => !r.stale), safes.find((r) => r.k === S.net), safes[0]].find((r) => r?.v.main.withdrawDelay != null), tr = cur?.v.main.trusted?.length ?? cur?.v.main.tn ?? 0, lim = cur?.v.main.dailyLimit;
   // Rules at a glance, as three tiles that open Safe settings
@@ -3214,7 +3218,7 @@ const vaultLine = (a, units) => `<div class="vl">${assetCoin(a)}<b>${mask(fig(am
 function assetsView() {
   const t = totals();
   return `${phead("Wallet")}
-    <p class="sub pad">Your everyday wallet. It sends at once, like any wallet. Keep what you trade with here, and the rest in your Safe.</p>
+    <p class="p-intro">Your everyday wallet. It sends at once, like any wallet. Keep what you trade with here, and the rest in your Safe.</p>
     <section class="list">${assetRow("native", t.b.native, t.vn)}${NETS[S.net].usdc ? assetRow("usdc", t.b.usdc, t.vu) : ""}</section>
     <div class="vacts"><button class="btn" data-act="panel" data-p="send">${I.send}Send</button><button class="btn" data-act="panel" data-p="receive">${I.recv}Receive</button></div>`;
 }
@@ -3229,6 +3233,19 @@ function notifOn() {
   const perm = !globalThis.ECRIN_WEB || !window.Notification || Notification.permission === "granted";
   return perm && (S.recvNotify !== false || S.sentNotify !== false || !!S.pushOn);
 }
+/** Safe alerts: when a withdrawal starts or a rule changes, on this phone, by Telegram or by email. */
+function salertsView() {
+  const onOff = (v) => `<span class="tsw${v ? " on" : ""}" aria-hidden="true"><i></i></span><span class="vh">${v ? "On" : "Off"}</span>`;
+  const phonePush = globalThis.ECRIN_WEB && pushPossible();
+  return `${phead("Safe alerts")}
+    <p class="p-intro">A note when a withdrawal starts on your Safe or a rule changes, on every network. If it wasn't you, open your Safe and cancel it.</p>
+    <div class="sets">
+      ${phonePush ? `<button class="srow" data-act="push-toggle"><span>${I.bell}This phone</span><span class="sv">${S.pushBusy ? `<i class="spin"></i>` : onOff(S.pushOn)}</span></button>` : ""}
+      <button class="srow" data-act="al-tg"><span>${I.send}Telegram</span><span class="sv">Turn on ${I.ext}</span></button>
+    </div>
+    <label class="fld al-mail"><span>Email</span><input data-mail type="email" placeholder="you@example.com" autocomplete="email" inputmode="email"/></label>
+    <div class="pfoot"><button class="btn xl" data-act="al-mail" data-need="[data-mail]" disabled>Send alerts to this email</button></div>`;
+}
 /** Notifications, in one place: one switch for everything, then each kind. */
 function notifsView() {
   const row = (act, ic, label, sub, val, extra = "") => `<button class="srow nf-row" data-act="${act}" ${extra}><span>${ic}<span class="nf-t"><b>${label}</b><small>${sub}</small></span></span><span class="sv">${val}</span></button>`;
@@ -3237,14 +3254,13 @@ function notifsView() {
   const permOk = !globalThis.ECRIN_WEB || !window.Notification || Notification.permission === "granted";
   const phonePush = globalThis.ECRIN_WEB && pushPossible(), pa = Object.values(S.palerts || {}).filter(Boolean).length;
   return `${phead("Notifications")}
-    <div class="sets nf-all">${row("notifs-all", I.bell, "Notifications", blocked ? "Blocked for Ecrin. Allow them in your device's settings." : "Everything below, with one switch", S.pushBusy ? `<i class="spin"></i>` : onOff(all))}</div>
+    <div class="sets nf-all">${row("notifs-all", I.bell, "Notifications", blocked ? "Blocked for Ecrin. Allow them in your device's settings." : "Turn all on or off", S.pushBusy ? `<i class="spin"></i>` : onOff(all))}</div>
     <div class="set-h">What you're told about</div>
     <div class="sets">
       ${row("tog", I.inbox, "Coins received", "What arrived, on which network", onOff(permOk && S.recvNotify !== false), 'data-k="recvNotify"')}
       ${row("tog", I.send, "Coins sent", "When your send is confirmed", onOff(permOk && S.sentNotify !== false), 'data-k="sentNotify"')}
-      ${phonePush ? row("push-toggle", I.shield, "Safe alerts", "A withdrawal starting, a rule change, money moving", S.pushBusy ? `<i class="spin"></i>` : onOff(S.pushOn))
-        : row("panel", I.shield, "Safe alerts", "By Telegram or email", I.arrow, 'data-p="rules"')}
-      ${row("panel", I.spark, "Price alerts", "The prices you chose", `${pa || "None"} ${I.arrow}`, 'data-p="alerts"')}
+      ${row("panel", I.shield, "Safe alerts", phonePush ? "This phone, Telegram or email" : "By Telegram or email", `${phonePush ? (S.pushOn ? "On" : "Off") : ""} ${I.arrow}`, 'data-p="salerts"')}
+      ${row("panel", I.spark, "Price alerts", "The prices you chose", `${pa ? `${pa} on` : "Off"} ${I.arrow}`, 'data-p="alerts"')}
     </div>
     <p class="fine pad nf-note">${phonePush ? "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open." : "Coins received and sent show while Ecrin is open or in the background."}</p>`;
 }
@@ -3268,7 +3284,7 @@ function settingsView() {
       ${IS_EXT && !FULL ? row("open-full", I.ext, "Open in a tab", I.arrow) : ""}${FULL ? row("open-popup", I.ext, "Open as popup", I.arrow) : ""}`)}
     ${sec("Preferences", `
       ${row("panel", I.coinD, "Currency", `${S.cur || "USD"} ${I.arrow}`, 'data-p="currency"')}
-      ${row("panel", I.spark, "Price alerts", `${Object.values(S.palerts || {}).filter(Boolean).length || "Off"} ${I.arrow}`, 'data-p="alerts"')}
+      ${row("panel", I.spark, "Price alerts", `${(() => { const n = Object.values(S.palerts || {}).filter(Boolean).length; return n ? `${n} on` : "Off"; })()} ${I.arrow}`, 'data-p="alerts"')}
       <div class="srow"><span>${I.globe}Language</span><span class="seg">${LANGS.map(([k, l]) => `<button data-act="lang" data-v="${k}" aria-pressed="${S.lang === k}">${l}</button>`).join("")}</span></div>
       <div class="srow th-row"><span>${look() === "light" ? I.sun : I.moon}Appearance</span></div>
       <div class="th-pick" role="radiogroup" aria-label="Appearance">${[["auto", "Automatic"], ["ecrin", "Ecrin"], ["dark", "Dark"], ["light", "Light"]].map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div>
@@ -3298,7 +3314,7 @@ function settingsView() {
       ${row("panel", I.msg, "Report a problem or an idea", I.arrow, 'data-p="bug"')}
       <a class="srow" href="https://ecrinprotocol.app/privacy/" target="_blank"><span>${I.lock}Privacy</span><span class="sv">${I.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/terms/" target="_blank"><span>${I.card}Terms</span><span class="sv">${I.ext}</span></a>`)}
-    <div class="sets danger-z"><button class="srow danger" data-act="forget"><span>Remove wallet from this browser</span><span></span></button></div>
+    <div class="sets danger-z"><button class="srow danger" data-act="forget"><span>${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : IS_EXT ? "Remove wallet from this browser" : "Remove wallet from this browser"}</span><span></span></button></div>
     <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · beta · not audited</small></div>`;
 }
 // ---- Report a problem: straight to the team, with what helps fix it (never keys, the phrase or balances).
@@ -3428,7 +3444,7 @@ function newsPeek(fresh = NEWS.slice(0, 1)) {
   document.body.append(el); haptic("light"); setTimeout(() => el.isConnected && bye(), 9000);
 }
 function currencyView() {
-  return `${phead("Currency")}<p class="fine">Prices and totals show in this currency at today's rate. Your coins don't change.</p>
+  return `${phead("Currency")}<p class="p-intro">Prices and totals show in this currency at today's rate. Your coins don't change.</p>
     <section class="list">${CURS.map(([c, n]) => `<button class="arow cur-r${(S.cur || "USD") === c ? " on" : ""}" data-act="cur" data-v="${c}"><span class="cur-c">${c}</span><span class="ar-t"><b>${n}</b><small>${(1234.5).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { style: "currency", currency: c, currencyDisplay: "narrowSymbol" })}</small></span>${(S.cur || "USD") === c ? `<span class="acc-ok">${I.check}</span>` : ""}</button>`).join("")}</section>`;
 }
 
@@ -3814,9 +3830,10 @@ const actions = {
     try {
       if (k === "delay") { const d = Number(el.dataset.v); jobs.push(["all", { kind: "SetWithdrawDelay", value: d }]); }
       if (k === "freeze") { const d = Number(el.dataset.v); jobs.push(["all", { kind: "SetLockedUntil", value: now() + d * 86400 + 120 }]); }
-      if (k === "limit") { for (const f of ["sol", "evm"]) { const t = val(`[data-lim="${f}"]`); if (t === "") continue; const n = t === "0" || /^none$/i.test(t) ? null : Math.round(Number(t) * BASE); if (n != null && !(n > 0)) throw new Error("Enter an amount, or 0 for no limit."); jobs.push([f, { kind: "SetDailyLimit", value: n }]); } }
-      if (k === "guardian") { for (const f of ["sol", "evm"]) { const t = val(`[data-g="${f}"]`); if (!t) continue; if (!validFor(f, t)) throw new Error(`That isn't a${f === "sol" ? " Solana" : "n Ethereum"} address.`); jobs.push([f, { kind: "SetGuardian", value: t }]); } }
-      if (k === "trust") { const t = val("[data-trust]"), f = /^0x[0-9a-fA-F]{40}$/.test(t) ? "evm" : "sol"; if (!validFor(f, t)) throw new Error("That isn't a Solana or Ethereum address."); jobs.push([f, { kind: "AddTrusted", value: t }]); }
+      if (k === "limit") { for (const f of Object.keys(FAM)) { const t = val(`[data-lim="${f}"]`); if (t === "") continue; const n = t === "0" || /^none$/i.test(t) ? null : Math.round(Number(t) * BASE); if (n != null && !(n > 0)) throw new Error("Enter an amount, or 0 for no limit."); jobs.push([f, { kind: "SetDailyLimit", value: n }]); } }
+      if (k === "guardian") { for (const f of Object.keys(FAM)) { const t = val(`[data-g="${f}"]`); if (!t) continue; if (!validFor(f, t)) throw new Error(`That isn't ${/^[AEIOU]/.test(FAM[f].short || FAM[f].name) ? "an" : "a"} ${FAM[f].short || FAM[f].name} address.`); jobs.push([f, { kind: "SetGuardian", value: t }]); } }
+      if (k === "trust") { const t = val("[data-trust]"), fams = [...new Set(openVaults().map((r) => famOf(r.k)))], f = fams.find((x) => validFor(x, t));
+        if (!t) return; if (!f) throw new Error(`That isn't an address for ${andList(fams.map((x) => FAM[x].short || FAM[x].name))}.`); jobs.push([f, { kind: "AddTrusted", value: t }]); }
       if (k === "untrust") jobs.push([el.dataset.f, { kind: "RemoveTrusted", value: el.dataset.a }]);
       if (k === "strict") jobs.push(["strict", { kind: el.dataset.w === "tw" ? "SetTrustedWaits" : "SetNoExit", value: el.dataset.v === "1" }]);
       if (!jobs.length) throw new Error("Nothing to change.");
@@ -4495,6 +4512,8 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("input", (e) => {
+  // A button that needs a field filled in stays greyed out until something is typed or pasted there
+  for (const b of document.querySelectorAll("#panel button[data-need]")) { const f = document.querySelector(`#panel ${b.dataset.need}`); if (f) b.disabled = !f.value.trim(); }
   const t = e.target;
   if (t.matches("[data-w]")) {
     const boxes = [...document.querySelectorAll("[data-w]")], words = t.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -4965,12 +4984,12 @@ async function loadSites() {
 function sitesView() {
   const P = S.panel, list = Object.entries(P.sites || {}).filter(([, v]) => v.sol || v.evm).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   return `${phead("Connected sites")}
-    <p class="sub pad">Sites you allowed to see your address and ask for approvals. Disconnecting stops them asking.</p>
+    <p class="p-intro">Sites you allowed to see your address and ask for approvals. Disconnecting stops them asking.</p>
     <section class="list">${list.length ? list.map(([o, v]) => `<div class="arow"><span class="coin tk">${esc(new URL(o).hostname.slice(0, 1).toUpperCase())}</span><span class="ar-t"><b>${esc(new URL(o).hostname)}</b><small>${[v.sol && "Solana", v.evm && "Ethereum"].filter(Boolean).join(" · ")}</small></span><button class="btn sm" data-act="site-off" data-o="${esc(o)}">Disconnect</button></div>`).join("")
       : `<div class="empty">${I.link}<b>No connected sites</b><span>When a site asks to connect, Ecrin shows it here.</span></div>`}</section>
     <div class="list-h"><b>Phishing protection</b><span>${P.list ? `updated ${new Date(P.list.at).toLocaleDateString()}` : "not downloaded yet"}</span></div>
     <p class="sub pad">${P.list ? `${P.list.count.toLocaleString("en-US")} known scam sites are blocked before they can ask for anything.` : "Ecrin downloads public lists of scam sites (MetaMask and ScamSniffer) once a day."} Look-alike addresses of popular apps are flagged too.</p>
-    <div class="vacts"><button class="btn" data-act="lists-refresh">Update the list now</button></div>`;
+    <div class="vacts"><button class="btn" data-act="lists-refresh">Update now</button></div>`;
 }
 
 /* ------------------------------------------------------------------ swap (Jupiter) and staking: coming soon */
@@ -5463,7 +5482,7 @@ function backupView() {
   if (!P.ask) { const a = new Set(); while (a.size < 3) a.add(Math.floor(Math.random() * 12)); P.ask = [...a].sort((x, y) => x - y); }
   const wa = wbkDue();
   return `${phead(wa ? `Check ${esc(wa.name)}'s backup` : "Check your backup")}
-    <p class="sub pad">Look at the paper where you wrote ${wa ? `${esc(wa.name)}'s 12 words` : "your recovery phrase"} and type these words.</p>
+    <p class="p-intro">Look at the paper where you wrote ${wa ? `${esc(wa.name)}'s 12 words` : "your recovery phrase"} and type these words.</p>
     <div class="stack pad">${P.ask.map((i) => `<label class="fld"><span>Word #${i + 1}</span><input data-bk="${i}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>`).join("")}</div>
     <div class="pfoot"><button class="btn primary xl" data-act="bk-check">Confirm</button></div>`;
 }
@@ -6246,10 +6265,16 @@ function bindTokChart(el) {
 }
 
 /* ------------------------------------------------------------------ Safe rules and alerts, for every network at once */
-const validFor = (f, t) => (f === "evm" ? /^0x[0-9a-fA-F]{40}$/.test(t) : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t));
+// Each kind of Safe takes addresses in its own format; a rule is only ever sent to Safes of the address's kind.
+const FAM = { sol: { name: "Solana", unit: "SOL", ph: "Solana address" }, evm: { name: "Ethereum-style networks", short: "Ethereum", unit: "ETH/POL", ph: "0x… address" },
+  sui: { name: "Sui", unit: "SUI", ph: "0x… address (64 characters)" }, tron: { name: "Tron", unit: "TRX", ph: "T… address" }, btc: { name: "Bitcoin", unit: "BTC", ph: "bc1… address" }, xrp: { name: "XRP Ledger", unit: "XRP", ph: "r… address" } };
+const validFor = (f, t) => ({ evm: /^0x[0-9a-fA-F]{40}$/, sui: /^0x[0-9a-fA-F]{64}$/, tron: /^T[1-9A-HJ-NP-Za-km-z]{33}$/, xrp: /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/,
+  btc: /^(bc1|tb1|bcrt1)[02-9ac-hj-np-z]{8,87}$|^[123mn2][1-9A-HJ-NP-Za-km-z]{25,34}$/i, sol: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/ })[f]?.test(t) || false;
+/** The networks' names, each once: "Base and Sui", "Solana, Base and Sui". */
+const andList = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} ${S.lang === "fr" ? "et" : "and"} ${a[a.length - 1]}`);
 // Sui is its own family: its addresses look like Ethereum ones (0x…) but are longer, so an Ethereum guardian or
 // trusted address must never be sent to a Sui Safe.
-const famOf = (k) => (NETS[k].fam === "sol" ? "sol" : NETS[k].fam === "sui" ? "sui" : "evm");
+const famOf = (k) => (["sol", "sui", "tron", "btc", "xrp"].includes(NETS[k].fam) ? NETS[k].fam : "evm");
 const openVaults = () => (S.all || []).filter((r) => r.ok && r.v);
 
 /** Sends each change to every network with a Safe in that family ("all" = every network), one after another. */
@@ -6268,7 +6293,7 @@ async function syncRulesTo(k, eng0) {
     if (m.dailyLimit && NETS[ref.k].unit === NETS[k].unit && m.dailyLimit !== f.dailyLimit) jobs.push({ kind: "SetDailyLimit", value: m.dailyLimit });
   }
   let failed = 0; for (const c of jobs) { try { await eng0.propose(c); } catch (e) { console.warn("sync rule", k, c.kind, e); failed++; } }
-  if (failed) toast(`Your Safe opened on ${NETS[k].name}, but ${failed} rule${failed > 1 ? "s" : ""} didn't copy. Check Rules and alerts.`, "err");
+  if (failed) toast(`Your Safe opened on ${NETS[k].name}, but ${failed} rule${failed > 1 ? "s" : ""} didn't copy. Check your Safe's rules.`, "err");
 }
 
 /** Apply or cancel a waiting rule change on every network it was made on, then come back to the network you were on. */
@@ -6320,13 +6345,16 @@ async function alertCall(path, extra) {
 
 function rulesView() {
   const P = S.panel, vs = openVaults();
-  if (!S.all) return `${phead("Rules and alerts")}<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`;
-  if (!vs.length) return `${phead("Rules and alerts")}<div class="cv"><div class="cv-art">${I.shield}</div><h2>Open your Safe first</h2><p class="sub">Rules and alerts apply to your Safe on every network.</p></div><div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="protect">${I.protect}Open my Safe</button></div>`;
+  if (!S.all) return `${phead("Rules")}<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`;
+  if (!vs.length) return `${phead("Rules")}<div class="cv"><div class="cv-art">${I.shield}</div><h2>Open your Safe first</h2><p class="sub">Rules apply to your Safe on every network.</p></div><div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="protect">${I.protect}Open my Safe</button></div>`;
   const m = vs[0].v.main, t = now() + (S.clockOff || 0);
   const busy = P.busy ? `<div class="ap-b note">${I.clock}<span>Updating every network…</span></div>` : "";
   const fmtLim = (r) => (r.v.main.dailyLimit ? `${amt(r.v.main.dailyLimit, "native")} ${NETS[r.k].unit}` : "No limit");
   const lockTxt = m.lockedUntil && t < m.lockedUntil ? `Frozen until ${new Date(m.lockedUntil * 1000).toLocaleDateString()}` : "Off";
-  const guard = (f) => { const r = vs.find((x) => famOf(x.k) === f); return r?.v.main.guardian ? short(String(r.v.main.guardian)) : "None"; };
+  const fams = [...new Set(vs.map((r) => famOf(r.k)))], gFams = fams.filter((f) => !["btc", "xrp"].includes(f));
+  const guard = (f) => { const r = vs.find((x) => famOf(x.k) === f); return r?.v.main.guardian ? String(r.v.main.guardian) : ""; };
+  const names = andList([...new Set(vs.map((r) => nname(NETS[r.k])))]);
+  const intro = (t) => `<p class="p-intro">${t}</p>`;
   const trusted = vs.flatMap((r) => (r.v.main.trusted || []).map((a) => [famOf(r.k), String(a)])).filter((x, i, a) => a.findIndex((y) => y[1] === x[1]) === i);
   const pending = vs.flatMap((r) => (r.v.main.changes || []).map((c) => ({ ...c, k: r.k })));
   const label = (c) => ({ SetWithdrawDelay: `Delay → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off" }[c.kind] || c.kind);
@@ -6334,35 +6362,36 @@ function rulesView() {
   const sv = vs.filter((r) => r.v.main.strict), stOn = (key) => sv.length > 0 && sv.every((r) => r.v.main.strict[key]);
   if (P.edit) {
     const E = {
-      delay: ["Withdrawal delay", `<p class="sub">How long anything leaving your Safe waits. Longer applies now; shorter waits ${delay(m.ruleDelay)}.</p><div class="presets">${[[86400, "24 h"], [3 * 86400, "3 days"], [7 * 86400, "7 days"]].map(([v2, l]) => `<button class="preset ${m.withdrawDelay === v2 ? "on" : ""}" data-act="rule-set" data-k="delay" data-v="${v2}"><b>${l}</b></button>`).join("")}</div>`],
-      limit: ["Daily limit", `<p class="sub">The most that can leave your Safe in a day, per network. Lower applies now; higher waits ${delay(m.ruleDelay)}. Enter 0 for no limit.</p>
-        <div class="stack">${vs.some((r) => r.k === "sol") ? `<label class="fld"><span>Solana · SOL per day</span><input data-lim="sol" inputmode="decimal" placeholder="e.g. 5"/></label>` : ""}${vs.some((r) => famOf(r.k) === "evm") ? `<label class="fld"><span>Ethereum-style networks · ETH/POL per day</span><input data-lim="evm" inputmode="decimal" placeholder="e.g. 0.5"/></label>` : ""}</div>
+      delay: ["Withdrawal delay", `${intro(`How long anything leaving your Safe waits. Longer applies now; shorter waits ${delay(m.ruleDelay)}.`)}<div class="presets p3">${[[86400, "24 h"], [3 * 86400, "3 days"], [7 * 86400, "7 days"]].map(([v2, l]) => `<button class="preset ${m.withdrawDelay === v2 ? "on" : ""}" data-act="rule-set" data-k="delay" data-v="${v2}"><b>${l}</b></button>`).join("")}</div>`],
+      limit: ["Daily limit", `${intro(`The most that can leave your Safe in a day, per network. Lower applies now; higher waits ${delay(m.ruleDelay)}. Enter 0 for no limit.`)}
+        <div class="stack">${fams.map((f) => `<label class="fld"><span>${FAM[f].name} · ${FAM[f].unit} per day</span><input data-lim="${f}" inputmode="decimal" placeholder="${f === "evm" || f === "btc" ? "e.g. 0.5" : "e.g. 5"}"/></label>`).join("")}</div>
         <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="limit">Save limit</button></div>`],
-      guardian: ["Guardian", `<p class="sub">Someone you trust who can release a real emergency faster. They can never start a withdrawal or choose where money goes. Changing it waits ${delay(m.ruleDelay)}.</p>
-        <div class="stack">${vs.some((r) => r.k === "sol") ? `<label class="fld"><span>Guardian's Solana address</span><input data-g="sol" spellcheck="false" autocomplete="off"/></label>` : ""}${vs.some((r) => famOf(r.k) === "evm") ? `<label class="fld"><span>Guardian's Ethereum address (all Ethereum-style networks)</span><input data-g="evm" spellcheck="false" autocomplete="off" placeholder="0x…"/></label>` : ""}</div>
+      guardian: ["Guardian", `${intro(`Someone you trust who can release a real emergency faster. They can never start a withdrawal or choose where money goes. Changing it waits ${delay(m.ruleDelay)}.`)}
+        <div class="stack">${gFams.map((f) => `<label class="fld"><span>Guardian's ${FAM[f].short || FAM[f].name} address${f === "evm" ? " (all Ethereum-style networks)" : ""}</span><input data-g="${f}" spellcheck="false" autocomplete="off" placeholder="${guard(f) ? esc(short(guard(f))) : FAM[f].ph}"/></label>`).join("")}</div>
         <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="guardian">Save guardian</button></div>`],
-      trust: ["Trusted addresses", `<p class="sub">Your own addresses (exchange, cold wallet) that can be paid straight from the Safe. Adding one waits ${delay(m.ruleDelay)}; removing applies now.</p>
-        <section class="list">${trusted.length ? trusted.map(([f, a]) => `<div class="arow"><span class="ar-t"><b class="mono">${short(a)}</b><small>${f === "sol" ? "Solana" : "Ethereum-style networks"}</small></span><button class="btn sm" data-act="rule-set" data-k="untrust" data-f="${f}" data-a="${esc(a)}">Remove</button></div>`).join("") : `<div class="hid-note">None yet</div>`}</section>
-        <label class="fld"><span>Add an address</span><input data-trust spellcheck="false" autocomplete="off" placeholder="Solana or 0x… address"/></label>
-        <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="trust">Add address</button></div>`],
-      strict: ["Strict options", `<p class="sub">For when you want no shortcut at all. Turning one on applies now. Turning it off waits ${delay(m.ruleDelay)}, and never before a freeze ends.</p>
+      trust: ["Trusted addresses", `${intro(`Your own addresses (exchange, cold wallet) that can be paid straight from the Safe. Adding one waits ${delay(m.ruleDelay)}; removing applies now.`)}
+        ${trusted.length ? `<div class="set-h">Your trusted addresses</div><div class="sets">${trusted.map(([f, a]) => `<div class="srow tr-row"><span class="ar-t"><b class="mono">${short(a)}</b><small>${FAM[f]?.name || ""}</small></span><button class="btn sm" data-act="rule-set" data-k="untrust" data-f="${f}" data-a="${esc(a)}">Remove</button></div>`).join("")}</div>` : ""}
+        <label class="fld"><span>Add an address</span><input data-trust spellcheck="false" autocomplete="off" placeholder="Paste an address"/></label>
+        <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="trust" data-need="[data-trust]" disabled>Add address</button></div>`],
+      strict: ["Strict options", `${intro(`For when you want no shortcut at all. Turning one on applies now. Turning it off waits ${delay(m.ruleDelay)}, and never before a freeze ends.`)}
         ${[["tw", "trustedWaits", "Trusted sends also wait", "Your trusted addresses lose their instant send. Everything leaving waits for your withdrawal delay."],
            ["nx", "noExit", "No emergency exit", "Your guardian can't release anything early. During a freeze, nothing leaves before its date, whoever asks."]].map(([w, key, t, d]) => {
           const on = stOn(key);
           return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p><button class="btn ${on ? "" : "primary"}" data-act="rule-set" data-k="strict" data-w="${w}" data-v="${on ? "0" : "1"}">${on ? "Turn off (waits)" : "Turn on"}</button></div>`; }).join("")}
         <p class="fine">On ${sv.map((r) => NETS[r.k].name).join(", ")}. Safes opened before these options existed keep their current rules.</p>`],
-      freeze: ["Freeze your Safe", `<p class="sub">For when something feels wrong: until the date you pick, <b>nothing leaves</b> your Safe on any network, including withdrawals already waiting. You can still cancel, and your guardian can still release an emergency. A freeze can't be ended early.</p>
-        <div class="presets">${[[1, "24 hours"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => `<button class="preset" data-act="rule-set" data-k="freeze" data-v="${d}"><b>${l}</b><small>until ${new Date((now() + d * 86400) * 1000).toLocaleDateString()}</small></button>`).join("")}</div>`],
+      freeze: ["Freeze your Safe", `${intro("For when something feels wrong: until the date you pick, nothing leaves your Safe on any network, including withdrawals already waiting. You can still cancel, and your guardian can still release an emergency. A freeze can't be ended early.")}
+        <div class="presets p3">${[[1, "24 hours"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => `<button class="preset" data-act="rule-set" data-k="freeze" data-v="${d}"><b>${l}</b><small>until ${new Date((now() + d * 86400) * 1000).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { day: "numeric", month: "short" })}</small></button>`).join("")}</div>`],
     }[P.edit];
     return `${phead(E[0])}${busy}<div class="pad-x">${E[1]}</div>`;
   }
   const row = (k, ic, title, v) => `<button class="srow" data-act="rule-open" data-k="${k}"><span>${ic}${title}</span><span class="sv">${esc(v)} ${I.arrow}</span></button>`;
-  return `${phead("Rules and alerts")}${busy}
-    <p class="sub pad">One set of rules for your Safe on every network (${vs.map((r) => NETS[r.k].name).join(", ")}).</p>
+  const gSet = gFams.filter((f) => guard(f)).length;
+  return `${phead("Rules")}${busy}
+    ${intro(`For your Safe on ${esc(names)}.`)}
     <div class="sets">
       ${row("delay", I.clock, "Withdrawal delay", delay(m.withdrawDelay))}
-      ${row("limit", I.out, "Daily limit", vs.map(fmtLim).filter((x, i, a) => a.indexOf(x) === i).join(" · "))}
-      ${row("guardian", I.shield, "Guardian", (() => { const g = [vs.some((r) => r.k === "sol") && ["Solana", guard("sol")], vs.some((r) => famOf(r.k) === "evm") && ["Ethereum", guard("evm")]].filter(Boolean); return g.length === 1 ? g[0][1] : g.map(([n, v]) => `${n}: ${v}`).join(" · "); })())}
+      ${row("limit", I.out, "Daily limit", (() => { const l = vs.map(fmtLim).filter((x, i, a) => a.indexOf(x) === i); return l.length > 2 ? `${vs.filter((r) => r.v.main.dailyLimit).length} set` : l.join(" · "); })())}
+      ${gFams.length ? row("guardian", I.shield, "Guardian", gSet === 0 ? "None" : gFams.length === 1 ? short(guard(gFams[0])) : gSet === gFams.length ? "Set" : `${gSet} of ${gFams.length} set`) : ""}
       ${row("trust", I.check, "Trusted addresses", trusted.length ? `${trusted.length}` : "None")}
       ${row("freeze", I.lock, "Freeze", lockTxt)}
       ${vs.some((r) => isCo(r.k)) ? `<button class="srow" data-act="panel" data-p="corec"><span>${I.words}Recovery key</span><span class="sv">${esc(vs.filter((r) => isCo(r.k)).map((r) => NETS[r.k].fam === "btc" ? "Bitcoin" : "XRP").join(" · "))} ${I.arrow}</span></button>` : ""}
@@ -6372,12 +6401,5 @@ function rulesView() {
       // The same change made on several networks is one row: one Apply, one Cancel for all of them.
       const groups = []; for (const c of pending) { const key = label(c.change); let g = groups.find((x) => x.key === key); if (!g) groups.push((g = { key, items: [] })); g.items.push(c); }
       return groups.map((g) => { const at = Math.max(...g.items.map((c) => c.readyAt)), ready = at <= t, list = g.items.map((c) => `${c.k}:${c.id}`).join(","), n = g.items.length;
-        return `<div class="wrow ${ready ? "ready" : ""}"><span class="cstack">${coin(g.items[0].k)}${n > 1 ? `<span class="cmini wr-n">${n}</span>` : ""}</span><span class="wr-t"><b>${esc(g.key)}</b><small>${n > 1 ? `${n} networks` : NETS[g.items[0].k].name}</small></span><span class="wr-r"><b class="cd">${ready ? "Ready" : dur(at - t)}</b>${ready ? `<button class="btn sm primary" data-act="rc-apply" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Apply</button>` : ""}<button class="btn sm danger" data-act="rc-cancel" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Cancel</button></span></div>`; }).join(""); })()}</section>` : ""}
-    <div class="list-h"><b>Alerts</b><span>when a withdrawal is requested</span></div>
-    <div class="sets">
-      <button class="srow" data-act="al-tg"><span>${I.send}Telegram</span><span class="sv">Turn on ${I.ext}</span></button>
-      <div class="srow mailrow"><span>${I.recv}Email</span><span class="mail-in"><input data-mail type="email" placeholder="you@example.com" autocomplete="email"/><button class="btn sm" data-act="al-mail">On</button></span></div>
-    </div>
-    <div class="sets"><button class="srow" data-act="panel" data-p="notifs"><span>${I.bell}Notifications on this device</span><span class="sv">${S.pushOn ? "On" : "Off"} ${I.arrow}</span></button></div>
-    <p class="fine pad">Alerts cover your Solana and Ethereum addresses on every network. If a withdrawal you didn't make shows up, open your Safe and cancel it.</p>`;
+        return `<div class="wrow ${ready ? "ready" : ""}"><span class="cstack">${coin(g.items[0].k)}${n > 1 ? `<span class="cmini wr-n">${n}</span>` : ""}</span><span class="wr-t"><b>${esc(g.key)}</b><small>${n > 1 ? `${n} networks` : NETS[g.items[0].k].name}</small></span><span class="wr-r"><b class="cd">${ready ? "Ready" : dur(at - t)}</b>${ready ? `<button class="btn sm primary" data-act="rc-apply" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Apply</button>` : ""}<button class="btn sm danger" data-act="rc-cancel" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Cancel</button></span></div>`; }).join(""); })()}</section>` : ""}`;
 }
