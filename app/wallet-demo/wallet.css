@@ -5721,3 +5721,10 @@ html:root[data-theme] .home .shortcuts:not(#z)::after { content: ""; flex: 0 0 8
 .slide { isolation: isolate; -webkit-mask-image: -webkit-radial-gradient(white, black); transform: translateZ(0); }
 .slide.done { transition: opacity .22s ease .12s; opacity: 0; }
 .slide.done::before { transition: width .16s ease-out; }
+/* 0.30.94 — going back from a coin is the reverse of opening it: the page shrinks back and fades while home
+   grows back and brightens together (the brightness used to snap in one frame), and the bottom bar rises with it. */
+body.grow-open #root, :root[data-theme] body.grow-open #root { transition: transform .36s cubic-bezier(.2, .9, .2, 1), filter .36s ease, border-radius .36s ease !important; }
+#panel .pane.grow:not(#z) { transform: scale(.97) !important; transition: transform .34s cubic-bezier(.2, .9, .2, 1), opacity .3s ease !important; }
+#panel.in .pane.grow:not(#z) { transform: none !important; }
+html body.grow-open #tabbar#tabbar.back-in { animation-delay: 0s; animation-duration: .34s; }
+@media (prefers-reduced-motion: reduce) { body.grow-open #root { transition: filter .2s !important; } #panel .pane.grow:not(#z) { transform: none !important; } }
