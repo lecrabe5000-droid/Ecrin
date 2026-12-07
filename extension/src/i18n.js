@@ -337,6 +337,7 @@ const FR_RE = [
   [/^Swapped to (.+)$/, "Échangé contre $1"],
   [/^The Safe is in early access on (\d+) networks and not audited yet\.$/, "Le Safe est en accès anticipé sur $1 réseaux et n'est pas encore audité."],
   [/^(\d+) networks$/, "$1 réseaux"],
+  [/^(.+) · (\d+) networks( · .+)?$/, (m, a, n, b) => `${a} · ${n} réseaux${b || ""}`],
   [/^Check (.+)'s backup$/, "Vérifier la sauvegarde de $1"],
   [/^Look at the paper where you wrote (.+)'s 12 words and type these words\.$/, "Regardez le papier où vous avez écrit les 12 mots de $1 et tapez ces mots."],
   [/^(.+)'s backup confirmed\. Keep that paper safe\.$/, "Sauvegarde de $1 confirmée. Gardez ce papier en lieu sûr."],

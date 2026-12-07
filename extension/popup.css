@@ -5735,3 +5735,9 @@ body.grow-open #root:not(#z), :root[data-theme] body.grow-open #root:not(#z) { t
 #panel::before { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .36s ease; }
 body.stacked.grow-open #panel::before { opacity: .45; }
 @media (prefers-reduced-motion: reduce) { #panel::before { transition: opacity .2s ease; } }
+/* 0.30.96: a coin on several networks: chips under its name (coin page) and under it on the swap form */
+.sxb-nets { justify-content: safe center; margin: -2px 0 0; padding: 0 2px 2px; max-width: 100%; }
+.sxb-nets .chip { height: 28px; font-size: 12px; padding: 0 10px 0 6px; }
+.sxb-nets .chip .coin { width: 16px; height: 16px; }
+.tk-netpick.bx-nets { flex-wrap: nowrap; margin: 14px -16px 2px; }
+.tk-netpick.bx-nets { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
