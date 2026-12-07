@@ -98,6 +98,8 @@ export class AlertHub extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS price_alerts (endpoint TEXT, p256dh TEXT, auth TEXT, lang TEXT, cg TEXT, dir TEXT, price REAL, created INTEGER, PRIMARY KEY (endpoint, cg, dir, price))");
     try { this.sql.exec("ALTER TABLE price_alerts ADD COLUMN last TEXT"); } catch (_) {}
     this.sql.exec("CREATE TABLE IF NOT EXISTS cosafes (id TEXT PRIMARY KEY, data TEXT)");
+    // MoonPay purchases and sales, as MoonPay's signed webhooks report them (kept a week): see buy.js
+    this.sql.exec("CREATE TABLE IF NOT EXISTS ramp (ext TEXT PRIMARY KEY, data TEXT, at INTEGER)");
   }
 
   // --- The co-signer for the Bitcoin and XRP Safes (./cosafe/core.js). Off until COSIGNER_SEED is set in Cloudflare.
@@ -257,6 +259,8 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/pricealertdel" && request.method === "POST") return this.priceAlertDel(await request.json());
       if (url.pathname === "/pricealerts" && request.method === "POST") return this.priceAlertList(await request.json());
       if (url.pathname === "/cosafe" && request.method === "POST") return await this.cosafe(request);
+      if (url.pathname === "/rampset" && request.method === "POST") { const { ext, data } = await request.json(); const now = Date.now(); this.sql.exec("DELETE FROM ramp WHERE at < ?", now - 7 * 86400_000); this.sql.exec("INSERT OR REPLACE INTO ramp (ext, data, at) VALUES (?, ?, ?)", String(ext).slice(0, 80), JSON.stringify(data).slice(0, 4000), now); return json({ ok: true }); }
+      if (url.pathname === "/rampget") { const r = this.sql.exec("SELECT data, at FROM ramp WHERE ext = ?", url.searchParams.get("ext") || "").toArray()[0]; return json(r ? { ...JSON.parse(r.data), at: r.at } : null); }
       if (url.pathname === "/pushkey") return json({ key: vapidPublic((await this.vapid()).publicJwk) });
       if (url.pathname === "/pushsub" && request.method === "POST") return this.pushSubscribe(await request.json());
       if (url.pathname === "/pushunsub" && request.method === "POST") { const { endpoint } = await request.json(); this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", String(endpoint || "")); return json({ ok: true }); }

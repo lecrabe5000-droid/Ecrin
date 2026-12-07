@@ -321,9 +321,19 @@ const FR = {
   "Trusted sends wait too in this Safe: request a withdrawal instead.": "Dans ce Safe, les envois de confiance attendent aussi : demandez plutôt un retrait.",
   "This Safe has no emergency exit: the guardian can't release early.": "Ce Safe n'a aucune sortie d'urgence : le gardien ne peut rien libérer plus tôt.",
   "Your Sui Safe was opened before strict options existed, so it can't use them.": "Votre Safe Sui a été ouvert avant les options strictes, il ne peut donc pas les utiliser.",
+  "Sell": "Vendre", "Finish your sale": "Terminez votre vente", "Your sale with MoonPay": "Votre vente avec MoonPay",
+  "Waiting for you to finish on MoonPay's page": "En attente : terminez sur la page de MoonPay", "MoonPay is paying out": "MoonPay effectue le versement",
+  "Waiting for the payment": "En attente du paiement", "MoonPay sale": "Vente MoonPay", "Not on this network": "Pas sur ce réseau",
+  "Pick the amount on MoonPay's page. Ecrin then opens Send with MoonPay's address filled in, and nothing leaves until you confirm. The money goes to your bank or card.": "Choisissez le montant sur la page de MoonPay. Ecrin ouvre ensuite l'envoi avec l'adresse de MoonPay déjà remplie, et rien ne part avant votre confirmation. L'argent arrive sur votre compte bancaire ou votre carte.",
+  "This is MoonPay's test mode: no real money is paid out. Real sales open with mainnet.": "Ceci est le mode test de MoonPay : aucun argent réel n'est versé. Les vraies ventes ouvrent avec le mainnet.",
+  "Ecrin never sees your bank or card details: MoonPay handles payouts and identity checks.": "Ecrin ne voit jamais vos coordonnées bancaires ni votre carte : MoonPay gère les versements et la vérification d'identité.",
+  "Buy and sell SOL, ETH, BTC, XRP and USDC with a card or Apple Pay, through MoonPay. The coins land straight in your Wallet, and you can protect them in your Safe right away.": "Achetez et vendez du SOL, de l'ETH, du BTC, du XRP et de l'USDC par carte ou Apple Pay, avec MoonPay. Les cryptos arrivent directement dans votre Wallet, et vous pouvez les protéger dans votre Safe tout de suite.",
+  "Switch to the network of this sale first (Settings → Networks).": "Passez d'abord au réseau de cette vente (Réglages → Réseaux).",
 };
 // Phrases with numbers or names: [pattern, replacement].
 const FR_RE = [
+  [/^Sell (.+) for cash$/, "Vendre du $1 contre de l'argent"], [/^Send (.+) to MoonPay$/, "Envoyer $1 à MoonPay"], [/^Your (.+) purchase$/, "Votre achat de $1"],
+  [/^(.+) is on its way$/, "$1 est en route"], [/^To finish your sale, send (.+) to MoonPay$/, "Pour terminer votre vente, envoyez $1 à MoonPay"], [/^Your (.+) has arrived$/, "Vos $1 sont arrivés"],
   [/^Swapped to (.+)$/, "Échangé contre $1"],
   [/^The Safe is in early access on (\d+) networks and not audited yet\.$/, "Le coffre est en accès anticipé sur $1 réseaux et n'est pas encore audité."],
   [/^(\d+) networks$/, "$1 réseaux"],

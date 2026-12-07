@@ -265,7 +265,7 @@ async function eng() {
 }
 
 async function boot() {
-  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash"]); S.noCrash = !!pr.noCrash; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
+  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
   const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode"]);
   S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
@@ -320,6 +320,7 @@ async function home() {
   S.screen = "home"; await restoreSnap(); await eng(); S.histAt = 0; S.hist = []; render(); loadActivity();
   loadAll();
   refresh();
+  rampWatch();
   loadPrices();
   // Phone app shortcuts (long-press the icon): Send, Receive, Freeze.
   const go = !S.wentTo && new URLSearchParams(location.search).get("go"); S.wentTo = true;
@@ -1476,7 +1477,7 @@ function homeView() {
       <i class="sp-bar"><i></i></i>
     </section>`}
     ${stakedCard()}
-    ${isEmpty(w) ? "" : startCard(w)}
+    ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
     <nav class="acts">
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ["swap", "Swap", I.swap], ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
@@ -4280,18 +4281,32 @@ const actions = {
   "safe-go": async (el) => { el.disabled = true; await useNet(el.dataset.n); openPanel(el.dataset.p); if (el.dataset.p === "protect") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); } },
   "buy-pick": async (el) => { const k = el.dataset.n; BUY.coin = el.dataset.a === "usdc" ? "usdc" : "native"; if (k !== S.net) await useNet(k); renderPanel(); },
   "buy-coin": (el) => { BUY.coin = el.dataset.v === "usdc" ? "usdc" : "native"; renderPanel(); },
-  "buy-go": async () => {
+  "buy-tab": (el) => { BUY.tab = el.dataset.v === "sell" ? "sell" : "buy"; renderPanel(); },
+  "buy-go": async (el) => {
     if (BUY.busy) return;
-    const tab = globalThis.chrome?.tabs?.create, w = tab ? null : window.open("", "_blank"); // a blank tab first, so phones don't block it
+    const sell = el?.dataset?.k === "sell", tab = globalThis.chrome?.tabs?.create, w = tab ? null : window.open("", "_blank"); // a blank tab first, so phones don't block it
     BUY.busy = true; renderPanel();
     try {
-      const N = NETS[S.net], sup = BUY.coins?.[S.net.replace(/m$/, "")] || { native: true, usdc: true }, q = new URLSearchParams({ net: S.net, addr: ENG.address, coin: N.usdc && sup.usdc && (BUY.coin === "usdc" || !sup.native) ? "usdc" : "native", lang: S.lang === "fr" ? "fr" : "en", theme: look() === "light" ? "light" : "dark" });
-      const r = await fetch(`${BUY.api}?${q}`, { cache: "no-store" }), d = await r.json().catch(() => ({}));
-      if (!r.ok || !/^https:\/\/buy(-sandbox)?\.moonpay\.com\//.test(d.url || "")) throw new Error(d.error || "MoonPay can't be reached right now. Try again in a moment.");
+      const N = NETS[S.net], sup = buyCoins()?.[S.net.replace(/m$/, "")] || { native: true, usdc: true, sell: true }, ext = rampId();
+      const coinK = !sell && N.usdc && sup.usdc && (BUY.coin === "usdc" || !sup.native) ? "usdc" : "native";
+      const q = new URLSearchParams({ net: S.net, addr: ENG.address, coin: coinK, ext, lang: S.lang === "fr" ? "fr" : "en", theme: look() === "light" ? "light" : "dark" });
+      const r = await fetch(`${BUY.api}${sell ? "/sell" : ""}?${q}`, { cache: "no-store" }), d = await r.json().catch(() => ({}));
+      if (!r.ok || !/^https:\/\/(buy|sell)(-sandbox)?\.moonpay\.com\//.test(d.url || "")) throw new Error(d.error || "MoonPay can't be reached right now. Try again in a moment.");
+      await rampAdd({ ext, kind: sell ? "sell" : "buy", net: S.net, coin: coinK });
       if (tab) chrome.tabs.create({ url: d.url }); else if (w) w.location.href = d.url; else location.href = d.url;
     } catch (e) { w?.close(); toast(errText(e), "err"); }
     BUY.busy = false; renderPanel();
   },
+  // A sale: MoonPay gave the address to send to; Send opens filled in, and nothing leaves until you confirm
+  "ramp-send": async (el) => {
+    const r = (S.ramp || []).find((x) => x.ext === el.dataset.ext); if (!r?.deposit) return;
+    if (!netKeys().includes(r.net)) return toast("Switch to the network of this sale first (Settings → Networks).", "err");
+    if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; }
+    await useNet(r.net);
+    openPanel("send", { a: "native", to: r.deposit, amount: r.crypto != null ? String(r.crypto) : "", payLabel: "MoonPay sale", tag: r.depositTag || "" });
+    const e = await eng(); S.panel.reserve = await e.reserve("native"); renderPanel();
+  },
+  "ramp-hide": async (el) => { const r = (S.ramp || []).find((x) => x.ext === el.dataset.ext); if (r) r.status = "hidden-completed"; await local.set({ ramp: S.ramp }); render(); },
   "earn-open": (el) => openPanel("earn", { k: el.dataset.n }),
   "earn-net": async (el) => { const P = S.panel, k = el.dataset.n; if (k === S.net) return; P.k = k; P.st = undefined; renderPanel(); await useNet(k); P.st = undefined; loadEarn(true); },
   "earn-stake": async () => { const P = S.panel; P.mode = "stake"; P.amount = ""; P.pct = null; P.asset = "native";
@@ -4965,43 +4980,97 @@ function sitesView() {
 // screen shows an estimate from current prices and the button says "Coming soon".
 // Buying with a card goes through a licensed partner (they handle payment and identity checks, Ecrin never sees
 // card details). It turns on when a partner key is set for mainnet; until then the screen says so.
-const BUY = { api: "https://ecrinprotocol.app/api/buy", on: false, test: false, checked: 0, coin: "native", busy: false };
+const BUY = { api: "https://ecrinprotocol.app/api/buy", on: false, test: false, testOn: false, liveOn: false, checked: 0, coin: "native", busy: false, tab: "buy" };
 async function buyStatus() {
   if (Date.now() - BUY.checked < 60_000) return;
   BUY.checked = Date.now();
-  try { const d = await (await fetch(BUY.api + "/status", { cache: "no-store" })).json(); BUY.on = !!d.on; BUY.test = !!d.test; BUY.coins = d.coins || null; } catch (_) {}
+  try { const d = await (await fetch(BUY.api + "/status", { cache: "no-store" })).json(); BUY.on = !!d.on; BUY.test = !!d.test;
+    // Test keys (MoonPay's sandbox, Testnet) and live keys (real MoonPay, Mainnet) can both be on
+    BUY.testOn = "testOn" in d ? !!d.testOn : !!d.on && !!d.test; BUY.liveOn = "liveOn" in d ? !!d.liveOn : !!d.on && !d.test;
+    BUY.coinsTest = "coinsTest" in d ? d.coinsTest : d.test ? d.coins : null; BUY.coinsLive = "coinsLive" in d ? d.coinsLive : d.test ? null : d.coins; } catch (_) {}
   if (S.panel?.p === "buy") renderPanel();
 }
 /** Buying is open on Testnet with MoonPay's sandbox (a test key), and on Mainnet with a live key. Never in the demo. */
-const buyOpen = () => !globalThis.ECRIN_DEMO && BUY.on && (isMain() ? !BUY.test : BUY.test) && !!ENG?.address && !["rh", "hype", "rhm", "hypem"].includes(S.net);
+const buyOpen = () => !globalThis.ECRIN_DEMO && (isMain() ? BUY.liveOn : BUY.testOn) && !!ENG?.address && !["rh", "hype", "rhm", "hypem"].includes(S.net);
+/** What MoonPay offers per network in the current mode: { sol: { native, usdc, sell }, ... } (null: unknown). */
+const buyCoins = () => (isMain() ? BUY.coinsLive : BUY.coinsTest) || null;
+const buyTest = () => !isMain();
+
+/* MoonPay purchases and sales the wallet follows, until done (kept on this device: id, kind, network, coin, status). */
+const RAMP_DONE = /completed|failed/i;
+const rampOpen = () => (S.ramp || []).filter((r) => !RAMP_DONE.test(r.status || "") && Date.now() - r.at < 3 * 86400_000);
+const rampId = () => "ecr_" + [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
+async function rampAdd(r) { S.ramp = [{ ...r, at: Date.now(), status: "waiting" }, ...(S.ramp || [])].slice(0, 20); await local.set({ ramp: S.ramp }); rampWatch(); }
+let rampTimer = null;
+function rampWatch() { if (!rampTimer && rampOpen().length) rampTimer = setInterval(rampPoll, 20_000); setTimeout(rampPoll, 3000); }
+async function rampPoll() {
+  const live = rampOpen(); if (!live.length) { clearInterval(rampTimer); rampTimer = null; return; }
+  let changed = false;
+  for (const r of live) {
+    const d = await fetch(`${BUY.api}/tx?ext=${r.ext}&kind=${r.kind}&main=${NETS[r.net]?.test ? 0 : 1}`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+    if (!d?.status || d.status === "unknown" || (d.status === r.status && d.deposit === r.deposit)) continue;
+    const was = r.status; Object.assign(r, { status: d.status, crypto: d.crypto ?? r.crypto, fiat: d.fiat ?? r.fiat, fiatCode: d.fiatCode || r.fiatCode, deposit: d.deposit || r.deposit, depositTag: d.depositTag ?? r.depositTag, failure: d.failure || null, txHash: d.txHash || r.txHash });
+    changed = true;
+    const u = NETS[r.net]?.unit || "", amt = r.crypto != null ? `${r.crypto} ${u}` : u;
+    if (/completed/i.test(d.status)) { toast(r.kind === "sell" ? `MoonPay paid out your sale${r.fiat ? ` (${r.fiat} ${String(r.fiatCode || "").toUpperCase()})`.trimEnd() : ""}` : `Your ${amt} has arrived`); refresh?.(); }
+    else if (/failed/i.test(d.status)) toast(`Your MoonPay ${r.kind === "sell" ? "sale" : "purchase"} didn't go through${d.failure ? `: ${d.failure}` : ""}. MoonPay will email you.`, "err");
+    else if (r.kind === "sell" && r.deposit && was !== d.status && /waitingForDeposit/i.test(d.status)) toast(`To finish your sale, send ${amt} to MoonPay`);
+  }
+  if (changed) { await local.set({ ramp: S.ramp }); render(); if (S.panel?.p === "buy") renderPanel(); }
+}
+/** A purchase or sale in words, for the home card. */
+function rampText(r) {
+  const u = NETS[r.net]?.unit || "", amt = r.crypto != null ? `${r.crypto} ${u}` : u, st = String(r.status || "");
+  if (r.kind === "sell") {
+    if (r.deposit && /waitingForDeposit/i.test(st)) return ["Finish your sale", `Send ${amt} to MoonPay`];
+    if (/waiting/i.test(st) && !r.deposit) return ["Your sale with MoonPay", "Waiting for you to finish on MoonPay's page"];
+    return ["Your sale with MoonPay", "MoonPay is paying out"];
+  }
+  if (/waitingAuthorization|waitingPayment/i.test(st)) return [`Your ${u} purchase`, "Waiting for the payment"];
+  if (/pending/i.test(st)) return [`Your ${u} purchase`, `${amt} is on its way`];
+  return [`Your ${u} purchase`, "Waiting for you to finish on MoonPay's page"];
+}
+function rampCard() {
+  const r = rampOpen()[0]; if (!r) return "";
+  const [t, sub] = rampText(r), send = r.kind === "sell" && r.deposit && /waitingForDeposit/i.test(r.status || "");
+  return `<section class="ob ob1 ramp"><button class="ob-next" ${send ? `data-act="ramp-send" data-ext="${r.ext}"` : 'data-act="panel" data-p="buy"'}><span class="ob-ring ramp-ic" aria-hidden="true">${send ? I.out : r.kind === "sell" ? I.out : I.card}</span><span class="ob-t"><small>${esc(t)}</small><b>${esc(sub)}</b></span>${I.arrow}</button><button class="ob-x" data-act="ramp-hide" data-ext="${r.ext}" aria-label="Hide">×</button></section>`;
+}
 function buyView() {
-  const N = NETS[S.net], addr = ENG?.address || "";
+  const N = NETS[S.net], addr = ENG?.address || "", T = buyTest(), C = buyCoins();
   buyStatus();
   // What MoonPay offers here right now (in test mode, only coins MoonPay marks as test-ready).
-  const sup = BUY.coins?.[S.net.replace(/m$/, "")] || (BUY.coins ? { native: false, usdc: false } : { native: true, usdc: true });
-  if (buyOpen() && !sup.native && !(sup.usdc && N.usdc)) return `${phead("Buy")}<div class="soon-row"><span class="soon">${BUY.test ? "Test mode" : "Not available here"}</span></div>
-    <div class="cv"><div class="cv-art">${I.card}</div><h2>Not on ${esc(nname(N))} ${BUY.test ? "in test mode" : "yet"}</h2>
-      <p class="sub">${BUY.test ? `MoonPay's test mode only offers some coins, and ${esc(N.unit)} on ${esc(N.name)} isn't one of them. Real purchases open with mainnet.` : `MoonPay doesn't offer ${esc(N.unit)} on ${esc(N.name)}.`}</p>
-      ${faucetBtn(N, "btn xl", `Get free test ${N.unit} instead`)}</div>`;
+  const sup = C?.[S.net.replace(/m$/, "")] || (C ? { native: false, usdc: false } : { native: true, usdc: true, sell: true });
   if (buyOpen()) {
+    const canSell = sup.sell !== false && sup.native, sell = BUY.tab === "sell" && canSell, title = sell ? "Sell" : "Buy";
+    const tabs = canSell ? `<div class="seg wide buy-tabs">${[["buy", "Buy"], ["sell", "Sell"]].map(([k, l]) => `<button data-act="buy-tab" data-v="${k}" aria-pressed="${(sell ? "sell" : "buy") === k}">${l}</button>`).join("")}</div>` : "";
+    const testNote = T ? `<div class="soon-row"><span class="soon">Test mode · no real money</span></div>` : "";
+    if (sell) return `${phead(title)}${testNote}
+    <div class="cv">${tabs}<div class="cv-art">${I.out}</div><h2>Sell ${esc(N.unit)} for cash</h2>
+      <p class="sub">Pick the amount on MoonPay's page. Ecrin then opens Send with MoonPay's address filled in, and nothing leaves until you confirm. The money goes to your bank or card.</p>
+      ${T ? `<div class="note">${I.shield}<span>This is MoonPay's test mode: no real money is paid out. Real sales open with mainnet.</span></div>` : `<div class="note">${I.shield}<span>Ecrin never sees your bank or card details: MoonPay handles payouts and identity checks.</span></div>`}
+      <button class="btn primary xl" data-act="buy-go" data-k="sell"${BUY.busy ? " disabled" : ""}>${BUY.busy ? `<span class="spin"></span>` : ""}Continue to MoonPay ${I.ext}</button></div>`;
+    if (!sup.native && !(sup.usdc && N.usdc)) return `${phead(title)}<div class="soon-row"><span class="soon">${T ? "Test mode" : "Not available here"}</span></div>
+    <div class="cv"><div class="cv-art">${I.card}</div><h2>Not on ${esc(nname(N))} ${T ? "in test mode" : "yet"}</h2>
+      <p class="sub">${T ? `MoonPay's test mode only offers some coins, and ${esc(N.unit)} on ${esc(N.name)} isn't one of them. Real purchases open with mainnet.` : `MoonPay doesn't offer ${esc(N.unit)} on ${esc(N.name)}.`}</p>
+      ${T ? faucetBtn(N, "btn xl", `Get free test ${N.unit} instead`) : ""}</div>`;
     const usdc = !!N.usdc && N.fam !== "tron" && sup.usdc && sup.native, bc = usdc ? BUY.coin : sup.native ? "native" : "usdc", u = bc === "usdc" ? "USDC" : N.unit;
     // Pick what to buy, whatever network you're on: every coin MoonPay offers here, in one row.
-    const opts = netKeys().flatMap((k) => { const s2 = BUY.coins?.[k.replace(/m$/, "")]; if (!s2 || ["rh", "hype", "rhm", "hypem", "hoodi"].includes(k)) return [];
+    const opts = netKeys().flatMap((k) => { const s2 = C?.[k.replace(/m$/, "")]; if (!s2 || ["rh", "hype", "rhm", "hypem", "hoodi"].includes(k)) return [];
       return [...(s2.native ? [{ k, a: "native", u: NETS[k].unit }] : []), ...(s2.usdc && NETS[k].usdc && NETS[k].fam !== "tron" ? [{ k, a: "usdc", u: "USDC" }] : [])]; });
     const pick = opts.length > 1 ? `<div class="buy-pick">${opts.map((o) => `<button data-act="buy-pick" data-n="${o.k}" data-a="${o.a}" aria-pressed="${o.k === S.net && o.a === bc}">${coin(o.a === "usdc" ? "usdc" : o.k, "sm")}<span><b>${o.u}</b><small>${esc(nname(NETS[o.k]))}</small></span></button>`).join("")}</div>` : "";
-    return `${phead("Buy")}${BUY.test ? `<div class="soon-row"><span class="soon">Test mode · no real money</span></div>` : ""}
-    <div class="cv"><div class="cv-art">${I.card}</div><h2>Buy ${u} with a card</h2>
+    return `${phead(title)}${testNote}
+    <div class="cv">${tabs}<div class="cv-art">${I.card}</div><h2>Buy ${u} with a card</h2>
       ${pick}
       <p class="sub">You'll pay on MoonPay's secure page. The ${u} arrives straight in your Wallet on ${esc(N.name)}, at <span class="mono" style="white-space:nowrap">${short(addr)}</span>.</p>
-      ${BUY.test ? `<div class="note">${I.shield}<span>This is MoonPay's test mode: use their test card, nothing is charged. Real purchases open with mainnet.</span></div>` : `<div class="note">${I.shield}<span>Ecrin never sees your card details: MoonPay handles payment and identity checks.</span></div>`}
+      ${T ? `<div class="note">${I.shield}<span>This is MoonPay's test mode: use their test card, nothing is charged. Real purchases open with mainnet.</span></div>` : `<div class="note">${I.shield}<span>Ecrin never sees your card details: MoonPay handles payment and identity checks.</span></div>`}
       <button class="btn primary xl" data-act="buy-go"${BUY.busy ? " disabled" : ""}>${BUY.busy ? `<span class="spin"></span>` : ""}Continue to MoonPay ${I.ext}</button></div>`;
   }
   return `${phead("Buy")}
-    <div class="soon-row"><span class="soon">Coming soon · opens with mainnet</span></div>
+    <div class="soon-row"><span class="soon">${isMain() ? "Coming soon" : "Not on this network"}</span></div>
     <div class="cv"><div class="cv-art">${I.card}</div><h2>Buy crypto with a card</h2>
-      <p class="sub">Soon you'll buy SOL, ETH and USDC with a card or Apple Pay, through MoonPay. The coins land straight in your Wallet, and you can protect them in your Safe right away.</p>
+      <p class="sub">Buy and sell SOL, ETH, BTC, XRP and USDC with a card or Apple Pay, through MoonPay. The coins land straight in your Wallet, and you can protect them in your Safe right away.</p>
       <div class="note">${I.shield}<span>Ecrin never sees your card details: MoonPay handles payment and identity checks.</span></div>
-      ${faucetBtn(N, "btn xl", `Get free test ${N.unit} for now`)}</div>`;
+      ${isMain() ? "" : faucetBtn(N, "btn xl", `Get free test ${N.unit} for now`)}</div>`;
 }
 // Swaps run on Solana mainnet (real money) through Jupiter, with Ecrin's fee, via ecrinprotocol.app/api/swap. They
 // open when the server says so (/api/swap/status → "on"); until then the screen shows a preview. Before signing,

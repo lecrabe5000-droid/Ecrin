@@ -5677,6 +5677,12 @@ html[data-theme="light"] .co-dia .p { stroke: var(--accent, #3d6bff); filter: no
 .co-rt { display: flex; flex-direction: column; gap: 2px; text-align: left; } .co-rt small { font-size: 14px; opacity: .62; font-weight: 400; }
 .co-row > span:first-child { align-items: center; }
 html[data-theme="light"] .co-st.d i { background: var(--accent, #3d6bff); color: #fff; }
+/* MoonPay: Buy/Sell tabs and the purchase/sale card on Home */
+.buy-tabs { max-width: 260px; margin: 0 auto 14px; }
+.ramp .ramp-ic { background: rgba(61, 107, 255, .16); color: #6f8fff; }
+html[data-theme="light"] .ramp .ramp-ic { color: #2f5bff; }
+.ramp .ramp-ic::before { display: none; }
+.ramp .ramp-ic svg { position: relative; width: 18px; height: 18px; fill: none; stroke: currentColor; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
