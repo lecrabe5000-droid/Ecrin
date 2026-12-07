@@ -11,7 +11,7 @@
 
   // ---- frames: the light set first (everything playable fast), then the sharp set, nearest the current frame first
   const lo = new Array(N), hi = new Array(N), xl = new Array(N);
-  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat4/${dir}/f-${pad(i)}.webp?v=5`; });
+  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat4/${dir}/f-${pad(i)}.webp?v=6`; });
   const queue = async (set, dir, order, par = 6) => { let k = 0; await Promise.all(Array.from({ length: par }, async () => { while (k < order.length) await load(set, dir, order[k++]); })); };
   const around = (c) => Array.from({ length: N }, (_, i) => i).sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
   // desktop: every sharp frame, nearest first. Phones (sharp screens): only the sharp frames around where you are,
@@ -49,12 +49,12 @@
     // the sharp frames right where you are come first (the extra-sharp set when the canvas is bigger than the sharp one),
     // then the light ones a little further, then the sharp ones further ahead
     const sd = cv.width > 1000 ? "xl" : "hi";
-    for (let d = 0; d <= 4; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=5`, (b) => { if (b) sharp[i] = b; }];
-    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && !sharp[i] && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=5`, (b) => { blobs[i] = b; }];
-    for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=5`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 4; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=6`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && !sharp[i] && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=6`, (b) => { blobs[i] = b; }];
+    for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=6`, (b) => { if (b) sharp[i] = b; }];
     const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
-    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat4/${L.dir}/lo/f-${pad(k)}.webp?v=5`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
-    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=5`, (b) => { blobs[i] = b; }];
+    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat4/${L.dir}/lo/f-${pad(k)}.webp?v=6`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
+    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=6`, (b) => { blobs[i] = b; }];
     return null;
   }
   function pump() {
@@ -204,7 +204,7 @@
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
     if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); pump(); return; }
-    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat4/${L.dir}/${set}/f-${pad(i)}.webp?v=5`; } }
+    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat4/${L.dir}/${set}/f-${pad(i)}.webp?v=6`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
   function loopFrame(L, j) { if (!PB) { for (let d = 0; d < L.n; d++) { const f = L.frames[(j - d + L.n) % L.n]; if (f) return f; } return null; } // not there yet: hold the latest frame
@@ -235,6 +235,9 @@
   const measure = () => { outroH = outroEl ? outroEl.offsetHeight : 0; filmTop = film.offsetTop; filmSpan = Math.max(1, film.offsetHeight - outroH - (stage.clientHeight || innerHeight)); };
   // the ending, after the last scene: 0 → 1 over the extra stretch where the stage stays pinned
   const outroQ = () => (outroH ? clamp((scrollY - filmTop - filmSpan) / outroH) : 0);
+  // the Safe's flight into the logo runs on its own short clock once the ending starts (never a slow shrink tied to
+  // scrolling), and plays back the same way if you scroll up; the logo's pulse follows its arrival
+  const FLY_MS = 480, PULSE_MS = 420; let flyV = 0, pulseAt = -1e9;
   const scroll = () => clamp((scrollY - filmTop) / filmSpan);
   // style writes only when a value really changes
   const memo = new Map(), put = (el, prop, v) => { const k = el, m = memo.get(k) || {}; if (m[prop] === v) return; m[prop] = v; memo.set(k, m); if (prop[0] === "-") el.style.setProperty(prop, v); else if (prop === "textContent" || prop === "className") el[prop] = v; else el.style[prop] = v; };
@@ -249,7 +252,8 @@
     if (PB) { keepNear(); pump(); }
     const tilting = tiltStep(dt);
     // still and nothing playing: nothing to do this frame
-    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && !live && !tilting && !wA && !(intro && intro.play) && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
+    const flyGo = oq > 0.03 ? 1 : 0; if (flyV !== flyGo) { flyV = flyGo ? Math.min(1, flyV + dt / FLY_MS) : Math.max(0, flyV - dt / FLY_MS); if (flyV === 1) pulseAt = now; lastP = -1; }
+    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && now - pulseAt > PULSE_MS && !live && !tilting && !wA && !(intro && intro.play) && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
     lastP = p; lastSY = sy;
     // desktop: the smooth scroller already eases, so the film follows it exactly (one motion, not two layered);
     // phones: the same easing whatever the screen's refresh rate (60 or 120 Hz)
@@ -413,12 +417,12 @@
       put(stage, "--cx", f.cx.toFixed(1) + "px"); put(cv, "translate", `-50% calc(-50% + ${f.dy.toFixed(1)}px)`); put(cv, "scale", f.s.toFixed(4)); }
     // the ending: the Safe shrinks and flies up into the logo in the top bar, and the logo takes it in
     let tf = "", op = 1;
-    if (oq > 0 && size) {
+    if ((oq > 0 || flyV > 0) && size) {
       if (still) op = 1 - clamp(oq / 0.4);
-      else { const f0 = clamp((oq - 0.06) / 0.52), f = f0 < 0.5 ? 4 * f0 ** 3 : 1 - Math.pow(-2 * f0 + 2, 3) / 2;
+      else { const f0 = flyV, f = f0 < 0.5 ? 4 * f0 ** 3 : 1 - Math.pow(-2 * f0 + 2, 3) / 2;
         const k = 1 + (Math.min(1, 26 / (SAFE_W * size * objS)) - 1) * f, px = objX, py = objY + (SAFE_END - 0.5) * size * objS;
         const dx = px + (logoC[0] - px) * f - objX - k * (px - objX), dy = py + (logoC[1] - py) * f - objY - k * (py - objY) - Math.sin(Math.PI * f) * 30;
-        tf = `translate(${(dx / objS).toFixed(1)}px, ${(dy / objS).toFixed(1)}px) scale(${k.toFixed(4)}) `; op = 1 - clamp((f0 - 0.86) / 0.14); } }
+        tf = `translate(${(dx / objS).toFixed(1)}px, ${(dy / objS).toFixed(1)}px) scale(${k.toFixed(4)}) `; op = 1 - clamp((f0 - 0.8) / 0.2); } }
     put(cv, "opacity", op.toFixed(3));
     if (Math.abs(tiltX) + Math.abs(tiltY) > 0.01) tf += `perspective(1400px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
     put(cv, "transform", tf || "none"); }
@@ -429,7 +433,7 @@
   function renderOutro(q) {
     put(giantBox, "opacity", (1 - clamp(q / 0.3)).toFixed(3)); put(studio, "opacity", (1 - clamp((q - 0.1) / 0.5)).toFixed(3));
     if (prog) put(prog.parentNode, "opacity", (1 - clamp(q / 0.2)).toFixed(3));
-    if (brandIc) { const b = still ? 0 : clamp((q - 0.5) / 0.22), pulse = Math.sin(Math.PI * b); put(brandIc, "scale", (1 + 0.22 * pulse).toFixed(3)); put(brandIc, "filter", pulse > 0.01 ? `drop-shadow(0 0 ${(pulse * 14).toFixed(1)}px rgba(110,140,255,${(pulse * 0.9).toFixed(2)}))` : "none"); } }
+    if (brandIc) { const b = still ? 0 : clamp((performance.now() - pulseAt) / PULSE_MS), pulse = Math.sin(Math.PI * b); put(brandIc, "scale", (1 + 0.22 * pulse).toFixed(3)); put(brandIc, "filter", pulse > 0.01 ? `drop-shadow(0 0 ${(pulse * 14).toFixed(1)}px rgba(110,140,255,${(pulse * 0.9).toFixed(2)}))` : "none"); } }
   const rh = document.querySelector(".read-head"), rhParts = rh ? partsOf(rh) : []; let rhTop = 0, rhK = -1;
   function renderRead() { if (!rh || still) return; const H = innerHeight, top = rhTop - scrollY, k = clamp((H * 0.96 - top) / (H * 0.34)); if (k === rhK) return; rhK = k; showParts(rhParts, k, 1); }
   const measureFx = () => { if (rh) rhTop = rh.getBoundingClientRect().top + scrollY; };

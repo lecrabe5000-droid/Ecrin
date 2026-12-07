@@ -340,8 +340,20 @@ bpy.ops.mesh.primitive_uv_sphere_add(radius=0.035, segments=16, ring_count=8); d
 for i, (w, z) in enumerate([(0.66, 0.1), (0.44, -0.1)]):
     bpy.ops.mesh.primitive_cube_add(size=1); br = bpy.context.object; br.scale = (w, 0.01, 0.055); br.location = (-0.26 + w / 2, -0.035, z); br.data.materials.append(BAR); br.parent = card; br["op"] = 1.0
 rings = []
+def arc_tube(name, R, rt, a0, a1, nu=140, nv=8):  # a thin tube along part of a circle (XY plane), with closed ends
+    vs, fs = [], []
+    for i in range(nu + 1):
+        a = a0 + (a1 - a0) * i / nu; c, d = math.cos(a), math.sin(a)
+        for j in range(nv): b = math.tau * j / nv; vs.append(((R + rt * math.cos(b)) * c, (R + rt * math.cos(b)) * d, rt * math.sin(b)))
+    for i in range(nu):
+        for j in range(nv): fs.append((i * nv + j, i * nv + (j + 1) % nv, (i + 1) * nv + (j + 1) % nv, (i + 1) * nv + j))
+    fs.append(tuple(range(nv - 1, -1, -1))); fs.append(tuple(nu * nv + j for j in range(nv)))
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    for p in me.polygons: p.use_smooth = True
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); return o
 for i in range(2):
-    bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.012, major_segments=200, minor_segments=8); r = bpy.context.object
+    # radar arcs that open to the right, away from the Safe: a full circle around the coin would cut through the Safe
+    r = arc_tube("sig%d" % i, 1.0, 0.012, -math.radians(62), math.radians(62))
     r.data.materials.append(RAIL); r["op"] = 1.0; rings.append(r)   # in Blender's XY plane; turned to face the camera below
 
 # 05 the thief: a red line that reaches in, held at the first of seven gates (rules only loosen slowly: 7 days)
@@ -588,7 +600,11 @@ def probe():
         out_.append([min(xs), min(ys), max(xs), max(ys)])
     return out_
 
-if MODE == "probe":
+if MODE == "rings":  # which film frames show the signal arcs (to re-render only those)
+    hit = []
+    for i, t in enumerate(TS): pose(t); hit += [i] if any(not r.hide_render for r in rings) else []
+    print("RINGS", hit)
+elif MODE == "probe":
     res = []
     for t in TS: pose(t); res.append(probe())
     json.dump(res, open(os.path.join(out_dir, "probe.json"), "w")); print("probed", len(TS))
