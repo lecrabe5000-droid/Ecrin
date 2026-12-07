@@ -708,3 +708,34 @@ Object.assign(FR, { "Freeze": "Gel", "e.g. 5": "ex. 5", "e.g. 0.5": "ex. 0,5" })
 Object.assign(FR, { "You can cancel any time before": "Vous pouvez annuler jusque-là" });
 FR_RE.unshift([/^Your Safe is frozen until (.+), so this arrives (.+)$/, "Votre Safe est gelé jusqu'au $1 : ceci arrive le $2"]);
 Object.assign(FR, { "Review": "Vérifier", "Slide to start the countdown": "Glissez pour lancer le compte à rebours", "Start the countdown": "Lancer le compte à rebours" });
+// 0.30.97: adding a wallet, step by step
+Object.assign(FR, {
+  "Add a wallet": "Ajouter un portefeuille", "Create a new wallet": "Créer un nouveau portefeuille", "New account": "Nouveau compte",
+  "Another address from your recovery phrase. Your backup covers it.": "Une autre adresse de votre phrase de récupération. Votre sauvegarde la couvre.",
+  "Its own 12 words, kept apart from your Ecrin phrase.": "Ses propres 12 mots, séparés de votre phrase Ecrin.",
+  "Import with a recovery phrase": "Importer avec une phrase de récupération",
+  "12 or 24 words from Ecrin, MetaMask, Phantom or another wallet.": "12 ou 24 mots d'Ecrin, MetaMask, Phantom ou d'un autre portefeuille.",
+  "Import with a private key": "Importer avec une clé privée", "One account from one key.": "Un compte, à partir d'une clé.",
+  "Accounts used before on your phrase are found and added for you when you import.": "Les comptes déjà utilisés avec votre phrase sont trouvés et ajoutés pour vous à l'import.",
+  "Write these 12 words on paper, in order. They are this wallet's only backup.": "Écrivez ces 12 mots sur papier, dans l'ordre. C'est la seule sauvegarde de ce portefeuille.",
+  "I wrote them down": "Je les ai notés", "Check your words": "Vérifiez vos mots",
+  "Pick the right word for each number, from your paper.": "Choisissez le bon mot pour chaque numéro, d'après votre papier.",
+  "Not that one. Check your paper.": "Pas celui-là. Vérifiez votre papier.", "See the words again": "Revoir les mots", "All correct": "Tout est bon",
+  "Name your wallet": "Nommez votre portefeuille",
+  "Your Ecrin recovery phrase doesn't cover this wallet.": "Votre phrase de récupération Ecrin ne couvre pas ce portefeuille.",
+  "Keep its own 12 words safe: with this device and those words gone, its money is gone too. While this wallet is open, you can see them again in Settings → Recovery phrase.": "Gardez ses 12 mots en lieu sûr : sans cet appareil ni ces mots, son argent est perdu. Tant que ce portefeuille est ouvert, vous pouvez les revoir dans Réglages → Phrase de récupération.",
+  "Type or paste the 12 or 24 words of a wallet from Ecrin, MetaMask, Phantom or any standard wallet.": "Tapez ou collez les 12 ou 24 mots d'un portefeuille Ecrin, MetaMask, Phantom ou de tout portefeuille standard.",
+  "12 words": "12 mots", "24 words": "24 mots", "This phrase opens this wallet:": "Cette phrase ouvre ce portefeuille :",
+  "Keep this phrase's own backup.": "Gardez une sauvegarde de cette phrase.",
+  "Your Ecrin recovery phrase doesn't cover an imported wallet. Never type a phrase a website or a person asked you for.": "Votre phrase de récupération Ecrin ne couvre pas un portefeuille importé. Ne tapez jamais une phrase qu'un site ou une personne vous a demandée.",
+  "Import wallet": "Importer le portefeuille",
+  "These words don't form a valid phrase. Check the order.": "Ces mots ne forment pas une phrase valide. Vérifiez l'ordre.",
+  "Paste a private key from another wallet. Solana keys come from Phantom or Solflare (Settings → Show private key); Ethereum keys are 64 characters.": "Collez la clé privée d'un autre portefeuille. Les clés Solana viennent de Phantom ou Solflare (Réglages → Afficher la clé privée) ; les clés Ethereum font 64 caractères.",
+  "Never paste a key a website or a person asked you for.": "Ne collez jamais une clé qu'un site ou une personne vous a demandée.",
+  "Ecrin keeps it encrypted on this device only. Your Ecrin recovery phrase doesn't cover it: keep its own backup.": "Ecrin la garde chiffrée sur cet appareil seulement. Votre phrase de récupération Ecrin ne la couvre pas : gardez-en une sauvegarde.",
+  "Ethereum key ·": "Clé Ethereum ·", "Solana key ·": "Clé Solana ·", "That isn't a private key Ecrin can read.": "Ce n'est pas une clé privée qu'Ecrin peut lire.",
+  "Paste into the first box instead (long-press, then Paste).": "Collez plutôt dans la première case (appui long, puis Coller).",
+  "Paste into the box instead (long-press, then Paste).": "Collez plutôt dans la case (appui long, puis Coller).",
+  "That's this wallet's own recovery phrase: its accounts are already here (New account).": "C'est la phrase de récupération de ce portefeuille : ses comptes sont déjà ici (Nouveau compte).",
+});
+FR_RE.push([/^Word (\d+) isn't a recovery word$/, "Le mot $1 n'est pas un mot de récupération"], [/^All (\d+) words look right$/, "Les $1 mots semblent bons"], [/^(\d+) of (12|24)$/, "$1 sur $2"]);

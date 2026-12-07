@@ -2299,6 +2299,7 @@ function goBack() {
   if (P.p === "bridge" && P.pick) return actions["br-pick-close"]();
   if (P.picking) return actions["pick-close"]();
   if (P.p === "bridge" && P.step === "review") { P.step = "form"; return renderPanel(); }
+  if (P.p === "acctNew" && P.st && P.st !== "words") { P.nm = $("#panel [data-pkname]")?.value ?? P.nm; P.st = { check: "words", name: "check", confirm: "words" }[P.st] || "words"; return renderPanel(); }
   if (P.p === "send" && P.step === "form" && P.whoDone) { P.whoDone = false; P.anim = false; return renderPanel(); }
   if (P.step === "review" || P.step === "to") { P.step = P.p === "withdraw" && P.step === "review" && P.dest ? "form" : "form"; P.anim = false; return renderPanel(); }
   const prev = S.pstack?.pop();
@@ -2396,7 +2397,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -2834,14 +2835,21 @@ function acctsView() {
       ${P.edit === a.id ? `<div class="acc-edit"><input data-acct-name value="${esc(a.name)}" maxlength="24" aria-label="Account name"/><button class="btn sm primary" data-act="acct-save" data-id="${a.id}">Save</button>
         <span class="acc-move"><button class="ib sm" data-act="acct-move" data-id="${a.id}" data-d="-1" aria-label="Move up" ${list.indexOf(a) === 0 ? "disabled" : ""}>${I.arrow}</button><button class="ib sm dn" data-act="acct-move" data-id="${a.id}" data-d="1" aria-label="Move down" ${list.indexOf(a) === list.length - 1 ? "disabled" : ""}>${I.arrow}</button></span>${logoPick(a)}
         ${a.id !== "hd0" ? `<button class="btn sm ghost danger" data-act="acct-remove" data-id="${a.id}">${a.kind === "key" || a.kind === "phrase" ? "Remove" : "Hide"}</button>` : ""}</div>` : ""}`).join("")}</section>
-    <div class="acc-acts">
-      <button class="btn" data-act="acct-add">${I.plus}Add account</button>
-      <button class="btn ghost" data-act="acct-discover" ${S.discovering ? "disabled" : ""}>${S.discovering ? `<i class="spin"></i>Checking account ${(S.discoverAt || 1) + 1}…` : `${I.search}Find used accounts`}</button>
-      <button class="btn" data-act="acct-new-wallet">${I.plus}New wallet</button>
-      <button class="btn" data-act="panel" data-p="acctNew">${I.key}Import a wallet</button>
-    </div>
+    <div class="acc-acts one"><button class="btn primary" data-act="panel" data-p="acctAdd">${I.plus}Add a wallet</button></div>
     <button class="srow" data-act="panel" data-p="addrs"><span>${I.qr}Addresses of ${esc(curAcct().name)}</span><span class="sv">${I.arrow}</span></button>
-    <p class="fine pad">Accounts you add come from your recovery phrase, so your backup covers them. New and imported wallets (their own phrase, or a key) are not in your recovery phrase: keep their own backup.</p>`;
+`;
+}
+/** Adding a wallet: the four ways, each said in one line. */
+function acctAddView() {
+  const opt = (a, ic, t, d) => `<button class="arow srow-r add-opt" ${a}><span class="sr-ic">${ic}</span><span class="ar-t"><b>${t}</b><small>${d}</small></span>${I.arrow}</button>`;
+  return `${phead("Add a wallet")}
+    <section class="list add-l">
+      ${opt('data-act="acct-add"', I.plus, "New account", "Another address from your recovery phrase. Your backup covers it.")}
+      ${opt('data-act="acct-new-wallet"', I.shield, "Create a new wallet", "Its own 12 words, kept apart from your Ecrin phrase.")}
+      ${opt('data-act="acct-go" data-m="phrase"', I.key, "Import with a recovery phrase", "12 or 24 words from Ecrin, MetaMask, Phantom or another wallet.")}
+      ${opt('data-act="acct-go" data-m="key"', I.copy, "Import with a private key", "One account from one key.")}
+    </section>
+    <p class="fine pad">Accounts used before on your phrase are found and added for you when you import.</p>`;
 }
 
 function logoPick(a) {
@@ -2853,41 +2861,86 @@ function logoPick(a) {
 
 function acctNewView() {
   const P = S.panel, mode = P.mode === "key" || P.mode === "new" ? P.mode : "phrase", list = S.accts || [];
-  const seg = `<div class="seg imp-seg"><button data-act="imp-mode" data-v="new" class="${mode === "new" ? "on" : ""}">New</button><button data-act="imp-mode" data-v="phrase" class="${mode === "phrase" ? "on" : ""}">Recovery phrase</button><button data-act="imp-mode" data-v="key" class="${mode === "key" ? "on" : ""}">Private key</button></div>`;
+  const nm = (ph) => `<label class="fld"><span>Name</span><input data-pkname maxlength="24" value="${esc(P.nm || "")}" placeholder="${ph}"/></label>`;
+  const why = (t, more) => `<details class="nw-why"><summary>${I.shield}<span>${t}</span></summary><p>${more}</p></details>`;
   // A brand-new wallet: its own 12 words, made on this device, kept apart from the Ecrin recovery phrase.
   if (mode === "new") {
-    P.ph ||= newPhrase(); const ok = P.shown && P.wrote;
-    return `${phead("New wallet")}
-    <div class="pad">
-      ${seg}
-      <p class="fine">A new wallet with its own 12 words, separate from your Ecrin recovery phrase. Useful to keep money apart. It gets an account on every network.</p>
-      <div class="phrase np-words ${P.shown ? "shown" : ""}">${P.ph.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
+    P.ph ||= newPhrase(); P.st ||= "words"; const words = P.ph.split(" ");
+    const top = (n) => `<div class="nw-steps">${steps(n)}</div>`;
+    if (P.st === "check") {
+      const q = (P.quiz || []).find((x) => !x.ok) || null;
+      return `${phead("Check your words")}<div class="pad nw">${top(2)}
+        <p class="sub">Pick the right word for each number, from your paper.</p>
+        <div class="quiz">${P.quiz.map((x) => `<span class="qz ${x.ok ? "ok" : x === q ? "now" : ""}"><i>#${x.i + 1}</i>${x.ok ? esc(words[x.i]) : "—"}</span>`).join("")}</div>
+        ${q ? `<div class="choices">${q.opts.map((w) => `<button class="choice" data-act="np-pick" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : `<div class="allset">${I.check}<b>All correct</b></div>`}
+        <p class="err">${P.quizErr ? "Not that one. Check your paper." : ""}</p>
+        <button class="link center" data-act="np-step" data-v="words">See the words again</button>
+        <div class="pfoot"><button class="btn primary xl" data-act="np-step" data-v="name" ${q ? "disabled" : ""}>Continue</button></div></div>`;
+    }
+    if (P.st === "name") return `${phead("Name your wallet")}<div class="pad nw">${top(3)}
+        ${nm(`Wallet ${list.filter((a) => a.kind === "phrase").length + 2}`)}
+        ${why("Your Ecrin recovery phrase doesn't cover this wallet.", "Keep its own 12 words safe: with this device and those words gone, its money is gone too. While this wallet is open, you can see them again in Settings → Recovery phrase.")}
+        <div class="pfoot"><button class="btn primary xl" data-act="acct-import-phrase">Create wallet</button></div></div>`;
+    return `${phead("New wallet")}<div class="pad nw">${top(1)}
+      <p class="sub">Write these 12 words on paper, in order. They are this wallet's only backup.</p>
+      <div class="phrase np-words ${P.shown ? "shown" : ""}">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
         ${P.shown ? "" : `<button class="reveal" data-act="np-reveal">${I.eye}<b>Tap to reveal</b><small>Make sure nobody can see your screen</small></button>`}</div>
       ${P.shown ? `<button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="np">${I.copy}<span>Copy the 12 words</span></button>` : ""}
-      <label class="tick"><input type="checkbox" data-npwrote ${P.wrote ? "checked" : ""} ${P.shown ? "" : "disabled"}/><span>I wrote these 12 words on paper, in order</span></label>
-      <label class="fld"><span>Name</span><input data-pkname maxlength="24" value="${esc(P.nm || "")}" placeholder="Wallet ${list.filter((a) => a.kind === "phrase").length + 2}"/></label>
-      <div class="note warn">${I.shield}<span>Your Ecrin recovery phrase does not cover this wallet. Lose these 12 words and this device, and its money is gone. You can see them again in Settings → Recovery phrase while this wallet is open.</span></div>
-      <div class="pfoot"><button class="btn primary xl" data-act="acct-import-phrase" ${ok ? "" : "disabled"}>Create wallet</button></div>
-    </div>`;
+      <div class="pfoot"><button class="btn primary xl" data-act="np-step" data-v="check" ${P.shown ? "" : "disabled"}>I wrote them down</button></div></div>`;
   }
-  if (mode === "phrase") return `${phead("Import a wallet")}
-    <div class="pad">
-      ${seg}
-      <p class="fine">Add another wallet with its 12 or 24 words, from Ecrin, MetaMask, Phantom or any standard wallet. You get its account on every network, next to your own.</p>
-      <label class="fld"><span>Recovery phrase</span><textarea data-ph2 rows="4" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="word1 word2 word3 …"></textarea></label>
-      <label class="fld"><span>Name</span><input data-pkname maxlength="24" placeholder="Wallet ${list.filter((a) => a.kind === "phrase").length + 2}"/></label>
-      <div class="note warn">${I.shield}<span>Keep this phrase's own backup: your Ecrin recovery phrase doesn't cover it. Never type a phrase a website or a person asked you for.</span></div>
-      <div class="pfoot"><button class="btn primary xl" data-act="acct-import-phrase">Import</button></div>
-    </div>`;
-  return `${phead("Import a wallet")}
-    <div class="pad">
-      ${seg}
-      <p class="fine">Paste a private key from another wallet. Solana keys come from Phantom or Solflare (Settings → Show private key). Ethereum keys are 64 characters.</p>
-      <label class="fld"><span>Private key</span><textarea data-pk rows="3" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste the key"></textarea></label>
-      <label class="fld"><span>Name</span><input data-pkname maxlength="24" placeholder="Imported ${list.filter((a) => a.kind === "key").length + 1}"/></label>
-      <div class="note warn">${I.shield}<span>Never paste a private key a website or a person asked you for. Ecrin keeps it encrypted on this device only.</span></div>
-      <div class="pfoot"><button class="btn primary xl" data-act="acct-import">Import</button></div>
-    </div>`;
+  if (mode === "phrase") {
+    P.st ||= "words"; const n = P.wn || 12, w = (P.iw ||= []);
+    if (P.st === "confirm" && P.found) return `${phead("Import a wallet")}<div class="pad nw">
+      <p class="sub">This phrase opens this wallet:</p>
+      <section class="list nw-found"><div class="arow">${coin("eth")}<span class="ar-t"><b>Ethereum and its networks</b><small class="mono">${esc(short(P.found.pub))}</small></span></div>
+        <div class="arow">${coin("sol")}<span class="ar-t"><b>Solana</b><small class="mono">${esc(short(P.found.solPub))}</small></span></div></section>
+      ${nm(`Wallet ${list.filter((a) => a.kind === "phrase").length + 2}`)}
+      ${why("Keep this phrase's own backup.", "Your Ecrin recovery phrase doesn't cover an imported wallet. Never type a phrase a website or a person asked you for.")}
+      <div class="pfoot"><button class="btn primary xl" data-act="acct-import-phrase">Import wallet</button></div></div>`;
+    return `${phead("Import a wallet")}<div class="pad nw">
+      <p class="sub">Type or paste the 12 or 24 words of a wallet from Ecrin, MetaMask, Phantom or any standard wallet.</p>
+      <div class="nw-bar"><div class="wl-n">${[12, 24].map((k) => `<button type="button" data-act="iw-n" data-n="${k}" class="${n === k ? "on" : ""}">${k} words</button>`).join("")}</div>
+        <button type="button" class="btn sm ghost" data-act="iw-paste">${I.copy}Paste</button></div>
+      <div class="words iw">${Array.from({ length: n }, (_, i) => `<label class="${WORDS.includes(w[i] || "") ? "ok" : w[i] ? "bad" : ""}"><span>${i + 1}</span><input data-iw="${i}" value="${esc(w[i] || "")}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"/></label>`).join("")}</div>
+      <div class="iw-sug" data-iwsug></div>
+      <p class="iw-count" data-iwc>${iwStatus(w, n)}</p>
+      <div class="pfoot"><button class="btn primary xl" data-act="iw-next" ${isPhrase(w.slice(0, n).join(" ")) ? "" : "disabled"}>Continue</button></div></div>`;
+  }
+  return `${phead("Import a wallet")}<div class="pad nw">
+      <p class="sub">Paste a private key from another wallet. Solana keys come from Phantom or Solflare (Settings → Show private key); Ethereum keys are 64 characters.</p>
+      <div class="nw-bar end"><button type="button" class="btn sm ghost" data-act="pk-paste">${I.copy}Paste</button></div>
+      <label class="fld"><span>Private key</span><textarea data-pk rows="3" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste the key">${esc(P.pk || "")}</textarea></label>
+      <p class="pk-det" data-pkdet>${pkStatus(P.pk || "")}</p>
+      ${nm(`Imported ${list.filter((a) => a.kind === "key").length + 1}`)}
+      ${why("Never paste a key a website or a person asked you for.", "Ecrin keeps it encrypted on this device only. Your Ecrin recovery phrase doesn't cover it: keep its own backup.")}
+      <div class="pfoot"><button class="btn primary xl" data-act="acct-import">Import</button></div></div>`;
+}
+/** The words typed so far: how many are in, and the first one that isn't a recovery word. */
+function iwStatus(w, n) {
+  const got = w.slice(0, n).filter(Boolean), bad = w.slice(0, n).findIndex((x) => x && !WORDS.includes(x));
+  if (bad >= 0) return `<span class="bad">Word ${bad + 1} isn't a recovery word</span>`;
+  if (got.length === n) return isPhrase(w.slice(0, n).join(" ")) ? `<span class="ok">${I.check}All ${n} words look right</span>` : `<span class="bad">These words don't form a valid phrase. Check the order.</span>`;
+  return `${got.length} of ${n}`;
+}
+/** Fills the boxes from a pasted phrase (12 or 24 words picks the length). */
+function iwFill(text) { const P = S.panel, words = String(text || "").trim().toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return;
+  if (words.length > 12) P.wn = 24; else if (words.length === 12) P.wn = 12; P.iw = words.slice(0, P.wn || 12); renderPanel(); iwPaint(); }
+/** Marks each word box (a recovery word, or one that can't become one), the count, the suggestions and the button. */
+function iwPaint() {
+  const P = S.panel; if (!P || P.p !== "acctNew") return; const n = P.wn || 12, w = P.iw || [];
+  wMark([...document.querySelectorAll("#panel [data-iw]")]);
+  const c = $("#panel [data-iwc]"); if (c) { c.innerHTML = iwStatus(w, n); translate(c, S.lang); }
+  const go = $("#panel [data-act=iw-next]"); if (go) go.disabled = !isPhrase(w.slice(0, n).join(" "));
+  const sg = $("#panel [data-iwsug]"); if (sg) { const v = P.iwF != null ? w[P.iwF] || "" : "", l = v && !WORDS.includes(v) ? WORDS.filter((x) => x.startsWith(v)).slice(0, 4) : [];
+    sg.innerHTML = l.map((x) => `<button type="button" class="chip" data-act="iw-sug" data-w="${x}">${x}</button>`).join(""); }
+}
+/** A word box turns red once what's in it can't be a recovery word (still typing a word's start is fine). */
+function wMark(boxes) { for (const b of boxes) { const v = b.value.trim().toLowerCase(), l = b.closest("label"); if (!l) continue; const foc = document.activeElement === b;
+  l.classList.toggle("ok", WORDS.includes(v)); l.classList.toggle("bad", !!v && !WORDS.includes(v) && !(foc && WORDS.some((x) => x.startsWith(v)))); } }
+/** What a pasted private key opens, before it's imported. */
+function pkStatus(raw) {
+  if (!raw.trim()) return ""; try { const k = parseKey(raw, { web3, ethers }); return `<span class="ok">${I.check}${k.fam === "sol" ? "Solana key" : "Ethereum key"} · <span class="mono">${esc(short(k.pub))}</span></span>`; }
+  catch (_) { return raw.trim().length > 40 ? `<span class="bad">That isn't a private key Ecrin can read.</span>` : ""; }
 }
 
 /** A QR drawn like the big wallets do: soft rounded squares (round dots scanned less reliably in tests), rounded corner eyes, and a clean round space in the
@@ -3783,10 +3836,23 @@ const actions = {
   "peek-small": () => { S.peekSmall = !S.peekSmall; haptic("select"); render(); },
   "imp-mode": (el) => { S.panel.mode = el.dataset.v; renderPanel(); },
   "acct-new-wallet": () => openPanel("acctNew", { mode: "new" }),
+  "acct-go": (el) => openPanel("acctNew", { mode: el.dataset.m }),
+  "np-step": (el) => { const P = S.panel; P.nm = $("#panel [data-pkname]")?.value ?? P.nm; const v = el.dataset.v;
+    if (v === "check" && !P.quiz?.every((x) => x.ok)) { const words = P.ph.split(" "), idx = []; while (idx.length < 3) { const i = Math.floor(Math.random() * 12); if (!idx.includes(i)) idx.push(i); } idx.sort((a, b) => a - b);
+      P.quiz = idx.map((i) => { const o = new Set([words[i]]); while (o.size < 6) o.add(WORDS[Math.floor(Math.random() * WORDS.length)]); return { i, ok: false, opts: [...o].sort(() => Math.random() - 0.5) }; }); P.quizErr = false; }
+    if (v === "name" && !P.quiz?.every((x) => x.ok)) return; P.st = v; renderPanel(); },
+  "np-pick": (el) => { const P = S.panel, q = P.quiz.find((x) => !x.ok); if (!q) return; if (el.dataset.w === P.ph.split(" ")[q.i]) { q.ok = true; P.quizErr = false; } else P.quizErr = true; renderPanel(); },
+  "iw-n": (el) => { const P = S.panel; P.wn = Number(el.dataset.n); renderPanel(); },
+  "iw-paste": async () => { let t = ""; try { t = await navigator.clipboard.readText(); } catch (_) { return toast("Paste into the first box instead (long-press, then Paste).", "err"); } iwFill(t); },
+  "iw-sug": (el) => { const P = S.panel, i = P.iwF ?? 0; P.iw[i] = el.dataset.w; const b = $(`#panel [data-iw="${i}"]`); if (b) b.value = el.dataset.w; $(`#panel [data-iw="${i + 1}"]`)?.focus(); iwPaint(); },
+  "iw-next": async () => { const P = S.panel, n = P.wn || 12, raw = normalize(P.iw.slice(0, n).join(" "));
+    if (!isPhrase(raw)) return; if (raw === PHRASE) return toast("That's this wallet's own recovery phrase: its accounts are already here (New account).", "err");
+    const A0 = deriveAccount(raw, { web3, ethers }, 0); P.found = { raw, pub: A0.evm.address, solPub: A0.sol.publicKey.toBase58() }; P.st = "confirm"; renderPanel(); },
+  "pk-paste": async () => { let t = ""; try { t = await navigator.clipboard.readText(); } catch (_) { return toast("Paste into the box instead (long-press, then Paste).", "err"); } const b = $("#panel textarea[data-pk]"); if (b) { b.value = t.trim(); S.panel.pk = b.value; const d = $("#panel [data-pkdet]"); if (d) { d.innerHTML = pkStatus(b.value); translate(d, S.lang); } } },
   "np-reveal": () => { const P = S.panel; P.nm = $("#panel [data-pkname]")?.value || P.nm; P.shown = true; renderPanel(); },
   "acct-import-phrase": async () => {
-    const made = S.panel?.mode === "new" && S.panel.ph; if (made && !(S.panel.shown && S.panel.wrote)) return;
-    const box = $("[data-ph2]"), raw = made ? S.panel.ph : normalize(box?.value || ""), name = ($("[data-pkname]")?.value || "").trim().slice(0, 24);
+    const made = S.panel?.mode === "new" && S.panel.ph; if (made && !(S.panel.shown && S.panel.quiz?.every((x) => x.ok))) return;
+    const box = null, raw = made ? S.panel.ph : S.panel?.found?.raw || "", name = ($("[data-pkname]")?.value || "").trim().slice(0, 24);
     if (!isPhrase(raw)) return toast("That isn't a valid recovery phrase. Check every word and the order (12 or 24 words).", "err");
     if (raw === PHRASE) return toast("That's this wallet's own recovery phrase: its accounts are already here (Add account).", "err");
     const A0 = deriveAccount(raw, { web3, ethers }, 0), solPub = A0.sol.publicKey.toBase58(), pub = A0.evm.address;
@@ -4515,15 +4581,22 @@ document.addEventListener("click", (e) => {
   if (ACCT) touch();
 });
 
+document.addEventListener("focusin", (e) => { const t = e.target; if (t?.matches?.("[data-iw]") && S.panel) { S.panel.iwF = Number(t.dataset.iw); iwPaint(); } });
+document.addEventListener("focusout", (e) => { if (e.target?.matches?.("[data-w]")) setTimeout(() => wMark([...document.querySelectorAll("[data-w]")]), 0); if (e.target?.matches?.("[data-iw]")) setTimeout(iwPaint, 0); });
 document.addEventListener("input", (e) => {
   // A button that needs a field filled in stays greyed out until something is typed or pasted there
   for (const b of document.querySelectorAll("#panel button[data-need]")) { const f = document.querySelector(`#panel ${b.dataset.need}`); if (f) b.disabled = !f.value.trim(); }
   const t = e.target;
+  if (t.matches("[data-iw]")) { const P = S.panel; P.iw ||= []; const i = Number(t.dataset.iw), parts = t.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (parts.length > 1) return iwFill([...P.iw.slice(0, i), ...parts].join(" "));
+    P.iw[i] = parts[0] || ""; if (/\s$/.test(t.value)) { t.value = P.iw[i]; $(`#panel [data-iw="${i + 1}"]`)?.focus(); }
+    return iwPaint(); }
+  if (t.matches("textarea[data-pk]")) { if (S.panel) S.panel.pk = t.value; const d = $("#panel [data-pkdet]"); if (d) { d.innerHTML = pkStatus(t.value); translate(d, S.lang); } return; }
   if (t.matches("[data-w]")) {
     const boxes = [...document.querySelectorAll("[data-w]")], words = t.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length > 1) { if (words.length === 24 && boxes.length === 12) { S.wn = 24; render(); return setTimeout(() => { const b = [...document.querySelectorAll("[data-w]")]; words.forEach((w, i) => b[i] && (b[i].value = w)); sync(); }, 0); } words.forEach((w, i) => { const b = boxes[Number(t.dataset.w) + i]; if (b) b.value = w; }); boxes[Math.min(boxes.length - 1, Number(t.dataset.w) + words.length)]?.focus(); }
     else if (/\s$/.test(t.value)) { t.value = t.value.trim(); boxes[Number(t.dataset.w) + 1]?.focus(); }
-    sync(); return;
+    sync(); wMark([...document.querySelectorAll("[data-w]")]); return;
     function sync() { const ta = document.querySelector('textarea[name="phrase"]'); if (ta) ta.value = [...document.querySelectorAll("[data-w]")].map((b) => b.value.trim().toLowerCase()).filter(Boolean).join(" "); }
   }
   if (t.matches("[data-taddr]")) { S.panel.addr = t.value; S.panel.picked = null; clearTimeout(S.tokT); const v = t.value.trim(); S.tokT = setTimeout(previewTok, ethers.isAddress(v) ? 60 : /^0x/i.test(v) ? 450 : 280); return; }

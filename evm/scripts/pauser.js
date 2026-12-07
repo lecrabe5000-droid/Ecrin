@@ -17,18 +17,24 @@ async function main() {
   const kind = async (a) => (a === hre.ethers.ZeroAddress ? "none" : (await hre.ethers.provider.getCode(a)) === "0x" ? "a plain key" : "a contract (multisig)");
   console.log(`${net} ${d.address}: pauser ${pauser} (${await kind(pauser)}), offered to ${pending} (${await kind(pending)}), deposits ${paused ? "PAUSED" : "open"}`);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| ${net} | \`${pauser}\` (${await kind(pauser)}) | \`${pending}\` | ${paused ? "paused" : "open"} |\n`);
+  // The fee address (only on contracts with staking fees, e.g. HyperEVM): shown, and offered the same way with PAUSER_ROLE=fee
+  let fee = null; try { fee = await Promise.all([v.feeTo(), v.pendingFeeTo()]); } catch (_) {}
+  if (fee) console.log(`${net}: fee address ${fee[0]} (${await kind(fee[0])}), offered to ${fee[1]}`);
   if (action !== "propose") return;
+  const role = process.env.PAUSER_ROLE === "fee" ? "fee" : "pauser";
+  if (role === "fee" && !fee) { console.log(`${net}: this contract has no fee address; nothing to hand over`); return; }
 
   const next = process.env.PAUSER_NEXT || "";
   if (!hre.ethers.isAddress(next) || next === hre.ethers.ZeroAddress) throw new Error("PAUSER_NEXT must be the multisig's address");
   // A multisig is a contract. A plain key here would put the brake back in one person's hands.
   if ((await hre.ethers.provider.getCode(next)) === "0x") throw new Error(`${next} has no code on ${net}: create the Safe multisig on this network first`);
   const [me] = await hre.ethers.getSigners();
-  if (pauser.toLowerCase() !== me.address.toLowerCase()) throw new Error(`The deployer ${me.address} isn't the pauser on ${net} (it's ${pauser}); nothing to hand over`);
-  if (pending.toLowerCase() === next.toLowerCase()) { console.log(`${net}: already offered to ${next}; accept it from the multisig`); return; }
-  const tx = await v.proposePauser(next);
+  const [holder, offered] = role === "fee" ? fee : [pauser, pending], fn = role === "fee" ? "acceptFeeTo" : "acceptPauser";
+  if (holder.toLowerCase() !== me.address.toLowerCase()) throw new Error(`The deployer ${me.address} doesn't hold the ${role} role on ${net} (it's ${holder}); nothing to hand over`);
+  if (offered.toLowerCase() === next.toLowerCase()) { console.log(`${net}: ${role} already offered to ${next}; accept it from the multisig`); return; }
+  const tx = role === "fee" ? await v.proposeFeeTo(next) : await v.proposePauser(next);
   await tx.wait();
-  console.log(`${net}: offered to ${next} (tx ${tx.hash}). Next: in the Safe app on ${net}, call acceptPauser() on ${d.address}.`);
+  console.log(`${net}: ${role} offered to ${next} (tx ${tx.hash}). Next: in the Safe app on ${net}, call ${fn}() on ${d.address}.`);
 }
 
 main().catch((e) => { console.error(e.message || e); process.exitCode = 1; });

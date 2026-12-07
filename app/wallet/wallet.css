@@ -5741,6 +5741,33 @@ body.stacked.grow-open #panel::before { opacity: .45; }
 .sxb-nets .chip .coin { width: 16px; height: 16px; }
 .tk-netpick.bx-nets { flex-wrap: nowrap; margin: 14px -16px 2px; }
 .tk-netpick.bx-nets { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+/* 0.30.97: adding a wallet, step by step */
+.acc-acts.one { grid-template-columns: 1fr; }
+.add-l .add-opt { align-items: center; } .add-l .add-opt .ar-t small { white-space: normal; line-height: 1.35; }
+.nw { display: grid; gap: 14px; } .nw .sub { margin: 0; }
+.nw-steps { display: flex; justify-content: center; margin-top: -4px; }
+.nw-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .nw-bar .wl-n { margin: 0; }
+.nw-bar .btn.sm { display: inline-flex; align-items: center; gap: 6px; } .nw-bar .btn.sm svg { width: 15px; height: 15px; }
+.words label.ok span { color: var(--ok, #31c48d); }
+.words label.bad { box-shadow: 0 0 0 1.5px var(--bad, #ff6b6b); } .words label.bad input { color: var(--bad, #ff6b6b); }
+.iw-sug { display: flex; gap: 6px; min-height: 0; flex-wrap: wrap; } .iw-sug:empty { display: none; }
+.iw-sug .chip { height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--ink); font: 600 14.5px var(--font); }
+:root[data-theme="light"] .iw-sug .chip { background: rgba(0, 0, 0, .06); }
+.iw-count, .pk-det { margin: -4px 0 0; font-size: 14.5px; color: var(--muted); min-height: 18px; }
+.iw-count .ok, .pk-det .ok { color: var(--ok, #31c48d); display: inline-flex; align-items: center; gap: 6px; } .iw-count .ok svg, .pk-det .ok svg { width: 15px; height: 15px; }
+.iw-count .bad, .pk-det .bad { color: var(--bad, #ff6b6b); }
+.nw-why { border-radius: 14px; padding: 12px 14px; background: rgba(255, 255, 255, .06); font-size: 14.5px; }
+:root[data-theme="light"] .nw-why { background: rgba(0, 0, 0, .04); }
+.nw-why summary { list-style: none; display: flex; gap: 8px; align-items: flex-start; cursor: pointer; font-weight: 600; } .nw-why summary::-webkit-details-marker { display: none; }
+.nw-why summary svg { width: 16px; height: 16px; flex: none; margin-top: 1px; } .nw-why p { margin: 8px 0 0 24px; color: var(--muted); line-height: 1.45; }
+.nw-found .arow { cursor: default; }
+.add-opt > svg { width: 16px; height: 16px; flex: none; opacity: .6; }
+.add-opt .sr-ic svg { width: 18px; height: 18px; }
+.nw-why summary svg, .iw-count svg, .pk-det svg, .nw-bar .btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nw-bar.end { justify-content: flex-end; margin-bottom: -6px; }
+#panel .add-opt .ar-t small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.35; }
+#panel .words.iw input, #panel .words.iw input:focus { background: none !important; box-shadow: none !important; border: 0 !important; height: auto; padding: 0; border-radius: 0; }
+#panel .add-opt .ar-t b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

@@ -4,6 +4,9 @@ name: evm-pauser
 # - propose: offers the brake on ONE network to your Safe multisig (step 1 of 2). Type the network's name in capitals
 #   to confirm. Then accept it from the multisig: in the Safe app on that network, New transaction → Transaction
 #   builder → contract address (the Ecrin contract) → method acceptPauser → sign with 2 of 3.
+# - multisig: creates Ecrin's 2-of-3 admin multisig (a standard Safe{Wallet} account, same address on every network)
+#   on ONE network, or "all". Type the network's name (or ALL) in capitals to confirm. Owners: the multisig input.
+# - propose-fee: like propose, for the staking fee address (only contracts that have one, e.g. HyperEVM).
 # The brake can only stop NEW deposits; it can never move, hold or withdraw anyone's money.
 on:
   workflow_dispatch:
@@ -12,15 +15,15 @@ on:
         description: status (read only) or propose (offer the brake to a multisig)
         required: true
         type: choice
-        options: [status, propose]
+        options: [status, multisig, propose, propose-fee]
         default: status
       network:
         description: Which mainnet (propose only; status checks them all)
         required: true
         type: choice
-        options: [ethereum, arbitrum, optimism, polygon, bsc, avalanche, base]
+        options: [all, ethereum, arbitrum, optimism, polygon, bsc, avalanche, base, hyperevm]
       multisig:
-        description: The Safe multisig's address on that network (propose only)
+        description: "propose: the multisig's address · multisig: its owners, comma-separated"
         required: false
       confirm:
         description: Type the network's name in capitals to confirm (propose only)
@@ -49,18 +52,36 @@ jobs:
         run: |
           echo "| Network | Pauser | Offered to | Deposits |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          for n in ethereum arbitrum optimism polygon bsc avalanche base; do
+          for n in ethereum arbitrum optimism polygon bsc avalanche base hyperevm; do
             PAUSER_ACTION=status npx hardhat run scripts/pauser.js --network "$n" || echo "$n: couldn't read (RPC)"
           done
-      - name: Offer the brake to the multisig
-        if: inputs.action == 'propose'
+      - name: Create the admin multisig
+        if: inputs.action == 'multisig'
         env:
           NET: ${{ inputs.network }}
           CONFIRM: ${{ inputs.confirm }}
-          PAUSER_NEXT: ${{ inputs.multisig }}
+          MS_OWNERS: ${{ inputs.multisig }}
           MAINNET_DEPLOYER_KEY: ${{ secrets.MAINNET_DEPLOYER_KEY }}
         run: |
           want=$(echo "$NET" | tr '[:lower:]' '[:upper:]')
           [ "$CONFIRM" = "$want" ] || { echo "::error::To act on $NET, type $want in the confirm box. Nothing was sent."; exit 1; }
           [ -n "$MAINNET_DEPLOYER_KEY" ] || { echo "::error::The MAINNET_DEPLOYER_KEY secret is missing."; exit 1; }
-          PAUSER_ACTION=propose npx hardhat run scripts/pauser.js --network "$NET"
+          echo "| Network | Multisig | |" >> "$GITHUB_STEP_SUMMARY"; echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          nets="$NET"; [ "$NET" = all ] && nets="base arbitrum optimism bsc hyperevm polygon avalanche ethereum"
+          fail=0; for n in $nets; do MS_ACTION=create npx hardhat run scripts/multisig.js --network "$n" || { echo "::error::$n failed"; fail=1; }; done
+          exit $fail
+      - name: Offer the brake to the multisig
+        if: inputs.action == 'propose' || inputs.action == 'propose-fee'
+        env:
+          NET: ${{ inputs.network }}
+          CONFIRM: ${{ inputs.confirm }}
+          PAUSER_NEXT: ${{ inputs.multisig }}
+          PAUSER_ROLE: ${{ inputs.action == 'propose-fee' && 'fee' || 'pauser' }}
+          MAINNET_DEPLOYER_KEY: ${{ secrets.MAINNET_DEPLOYER_KEY }}
+        run: |
+          want=$(echo "$NET" | tr '[:lower:]' '[:upper:]')
+          [ "$CONFIRM" = "$want" ] || { echo "::error::To act on $NET, type $want in the confirm box. Nothing was sent."; exit 1; }
+          [ -n "$MAINNET_DEPLOYER_KEY" ] || { echo "::error::The MAINNET_DEPLOYER_KEY secret is missing."; exit 1; }
+          nets="$NET"; [ "$NET" = all ] && nets="base arbitrum optimism bsc hyperevm polygon avalanche ethereum"
+          fail=0; for n in $nets; do PAUSER_ACTION=propose npx hardhat run scripts/pauser.js --network "$n" || { echo "::error::$n failed"; fail=1; }; done
+          exit $fail
