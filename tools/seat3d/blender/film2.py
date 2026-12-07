@@ -1,6 +1,6 @@
 # The Ecrin film in ten scenes, rendered for real (Blender Cycles): the Safe, your coin, and light that means a rule
 # (blue: your time, amber: the night, white: your lock, red: someone who isn't you).
-# Usage: python film2.py <logos dir> <out dir> <size> <samples> <times> [mode]
+# Usage: python film2.py <logos dir> <out dir> <size> <samples> <times> [mode]   (env FROM/TO: only frames FROM..TO-1)
 #   times: comma separated film times (0..1), or a JSON file with a list of times (every frame of the film)
 #   mode: "frames" (default) renders them; "rest:T:N" renders N frames of the resting loop at T; "probe" prints
 #   where things are on screen for each time (frame spacing and margins) without rendering
@@ -604,7 +604,9 @@ elif MODE.startswith("rest:"):
     for k in range(Nn):
         pose(T, k / Nn); S.render.filepath = os.path.join(out_dir, "f-%03d.png" % k); bpy.ops.render.render(write_still=True); print("rendered", k, flush=True)
 else:
+    lo, hi = int(os.environ.get("FROM", 0)), int(os.environ.get("TO", len(TS)))  # a slice of the film (parallel renders)
     for i, t in enumerate(TS):
+        if not lo <= i < hi: continue
         fp = os.path.join(out_dir, ("f-%03d.png" % i) if TIMES.endswith(".json") else ("t-%s.png" % ("%g" % t)))
         if os.environ.get("SKIP") and os.path.exists(fp) and os.path.getsize(fp) > 0: continue
         pose(t); S.render.filepath = fp

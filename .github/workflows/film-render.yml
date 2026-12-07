@@ -1,0 +1,51 @@
+name: film-render
+# Renders the landing film (Blender Cycles, tools/seat3d/blender/film2.py) on GitHub's machines, split into slices that
+# run side by side, then encodes the frames for the page (tools/seat3d/encode.py) and pushes them to the branch
+# "film-render" for checking. Never to main: the film goes live only after it has been looked at.
+on:
+  workflow_dispatch:
+    inputs:
+      samples: { description: "Render samples (quality)", default: "96" }
+permissions:
+  contents: write
+jobs:
+  slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, intro]
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/seat3d }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Blender (as a Python module)
+        run: pip install -q bpy==5.3.0 && sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 >/dev/null 2>&1 || true
+      - name: Render
+        working-directory: tools/seat3d/blender
+        env: { P: "${{ matrix.part }}", SAMPLES: "${{ inputs.samples || '96' }}" }
+        run: |
+          if [ "$P" = intro ]; then python film2.py logos "$RUNNER_TEMP/out" 1440 "$SAMPLES" 0 intro:24
+          else FROM=$((P * 22)) TO=$((P * 22 + 22)) python film2.py logos "$RUNNER_TEMP/out" 1440 "$SAMPLES" times10.json; fi
+          ls "$RUNNER_TEMP/out" | wc -l
+      - uses: actions/upload-artifact@v4
+        with: { name: "frames-${{ matrix.part }}", path: "${{ runner.temp }}/out/*.png", retention-days: 3 }
+  encode:
+    needs: slice
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: "${{ runner.temp }}/a" }
+      - name: Encode for the page and push to the film-render branch
+        run: |
+          pip install -q pillow
+          mkdir -p "$RUNNER_TEMP/fin" "$RUNNER_TEMP/intro"
+          for d in "$RUNNER_TEMP"/a/frames-*; do case "$d" in *intro) cp "$d"/*.png "$RUNNER_TEMP/intro/";; *) cp "$d"/*.png "$RUNNER_TEMP/fin/";; esac; done
+          n=$(ls "$RUNNER_TEMP/fin" | wc -l); echo "film frames: $n, intro frames: $(ls "$RUNNER_TEMP/intro" | wc -l)"; [ "$n" = 330 ] || { echo "::error::expected 330 film frames"; exit 1; }
+          python3 tools/seat3d/encode.py "$RUNNER_TEMP/fin" app/preview/seat4 1440
+          python3 tools/seat3d/encode.py "$RUNNER_TEMP/intro" app/preview/seat4/intro 1440
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B film-render && git add app/preview/seat4 && git commit -q -m "Film frames (render run ${{ github.run_id }})" && git push -f origin film-render
