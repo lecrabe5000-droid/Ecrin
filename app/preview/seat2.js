@@ -11,7 +11,7 @@
 
   // ---- frames: the light set first (everything playable fast), then the sharp set, nearest the current frame first
   const lo = new Array(N), hi = new Array(N), xl = new Array(N);
-  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat4/${dir}/f-${pad(i)}.webp?v=2`; });
+  const load = (set, dir, i) => new Promise((res) => { const im = new Image(); im.decoding = "async"; im.onload = () => { set[i] = im; res(); if (Math.abs(i - Math.round(cur)) < 2) draw(true); }; im.onerror = res; im.src = `/preview/seat4/${dir}/f-${pad(i)}.webp?v=5`; });
   const queue = async (set, dir, order, par = 6) => { let k = 0; await Promise.all(Array.from({ length: par }, async () => { while (k < order.length) await load(set, dir, order[k++]); })); };
   const around = (c) => Array.from({ length: N }, (_, i) => i).sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
   // desktop: every sharp frame, nearest first. Phones (sharp screens): only the sharp frames around where you are,
@@ -49,12 +49,12 @@
     // the sharp frames right where you are come first (the extra-sharp set when the canvas is bigger than the sharp one),
     // then the light ones a little further, then the sharp ones further ahead
     const sd = cv.width > 1000 ? "xl" : "hi";
-    for (let d = 0; d <= 4; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=2`, (b) => { if (b) sharp[i] = b; }];
-    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && !sharp[i] && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=2`, (b) => { blobs[i] = b; }];
-    for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=2`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 4; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=5`, (b) => { if (b) sharp[i] = b; }];
+    for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && !sharp[i] && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=5`, (b) => { blobs[i] = b; }];
+    for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=5`, (b) => { if (b) sharp[i] = b; }];
     const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
-    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat4/${L.dir}/lo/f-${pad(k)}.webp?v=4`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
-    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=2`, (b) => { blobs[i] = b; }];
+    if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat4/${L.dir}/lo/f-${pad(k)}.webp?v=5`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
+    for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=5`, (b) => { blobs[i] = b; }];
     return null;
   }
   function pump() {
@@ -175,7 +175,7 @@
   function introStart() { if (!intro) return; const set = wantXl() || (phone && cv.width > 1000) ? "xl" : "hi";
     for (let k = 0; k < IN_N; k++) { const im = new Image(); im.decoding = "async";
       im.onload = () => { intro.frames[k] = im; if (++intro.got === IN_N) setTimeout(() => { if (intro && scroll() < 0.002) { intro.t0 = performance.now(); intro.play = true; } else intro = null; drawn = -1; }, 250); else if (k === 0) { drawn = -1; draw(true); } };
-      im.onerror = () => { intro = null; drawn = -1; draw(true); }; im.src = `/preview/seat4/intro/${set}/f-${pad(k)}.webp?v=1`; }
+      im.onerror = () => { intro = null; drawn = -1; draw(true); }; im.src = `/preview/seat4/intro/${set}/f-${pad(k)}.webp?v=5`; }
     // too slow to arrive, or the page has already moved: the film as it is
     setTimeout(() => { if (intro && !intro.play) { intro = null; drawn = -1; draw(true); } }, IN_WAIT); }
   function drawIntro() { if (!intro) return false;
@@ -204,7 +204,7 @@
   const loopSet = () => (wantXl() ? "xl" : !phone || (devicePixelRatio || 1) > 1.5 ? "hi" : "lo");
   function ask(L) { if (L.asked) return; L.asked = true; const set = PB ? "lo" : loopSet();
     if (PB) { L.blobs = new Array(L.n); L.bm = new Map(); pump(); return; }
-    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat4/${L.dir}/${set}/f-${pad(i)}.webp?v=4`; } }
+    for (let i = 0; i < L.n; i++) { const im = new Image(); im.decoding = "async"; im.onload = () => { L.frames[i] = im; L.got++; }; im.onerror = () => { L.got++; }; im.src = `/preview/seat4/${L.dir}/${set}/f-${pad(i)}.webp?v=5`; } }
   // phones: the loop's next frames decoded just ahead of time, the played ones released; a frame not ready yet
   // holds the last one rather than stalling
   function loopFrame(L, j) { if (!PB) { for (let d = 0; d < L.n; d++) { const f = L.frames[(j - d + L.n) % L.n]; if (f) return f; } return null; } // not there yet: hold the latest frame
