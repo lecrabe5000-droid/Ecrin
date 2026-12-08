@@ -5,6 +5,10 @@
   const pad = (i) => String(i).padStart(3, "0");
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const film = document.querySelector("[data-film]"), cv = document.querySelector("[data-canvas]"), g = cv.getContext("2d");
+  // phones: while the film moves it's drawn light (smooth); where it rests, a second layer shows that picture at the
+  // screen's full sharpness, decoded once, and fades away the moment it moves again
+  const cvS = phone && typeof createImageBitmap === "function" ? (() => { const c = document.createElement("canvas"); c.className = "cv-sharp"; c.setAttribute("aria-hidden", "true"); cv.after(c); return c; })() : null;
+  const gS = cvS ? cvS.getContext("2d") : null; let sharpKey = -1, sharpBusy = false, sharpOn = false;
   const beats = [...document.querySelectorAll("[data-beat]")].map((el) => ({ el, r: el.dataset.beat.split(",").map(Number) }));
   const counts = [...document.querySelectorAll("[data-count]")].map((el) => ({ el, r: el.dataset.count.split(",").map(Number) }));
   const stage = document.querySelector(".stage"), giant = document.querySelector("[data-giant]"), prog = document.querySelector("[data-prog]"), root = document.documentElement;
@@ -33,11 +37,10 @@
   // keep decoded: a few frames behind, more ahead in the direction of travel; the sharp version once it is in
   // Each picture is decoded once while moving (the light one), and the sharp one only where the film comes to rest.
   function keepNear() { const c = Math.round(cur), ahead = lastDir > 0, lo0 = Math.max(0, c - (ahead ? 2 : 5)), hi0 = Math.min(N - 1, c + (ahead ? 5 : 2));
-    const rest = performance.now() - idleAt > 160 && Math.abs(target - cur) < 0.05;
     const order = []; for (let d = 0; d <= 5; d++) for (const i of [c + d * lastDir, c - d * lastDir]) if (i >= lo0 && i <= hi0 && !order.includes(i)) order.push(i);
-    for (const i of order) { const want = rest && Math.abs(i - c) <= 1 && sharp[i] ? "hi" : blobs[i] ? "lo" : sharp[i] ? "hi" : null; if (!want) continue;
+    for (const i of order) { const want = blobs[i] ? "lo" : sharp[i] ? "hi" : null; if (!want) continue;
       const src = want === "hi" ? sharp[i] : blobs[i], have = bmps.get(i); if (!have || have.w !== cv.width || (want === "hi" && have.tag !== "hi")) decodeInto(bmps, i, src, want); }
-    for (const [i, b] of bmps) if (i < c - 16 || i > c + 16) { b.close?.(); bmps.delete(i); } }
+    for (const [i, b] of bmps) if (i < c - 7 || i > c + 7) { b.close?.(); bmps.delete(i); } } // a few, so a phone never runs short of memory
   // big sharp desktop screens: the extra-sharp set too, around where you are (the whole set would be heavy)
   const wantXl = () => !phone && size * dpr > 1000;
   // phones: one download queue that always serves where you are first. Each free slot takes, in order: the light
@@ -51,7 +54,7 @@
     const c = Math.round(cur), dir = lastDir || 1;
     // the sharp frames right where you are come first (the extra-sharp set when the canvas is bigger than the sharp one),
     // then the light ones a little further, then the sharp ones further ahead
-    const sd = cv.width > 1000 ? "xl" : "hi";
+    const sd = (cvS ? cvS.width : cv.width) > 1000 ? "xl" : "hi";
     for (let d = 0; d <= 4; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=6`, (b) => { if (b) sharp[i] = b; }];
     for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && !sharp[i] && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=6`, (b) => { blobs[i] = b; }];
     for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=6`, (b) => { if (b) sharp[i] = b; }];
@@ -159,7 +162,7 @@
   let giantShift = 0;
   const placePhone = (p) => { const f = fitAt(p); if (!f) return; put(cv, "translate", `-50% ${(f.cy - size / 2).toFixed(1)}px`); put(cv, "scale", (f.s / size).toFixed(4));
     giantShift = f.cy - innerWidth * 0.124; };
-  const resize = () => { dpr = Math.min(phone ? 1.75 : 2, devicePixelRatio || 1); size = Math.round(phone ? phoneFit() : Math.min(innerHeight * 1.08, innerWidth * 0.68)); cv.style.setProperty("--cv", size + "px"); cv.width = cv.height = Math.round(size * dpr); measure(); placeSnaps(); memo.clear(); lastP = -1; if (phone) placePhone(scroll()); else deskFit(); measureFx(); drawn = -1; draw(true); };
+  const resize = () => { dpr = Math.min(phone ? 1.75 : 2, devicePixelRatio || 1); size = Math.round(phone ? phoneFit() : Math.min(innerHeight * 1.08, innerWidth * 0.68)); cv.style.setProperty("--cv", size + "px"); cv.width = cv.height = Math.round(size * dpr); if (cvS) { cvS.width = cvS.height = Math.round(size * Math.min(3, devicePixelRatio || 1)); sharpKey = -1; } measure(); placeSnaps(); memo.clear(); lastP = -1; if (phone) placePhone(scroll()); else deskFit(); measureFx(); drawn = -1; draw(true); };
   function pick(i) { if (PB) { const b = bmps.get(i); if (b) return b; for (let d = 1; d < 8; d++) { const x = bmps.get(i - d) || bmps.get(i + d); if (x) return x; } return null; }
     return (wantXl() && xl[i]) || hi[i] || lo[i]; }
   // layers are mixed exactly ("lighter" adds the weighted images, weights summing to 1): no thickened edges or ghost
@@ -199,6 +202,19 @@
       // a loop frame not decoded yet: show the film's own frame instead of nothing
       if (!fa) { layers[0][1] += liveA; } else layers.push([fa, (1 - kk) * liveA], [fb === fa ? null : fb, kk * liveA]); }
     mixDraw(layers);
+  }
+
+  // the sharp layer: same place and size as the film canvas; shows the resting picture once it's decoded
+  function sharpSync(now) {
+    if (!cvS) return;
+    const css = cv.style.cssText; if (cvS._css !== css) { cvS._css = css; cvS.style.cssText = css; cvS.style.opacity = sharpOn ? cv.style.opacity || "1" : "0"; }
+    const c = Math.round(cur), resting = !intro && now - idleAt > 180 && Math.abs(target - cur) < 0.01 && Math.abs(cur - c) < 0.01 && !!sharp[c];
+    if (!resting) { if (sharpOn) { sharpOn = false; cvS.style.opacity = "0"; } return; }
+    if (sharpKey !== c) { if (sharpBusy) return; sharpBusy = true; const k = c, w = cvS.width;
+      createImageBitmap(sharp[k], { resizeWidth: w, resizeHeight: w, resizeQuality: "high" }).then((bm) => { sharpBusy = false;
+        if (Math.round(cur) === k && cvS.width === w) { gS.clearRect(0, 0, w, w); gS.drawImage(bm, 0, 0, w, w); sharpKey = k; } bm.close?.(); }).catch(() => { sharpBusy = false; });
+      return; }
+    if (!sharpOn) { sharpOn = true; cvS.style.opacity = cv.style.opacity || "1"; }
   }
 
   // ---- resting loops: where a scene comes to rest, it stays alive (rendered loops that start on the resting frame
@@ -257,12 +273,12 @@
     const tilting = tiltStep(dt);
     // still and nothing playing: nothing to do this frame
     const flyGo = oq > 0.03 ? 1 : 0; if (flyV !== flyGo) { flyV = flyGo ? Math.min(1, flyV + dt / FLY_MS) : Math.max(0, flyV - dt / FLY_MS); if (flyV === 1) pulseAt = now; lastP = -1; }
-    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && now - pulseAt > PULSE_MS && !live && !tilting && !wA && !(intro && intro.play) && !(glider && glider.busy())) { loops(now); if (glider) glider.tick(); return; }
+    if (p === lastP && sy === lastSY && cur === target && now - idleAt > 160 && now - pulseAt > PULSE_MS && !live && !tilting && !wA && !(intro && intro.play) && !(glider && glider.busy())) { loops(now); sharpSync(now); if (glider) glider.tick(); return; }
     lastP = p; lastSY = sy;
     // desktop: the smooth scroller already eases, so the film follows it exactly (one motion, not two layered);
     // phones: the same easing whatever the screen's refresh rate (60 or 120 Hz)
     cur += (target - cur) * (still || glider ? 1 : 1 - Math.pow(0.78, dt / 16.7)); if (Math.abs(target - cur) < 0.01) cur = target;
-    loops(now); draw(false); place(p, oq); paint(p); renderBeats(p, oq); renderCounts(p); renderOutro(oq); renderRead();
+    loops(now); draw(false); place(p, oq); sharpSync(now); paint(p); renderBeats(p, oq); renderCounts(p); renderOutro(oq); renderRead();
     // the giant word drifts slowly within its scene, and a touch against the tilt (depth)
     const wStart = [...WORDS].reverse().find(([a]) => p >= a)[0]; put(giant, "--gy", (-(p - wStart) * 520 + (phone ? giantShift : 0)).toFixed(0)); put(giant, "--gx", (-tiltY * 2.2).toFixed(1));
     if (prog) put(prog, "scale", `1 ${p.toFixed(3)}`);
