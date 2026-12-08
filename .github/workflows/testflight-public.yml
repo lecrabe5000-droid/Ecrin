@@ -1,0 +1,76 @@
+name: testflight-public
+# TestFlight public link, through App Store Connect's API (same key as the uploads).
+#   status : read only. External groups, their public link, and the beta review state of the latest builds.
+#   submit : makes sure an external group "Public beta" exists with its public link on, puts the latest processed build
+#            in it, fills the beta description / "what to test" if empty, and submits that build to Apple's beta review.
+#            The public link works once Apple approves the build (usually within a day).
+# Review contact details are never stored here: if the beta review contact is empty, it is copied inside App Store
+# Connect from the App Store review contact already there.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "status or submit", type: choice, options: [status, submit], default: status }
+permissions: { contents: read }
+jobs:
+  tf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          cat > t.mjs <<'JS'
+          import crypto from "node:crypto";
+          const b = process.env.ASC_KEY_P8.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+          const key = crypto.createPrivateKey({ key: `-----BEGIN PRIVATE KEY-----\n${b.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`, format: "pem" });
+          const u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+          const tok = () => { const now = Math.floor(Date.now() / 1000), h = u({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" }), p = u({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" }); return `${h}.${p}.${crypto.sign("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`; };
+          const api = async (path, method = "GET", body) => { const r = await fetch("https://api.appstoreconnect.apple.com" + path, { method, headers: { authorization: `Bearer ${tok()}`, "content-type": "application/json" }, body: body && JSON.stringify(body) }); const t = await r.text(); const j = t ? JSON.parse(t) : {}; if (!r.ok) { console.log(`ERR ${method} ${path.split("?")[0]} ${r.status} ${JSON.stringify(j.errors?.map((e) => e.detail || e.title) || j).slice(0, 500)}`); throw new Error("api"); } return j; };
+          const say = (s) => { console.log(s); process.env.GITHUB_STEP_SUMMARY && require_fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + "\n\n"); };
+          const require_fs = await import("node:fs");
+          const app = (await api("/v1/apps?filter[bundleId]=app.ecrinprotocol.wallet")).data[0];
+          const groups = async () => (await api(`/v1/apps/${app.id}/betaGroups?limit=50`)).data;
+          for (const g of await groups()) { const a = g.attributes; say(`GROUP ${a.name}: ${a.isInternalGroup ? "internal" : "external"}${a.isInternalGroup ? "" : `, public link ${a.publicLinkEnabled ? "ON" : "off"}${a.publicLink ? " " + a.publicLink : ""}`}`); }
+          const builds = await api(`/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5&include=preReleaseVersion,buildBetaDetail`);
+          const inc = Object.fromEntries((builds.included || []).map((i) => [i.type + i.id, i.attributes]));
+          for (const d of builds.data) say(`BUILD ${inc["preReleaseVersions" + d.relationships.preReleaseVersion.data.id]?.version} (${d.attributes.version}): ${d.attributes.processingState}, external ${inc["buildBetaDetails" + d.relationships.buildBetaDetail.data.id]?.externalBuildState}`);
+          const loc = (await api(`/v1/apps/${app.id}/betaAppLocalizations`)).data;
+          say(`BETA DESCRIPTION ${loc.length ? loc.map((l) => `${l.attributes.locale}: ${l.attributes.description ? "ok" : "MISSING"}`).join(", ") : "MISSING"}`);
+          const brd = (await api(`/v1/apps/${app.id}/betaAppReviewDetail`)).data;
+          const c = brd.attributes; say(`BETA REVIEW CONTACT ${c.contactFirstName && c.contactEmail && c.contactPhone ? "ok" : "MISSING"}`);
+          if (process.env.MODE !== "submit") process.exit(0);
+
+          const bd = builds.data.find((d) => d.attributes.processingState === "VALID"); if (!bd) { say("No processed build"); process.exit(1); }
+          const bver = inc["preReleaseVersions" + bd.relationships.preReleaseVersion.data.id]?.version;
+          if (!loc.find((l) => l.attributes.description)) {
+            await api("/v1/betaAppLocalizations", "POST", { data: { type: "betaAppLocalizations", attributes: { locale: "en-US",
+              description: "Ecrin is a self-custody wallet with a built-in Safe: every withdrawal from the Safe waits a delay you choose, and you can cancel it before it completes. Public beta, not audited: use small amounts.",
+              marketingUrl: "https://ecrinprotocol.app", privacyPolicyUrl: "https://ecrinprotocol.app/privacy/" }, relationships: { app: { data: { type: "apps", id: app.id } } } } });
+            say("SET beta description"); }
+          if (!(c.contactFirstName && c.contactEmail && c.contactPhone)) {
+            const v = (await api(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=5`)).data;
+            let src; for (const x of v) { src = (await api(`/v1/appStoreVersions/${x.id}/appStoreReviewDetail`).catch(() => null))?.data?.attributes; if (src?.contactEmail) break; }
+            if (!src?.contactEmail) { say("Beta review contact is empty: add it in App Store Connect → TestFlight → Test Information, then run submit again."); process.exit(1); }
+            await api(`/v1/betaAppReviewDetails/${brd.id}`, "PATCH", { data: { type: "betaAppReviewDetails", id: brd.id, attributes: { contactFirstName: src.contactFirstName, contactLastName: src.contactLastName, contactPhone: src.contactPhone, contactEmail: src.contactEmail, demoAccountRequired: false } } });
+            say("SET beta review contact (copied from the App Store review contact)"); }
+          const bl = (await api(`/v1/builds/${bd.id}/betaBuildLocalizations`)).data;
+          if (!bl.find((l) => l.attributes.whatsNew)) {
+            const w = "Try the wallet and the Safe: create or import a wallet, open a Safe, request a withdrawal and cancel it during the delay. Public beta, not audited: use small amounts.";
+            if (bl[0]) await api(`/v1/betaBuildLocalizations/${bl[0].id}`, "PATCH", { data: { type: "betaBuildLocalizations", id: bl[0].id, attributes: { whatsNew: w } } });
+            else await api("/v1/betaBuildLocalizations", "POST", { data: { type: "betaBuildLocalizations", attributes: { locale: "en-US", whatsNew: w }, relationships: { build: { data: { type: "builds", id: bd.id } } } } });
+            say("SET what to test"); }
+          let g = (await groups()).find((x) => !x.attributes.isInternalGroup && x.attributes.name === "Public beta");
+          if (!g) { g = (await api("/v1/betaGroups", "POST", { data: { type: "betaGroups", attributes: { name: "Public beta", publicLinkEnabled: true, publicLinkLimitEnabled: false, feedbackEnabled: true }, relationships: { app: { data: { type: "apps", id: app.id } } } } })).data; say("CREATED group Public beta"); }
+          else if (!g.attributes.publicLinkEnabled) { await api(`/v1/betaGroups/${g.id}`, "PATCH", { data: { type: "betaGroups", id: g.id, attributes: { publicLinkEnabled: true, publicLinkLimitEnabled: false } } }); say("TURNED ON public link"); }
+          await api(`/v1/betaGroups/${g.id}/relationships/builds`, "POST", { data: [{ type: "builds", id: bd.id }] }); say(`ADDED build ${bver} (${bd.attributes.version}) to Public beta`);
+          const st = (await api(`/v1/builds/${bd.id}/buildBetaDetail`)).data.attributes.externalBuildState;
+          if (["READY_FOR_BETA_SUBMISSION", "MISSING_EXPORT_COMPLIANCE"].includes(st) || st === "BETA_REJECTED") { await api("/v1/betaAppReviewSubmissions", "POST", { data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: bd.id } } } } }); say(`SUBMITTED build ${bver} to beta review`); }
+          else say(`Beta review state: ${st} (nothing to submit)`);
+          const gg = (await api(`/v1/betaGroups/${g.id}`)).data.attributes; say(`PUBLIC LINK ${gg.publicLink || "(appears once Apple approves the build)"}`);
+          JS
+          node t.mjs
