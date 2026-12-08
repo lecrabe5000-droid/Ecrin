@@ -1,4 +1,4 @@
-Contact: https://github.com/lecrabe5000-droid/Solana-Vault/security/advisories/new
+Contact: https://github.com/lecrabe5000-droid/Ecrin/security/advisories/new
 Policy: https://ecrinprotocol.app/security/#report
 Preferred-Languages: en, fr
 Canonical: https://ecrinprotocol.app/.well-known/security.txt

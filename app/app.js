@@ -173,7 +173,7 @@ function render() {
     </section>
     </div></div>
 
-    <p class="foot">Open source · <a href="https://github.com/lecrabe5000-droid/Solana-Vault" target="_blank" rel="noopener">GitHub</a> · <button class="link" data-act="reset">Reset demo</button></p>`;
+    <p class="foot">Open source · <a href="https://github.com/lecrabe5000-droid/Ecrin" target="_blank" rel="noopener">GitHub</a> · <button class="link" data-act="reset">Reset demo</button></p>`;
 }
 
 function changeWords({ kind, value }) {

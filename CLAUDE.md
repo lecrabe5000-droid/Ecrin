@@ -37,7 +37,7 @@ Tone: supportive and calm, never preachy.
 4. `cd extension && npm test` — must print `6 passed, 0 failed`.
 5. Stage only: `extension app/downloads app/sw.js app/wallet app/wallet-demo native` (plus any other files you changed).
 6. Commit, then `git pull --no-rebase -q && git push -q`. Pushing to `main` deploys ecrinprotocol.app and the worker.
-7. TestFlight: `gh api -X POST repos/lecrabe5000-droid/Solana-Vault/actions/workflows/ios-release.yml/dispatches -f ref=main`
+7. TestFlight: `gh api -X POST repos/lecrabe5000-droid/Ecrin/actions/workflows/ios-release.yml/dispatches -f ref=main`
    A failed npm install (EIDLETIMEOUT) or runner loss is a flake: re-run once.
 8. App Store submission: `asc-submit` workflow (`mode=submit`, `build=<number>`).
 
