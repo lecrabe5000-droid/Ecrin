@@ -1,0 +1,68 @@
+name: chrome-store
+# Chrome Web Store, through Google's Chrome Web Store API. Run by hand: Actions → chrome-store → Run workflow.
+#   status : shows the store's current version and the state of the last upload (read only).
+#   upload : uploads app/downloads/ecrin-wallet-beta.zip (the zip the site serves) as the new draft. Nothing goes live.
+#   publish: uploads it, then submits it for Google's review; it goes live when Google approves it.
+# Secrets (added by the owner in Settings → Secrets → Actions, never in a file): CWS_CLIENT_ID, CWS_CLIENT_SECRET,
+# CWS_REFRESH_TOKEN (an OAuth refresh token with the chromewebstore scope, from the account that owns the listing).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: status, upload (draft only) or publish (upload + submit for review)
+        required: true
+        type: choice
+        options: [status, upload, publish]
+        default: status
+      confirm:
+        description: For publish, type PUBLISH to confirm
+        required: false
+
+permissions:
+  contents: read
+
+concurrency: chrome-store
+
+env:
+  ITEM: nmehcocofmbhkjgjhbhbnfmhcbjpcpbd # Ecrin Wallet's store ID
+  ZIP: app/downloads/ecrin-wallet-beta.zip
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: app/downloads, sparse-checkout-cone-mode: true }
+      - name: Sign in to the Chrome Web Store API
+        env:
+          CID: ${{ secrets.CWS_CLIENT_ID }}
+          CSECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          RTOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          [ -n "$CID" ] && [ -n "$CSECRET" ] && [ -n "$RTOKEN" ] || { echo "::error::Add CWS_CLIENT_ID, CWS_CLIENT_SECRET and CWS_REFRESH_TOKEN in Settings → Secrets → Actions."; exit 1; }
+          r=$(curl -s https://oauth2.googleapis.com/token -d client_id="$CID" -d client_secret="$CSECRET" -d refresh_token="$RTOKEN" -d grant_type=refresh_token)
+          t=$(echo "$r" | jq -r '.access_token // empty')
+          [ -n "$t" ] || { echo "::error::Google refused the sign-in: $(echo "$r" | jq -r '.error_description // .error')"; exit 1; }
+          echo "::add-mask::$t"; echo "TOKEN=$t" >> "$GITHUB_ENV"
+      - name: Current state
+        run: |
+          r=$(curl -s -H "Authorization: Bearer $TOKEN" "https://www.googleapis.com/chromewebstore/v1.1/items/$ITEM?projection=DRAFT")
+          echo "$r" | jq '{id, uploadState, crxVersion, itemError}'
+          echo "Zip in the repo: version $(unzip -p "$ZIP" manifest.json | jq -r .version)"
+      - name: Upload the zip as the new draft
+        if: inputs.mode == 'upload' || inputs.mode == 'publish'
+        run: |
+          [ "${{ inputs.mode }}" != publish ] || [ "${{ inputs.confirm }}" = PUBLISH ] || { echo "::error::To publish, type PUBLISH in the confirm box. Nothing was sent."; exit 1; }
+          r=$(curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H "x-goog-api-version: 2" -T "$ZIP" "https://www.googleapis.com/upload/chromewebstore/v1.1/items/$ITEM")
+          echo "$r" | jq '{uploadState, crxVersion, itemError}'
+          s=$(echo "$r" | jq -r .uploadState)
+          if [ "$s" = IN_PROGRESS ]; then for i in $(seq 1 20); do sleep 6; s=$(curl -s -H "Authorization: Bearer $TOKEN" "https://www.googleapis.com/chromewebstore/v1.1/items/$ITEM?projection=DRAFT" | jq -r .uploadState); [ "$s" = IN_PROGRESS ] || break; done; fi
+          [ "$s" = SUCCESS ] || { echo "::error::Upload not accepted (state $s)"; exit 1; }
+          echo "Uploaded as the draft." >> "$GITHUB_STEP_SUMMARY"
+      - name: Submit for review
+        if: inputs.mode == 'publish'
+        run: |
+          r=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "x-goog-api-version: 2" -H "Content-Length: 0" "https://www.googleapis.com/chromewebstore/v1.1/items/$ITEM/publish")
+          echo "$r" | jq '{status, statusDetail}'
+          echo "$r" | jq -e '.status | index("OK") or index("ITEM_PENDING_REVIEW")' >/dev/null || { echo "::error::Submission not accepted: $(echo "$r" | jq -c '.statusDetail // .error')"; exit 1; }
+          echo "Submitted for Google's review." >> "$GITHUB_STEP_SUMMARY"
