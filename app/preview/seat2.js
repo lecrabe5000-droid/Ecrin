@@ -32,15 +32,18 @@
   async function bitmap(blob) { const w = cv.width || 512;
     try { return await createImageBitmap(blob, { resizeWidth: w, resizeHeight: w, resizeQuality: "medium" }); } catch (e) { return createImageBitmap(blob); } }
   async function decodeInto(map, key, blob, tag) { const id = (map === bmps ? "f" : "l") + key; if (busy.has(id) || busy.size > 1) return; busy.add(id); // two at a time: decoding is what a phone feels
-    try { const b = await bitmap(blob); b.tag = tag; b.w = cv.width; const old = map.get(key); map.set(key, b); if (old) old.close?.(); if (map === bmps && Math.abs(key - Math.round(cur)) < 2) draw(true); } catch (e) {}
+    try { const b = await (tag === "lo" ? createImageBitmap(blob) : bitmap(blob)); b.tag = tag; b.w = cv.width; const old = map.get(key); map.set(key, b); if (old) old.close?.(); if (map === bmps && Math.abs(key - Math.round(cur)) < 2) draw(true); } catch (e) {}
     busy.delete(id); }
   // keep decoded: a few frames behind, more ahead in the direction of travel; the sharp version once it is in
   // Each picture is decoded once while moving (the light one), and the sharp one only where the film comes to rest.
-  function keepNear() { const c = Math.round(cur), ahead = lastDir > 0, lo0 = Math.max(0, c - (ahead ? 2 : 5)), hi0 = Math.min(N - 1, c + (ahead ? 5 : 2));
-    const order = []; for (let d = 0; d <= 5; d++) for (const i of [c + d * lastDir, c - d * lastDir]) if (i >= lo0 && i <= hi0 && !order.includes(i)) order.push(i);
+  // Phones move scene by scene, so every picture between this scene and the next (and the previous) is kept ready.
+  const pathOf = (c) => { const rf = restFrames(); if (!rf.length) return [Math.max(0, c - 5), Math.min(N - 1, c + 5)];
+    let a = 0, b = N - 1; for (const f of rf) { if (f < c - 1) a = Math.max(a, f); if (f > c + 1) { b = Math.min(b, f); break; } } return [a, b]; };
+  function keepNear() { const c = Math.round(cur), [lo0, hi0] = pathOf(c);
+    const order = []; for (let d = 0; d <= N; d++) { for (const i of [c + d * lastDir, c - d * lastDir]) if (i >= lo0 && i <= hi0 && !order.includes(i)) order.push(i); if (c + d > hi0 && c - d < lo0) break; }
     for (const i of order) { const want = blobs[i] ? "lo" : sharp[i] ? "hi" : null; if (!want) continue;
       const src = want === "hi" ? sharp[i] : blobs[i], have = bmps.get(i); if (!have || have.w !== cv.width || (want === "hi" && have.tag !== "hi")) decodeInto(bmps, i, src, want); }
-    for (const [i, b] of bmps) if (i < c - 7 || i > c + 7) { b.close?.(); bmps.delete(i); } } // a few, so a phone never runs short of memory
+    for (const [i, b] of bmps) if (i < lo0 - 2 || i > hi0 + 2) { b.close?.(); bmps.delete(i); } } // only this stretch: a phone never runs short of memory
   // big sharp desktop screens: the extra-sharp set too, around where you are (the whole set would be heavy)
   const wantXl = () => !phone && size * dpr > 1000;
   // phones: one download queue that always serves where you are first. Each free slot takes, in order: the light
@@ -58,6 +61,7 @@
     for (let d = 0; d <= 4; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=6`, (b) => { if (b) sharp[i] = b; }];
     for (let d = 0; d <= 24; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && (d <= 12 || i - c === d * dir) && blobs[i] === undefined && !sharp[i] && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=6`, (b) => { blobs[i] = b; }];
     for (let d = 0; d <= 12; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && d <= (i - c === d * dir ? 12 : 6) && !sharp[i] && free("s" + i)) return ["s" + i, `/preview/seat4/${sd}/f-${pad(i)}.webp?v=6`, (b) => { if (b) sharp[i] = b; }];
+    { const [a, b2] = pathOf(c); for (let i = a; i <= b2; i++) if (blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=6`, (b) => { blobs[i] = b; }]; }
     const L = typeof LOOPS === "undefined" ? null : LOOPS.reduce((a, l) => (l.blobs && Math.abs(cur - l.at) < 40 && (!a || Math.abs(cur - l.at) < Math.abs(cur - a.at)) ? l : a), null);
     if (L) for (let k = 0; k < L.n; k++) if (L.blobs[k] === undefined && free(L.dir + k)) return [L.dir + k, `/preview/seat4/${L.dir}/lo/f-${pad(k)}.webp?v=6`, (b) => { if (L.blobs[k] === undefined) { L.blobs[k] = b; L.got++; } }];
     for (let d = 0; d < N; d++) for (const i of [c + d * dir, c - d * dir]) if (i >= 0 && i < N && blobs[i] === undefined && free("lo" + i)) return ["lo" + i, `/preview/seat4/lo/f-${pad(i)}.webp?v=6`, (b) => { blobs[i] = b; }];
@@ -250,7 +254,8 @@
   const fade = (p, [a, b]) => { const e = 0.035; return clamp(Math.min((p - a) / e, (b - p) / e)); };
   // the film's position, measured once per resize (reading layout every frame, after writing styles, forces the
   // browser to lay the page out again each time)
-  let filmTop = 0, filmSpan = 1, snaps = []; // snaps: where each scene rests (phones), as a share of the film
+  let filmTop = 0, filmSpan = 1, snaps = [], restF = null;
+  const restFrames = () => (restF && restF.length ? restF : (restF = snaps.map((q) => Math.round(fAt(q))))); // snaps: where each scene rests (phones), as a share of the film
   const outroEl = film.querySelector(".outro-m"); let outroH = 0;
   const measure = () => { outroH = outroEl ? outroEl.offsetHeight : 0; filmTop = film.offsetTop; filmSpan = Math.max(1, film.offsetHeight - outroH - (stage.clientHeight || innerHeight)); };
   // the ending, after the last scene: 0 → 1 over the extra stretch where the stage stays pinned
@@ -298,7 +303,7 @@
     let anim = 0, y0 = 0, s0 = 0, t0 = 0, lastY = 0, lastT = 0, vel = 0, owning = false;
     const stops = () => [...phRests, readTop];
     const nearestIdx = (y) => { const st = stops(); let k = 0; for (let i = 1; i < st.length; i++) if (Math.abs(st[i] - y) < Math.abs(st[k] - y)) k = i; return k; };
-    const glideTo = (to, dur) => { cancelAnimationFrame(anim); const from = scrollY, t1 = performance.now(), d = Math.max(380, Math.min(dur, 900));
+    const glideTo = (to, dur) => { cancelAnimationFrame(anim); const from = scrollY, t1 = performance.now(), d = Math.max(420, Math.min(dur, 1250));
       const f = (now) => { const k = Math.min(1, (now - t1) / d); scrollTo(0, Math.round(from + (to - from) * easeOut(k))); if (k < 1) anim = requestAnimationFrame(f); }; anim = requestAnimationFrame(f); };
     // the film is "ours" from the top of the page down to the start of the reading section
     const inFilm = (y) => y <= readTop + 2;
@@ -312,7 +317,7 @@
       scrollTo(0, Math.max(0, s0 + dy * 0.55)); }, { passive: false });
     addEventListener("touchend", () => { if (!owning) return; owning = false;
       const st = stops(), from = nearestIdx(s0), dy = y0 - lastY, flick = Math.abs(vel) > 0.35, dir = Math.abs(dy) > 24 || flick ? Math.sign(dy || vel) : 0;
-      const k = Math.max(0, Math.min(st.length - 1, from + dir)); glideTo(st[k], 620 + Math.abs(st[k] - scrollY) * 0.12); }, { passive: true });
+      const k = Math.max(0, Math.min(st.length - 1, from + dir)); glideTo(st[k], 820 + Math.abs(st[k] - scrollY) * 0.2); }, { passive: true });
     addEventListener("touchcancel", () => { if (owning) { owning = false; glideTo(stops()[nearestIdx(scrollY)], 500); } }, { passive: true });
   }
 
