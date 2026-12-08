@@ -231,3 +231,9 @@ html { overflow-x: clip; }
 /* phones: the middle scenes' words start at one height (--tTop, set by seat2.js); no giant background word */
 @media (max-width: 860px) { .giant { display: none; } .wm { overflow: visible; } .b2.left, .b3, .b5.left, .b6.left { top: var(--tTop, auto); bottom: auto; } }
 .stage canvas.cv-sharp { transition: opacity .22s ease; }
+
+/* download buttons: icon + label; the web app as a quiet text link under them */
+.btn .bi { width: 18px; height: 18px; margin-right: 9px; flex: none; }
+.beat .alt { margin-top: 14px; font-size: 14.5px; }
+.beat .alt a { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(128,132,150,.5); }
+.beat .alt a:hover { color: var(--ink); }
