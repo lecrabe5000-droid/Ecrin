@@ -26,14 +26,17 @@
   let lastDir = 1;
   const fetchBlob = (url) => fetch(url).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
   async function bitmap(blob) { const w = cv.width || 512;
-    try { return await createImageBitmap(blob, { resizeWidth: w, resizeHeight: w, resizeQuality: "high" }); } catch (e) { return createImageBitmap(blob); } }
-  async function decodeInto(map, key, blob, tag) { const id = (map === bmps ? "f" : "l") + key; if (busy.has(id) || busy.size > 3) return; busy.add(id);
+    try { return await createImageBitmap(blob, { resizeWidth: w, resizeHeight: w, resizeQuality: "medium" }); } catch (e) { return createImageBitmap(blob); } }
+  async function decodeInto(map, key, blob, tag) { const id = (map === bmps ? "f" : "l") + key; if (busy.has(id) || busy.size > 1) return; busy.add(id); // two at a time: decoding is what a phone feels
     try { const b = await bitmap(blob); b.tag = tag; b.w = cv.width; const old = map.get(key); map.set(key, b); if (old) old.close?.(); if (map === bmps && Math.abs(key - Math.round(cur)) < 2) draw(true); } catch (e) {}
     busy.delete(id); }
   // keep decoded: a few frames behind, more ahead in the direction of travel; the sharp version once it is in
-  function keepNear() { const c = Math.round(cur), ahead = lastDir > 0, lo0 = Math.max(0, c - (ahead ? 4 : 12)), hi0 = Math.min(N - 1, c + (ahead ? 12 : 4));
-    const order = []; for (let d = 0; d <= 12; d++) for (const i of [c + d * lastDir, c - d * lastDir]) if (i >= lo0 && i <= hi0 && !order.includes(i)) order.push(i);
-    for (const i of order) { const src = sharp[i] || blobs[i], tag = sharp[i] ? "hi" : "lo", have = bmps.get(i); if (src && (!have || have.w !== cv.width || (tag === "hi" && have.tag !== "hi"))) decodeInto(bmps, i, src, tag); }
+  // Each picture is decoded once while moving (the light one), and the sharp one only where the film comes to rest.
+  function keepNear() { const c = Math.round(cur), ahead = lastDir > 0, lo0 = Math.max(0, c - (ahead ? 2 : 5)), hi0 = Math.min(N - 1, c + (ahead ? 5 : 2));
+    const rest = performance.now() - idleAt > 160 && Math.abs(target - cur) < 0.05;
+    const order = []; for (let d = 0; d <= 5; d++) for (const i of [c + d * lastDir, c - d * lastDir]) if (i >= lo0 && i <= hi0 && !order.includes(i)) order.push(i);
+    for (const i of order) { const want = rest && Math.abs(i - c) <= 1 && sharp[i] ? "hi" : blobs[i] ? "lo" : sharp[i] ? "hi" : null; if (!want) continue;
+      const src = want === "hi" ? sharp[i] : blobs[i], have = bmps.get(i); if (!have || have.w !== cv.width || (want === "hi" && have.tag !== "hi")) decodeInto(bmps, i, src, want); }
     for (const [i, b] of bmps) if (i < c - 16 || i > c + 16) { b.close?.(); bmps.delete(i); } }
   // big sharp desktop screens: the extra-sharp set too, around where you are (the whole set would be heavy)
   const wantXl = () => !phone && size * dpr > 1000;
@@ -156,7 +159,7 @@
   let giantShift = 0;
   const placePhone = (p) => { const f = fitAt(p); if (!f) return; put(cv, "translate", `-50% ${(f.cy - size / 2).toFixed(1)}px`); put(cv, "scale", (f.s / size).toFixed(4));
     giantShift = f.cy - innerWidth * 0.124; };
-  const resize = () => { dpr = Math.min(phone ? 1.75 : 2, devicePixelRatio || 1); size = Math.round(phone ? phoneFit() : Math.min(innerHeight * 1.08, innerWidth * 0.68)); cv.style.setProperty("--cv", size + "px"); cv.width = cv.height = Math.round(size * dpr); measure(); memo.clear(); lastP = -1; if (phone) placePhone(scroll()); else deskFit(); measureFx(); drawn = -1; draw(true); };
+  const resize = () => { dpr = Math.min(phone ? 1.75 : 2, devicePixelRatio || 1); size = Math.round(phone ? phoneFit() : Math.min(innerHeight * 1.08, innerWidth * 0.68)); cv.style.setProperty("--cv", size + "px"); cv.width = cv.height = Math.round(size * dpr); measure(); placeSnaps(); memo.clear(); lastP = -1; if (phone) placePhone(scroll()); else deskFit(); measureFx(); drawn = -1; draw(true); };
   function pick(i) { if (PB) { const b = bmps.get(i); if (b) return b; for (let d = 1; d < 8; d++) { const x = bmps.get(i - d) || bmps.get(i + d); if (x) return x; } return null; }
     return (wantXl() && xl[i]) || hi[i] || lo[i]; }
   // layers are mixed exactly ("lighter" adds the weighted images, weights summing to 1): no thickened edges or ghost
@@ -185,7 +188,8 @@
     const a = intro.frames[i], b = intro.frames[Math.min(IN_N - 1, i + 1)]; mixDraw(b && b !== a && kk > 0.01 ? [[a, 1 - kk], [b, kk]] : [[a, 1]]);
     if (k >= 1) { intro = null; drawn = -1; } return true; }
   function draw(force) {
-    const f = clamp(cur, 0, N - 1), i = Math.floor(f), k = f - i, key = Math.round(f * 40);
+    const moving = PB && (Math.abs(target - cur) > 0.02 || performance.now() - idleAt < 120);
+    const f = clamp(cur, 0, N - 1), i = moving ? Math.round(f) : Math.floor(f), k = moving ? 0 : f - i, key = moving ? i * 40 : Math.round(f * 40);
     if (drawIntro()) return;
     if (!force && !live && key === drawn) return; drawn = key;
     const a = pick(i), b0 = pick(Math.min(N - 1, i + 1)), b = b0 === a ? null : b0; if (!a) { drawn = -1; return; }
@@ -230,7 +234,7 @@
   const fade = (p, [a, b]) => { const e = 0.035; return clamp(Math.min((p - a) / e, (b - p) / e)); };
   // the film's position, measured once per resize (reading layout every frame, after writing styles, forces the
   // browser to lay the page out again each time)
-  let filmTop = 0, filmSpan = 1;
+  let filmTop = 0, filmSpan = 1, snaps = []; // snaps: where each scene rests (phones), as a share of the film
   const outroEl = film.querySelector(".outro-m"); let outroH = 0;
   const measure = () => { outroH = outroEl ? outroEl.offsetHeight : 0; filmTop = film.offsetTop; filmSpan = Math.max(1, film.offsetHeight - outroH - (stage.clientHeight || innerHeight)); };
   // the ending, after the last scene: 0 → 1 over the extra stretch where the stage stays pinned
@@ -264,6 +268,37 @@
     if (prog) put(prog, "scale", `1 ${p.toFixed(3)}`);
     if (glider) glider.tick();
   };
+
+  // ---- phones: one swipe, one scene. The film follows the finger while it's down; when it lifts, the page glides on
+  // its own to the next scene in the direction of the swipe (or back, for a tiny one) and rests there. Past the last
+  // scene the page goes on to the reading section, which scrolls freely; a swipe down at its top comes back to the film.
+  const readEl = document.querySelector(".read");
+  let readTop = Infinity, phRests = [];
+  function placeSnaps() { readTop = readEl ? readEl.offsetTop : Infinity; phRests = snaps.map((q) => Math.round(filmTop + q * filmSpan)); }
+  if (phone && !still) {
+    snaps = [0, ...beats.slice(1).map(({ r }) => Math.min(1, r[1] > 1 ? 1 : (r[0] + r[1]) / 2))].map((q) => FT[Math.round(fAt(q))]);
+    placeSnaps();
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    let anim = 0, y0 = 0, s0 = 0, t0 = 0, lastY = 0, lastT = 0, vel = 0, owning = false;
+    const stops = () => [...phRests, readTop];
+    const nearestIdx = (y) => { const st = stops(); let k = 0; for (let i = 1; i < st.length; i++) if (Math.abs(st[i] - y) < Math.abs(st[k] - y)) k = i; return k; };
+    const glideTo = (to, dur) => { cancelAnimationFrame(anim); const from = scrollY, t1 = performance.now(), d = Math.max(380, Math.min(dur, 900));
+      const f = (now) => { const k = Math.min(1, (now - t1) / d); scrollTo(0, Math.round(from + (to - from) * easeOut(k))); if (k < 1) anim = requestAnimationFrame(f); }; anim = requestAnimationFrame(f); };
+    // the film is "ours" from the top of the page down to the start of the reading section
+    const inFilm = (y) => y <= readTop + 2;
+    addEventListener("touchstart", (e) => { if (e.touches.length !== 1 || !inFilm(scrollY)) { owning = false; return; }
+      if (e.target.closest && e.target.closest("input, textarea, select")) { owning = false; return; }
+      cancelAnimationFrame(anim); placeSnaps(); owning = true; y0 = lastY = e.touches[0].clientY; s0 = scrollY; t0 = lastT = performance.now(); vel = 0; }, { passive: true });
+    addEventListener("touchmove", (e) => { if (!owning) return; const y = e.touches[0].clientY, now = performance.now(), dy = y0 - y;
+      // at the top of the reading section, a swipe up lets the page scroll on freely
+      if (s0 >= readTop - 2 && dy > 0) { owning = false; return; }
+      e.preventDefault(); vel = (lastY - y) / Math.max(1, now - lastT); lastY = y; lastT = now;
+      scrollTo(0, Math.max(0, s0 + dy * 0.55)); }, { passive: false });
+    addEventListener("touchend", () => { if (!owning) return; owning = false;
+      const st = stops(), from = nearestIdx(s0), dy = y0 - lastY, flick = Math.abs(vel) > 0.35, dir = Math.abs(dy) > 24 || flick ? Math.sign(dy || vel) : 0;
+      const k = Math.max(0, Math.min(st.length - 1, from + dir)); glideTo(st[k], 620 + Math.abs(st[k] - scrollY) * 0.12); }, { passive: true });
+    addEventListener("touchcancel", () => { if (owning) { owning = false; glideTo(stops()[nearestIdx(scrollY)], 500); } }, { passive: true });
+  }
 
   // ---- smooth wheel on desktop, native scroll on phones
   let glider = null;
@@ -434,9 +469,9 @@
     put(giantBox, "opacity", (1 - clamp(q / 0.3)).toFixed(3)); put(studio, "opacity", (1 - clamp((q - 0.1) / 0.5)).toFixed(3));
     if (prog) put(prog.parentNode, "opacity", (1 - clamp(q / 0.2)).toFixed(3));
     if (brandIc) { const b = still ? 0 : clamp((performance.now() - pulseAt) / PULSE_MS), pulse = Math.sin(Math.PI * b); put(brandIc, "scale", (1 + 0.22 * pulse).toFixed(3)); put(brandIc, "filter", pulse > 0.01 ? `drop-shadow(0 0 ${(pulse * 14).toFixed(1)}px rgba(110,140,255,${(pulse * 0.9).toFixed(2)}))` : "none"); } }
-  const rh = document.querySelector(".read-head"), rhParts = rh ? partsOf(rh) : []; let rhTop = 0, rhK = -1;
-  function renderRead() { if (!rh || still) return; const H = innerHeight, top = rhTop - scrollY, k = clamp((H * 0.96 - top) / (H * 0.34)); if (k === rhK) return; rhK = k; showParts(rhParts, k, 1); }
-  const measureFx = () => { if (rh) rhTop = rh.getBoundingClientRect().top + scrollY; };
+  const rh = document.querySelector(".read-head"), rhParts = rh ? partsOf(rh) : []; let rhTop = 0, rhK = -1, rhH = innerHeight;
+  function renderRead() { if (!rh || still) return; const H = rhH, top = rhTop - scrollY, k = clamp((H * 0.96 - top) / (H * 0.34)); if (k === rhK) return; rhK = k; showParts(rhParts, k, 1); }
+  const measureFx = () => { rhH = innerHeight; if (rh) rhTop = rh.getBoundingClientRect().top + scrollY; };
 
   // ---- the Safe leans toward you: the mouse on a computer, the way you hold the phone on a phone
   let tiltX = 0, tiltY = 0, tgtX = 0, tgtY = 0;
