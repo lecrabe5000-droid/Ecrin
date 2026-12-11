@@ -3175,7 +3175,7 @@ function vaultView() {
       <div class="sn-h">${coin(r.k)}<span class="sn-t"><b>${N.name}</b><small>${delay(main.withdrawDelay)} delay</small></span><span class="sn-v">${px(r.k) != null || v.usdc ? mask(money(usdOf(r))) : ""}</span></div>
       <div class="sn-b">${line("native", main.balance)}${N.usdc && (N.fam === "sol" || N.tokens) ? line("usdc", v.usdc?.balance || 0) : ""}</div>
       ${list.map((x) => { const left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit;
-        return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, main.withdrawDelay, x.readyAt)}<span class="wr-t"><b>${amt(x.amount, x.a)} ${unit}</b><small>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</small></span>
+        return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, main.withdrawDelay, x.readyAt)}<span class="wr-t"><b>${amt(x.amount, x.a)} ${unit}</b><small><span>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</span></small></span>
           <span class="wr-r"><b class="cd" data-until="${x.readyAt}">${ready ? "Ready" : hms(left)}</b>${ready ? `<button class="btn sm primary" data-act="execute" data-n="${r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button>` : ""}<button class="btn sm danger" data-act="cancel-w" data-n="${r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></span></div>`; }).join("")}
       <div class="sn-a"><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="protect">${I.protect}Protect</button><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="withdraw">${I.out}Withdraw</button></div>
     </section>`;
@@ -3202,7 +3202,7 @@ function vaultView() {
     const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
     return `<article class="sx-card sz-out${ready ? " ready" : ""}" style="--d:${i}"><div class="sx-row"><span class="sx-k">Leaving your Safe</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${x.readyAt}"`}>${ready ? "Ready" : hms(left)}</b></div>
       <div class="sx-row sz-amt"><b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<span class="sx-mut">${mask(money(usd))}</span>` : ""}</div>
-      <small class="sx-mut sz-when">${ready ? "You can release it now" : `Ready ${when}`} · to ${(x.dest === undefined ? x.own : isMine(x.dest)) ? "your Wallet" : esc(x.dest === undefined ? x.ds || "" : short(String(x.dest)))}</small>
+      <small class="sx-mut sz-when"><span>${ready ? "You can release it now" : `Ready ${when}`}</span> · <span>to ${(x.dest === undefined ? x.own : isMine(x.dest)) ? "your Wallet" : esc(x.dest === undefined ? x.ds || "" : short(String(x.dest)))}</span></small>
       <svg class="sz-tr" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line class="b" x1="0" y1="1" x2="100" y2="1"/><line class="p" x1="0" y1="1" x2="100" y2="1" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
       <div class="sx-row sz-foot"><span class="sz-two">${x.r.stale ? `<button class="sz-b off" disabled>Release</button><button class="sz-b off" disabled>Cancel</button>` : `<button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>`}</span></div></article>`; }).join("");
   const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.some((n) => slowNames.includes(n)) ? `<span class="sz-slow" role="status">${c.nets.length > 1 ? `${c.nets.filter((n) => slowNames.includes(n)).join(" · ")} · ` : ""}slow to answer</span>` : c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
@@ -3264,7 +3264,7 @@ function safeHoldings(pend, t, isMine, ring, hms) {
   const rows = coins.length ? coins.map((c) => `<button class="arow" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="ar-t"><b>${c.name}</b><small>${c.nets.length > 1 ? `${c.nets.length} networks` : c.nets[0]}</small></span><span class="ar-r"><b>${mask(money(c.val))}</b><small>${mask(n(c.sav, c.dec))} ${c.unit}</small></span></button>`).join("")
     : `<div class="sb-empty"><b>Nothing protected yet.</b><span>Tap Protect more and pick any coin you hold, on any network.</span></div>`;
   const out = pend.map((x) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit, d = x.r.v.main.withdrawDelay;
-    return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, d, x.readyAt)}<span class="wr-t"><b>${amt(x.amount, x.a)} ${unit}</b><small>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))} · ${N.name}</small></span>
+    return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, d, x.readyAt)}<span class="wr-t"><b>${amt(x.amount, x.a)} ${unit}</b><small><span>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</span> · ${N.name}</small></span>
       <span class="wr-r"><b class="cd" data-until="${x.readyAt}">${ready ? "Ready" : hms(left)}</b>${ready ? `<button class="btn sm primary" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button>` : ""}<button class="btn sm danger" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></span></div>`; }).join("");
   return `<div class="list-h"><b>In your Safe</b><span>${coins.length} coin${coins.length === 1 ? "" : "s"}</span></div><section class="list sf-coins">${rows}</section>
     ${out ? `<div class="list-h"><b>Waiting to leave</b><span>cancel any time</span></div><section class="sf-net sf-out">${out}</section>` : ""}`;
@@ -6535,7 +6535,7 @@ function rulesView() {
   const row = (k, ic, title, v) => `<button class="srow" data-act="rule-open" data-k="${k}"><span>${ic}${title}</span><span class="sv">${esc(v)} ${I.arrow}</span></button>`;
   const gSet = gFams.filter((f) => guard(f)).length;
   return `${phead("Rules")}${busy}
-    ${intro(`For your Safe on ${esc(names)}.`)}
+    ${intro("For your Safe.")}
     <div class="sets">
       ${row("delay", I.clock, "Withdrawal delay", delay(m.withdrawDelay))}
       ${row("limit", I.out, "Daily limit", (() => { const l = vs.map(fmtLim).filter((x, i, a) => a.indexOf(x) === i); return l.length > 2 ? `${vs.filter((r) => r.v.main.dailyLimit).length} set` : l.join(" · "); })())}

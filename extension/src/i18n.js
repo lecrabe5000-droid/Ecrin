@@ -410,6 +410,11 @@ const FR_RE = [
 ];
 export const LANGS = [["en", "English"], ["fr", "Français"]];
 /** One piece of text in French (for messages that aren't on a screen, like the toast). */
+Object.assign(FR, { "For your Safe.": "Pour votre Safe.", "to your Wallet": "vers votre Wallet", "daily limit": "limite par jour", "a day, at most": "par jour, au plus" });
+FR_RE.push([/^to (\S+…\S+)$/, "vers $1"]);
+FR.trusted = FR.trusted || "fiables";
+FR_RE.push([/^Your Safe · (.+)$/, "Votre Safe · $1"], [/^([\d.,\s\u202f]+) (\w+) available · ≈ (.+)$/, "$1 $2 disponibles · ≈ $3"], [/^under (.+)$/, "moins de $1"],
+  [/^in (\d+) days?$/, (m, n) => `dans ${n} jour${n > 1 ? "s" : ""}`], [/^(\d+) leaving · (\d+)d (\d+)h$/, "$1 en sortie · $2 j $3 h"], [/^(\d+) leaving$/, "$1 en sortie"], [/^(\d+) leaving ·$/, "$1 en sortie ·"]);
 export function trText(t, lang) { if (lang !== "fr" || !t) return t; const k = String(t).trim(); if (FR[k]) return FR[k]; for (const [re, to] of FR_RE) if (re.test(k)) return k.replace(re, to); return t; }
 // ---- 0.27–0.28: unlock screen, networks, mainnet, swap, money in motion, the Safe's cards and history, desktop column
 Object.assign(FR, {
@@ -484,7 +489,7 @@ FR_RE.push(
   [/^Test coins with no value\. (\d+) networks\.$/, "Cryptos de test sans valeur. $1 réseaux."], [/^(\d+) networks\.?$/, "$1 réseaux"], [/^Test coins with no value · (\d+) networks$/, "Cryptos de test sans valeur · $1 réseaux"],
   [/^Network: (.+)\. Change network$/, "Réseau : $1. Changer de réseau"], [/^Disconnected (\d+) apps?\. Reconnect them on (.+)\.$/, "$1 application(s) déconnectée(s). Reconnectez-les sur $2."],
   [/^Sending to (.+)$/, "Envoi vers $1"], [/^Your Safe is frozen until (.+), so this arrives (.+) · cancel any time before$/, "Votre Safe est gelé jusqu'au $1 : ceci arrive le $2 · annulable jusque-là"], [/^Change cancelled on (\d+) networks$/, "Changement annulé sur $1 réseaux"], [/^Rule applied on (\d+) networks$/, "Règle appliquée sur $1 réseaux"], [/^Stays close to 1 US dollar · (.+)$/, "Reste proche de 1 dollar américain · $1"], [/^Sending ([\d.,]+ \S+)$/, "Envoi de $1"], [/^Sent ([\d.,]+ \S+)$/, "Envoyé : $1"], [/^to (.+)$/, "à $1"], [/^in ([\d.]+) s$/, "en $1 s"],
-  [/^It's in your Safe now\. Anything leaving it waits (.+), and you can cancel it the whole time\.$/, "C'est dans votre Safe. Tout ce qui en sort attend $1, et vous pouvez l'annuler à tout moment."],
+  [/^It's in your Safe now\. Anything leaving it waits (.+), and you can cancel it the whole time\.$/, (m, d) => `C'est dans votre Safe. Tout ce qui en sort attend ${frDur(d)}, et vous pouvez l'annuler à tout moment.`],
   [/^It reaches your Wallet in (.+)\. Until then you can cancel it from your Safe\.$/, "Il arrive dans votre Wallet dans $1. D'ici là, vous pouvez l'annuler depuis votre Safe."],
   [/^left of (.+)$/, "restant sur $1"], [/^to your Wallet · (.+)$/, "vers votre Wallet · $1"], [/^Arrives (.+)$/, "Arrive $1"], [/^(\d+) events?$/, "$1 événement(s)"],
   [/^(\d+)% of everything you own is protected$/, "$1 % de tout ce que vous possédez est protégé"], [/^(\d+)% of everything you own is protected · no Safe open yet$/, "$1 % protégé · aucun Safe ouvert"],

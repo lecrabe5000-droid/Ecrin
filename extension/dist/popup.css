@@ -5830,3 +5830,13 @@ html:root[data-skin="ecrin"] .tk-netb { background: rgba(255, 255, 255, .08); bo
 .ntf-ic { width: 32px; height: 32px; } .ntf-ic svg { width: 20px; height: 20px; stroke-width: 2.7; }
 #ntf .ntf.k-info .ntf-ic, #ntf .ntf.k-busy .ntf-ic { color: #dfe6ff; background: rgba(130, 160, 255, .3); }
 #ntf .ntf.k-err .ntf-ic { color: #ffb0a4; background: rgba(255, 112, 92, .24); }
+
+/* Auto-lock and other choice rows: when the choices don't fit beside the label, they move under it instead of being cut off */
+.srow:has(.seg) { flex-wrap: wrap; row-gap: 10px; }
+.srow:has(.seg) .seg { margin-left: auto; max-width: 100%; }
+/* Protect / Withdraw: the screen fills the window, so the slider sits at the bottom instead of floating mid-screen */
+.pane > .mv2 { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.pane > .mv2 > * { flex: none; }
+html:root[data-theme] #panel .pane > .mv2 > .pfoot.mv-foot:not(#z):not(#y):not(#x) { margin-top: auto !important; }
+/* A long slider label (French) wraps on two lines instead of being cut */
+.sl-t { padding: 0 14px 0 66px; white-space: normal; text-align: center; line-height: 1.15; }
