@@ -1555,7 +1555,7 @@ function lozLegend(w, loading) {
 /** Every coin you hold on every network, biggest first. Tapping one opens Send on its network. */
 function tokenList(w) {
   if (!w.ready) return `<section class="list">${[1, 2, 3].map(() => `<div class="arow"><span class="coin sk"></span><span class="ar-t"><b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b><small class="sk">&nbsp;&nbsp;&nbsp;&nbsp;</small></span></div>`).join("")}</section>`;
-  if (!w.items.length && !(S.extra || []).length) return `<section class="list"><div class="empty art quiet">${emptyArt("coins")}<b>No coins yet</b><span>Your coins show up here as soon as they arrive.</span></div></section>`;
+  if (!w.items.length && !(S.extra || []).length) return `<section class="list"><div class="empty art quiet">${emptyArt("coins")}<b>No coins yet</b><span>Your coins show up here as soon as they arrive.</span>${rescueNets().length && !rescuesHere().length ? `<button class="co-link rs-empty" data-act="panel" data-p="rescue">${I.key} Have a rescue key? Move your Safe here</button>` : ""}</div></section>${rescueCards()}`;
   const n = (v, d) => v.toLocaleString("en-US", { maximumFractionDigits: d });
   // "Hide balances of $1 or less": network by network (dust on one network goes, the real balance stays); tap the note to peek.
   const small = (i) => i.usd != null && i.usd <= 1 && !i.sav;
@@ -3960,7 +3960,7 @@ const actions = {
     for (const r of openVaults().filter((x) => x.v?.v2 && x.v.roles?.rescueReadyAt)) {
       try { const e = await v2Eng(r.k), v2 = e.v2, roles = await v2.fetch(me);
         const p = await RK().prepare({ words, chainId: v2.chainId, contract: v2.contract, roles, action: 2, digestOf: (next) => v2.digest(me, 2, Z, next) });
-        await v2.ops.rescue(me, 2, Z, p.next, p.pub, p.sig); n++;
+        await sendRescue(e, r.k, me, 2, Z, p, async () => !(await v2.fetch(me))?.rescueReadyAt); n++;
       } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
     }
     P.busy = false;
@@ -3994,7 +3994,7 @@ const actions = {
       try {
         const e = await v2Eng(f.k), v2 = e.v2, roles = await v2.fetch(f.owner);
         const p = await RK().prepare({ words, chainId: v2.chainId, contract: v2.contract, roles, action: 1, digestOf: (next) => v2.digest(f.owner, 1, me, next) });
-        await v2.ops.rescue(f.owner, 1, me, p.next, p.pub, p.sig);
+        await sendRescue(e, f.k, f.owner, 1, me, p, async () => !!(await v2.fetch(f.owner))?.rescueTo?.equals(me));
         const r = await v2.fetch(f.owner);
         if (!r.rescueTo?.equals(me)) throw new Error("The network refused the move.");
         started.push({ k: f.k, from: f.owner, to: me, at: r.rescueReadyAt });
@@ -4007,7 +4007,20 @@ const actions = {
   },
   "rs-finish": async () => {
     const done = [], fails = [];
-    for (const x of rescuesHere()) { try { const e = await v2Eng(x.k); await e.v2.ops.finishRescue(x.from); done.push(x); } catch (e) { fails.push(`${NETS[x.k].name}: ${errText(e)}`); } }
+    for (const x of rescuesHere()) {
+      try {
+        const e = await v2Eng(x.k), bal = await e.balances().then((b) => b.native).catch(() => 0);
+        if (!(await e.v2.fetch(x.from).catch(() => null))?.rescueReadyAt) { done.push(x); continue; } // already finished (Ecrin's relay finishes the moves it started)
+        if (bal >= 2_000_000) await e.v2.ops.finishRescue(x.from);
+        else {
+          const base = globalThis.ECRIN_WEB ? "" : "https://ecrinprotocol.app";
+          const j = await fetch(base + "/api/rescue/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ finish: true, net: x.k, owner: x.from }) }).then((r) => r.json()).catch(() => ({}));
+          if (!j.hash) throw new Error(j.error || "Ecrin's relay couldn't send it. Add a little ETH to this wallet and try again.");
+          for (let i = 0; i < 45 && (await e.v2.fetch(x.from).catch(() => ({ rescueReadyAt: 1 })))?.rescueReadyAt; i++) await new Promise((r) => setTimeout(r, 2000));
+        }
+        done.push(x);
+      } catch (e) { fails.push(`${NETS[x.k].name}: ${errText(e)}`); }
+    }
     S.rescues = (S.rescues || []).filter((x) => !done.includes(x)); await local.set({ rescues: S.rescues });
     if (fails.length) toast(fails[0], "err"); else toast("Your Safe is here", "win");
     S.all = null; await refresh(); await loadAll(); render();
@@ -6606,6 +6619,19 @@ const rescueNets = () => netKeys().filter((k) => NETS[k].fam === "evm" && !NETS[
 /** Rescues this wallet started, kept on the device until they finish: [{ k, from, at }] (at = when it can finish). */
 const rescuesHere = () => (S.rescues || []).filter((x) => x.to?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
 async function v2Eng(k) { const { dev } = await local.get("dev"); return engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} }); }
+/**
+ * Sends a signed rescue: from this wallet when it has a little ETH for the fee there, otherwise through Ecrin's relay,
+ * which pays the fee (test networks). Either way the signature fixes where the Safe goes. Waits until the network has it.
+ */
+async function sendRescue(e, k, owner, action, to, p, done) {
+  const bal = await e.balances().then((b) => b.native).catch(() => 0);
+  if (bal >= 2_000_000) { await e.v2.ops.rescue(owner, action, to, p.next, p.pub, p.sig); return "wallet"; } // 0.002 ETH or more
+  const base = globalThis.ECRIN_WEB ? "" : "https://ecrinprotocol.app";
+  const j = await fetch(base + "/api/rescue/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ net: k, owner, action, to, next: p.next, seed: p.pub, sig: p.sig }) }).then((r) => r.json()).catch(() => ({}));
+  if (!j.hash) throw new Error(j.error || "Ecrin's relay couldn't send it. Add a little ETH to this wallet and try again.");
+  for (let i = 0; i < 45; i++) { await new Promise((r) => setTimeout(r, 2000)); if (await done().catch(() => false)) return "relay"; }
+  throw new Error("Sent, but the network hasn't confirmed it yet. Check again in a few minutes.");
+}
 function rescueCards() {
   const list = rescuesHere(); if (!list.length) return "";
   const t = now() + (S.clockOff || 0), at = Math.max(...list.map((x) => x.at)), ready = at <= t;
@@ -6688,7 +6714,7 @@ function rescueView() {
     return `${phead("Rescue a Safe")}<div class="co pad-x">
       <h2 class="co-h">Found your Safe</h2>
       <div class="sets">${P.found.map((f) => `<div class="srow"><span class="ar-t"><b>${esc(NETS[f.k].name)}</b><small>${amt(f.balance, "native")} ${NETS[f.k].unit} · from ${esc(short(f.owner))}</small></span>${f.rescuing ? `<small class="sx-mut">already moving</small>` : ""}</div>`).join("")}</div>
-      <div class="co-pts"><p>It moves to this wallet, ${esc(short(me))}, in 7 days. Your old wallet is frozen right away: anything it had waiting is cancelled.</p><p>Your watcher, if you have one, gets an alert and can stop it, in case this isn't you.</p><p>One small network fee per network, paid from this wallet.</p></div>${err}</div>
+      <div class="co-pts"><p>It moves to this wallet, ${esc(short(me))}, in 7 days. Your old wallet is frozen right away: anything it had waiting is cancelled.</p><p>Your watcher, if you have one, gets an alert and can stop it, in case this isn't you.</p><p>${P.found.length > 1 ? "One small network fee per network" : "One small network fee"}: paid from this wallet if it has a little ETH there, otherwise by Ecrin.</p></div>${err}</div>
       <div class="pfoot"><button class="btn primary xl" data-act="rs-go" ${P.busy ? "disabled" : ""}>${P.busy ? "Starting…" : "Move my Safe here"}</button></div>`;
   }
   if (P.st === "sent") return `${phead("Rescue a Safe")}<div class="co pad-x">

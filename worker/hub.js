@@ -8,6 +8,7 @@ import { EVM_NETS, EVM_MAIN } from "../app/config-evm.js";
 const WATCH_EVM = { ...EVM_NETS, ...Object.fromEntries(Object.entries(EVM_MAIN).filter(([, n]) => n.address)) };
 import { SOL_USDC } from "../app/config-tokens.js";
 import { faucetSend } from "./faucet.js";
+import { relayRescue, relayFinish, checkRequest, RelayError } from "./relay.js";
 import { handlePrices } from "./prices.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
 import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm } from "./push.js";
@@ -93,6 +94,8 @@ export class AlertHub extends DurableObject {
       DELETE FROM pushes;`);
     try { this.sql.exec("ALTER TABLE pending ADD COLUMN also TEXT"); } catch (_) {}
     this.sql.exec("CREATE TABLE IF NOT EXISTS faucet (addr TEXT, ip TEXT, at INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS relay_log (k TEXT, at INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS relay_finish (net TEXT, owner TEXT, at INTEGER, PRIMARY KEY (net, owner))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS reports (at INTEGER, ip TEXT, text TEXT, contact TEXT, info TEXT)");
     // Price alerts: one notification when a coin goes above or below a price, then the alert is gone.
     this.sql.exec("CREATE TABLE IF NOT EXISTS price_alerts (endpoint TEXT, p256dh TEXT, auth TEXT, lang TEXT, cg TEXT, dir TEXT, price REAL, created INTEGER, PRIMARY KEY (endpoint, cg, dir, price))");
@@ -220,6 +223,55 @@ export class AlertHub extends DurableObject {
     return json({ ok: true, delivered });
   }
 
+  /** Safe v2 rescue relay (test networks): see relay.js. One at a time, so the relay's transactions never share a nonce. */
+  async relay(request) {
+    if (!this.env.RELAY_EVM_KEY) return json({ error: "Ecrin's rescue relay isn't switched on yet. Send it from a wallet with a little ETH." }, 503);
+    const body = await request.json().catch(() => ({})), ip = request.headers.get("cf-connecting-ip") || "";
+    const run = async () => {
+      if (body?.finish) { // finishing a rescue whose 7 days are over (for a new wallet with no ETH for the fee)
+        const E = EVM_NETS[String(body.net || "")];
+        if (!E || E.real || !E.safeV2?.address) return json({ error: "The relay works on test networks only, for now." }, 400);
+        try { const r = await relayFinish(String(body.owner || ""), { N: { chainId: E.chainId, safe: E.safeV2.address }, rpc: (m, p) => rpc(E.rpc, m, p), key: this.env.RELAY_EVM_KEY }); return json({ ok: true, hash: r.hash }); }
+        catch (e) { return json({ error: e instanceof RelayError ? e.message : "The relay couldn't send it right now. Try again in a minute." }, e.status || 502); }
+      }
+      let req; try { req = checkRequest(body); } catch (e) { return json({ error: e.message }, 400); }
+      const E = EVM_NETS[req.net];
+      if (!E || E.real || !E.safeV2?.address) return json({ error: "The relay works on test networks only, for now." }, 400);
+      const limits = {
+        ok: async (k, max, ms) => { this.sql.exec("DELETE FROM relay_log WHERE at < ?", Date.now() - 30 * 86400_000); return this.sql.exec("SELECT COUNT(*) AS n FROM relay_log WHERE k = ? AND at > ?", k, Date.now() - ms).one().n < max; },
+        add: async (k) => { this.sql.exec("INSERT INTO relay_log (k, at) VALUES (?, ?)", k, Date.now()); },
+      };
+      try {
+        const r = await relayRescue(req, { N: { chainId: E.chainId, safe: E.safeV2.address }, rpc: (m, p) => rpc(E.rpc, m, p), key: this.env.RELAY_EVM_KEY, ip, limits });
+        // a move it started is finished by the relay too once its 7 days are over (see tickRelay), so nobody is stuck
+        if (req.action === 1 && r.readyAt) this.sql.exec("INSERT OR REPLACE INTO relay_finish (net, owner, at) VALUES (?, ?, ?)", req.net, req.owner, r.readyAt);
+        if (req.action === 2) this.sql.exec("DELETE FROM relay_finish WHERE net = ? AND owner = ?", req.net, req.owner);
+        return json({ ok: true, hash: r.hash });
+      } catch (e) { return json({ error: e instanceof RelayError ? e.message : "The relay couldn't send it right now. Try again in a minute." }, e.status || 502); }
+    };
+    const turn = (this.relayQ || Promise.resolve()).then(run, run);
+    this.relayQ = turn.catch(() => {});
+    return turn;
+  }
+
+  /** Finishes the rescues the relay started, once their 7 days are over (a few at a time, through the relay's queue). */
+  async tickRelay(now) {
+    if (!this.env.RELAY_EVM_KEY) return;
+    for (const row of this.sql.exec("SELECT net, owner FROM relay_finish WHERE at <= ? LIMIT 5", now + 60).toArray()) {
+      const E = EVM_NETS[row.net];
+      if (!E?.safeV2?.address) { this.sql.exec("DELETE FROM relay_finish WHERE net = ? AND owner = ?", row.net, row.owner); continue; }
+      const go = () => relayFinish(row.owner, { N: { chainId: E.chainId, safe: E.safeV2.address }, rpc: (m, p) => rpc(E.rpc, m, p), key: this.env.RELAY_EVM_KEY });
+      const turn = (this.relayQ || Promise.resolve()).then(go, go); this.relayQ = turn.catch(() => {});
+      try { await turn; this.sql.exec("DELETE FROM relay_finish WHERE net = ? AND owner = ?", row.net, row.owner); }
+      catch (e) {
+        // nothing moving any more (finished by someone else, or stopped): done. Not over yet: try again later.
+        if (e?.status === 404 || (e?.status === 409 && /Nothing is moving/.test(e.message))) this.sql.exec("DELETE FROM relay_finish WHERE net = ? AND owner = ?", row.net, row.owner);
+        else if (e?.status === 409) this.sql.exec("UPDATE relay_finish SET at = ? WHERE net = ? AND owner = ?", now + 600, row.net, row.owner);
+        else console.error("relay finish", row.net, e?.message);
+      }
+    }
+  }
+
   async faucet(request) {
     const { address } = await request.json().catch(() => ({})), addr = String(address || "").trim();
     const ip = request.headers.get("cf-connecting-ip") || "?", now = Date.now(), day = now - 86400_000;
@@ -255,6 +307,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/wconfirm") return this.confirmWaitlist(url.searchParams.get("t") || "");
       if (url.pathname === "/stats") return this.stats();
       if (url.pathname === "/faucet" && request.method === "POST") return await this.faucet(request);
+      if (url.pathname === "/relay" && request.method === "POST") return await this.relay(request);
       if (url.pathname === "/pricealert" && request.method === "POST") return this.priceAlertAdd(await request.json());
       if (url.pathname === "/pricealertdel" && request.method === "POST") return this.priceAlertDel(await request.json());
       if (url.pathname === "/pricealerts" && request.method === "POST") return this.priceAlertList(await request.json());
@@ -574,6 +627,7 @@ export class AlertHub extends DurableObject {
     await this.tickSol(now).catch((e) => console.error("sol", e));
     for (const net of Object.keys(WATCH_EVM)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_EVM)) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
+    await this.tickRelay(now).catch((e) => console.error("relay", e));
   }
 
   /** Solana vaults someone watches, with their owners. */
