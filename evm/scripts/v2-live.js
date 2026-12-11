@@ -30,7 +30,9 @@ async function main() {
   // "localhost" is a local test chain (npx hardhat node), for trying the scripts before a real test network.
   const cfg = network.name === "localhost" ? { name: "Local", net: "chain", unit: "ETH", explorer: "" } : Object.values(EVM_NETS).find((n) => n.hardhat === network.name);
   if (!cfg || cfg.real) throw new Error(`${network.name} isn't a test network`);
-  const t = fs.readFileSync(path.join(__dirname, "..", "..", "app", "deployments-evm-v2.js"), "utf8");
+  // The live run keeps testing the contracts it started on (deployments-evm-v2-live.js) while newer ones are deployed for the app.
+  const pinned = path.join(__dirname, "..", "..", "app", "deployments-evm-v2-live.js");
+  const t = fs.readFileSync(fs.existsSync(pinned) ? pinned : path.join(__dirname, "..", "..", "app", "deployments-evm-v2.js"), "utf8");
   const dep = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1))[network.name];
   if (!dep) throw new Error(`No Safe v2 on ${network.name} yet: run deploy-evm-v2 first.`);
   const [deployer] = await ethers.getSigners();

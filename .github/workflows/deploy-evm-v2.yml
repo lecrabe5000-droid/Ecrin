@@ -87,8 +87,9 @@ jobs:
       - name: Live run (one step per network)
         if: env.MODE == 'live'
         run: |
-          [ -f ../app/deployments-evm-v2.js ] || { echo "No Safe v2 deployed yet."; exit 0; }
-          nets=$(node -e 'const t=require("fs").readFileSync("../app/deployments-evm-v2.js","utf8");console.log(Object.keys(JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))).join(" "))')
+          f=../app/deployments-evm-v2-live.js; [ -f "$f" ] || f=../app/deployments-evm-v2.js
+          [ -f "$f" ] || { echo "No Safe v2 deployed yet."; exit 0; }
+          nets=$(F="$f" node -e 'const t=require("fs").readFileSync(process.env.F,"utf8");console.log(Object.keys(JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))).join(" "))')
           [ "$NET" = all ] || nets="$NET"
           failed=""
           for n in $nets; do
