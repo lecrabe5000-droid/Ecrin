@@ -24,7 +24,7 @@ const mk = process.env.MAINNET_DEPLOYER_KEY, mainAccounts = mk ? [mk.startsWith(
 const rpc = (name, url) => process.env["RPC_" + name.toUpperCase()] || (name === "sepolia" && process.env.SEPOLIA_RPC_URL) || url;
 
 module.exports = {
-  solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "cancun" } },
+  solidity: { compilers: [{ version: "0.8.24", settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "cancun" } }], overrides: { "contracts/EcrinSafe.sol": { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 200 }, viaIR: true, evmVersion: "cancun" } } } },
   // Publishes the source on Etherscan (and its sister explorers, one Etherscan key covers them all) so anyone,
   // wallet scanners included, can read the contract. Sourcify is off: this plugin version still calls its removed v1 API.
   etherscan: {

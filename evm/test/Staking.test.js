@@ -2,6 +2,7 @@
 // owner as wstETH and can only come back into that owner's vault.
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { vaultFactory } = require("./vault");
 
 const eth = (n) => ethers.parseEther(String(n));
 const Gentle = 0;
@@ -11,7 +12,7 @@ async function setup() {
   const st = await (await ethers.getContractFactory("MockStETH")).deploy();
   const wst = await (await ethers.getContractFactory("MockWstETH")).deploy(await st.getAddress());
   const q = await (await ethers.getContractFactory("MockQueue")).deploy(await st.getAddress(), await wst.getAddress());
-  const vault = await (await ethers.getContractFactory("EcrinVault")).deploy(await st.getAddress(), await wst.getAddress(), await q.getAddress(), 500);
+  const vault = await (await vaultFactory()).deploy(await st.getAddress(), await wst.getAddress(), await q.getAddress(), 500);
   // Seed Lido with someone else's ETH so the share rate is realistic.
   await st.connect(other).submit(ZERO(), { value: eth(100) });
   await vault.createVault(Gentle, ZERO(), 0, { value: eth(10) });
@@ -23,14 +24,14 @@ const held = async (vault) => ethers.provider.getBalance(await vault.getAddress(
 describe("Staking from the vault (Lido)", () => {
   it("checks the Lido addresses belong together at deploy", async () => {
     const { st, wst, q } = await setup();
-    const F = await ethers.getContractFactory("EcrinVault");
+    const F = await vaultFactory();
     await expect(F.deploy(await st.getAddress(), ZERO(), ZERO(), 0)).to.be.revertedWithCustomError(F, "InvalidValue");
     const other = await (await ethers.getContractFactory("MockStETH")).deploy();
     await expect(F.deploy(await other.getAddress(), await wst.getAddress(), await q.getAddress(), 0)).to.be.revertedWithCustomError(F, "InvalidValue");
   });
 
   it("is off where Lido isn't set", async () => {
-    const F = await ethers.getContractFactory("EcrinVault");
+    const F = await vaultFactory();
     const v = await F.deploy(ZERO(), ZERO(), ZERO(), 0);
     await v.createVault(Gentle, ZERO(), 0, { value: eth(1) });
     await expect(v.stakeEth(eth(1))).to.be.revertedWithCustomError(v, "StakingOff");
@@ -123,7 +124,7 @@ describe("Staking from the vault (Lido)", () => {
     };
 
     it("is capped at 10% and set once, at deploy", async () => {
-      const F = await ethers.getContractFactory("EcrinVault");
+      const F = await vaultFactory();
       await expect(F.deploy(ZERO(), ZERO(), ZERO(), 1001)).to.be.revertedWithCustomError(F, "InvalidValue");
       const v = await F.deploy(ZERO(), ZERO(), ZERO(), 1000);
       expect(await v.rewardFeeBps()).to.equal(1000);
