@@ -6615,7 +6615,7 @@ let rk_; const RK = () => (rk_ ||= createRescueKey(ethers));
 
 // ---- Safe v2 rescue: from a new wallet, the rescue key's 12 words move a Safe here (waits 7 days, then finishes).
 /** Networks of this mode where the Safe v2 contract is deployed (where a rescue can happen). */
-const rescueNets = () => netKeys().filter((k) => NETS[k].fam === "evm" && !NETS[k].real && (NETS[k].E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address));
+const rescueNets = () => (globalThis.ECRIN_DEMO ? [] : netKeys()).filter((k) => NETS[k].fam === "evm" && !NETS[k].real && (NETS[k].E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address));
 /** Rescues this wallet started, kept on the device until they finish: [{ k, from, at }] (at = when it can finish). */
 const rescuesHere = () => (S.rescues || []).filter((x) => x.to?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
 async function v2Eng(k) { const { dev } = await local.get("dev"); return engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} }); }

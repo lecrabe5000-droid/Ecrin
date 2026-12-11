@@ -5840,3 +5840,12 @@ html:root[data-skin="ecrin"] .tk-netb { background: rgba(255, 255, 255, .08); bo
 html:root[data-theme] #panel .pane > .mv2 > .pfoot.mv-foot:not(#z):not(#y):not(#x) { margin-top: auto !important; }
 /* A long slider label (French) wraps on two lines instead of being cut */
 .sl-t { padding: 0 14px 0 66px; white-space: normal; text-align: center; line-height: 1.15; }
+
+/* Safe v2: people and keys */
+.qr-badge { display: inline-block; margin: 0 6px 0 0; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); color: inherit; font-size: 11px; font-style: normal; font-weight: 650; letter-spacing: .02em; vertical-align: 1px; white-space: nowrap; } .rk-t .qr-badge { margin: 0 0 0 8px; }
+.rk-t { display: inline-flex; align-items: center; flex-wrap: wrap; row-gap: 2px; }
+.rk-nudge { display: flex; gap: 8px; align-items: flex-start; margin: 10px 6px 0; } .rk-nudge svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.w-head { display: grid; gap: 4px; margin: 4px 0 14px; } .w-alert { display: grid; gap: 8px; margin: 0 0 12px; } .w-alert .btn { justify-self: start; }
+.w-acts { display: flex; gap: 10px; } .w-acts .btn { flex: 1; } .pad-s { padding: 4px 6px 10px; } .rs-card { display: grid; gap: 6px; }
+.rs-card.warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, #ffb547 45%, transparent); }
+.rs-empty { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; } .rs-empty svg { width: 16px; height: 16px; }

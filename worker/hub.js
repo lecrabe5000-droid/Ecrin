@@ -231,7 +231,11 @@ export class AlertHub extends DurableObject {
       if (body?.finish) { // finishing a rescue whose 7 days are over (for a new wallet with no ETH for the fee)
         const E = EVM_NETS[String(body.net || "")];
         if (!E || E.real || !E.safeV2?.address) return json({ error: "The relay works on test networks only, for now." }, 400);
-        try { const r = await relayFinish(String(body.owner || ""), { N: { chainId: E.chainId, safe: E.safeV2.address }, rpc: (m, p) => rpc(E.rpc, m, p), key: this.env.RELAY_EVM_KEY }); return json({ ok: true, hash: r.hash }); }
+        const since = Date.now() - 86400_000, n = (k) => this.sql.exec("SELECT COUNT(*) AS n FROM relay_log WHERE k = ? AND at > ?", k, since).one().n;
+        if ((ip && n(`fin-ip:${ip}`) >= 5) || n(`fin-net:${E.chainId}`) >= 30) return json({ error: "Too many requests today. The relay finishes the moves it started by itself." }, 429);
+        try { const r = await relayFinish(String(body.owner || ""), { N: { chainId: E.chainId, safe: E.safeV2.address }, rpc: (m, p) => rpc(E.rpc, m, p), key: this.env.RELAY_EVM_KEY });
+          for (const k of [ip && `fin-ip:${ip}`, `fin-net:${E.chainId}`]) if (k) this.sql.exec("INSERT INTO relay_log (k, at) VALUES (?, ?)", k, Date.now());
+          return json({ ok: true, hash: r.hash }); }
         catch (e) { return json({ error: e instanceof RelayError ? e.message : "The relay couldn't send it right now. Try again in a minute." }, e.status || 502); }
       }
       let req; try { req = checkRequest(body); } catch (e) { return json({ error: e.message }, 400); }
