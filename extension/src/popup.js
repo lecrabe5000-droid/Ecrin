@@ -2399,7 +2399,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -3231,7 +3231,7 @@ function vaultView() {
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${coins.length > 1 ? `<div class="zd-alloc">${coins.slice(0, 5).map((c, i) => `<i style="flex:${Math.max(1, Math.round((c.val / cv) * 100))};background:${PAL[i]}"></i>`).join("")}</div>` : ""}${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
-    ${rescueCards()}
+    ${rescueCards()}${peopleCards()}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
     ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>With your rescue key, move a Safe to this wallet</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
     ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
@@ -3933,6 +3933,18 @@ const actions = {
     S.accts = [...list, { id, kind: "key", fam: k.fam, pub: k.pub, name: name || `Imported ${list.filter((a) => a.kind === "key").length + 1}`, c: list.length % COLORS.length }];
     await saveAccts(); $("[data-pk]").value = ""; toast("Account imported"); switchAccount(id);
   },
+  "wt-do": async (el) => {
+    const P = S.panel, op = el.dataset.op, id = el.dataset.id != null ? Number(el.dataset.id) : null;
+    const sure = { freeze: "Freeze this Safe for 72 hours?\n\nNothing can leave it meanwhile. You can do this once a week.", disableRescueKey: "Switch off their rescue key?\n\nDo this only if their paper key was stolen. They can set a new one.", finishClaim: "Take this Safe over?\n\nIt moves to this wallet with its rules." }[op];
+    if (sure && !confirm(sure)) return;
+    P.busy = true; renderPanel();
+    try { const e = await v2Eng(P.k), o = e.v2.ops;
+      if (op === "finishClaim") await o.finishClaim(P.o, ACCT.evm.address); else if (id != null) await o[op](P.o, id); else await o[op](P.o);
+      toast({ freeze: "Safe frozen for 72 hours", cancelWithdrawal: "Withdrawal stopped", cancelChange: "Change stopped", cancelRescue: "Rescue stopped", cancelClaim: "Claim stopped", disableRescueKey: "Rescue key switched off", startClaim: "Claim started", finishClaim: "The Safe is yours" }[op] || "Done", "win");
+      if (op === "finishClaim") { S.people = null; S.all = null; closePanel(); await refresh(); await loadAll(); return render(); }
+    } catch (e) { toast(errText(e), "err"); }
+    P.busy = false; P.data = null; renderPanel();
+  },
   "rs-find": async () => {
     const P = S.panel, words = document.querySelector("[data-rs-w]")?.value || "";
     try { RK().root(words); } catch (e) { P.err = e.message; return renderPanel(); }
@@ -4328,8 +4340,9 @@ const actions = {
       if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
       else if (!ok(S.net)) { const k = netKeys().find(canSafe); if (k) await useNet(k); }
     }
-    if (S.panel && p !== S.panel.p) { pushPanel(p); S.panel = { p, step: "form", asset: el.dataset.a || "native", amount: "", to: "", k: el.dataset.k }; renderPanel(); }
-    else openPanel(p, { a: el.dataset.a, k: el.dataset.k });
+    const who = el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {};
+    if (S.panel && p !== S.panel.p) { pushPanel(p); S.panel = { p, step: "form", asset: el.dataset.a || "native", amount: "", to: "", k: el.dataset.k, ...who }; renderPanel(); }
+    else openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who });
     if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); }
     if (p === "all" || p === "vault" || p === "rules") loadAll();
     if (p === "sites") loadSites();
@@ -6576,6 +6589,53 @@ function rescueCards() {
     <small class="sx-mut">${ready ? "The wait is over. Finish the move to bring it into this wallet." : `From ${esc(short(list[0].from))} on ${andList(list.map((x) => NETS[x.k].name))}. The old wallet is frozen meanwhile.`}</small>
     ${ready ? `<div class="sx-row sz-foot"><button class="sz-b pri" data-act="rs-finish">Finish the move</button></div>` : ""}</article>`;
 }
+// ---- Safe v2: Safes you watch or would inherit (found from the contract's history, refreshed every few minutes)
+function loadPeople(force) {
+  if (!ACCT?.evm || (!force && S.people && Date.now() - S.people.at < 300_000) || S.peopleBusy) return;
+  S.peopleBusy = true;
+  (async () => {
+    const list = [];
+    for (const k of rescueNets()) { try { const e = await v2Eng(k); for (const x of await e.v2.findMine(ACCT.evm.address)) list.push({ k, owner: String(x.owner), as: x.as }); } catch (_) { /* skipped for now */ } }
+    S.people = { at: Date.now(), list }; S.peopleBusy = false; if (S.panel?.p === "vault") renderPanel(); else if (!S.panel) render();
+  })();
+}
+function peopleCards() {
+  loadPeople();
+  const list = S.people?.list || []; if (!list.length) return "";
+  return `<div class="sx-h"><span class="sx-k">Safes you look after</span></div><section class="sx-card sx-list">${list.map((x) => `<button class="sx-coin" data-act="panel" data-p="watch" data-k="${x.k}" data-o="${esc(x.owner)}" data-as="${x.as}"><span class="sx-ic">${x.as === "watcher" ? I.eye : I.users}</span><span class="t"><b>${esc(short(x.owner))}</b><small>${x.as === "watcher" ? "You're their watcher" : "You'd inherit it"} · ${esc(NETS[x.k].name)}</small></span><span class="sx-chev">${I.arrow}</span></button>`).join("")}</section>`;
+}
+function watchView() {
+  const P = S.panel, N = NETS[P.k], title = P.as === "watcher" ? "Watching a Safe" : "A Safe you'd inherit";
+  // the network's own clock (what the contract checks), not the phone's
+  const t = P.data ? P.data.t0 + Math.floor((Date.now() - P.data.at) / 1000) : now();
+  if (!P.data) { if (!P.loading) { P.loading = true; (async () => { try { const e = await v2Eng(P.k); const [roles, v, t0] = await Promise.all([e.v2.fetch(P.o), e.v2.vault(P.o), e.chainTime().catch(() => now())]); P.data = { roles, v, t0, at: Date.now() }; } catch (e) { P.err = errText(e); } P.loading = false; renderPanel(); })(); }
+    return `${phead(title)}${P.err ? `<p class="co-err pad">${esc(P.err)}</p>` : `<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`}`; }
+  const { roles: r, v } = P.data, day = (s) => new Date(s * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const b = (act, label, extra = "", pri = false) => `<button class="btn ${pri ? "primary" : ""}" data-act="${act}" ${extra} ${P.busy ? "disabled" : ""}>${label}</button>`;
+  const head = `<div class="ap-card w-head"><span class="sx-k">${esc(short(P.o))} · ${esc(N.name)}</span><b class="sx-fig">${amt(v?.balance || 0, "native")} ${N.unit}</b>
+    ${r.frozenUntil && r.frozenUntil > t ? `<small class="sx-mut">Frozen until ${day(r.frozenUntil)}</small>` : ""}</div>`;
+  let body = "";
+  if (P.as === "watcher") {
+    const ws = v?.withdrawals || [], cs = (v?.changes || []).filter((c) => c.change.kind !== "SetWatcher");
+    const canFreeze = !r.lastFreeze || r.lastFreeze + 7 * 86400 <= t, canOff = r.rescueKey && r.watcherSince && r.watcherSince + 30 * 86400 <= t;
+    body = `${r.rescueReadyAt ? `<div class="ap-card w-alert"><b>A rescue is moving this Safe</b><p class="sub">To ${esc(short(String(r.rescueTo)))}, ${day(r.rescueReadyAt)}. If they didn't ask for it, stop it.</p>${b("wt-do", "Stop the rescue", 'data-op="cancelRescue"', true)}</div>` : ""}
+      ${r.claimReadyAt ? `<div class="ap-card w-alert"><b>Someone is claiming this Safe</b><p class="sub">Their heir can take it over on ${day(r.claimReadyAt)}.</p>${r.claimVetoed ? `<p class="fine">You already stopped one claim; this one can only be stopped by the owner using their Safe.</p>` : b("wt-do", "Stop the claim", 'data-op="cancelClaim"', true)}</div>` : ""}
+      <div class="set-h">Leaving the Safe</div>${ws.length ? `<div class="sets">${ws.map((w) => `<div class="srow"><span class="ar-t"><b>${amt(w.amount, "native")} ${N.unit}</b><small>to ${esc(short(String(w.dest)))} · ${w.readyAt > t ? clockTxt(w.readyAt - t) : "ready"}</small></span>${b("wt-do", "Cancel", `data-op="cancelWithdrawal" data-id="${w.id}"`)}</div>`).join("")}</div>` : `<p class="sub pad-s">Nothing is leaving.</p>`}
+      ${cs.length ? `<div class="set-h">Rule changes waiting</div><div class="sets">${cs.map((c) => `<div class="srow"><span class="ar-t"><b>${esc(c.change.kind.replace(/^Set/, ""))}</b><small>${c.readyAt > t ? clockTxt(c.readyAt - t) : "ready"}</small></span>${b("wt-do", "Cancel", `data-op="cancelChange" data-id="${c.id}"`)}</div>`).join("")}</div>` : ""}
+      <div class="co-pts"><p>You can stop withdrawals and rule changes, and freeze the Safe for 72 hours once a week. You can never move the money or change the rules.</p></div>
+      <div class="pfoot w-acts">${b("wt-do", canFreeze ? "Freeze for 72 hours" : "Freeze used this week", `data-op="freeze" ${canFreeze ? "" : "disabled"}`)}${canOff ? b("wt-do", "Switch off their rescue key", 'data-op="disableRescueKey"') : ""}</div>`;
+  } else {
+    const from = (r.lastActive || 0) + (r.inactivity || 0);
+    body = r.claimReadyAt
+      ? `<div class="co-pts"><p>${r.claimReadyAt > t ? `Your claim finishes on ${day(r.claimReadyAt)}. The owner, or their watcher once, can still stop it.` : "The wait is over: you can take the Safe over. It comes to this wallet with its rules."}</p></div>
+         <div class="pfoot">${r.claimReadyAt > t ? `<button class="btn primary xl" disabled>${clockTxt(r.claimReadyAt - t)}</button>` : b("wt-do", "Take over the Safe", 'data-op="finishClaim"', true).replace('class="btn primary"', 'class="btn primary xl"')}</div>`
+      : from > t
+        ? `<div class="co-pts"><p>If the owner stays inactive, you can claim this Safe from ${day(from)}. Any action of theirs restarts the count.</p><p>A claim then waits ${Math.round((r.claimDelay || 0) / 86400)} days, with reminders to them.</p></div>`
+        : `<div class="co-pts"><p>The owner has been inactive long enough. You can start a claim: it waits ${Math.round((r.claimDelay || 0) / 86400)} days, and they get reminders the whole time.</p></div><div class="pfoot">${b("wt-do", "Start a claim", 'data-op="startClaim"', true).replace('class="btn primary"', 'class="btn primary xl"')}</div>`;
+  }
+  return `${phead(title)}<div class="pad-x">${head}${body}</div>`;
+}
+
 function rescueView() {
   const P = S.panel, err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "";
   if (P.st === "found") {

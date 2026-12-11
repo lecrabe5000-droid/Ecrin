@@ -56,6 +56,13 @@ describe("app/evm.js client on Safe v2", () => {
     expect(r.rescueKey).to.equal(fp);
   });
 
+  it("finds the Safes someone watches or would inherit", async () => {
+    const w = await wc.roles.findMine(watcher.address, 5), h = await hc.roles.findMine(heir.address, 5);
+    expect(w).to.have.length(1); expect(w[0].as).to.equal("watcher"); expect(w[0].owner.equals(owner.address)).to.equal(true);
+    expect(h).to.have.length(1); expect(h[0].as).to.equal("heir");
+    expect(await me.roles.findMine(bank.address, 5)).to.have.length(0);
+  });
+
   it("lets the watcher cancel a withdrawal and freeze the Safe", async () => {
     await me.ops.requestWithdrawal(bank.address, 0.5e9);
     let v = await me.fetchVault(owner.address);

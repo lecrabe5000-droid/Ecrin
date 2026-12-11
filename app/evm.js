@@ -18,6 +18,7 @@ export const ABI_V2 = [
   "function finishRescue(address owner)",
   "event ChangeQueued(address indexed owner, uint32 id, uint8 kind, uint256 value, address addr, uint64 readyAt)",
   "event SafeMoved(uint256 indexed safe, address indexed from, address indexed to, bool clean)",
+  "event ChangeApplied(address indexed owner, uint8 kind, uint256 value, address addr)",
 ];
 export const ABI = [
   "function createVault(uint8 preset, address guardian, uint64 lockUntil) payable",
@@ -253,6 +254,25 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
         owner = moved.args.to;
       }
       return (await contract.hasVault(owner)) ? new Addr(owner) : null;
+    },
+    /** Safes where `me` is the watcher or the heir now: [{ owner, as: "watcher" | "heir" }]. Reads the contract's history in steps. */
+    async findMine(me, step = 9000) {
+      const m = H(me).toLowerCase(), latest = await read.getBlockNumber(), from = Number(EVM.fromBlock || 0), seen = new Set();
+      const W = KINDS.indexOf("SetWatcher"), Hk = KINDS.indexOf("SetHeir");
+      for (let a = from; a <= latest; a += step) {
+        const logs = await contract.queryFilter(contract.filters.ChangeApplied(), a, Math.min(latest, a + step - 1));
+        for (const l of logs) if ([W, Hk].includes(Number(l.args.kind)) && String(l.args.addr).toLowerCase() === m) seen.add(l.args.owner);
+      }
+      const out = [];
+      for (let owner of seen) {
+        // follow a move (rescue or takeover) to where the Safe is now
+        for (let hops = 0; hops < 16; hops++) { let moved = null; for (let a = from; a <= latest; a += step) { const x = await contract.queryFilter(contract.filters.SafeMoved(null, owner), a, Math.min(latest, a + step - 1)); if (x.length) moved = x.at(-1); } if (!moved) break; owner = moved.args.to; }
+        if (!(await contract.hasVault(owner))) continue;
+        const r = await contract.getRoles(owner);
+        if (String(r.watcher).toLowerCase() === m) out.push({ owner: new Addr(owner), as: "watcher" });
+        if (String(r.heir).toLowerCase() === m) out.push({ owner: new Addr(owner), as: "heir" });
+      }
+      return out.filter((x, i, a) => a.findIndex((y) => y.as === x.as && y.owner.equals(x.owner.a)) === i);
     },
     ops: {
       ping: () => tx((c) => c.ping()),
