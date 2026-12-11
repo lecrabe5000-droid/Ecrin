@@ -3231,7 +3231,7 @@ function vaultView() {
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${coins.length > 1 ? `<div class="zd-alloc">${coins.slice(0, 5).map((c, i) => `<i style="flex:${Math.max(1, Math.round((c.val / cv) * 100))};background:${PAL[i]}"></i>`).join("")}</div>` : ""}${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
-    ${rescueCards()}${peopleCards()}
+    ${ownerCards()}${rescueCards()}${peopleCards()}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
     ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>With your rescue key, move a Safe to this wallet</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
     ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
@@ -3944,6 +3944,26 @@ const actions = {
       if (op === "finishClaim") { S.people = null; S.all = null; closePanel(); await refresh(); await loadAll(); return render(); }
     } catch (e) { toast(errText(e), "err"); }
     P.busy = false; P.data = null; renderPanel();
+  },
+  "own-ping": async (el) => {
+    el.disabled = true; let n = 0; const fails = [];
+    for (const r of openVaults().filter((x) => x.v?.v2)) { try { const e = await v2Eng(r.k); await e.v2.ops.ping(); n++; } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); } }
+    if (fails.length) toast(fails[0], "err"); else toast(n ? "Noted. Your heir's count starts again." : "Nothing to do.", "win");
+    S.all = null; await loadAll(); renderPanel();
+  },
+  "rs-stop": async () => {
+    const P = S.panel, words = document.querySelector("[data-rs-w]")?.value || "", me = ACCT.evm.address, Z = ethers.ZeroAddress;
+    try { RK().root(words); } catch (e) { P.err = e.message; return renderPanel(); }
+    P.busy = true; P.err = null; renderPanel(); let n = 0; const fails = [];
+    for (const r of openVaults().filter((x) => x.v?.v2 && x.v.roles?.rescueReadyAt)) {
+      try { const e = await v2Eng(r.k), v2 = e.v2, roles = await v2.fetch(me);
+        const p = await RK().prepare({ words, chainId: v2.chainId, contract: v2.contract, roles, action: 2, digestOf: (next) => v2.digest(me, 2, Z, next) });
+        await v2.ops.rescue(me, 2, Z, p.next, p.pub, p.sig); n++;
+      } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
+    }
+    P.busy = false;
+    if (!n) { P.err = fails[0] || "Nothing to stop."; return renderPanel(); }
+    toast("Stopped. Your Safe stays with this wallet.", "win"); S.all = null; closePanel(); await loadAll(); render();
   },
   "rs-find": async () => {
     const P = S.panel, words = document.querySelector("[data-rs-w]")?.value || "";
@@ -6599,6 +6619,23 @@ function loadPeople(force) {
     S.people = { at: Date.now(), list }; S.peopleBusy = false; if (S.panel?.p === "vault") renderPanel(); else if (!S.panel) render();
   })();
 }
+/** Your own Safe v2, when something needs you: a rescue moving it, an heir's claim, or the "Still here?" reminder. */
+function ownerCards() {
+  const vs = openVaults().filter((r) => r.v?.v2 && r.v.roles), t = now() + (S.clockOff || 0); if (!vs.length) return "";
+  const card = (cls, k, b, txt, btn) => `<article class="sx-card rs-card ${cls}"><div class="sx-row"><span class="sx-k">${k}</span>${b}</div><small class="sx-mut">${txt}</small>${btn ? `<div class="sx-row sz-foot">${btn}</div>` : ""}</article>`;
+  const out = [];
+  const mv = vs.filter((r) => r.v.roles.rescueReadyAt);
+  if (mv.length) { const r = mv[0].v.roles;
+    out.push(card("warn", "Your Safe is being moved", `<b class="sz-t cd" data-until="${r.rescueReadyAt}">${clockTxt(Math.max(0, r.rescueReadyAt - t))}</b>`,
+      `To ${esc(short(String(r.rescueTo)))}, with your rescue key. Your wallet can't start withdrawals or loosen rules meanwhile. Didn't ask for this? Your watcher can stop it, or stop it yourself with your rescue key.`,
+      `<button class="sz-b pri" data-act="panel" data-p="rescue" data-k="stop">Stop it with my rescue key</button>`)); }
+  const cl = vs.filter((r) => r.v.roles.claimReadyAt);
+  if (cl.length) { const r = cl[0].v.roles;
+    out.push(card("warn", "Your heir started a claim", `<b class="sz-t cd" data-until="${r.claimReadyAt}">${clockTxt(Math.max(0, r.claimReadyAt - t))}</b>`, "If you're here, one tap stops it.", `<button class="sz-b pri" data-act="own-ping">I'm still here</button>`)); }
+  else { const due = vs.filter((r) => r.v.roles.heir && r.v.roles.inactivity).map((r) => r.v.roles.lastActive + r.v.roles.inactivity).sort((a, b) => a - b)[0];
+    if (due && due - t < 30 * 86400) out.push(card("", "Still here?", "", `Your lost access protection starts ${due <= t ? "now" : `in ${Math.max(1, Math.ceil((due - t) / 86400))} days`}. Tap so your heir can't claim your Safe yet.`, `<button class="sz-b pri" data-act="own-ping">I'm still here</button>`)); }
+  return out.join("");
+}
 function peopleCards() {
   loadPeople();
   const list = S.people?.list || []; if (!list.length) return "";
@@ -6638,6 +6675,10 @@ function watchView() {
 
 function rescueView() {
   const P = S.panel, err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "";
+  if (P.k === "stop") return `${phead("Stop the move")}<div class="co pad-x">
+    <p class="sub co-c">Type your rescue key's 12 words to stop the move. Your Safe stays with this wallet. Then set new rescue words: whoever started this has your paper.</p>
+    <label class="fld"><span>12 words, in order</span><textarea data-rs-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>${err}</div>
+    <div class="pfoot"><button class="btn primary xl" data-act="rs-stop" ${P.busy ? "disabled" : ""}>${P.busy ? "Stopping…" : "Stop the move"}</button></div>`;
   if (P.st === "found") {
     const me = ACCT.evm.address;
     return `${phead("Rescue a Safe")}<div class="co pad-x">
