@@ -344,6 +344,8 @@ function evmEngine({ ethers, acct, N, dev }) {
     },
     /** Safe v2's roles, on a network whose Safe is on v2: the watcher's and heir's actions, and the rescue. */
     get roles() { return client?.roles || null; },
+    /** The v2 contract's roles whichever contract this wallet's own Safe is on: for rescuing another wallet's Safe here. */
+    get v2() { return c2?.roles || null; },
     reserve: async (asset) => (asset === "native" ? gasUnits(21_000) : 0),
     feeText: () => "a little " + N.unit + " for gas",
     /** Today's fee for a plain send, in the network's coin: the current gas price times a transfer's gas (a token: about 65,000). */

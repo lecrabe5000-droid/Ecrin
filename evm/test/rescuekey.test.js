@@ -68,6 +68,13 @@ describe("app/rescuekey.js on Safe v2", () => {
     expect((await me.fetchVault(fresh)).balance).to.equal(2e9);
   });
 
+  it("finds the Safe from the words alone, even after it moved to a new wallet", async () => {
+    const fp0 = RK.setupFingerprint(words, 31337, address);
+    const found = await anyone.roles.findOwner(fp0, 3);
+    expect(found.equals(fresh)).to.equal(true);
+    expect(await anyone.roles.findOwner(RK.setupFingerprint(RK.newWords(), 31337, address), 3)).to.equal(null);
+  });
+
   it("can't be redirected: changing the destination breaks the signature", async () => {
     const roles = await me.roles.fetch(fresh);
     const p = await RK.prepare({ words, chainId: 31337, contract: address, roles, action: RESCUE.Move, digestOf: (next) => me.roles.digest(fresh, RESCUE.Move, relayer.address, next) });

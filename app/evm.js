@@ -16,6 +16,8 @@ export const ABI_V2 = [
   "function rescueDigest(address owner, uint8 action, address to, bytes32 next) view returns (bytes32)",
   "function rescue(address owner, uint8 action, address to, bytes32 next, bytes32 seed, bytes32[67] sig)",
   "function finishRescue(address owner)",
+  "event ChangeQueued(address indexed owner, uint32 id, uint8 kind, uint256 value, address addr, uint64 readyAt)",
+  "event SafeMoved(uint256 indexed safe, address indexed from, address indexed to, bool clean)",
 ];
 export const ABI = [
   "function createVault(uint8 preset, address guardian, uint64 lockUntil) payable",
@@ -221,6 +223,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
   /** Safe v2: the watcher, heir and rescue key of a Safe, and what each of them can do. Times in seconds. */
   const roles = EVM.v2 ? {
     chainId: Number(EVM.chainId), contract: EVM.address,
+    vault: (owner) => fetchVault(owner),
     async fetch(owner) {
       const o = H(owner);
       if (!(await contract.hasVault(o))) return null;
@@ -232,6 +235,25 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       };
     },
     digest: async (owner, action, to, next) => contract.rescueDigest(H(owner), action, H(to), next),
+    /** The wallet that owns the Safe whose rescue key was first set to `fp0` (key 0 of that network's chain), following
+     *  any move since (a rescue or an heir's takeover). Null if none. Reads the contract's history in steps. */
+    async findOwner(fp0, step = 9000) {
+      const want = BigInt(fp0), latest = await read.getBlockNumber(), from = Number(EVM.fromBlock || 0);
+      let owner = null;
+      for (let a = from; a <= latest && !owner; a += step) {
+        const logs = await contract.queryFilter(contract.filters.ChangeQueued(), a, Math.min(latest, a + step - 1));
+        const hit = logs.find((l) => Number(l.args.kind) === KINDS.indexOf("SetRescueKey") && BigInt(l.args.value) === want);
+        if (hit) owner = hit.args.owner;
+      }
+      if (!owner) return null;
+      for (let hops = 0; hops < 16; hops++) {
+        let moved = null;
+        for (let a = from; a <= latest; a += step) { const m = await contract.queryFilter(contract.filters.SafeMoved(null, owner), a, Math.min(latest, a + step - 1)); if (m.length) moved = m.at(-1); }
+        if (!moved) break;
+        owner = moved.args.to;
+      }
+      return (await contract.hasVault(owner)) ? new Addr(owner) : null;
+    },
     ops: {
       ping: () => tx((c) => c.ping()),
       freeze: (owner) => tx((c) => c.watcherFreeze(H(owner))),

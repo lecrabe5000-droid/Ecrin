@@ -267,7 +267,8 @@ async function eng() {
 
 async function boot() {
   const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
-  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode"]);
+  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues"]);
+  S.devEvm = st.dev?.evm || null; S.rescues = Array.isArray(st.rescues) ? st.rescues : [];
   S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
   local.get("privRpc").then(({ privRpc }) => { setPrivate(privRpc?.list); if (privRpc && Date.now() - privRpc.at < 3600_000) return;
@@ -2398,7 +2399,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -3230,7 +3231,9 @@ function vaultView() {
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${coins.length > 1 ? `<div class="zd-alloc">${coins.slice(0, 5).map((c, i) => `<i style="flex:${Math.max(1, Math.round((c.val / cv) * 100))};background:${PAL[i]}"></i>`).join("")}</div>` : ""}${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
+    ${rescueCards()}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
+    ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>With your rescue key, move a Safe to this wallet</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
     ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
     ${kept}
     <p class="sx-foot">On-chain · not audited · only you can move it</p>
@@ -3929,6 +3932,51 @@ const actions = {
     await local.set({ keysBox: await sealKeys(m, PHRASE) });
     S.accts = [...list, { id, kind: "key", fam: k.fam, pub: k.pub, name: name || `Imported ${list.filter((a) => a.kind === "key").length + 1}`, c: list.length % COLORS.length }];
     await saveAccts(); $("[data-pk]").value = ""; toast("Account imported"); switchAccount(id);
+  },
+  "rs-find": async () => {
+    const P = S.panel, words = document.querySelector("[data-rs-w]")?.value || "";
+    try { RK().root(words); } catch (e) { P.err = e.message; return renderPanel(); }
+    P.busy = true; P.err = null; renderPanel();
+    const found = [];
+    for (const k of rescueNets()) {
+      try {
+        const e = await v2Eng(k), v2 = e.v2; if (!v2) continue;
+        const owner = await v2.findOwner(RK().setupFingerprint(words, v2.chainId, v2.contract)); if (!owner) continue;
+        if (owner.equals(ACCT.evm.address)) continue;
+        const [roles, v] = await Promise.all([v2.fetch(owner), v2.vault(owner)]);
+        const seed = RK().netSeed(RK().root(words), v2.chainId, v2.contract);
+        if (!roles?.rescueKey || RK().indexOf(seed, roles.rescueKey) < 0) continue; // the key was replaced since
+        found.push({ k, owner: String(owner), balance: v?.balance || 0, rescuing: !!roles.rescueReadyAt });
+      } catch (_) { /* a network that can't be read now is skipped */ }
+    }
+    P.busy = false;
+    if (!found.length) { P.err = "No Safe uses these words as its rescue key. Check the words, or the Safe may have changed its rescue key since."; return renderPanel(); }
+    P.rsWords = words; P.found = found; P.st = "found"; renderPanel();
+  },
+  "rs-go": async () => {
+    const P = S.panel, words = P.rsWords, me = ACCT.evm.address, fails = [], started = [];
+    P.busy = true; P.err = null; renderPanel();
+    for (const f of P.found.filter((x) => !x.rescuing)) {
+      try {
+        const e = await v2Eng(f.k), v2 = e.v2, roles = await v2.fetch(f.owner);
+        const p = await RK().prepare({ words, chainId: v2.chainId, contract: v2.contract, roles, action: 1, digestOf: (next) => v2.digest(f.owner, 1, me, next) });
+        await v2.ops.rescue(f.owner, 1, me, p.next, p.pub, p.sig);
+        const r = await v2.fetch(f.owner);
+        if (!r.rescueTo?.equals(me)) throw new Error("The network refused the move.");
+        started.push({ k: f.k, from: f.owner, to: me, at: r.rescueReadyAt });
+      } catch (e) { fails.push(`${NETS[f.k].name}: ${errText(e)}`); }
+    }
+    P.rsWords = null; P.busy = false;
+    if (!started.length) { P.err = fails[0] || "Nothing was moved."; return renderPanel(); }
+    S.rescues = [...(S.rescues || []).filter((x) => !started.some((y) => y.k === x.k && y.from === x.from)), ...started]; await local.set({ rescues: S.rescues });
+    P.st = "sent"; P.at = Math.max(...started.map((x) => x.at)); P.fails = fails; renderPanel();
+  },
+  "rs-finish": async () => {
+    const done = [], fails = [];
+    for (const x of rescuesHere()) { try { const e = await v2Eng(x.k); await e.v2.ops.finishRescue(x.from); done.push(x); } catch (e) { fails.push(`${NETS[x.k].name}: ${errText(e)}`); } }
+    S.rescues = (S.rescues || []).filter((x) => !done.includes(x)); await local.set({ rescues: S.rescues });
+    if (fails.length) toast(fails[0], "err"); else toast("Your Safe is here", "win");
+    S.all = null; await refresh(); await loadAll(); render();
   },
   // Safe v2 rescue key: 12 words shown once, three typed back, then its fingerprint set on every v2 network (each its own key chain).
   "rk-step": (el) => { const P = S.panel, to = el.dataset.s; P.err = null;
@@ -6514,6 +6562,42 @@ async function alertCall(path, extra) {
 }
 
 let rk_; const RK = () => (rk_ ||= createRescueKey(ethers));
+
+// ---- Safe v2 rescue: from a new wallet, the rescue key's 12 words move a Safe here (waits 7 days, then finishes).
+/** Networks of this mode where the Safe v2 contract is deployed (where a rescue can happen). */
+const rescueNets = () => netKeys().filter((k) => NETS[k].fam === "evm" && !NETS[k].real && (NETS[k].E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address));
+/** Rescues this wallet started, kept on the device until they finish: [{ k, from, at }] (at = when it can finish). */
+const rescuesHere = () => (S.rescues || []).filter((x) => x.to?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
+async function v2Eng(k) { const { dev } = await local.get("dev"); return engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} }); }
+function rescueCards() {
+  const list = rescuesHere(); if (!list.length) return "";
+  const t = now() + (S.clockOff || 0), at = Math.max(...list.map((x) => x.at)), ready = at <= t;
+  return `<article class="sx-card rs-card"><div class="sx-row"><span class="sx-k">Your Safe is on its way</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${at}"`}>${ready ? "Ready" : clockTxt(at - t)}</b></div>
+    <small class="sx-mut">${ready ? "The wait is over. Finish the move to bring it into this wallet." : `From ${esc(short(list[0].from))} on ${andList(list.map((x) => NETS[x.k].name))}. The old wallet is frozen meanwhile.`}</small>
+    ${ready ? `<div class="sx-row sz-foot"><button class="sz-b pri" data-act="rs-finish">Finish the move</button></div>` : ""}</article>`;
+}
+function rescueView() {
+  const P = S.panel, err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "";
+  if (P.st === "found") {
+    const me = ACCT.evm.address;
+    return `${phead("Rescue a Safe")}<div class="co pad-x">
+      <h2 class="co-h">Found your Safe</h2>
+      <div class="sets">${P.found.map((f) => `<div class="srow"><span class="ar-t"><b>${esc(NETS[f.k].name)}</b><small>${amt(f.balance, "native")} ${NETS[f.k].unit} · from ${esc(short(f.owner))}</small></span>${f.rescuing ? `<small class="sx-mut">already moving</small>` : ""}</div>`).join("")}</div>
+      <div class="co-pts"><p>It moves to this wallet, ${esc(short(me))}, in 7 days. Your old wallet is frozen right away: anything it had waiting is cancelled.</p><p>Your watcher, if you have one, gets an alert and can stop it, in case this isn't you.</p><p>One small network fee per network, paid from this wallet.</p></div>${err}</div>
+      <div class="pfoot"><button class="btn primary xl" data-act="rs-go" ${P.busy ? "disabled" : ""}>${P.busy ? "Starting…" : "Move my Safe here"}</button></div>`;
+  }
+  if (P.st === "sent") return `${phead("Rescue a Safe")}<div class="co pad-x">
+      <svg class="co-dia" viewBox="0 0 150 174" aria-hidden="true"><path class="b" d="M75 4 L146 87 L75 170 L4 87 Z" pathLength="100"/></svg>
+      <h2 class="co-h">Your Safe is on its way</h2>
+      <p class="sub co-c">It arrives in this wallet on ${new Date(P.at * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Come back then and tap Finish on your Safe screen.</p>
+      ${P.fails?.length ? `<p class="co-err">${esc(P.fails.join(" · "))}</p>` : ""}</div>
+      <div class="pfoot"><button class="btn primary xl" data-act="close">Done</button></div>`;
+  return `${phead("Rescue a Safe")}<div class="co pad-x">
+    <p class="sub co-c">Type the 12 words of your rescue key. Ecrin finds the Safe they protect and moves it to this wallet. The words stay on this device and are forgotten after.</p>
+    <label class="fld"><span>12 words, in order</span><textarea data-rs-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>${err}
+    <p class="fine co-fine">On ${andList([...new Set(rescueNets().map((k) => NETS[k].name))])}. Not audited.</p></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="rs-find" ${P.busy ? "disabled" : ""}>${P.busy ? "Looking for your Safe…" : "Find my Safe"}</button></div>`;
+}
 /** "6 months" from seconds (the heir's inactivity period). */
 const months = (sec) => { const m = Math.round(Number(sec) / (30 * 86400)); return m >= 12 && m % 12 === 0 ? `${m / 12} year${m > 12 ? "s" : ""}` : `${m} month${m === 1 ? "" : "s"}`; };
 
