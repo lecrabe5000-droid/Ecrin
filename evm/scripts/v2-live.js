@@ -16,7 +16,7 @@ const ZERO = ethers.ZeroAddress, DAY = 86400;
 const K = { SetWatcher: 9, SetHeir: 10, SetRescueKey: 11 };
 const R = { Move: 1 };
 // What each test wallet gets, in the network's own coin: enough for a few transactions and a small deposit.
-const GAS = { ETH: "0.004", POL: "0.4", BNB: "0.01", AVAX: "0.06", HYPE: "0.05" };
+const GAS = { ETH: "0.004", POL: "0.15", BNB: "0.01", AVAX: "0.06", HYPE: "0.05" };
 // The rollups (Base, Arbitrum, OP) cost a fraction of Ethereum: their wallets get less.
 const CHEAP = new Set(["baseSepolia", "arbitrumSepolia", "optimismSepolia"]);
 
