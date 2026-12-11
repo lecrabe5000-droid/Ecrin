@@ -66,12 +66,12 @@ export const DEPLOYED_V2 = {
     "staking": false
   },
   "optimismSepolia": {
-    "address": "0x3476AeE0E20c94F757765731c63BaF1dF540BaFB",
-    "fromBlock": 52578991,
+    "address": "0x81eA8DA40600a095a5C6262b08F44686229736e4",
+    "fromBlock": 52613123,
     "v": 6,
     "libraries": {
-      "Wots": "0x84D31826BAC67E89225B52A820017f34728Da9e8",
-      "SafeStake": "0x147305C4d4Bab9b03A10e798f3d8f4B8bDE51e46"
+      "Wots": "0x138f863c5E1A58f1d37845fc8706615D3540Fb9d",
+      "SafeStake": "0xa338195C6B8d67CDB6abc7ef2ED3e7b3abd76196"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",
