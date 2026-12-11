@@ -45,7 +45,17 @@ async function main() {
     const F = await ethers.getContractFactory(name, opts);
     // Some servers (Polygon Amoy) under-estimate what storing a large contract costs: 30% more than the estimate.
     const est = await ethers.provider.estimateGas({ ...(await F.getDeployTransaction(...args)), from: deployer.address });
-    const c = await F.deploy(...args, { nonce: nonce++, gasLimit: (est * 13n) / 10n, ...fees });
+    const gasLimit = (est * 13n) / 10n;
+    let ov = { ...fees };
+    // Never ask for a fee cap the wallet can't cover (the cap counts in full, though the fee charged is usually far
+    // lower): cap it at what 90% of the balance pays for, as long as that still covers the current base fee and tip.
+    if (ov.maxFeePerGas) {
+      const afford = ((await ethers.provider.getBalance(deployer.address)) * 9n) / 10n / gasLimit;
+      const base = (await ethers.provider.getBlock("latest")).baseFeePerGas || 0n;
+      if (afford < base + ov.maxPriorityFeePerGas) throw new Error(`Not enough ${cfg.unit} on ${network.name} to deploy ${name} now: send some test ${cfg.unit} to ${deployer.address}.`);
+      if (ov.maxFeePerGas > afford) ov.maxFeePerGas = afford;
+    }
+    const c = await F.deploy(...args, { nonce: nonce++, gasLimit, ...ov });
     const rc = await c.deploymentTransaction().wait(network.name === "localhost" ? 1 : 2); // a local chain only mines when asked
     console.log(`${name} at ${await c.getAddress()} (gas ${rc.gasUsed}, tx ${rc.hash})`);
     return { c, rc };
