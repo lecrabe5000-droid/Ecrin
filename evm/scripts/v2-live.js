@@ -45,9 +45,18 @@ async function main() {
   // Public test-network servers can lag a block behind and under-estimate gas (Arbitrum adds its Ethereum fee):
   // every transaction gets 50% more gas than estimated, and waits 2 blocks before anything is checked.
   const confirmations = network.name === "localhost" ? 1 : 2;
+  // Polygon Amoy ignores tips under about 25 gwei: 30 there. Each signer counts from its last MINED transaction, so
+  // one stuck from an earlier run is replaced rather than queued behind.
+  const nonces = {};
+  const feeOv = async () => (network.name === "polygonAmoy" ? { maxPriorityFeePerGas: ethers.parseUnits("30", "gwei"), maxFeePerGas: ((await ethers.provider.getBlock("latest")).baseFeePerGas || 0n) * 2n + ethers.parseUnits("30", "gwei") } : {});
+  const nextNonce = async (addr) => {
+    if (nonces[addr] === undefined) nonces[addr] = await ethers.provider.getTransactionCount(addr, "latest");
+    return nonces[addr]++;
+  };
   const send = async (what, c, method, args = [], ov = {}) => {
     const est = await c[method].estimateGas(...args, ov);
-    const rc = await (await c[method](...args, { ...ov, gasLimit: (est * 3n) / 2n })).wait(confirmations);
+    const from = await c.runner.getAddress();
+    const rc = await (await c[method](...args, { ...ov, ...(await feeOv()), nonce: await nextNonce(from), gasLimit: (est * 3n) / 2n })).wait(confirmations);
     gasLog.push(`${what}: ${rc.gasUsed} gas`);
     return rc;
   };
@@ -77,7 +86,7 @@ async function main() {
     say("Day 0: opening the test Safe");
     for (const [w, share] of [[owner, 1n], [watcher, 4n], [heir, 8n], [fresh, 4n]]) {
       const want = budget / share;
-      if ((await ethers.provider.getBalance(w.address)) < want / 2n) { const rc = await (await deployer.sendTransaction({ to: w.address, value: want })).wait(confirmations); gasLog.push(`fund a test wallet: ${rc.gasUsed} gas`); }
+      if ((await ethers.provider.getBalance(w.address)) < want / 2n) { const rc = await (await deployer.sendTransaction({ to: w.address, value: want, ...(await feeOv()), nonce: await nextNonce(deployer.address) })).wait(confirmations); gasLog.push(`fund a test wallet: ${rc.gasUsed} gas`); }
     }
     await send("open a Safe (Gentle) with a deposit", as(owner), "createVault", [0, ZERO, 0], { value: DEP });
     await send("request a withdrawal", as(owner), "requestWithdrawal", [deployer.address, DEP / 4n]);
