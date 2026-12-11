@@ -1,0 +1,12 @@
+require('./flow.js')(async h=>{const p=h.p;
+ h.slide=async()=>{const t=p.locator('.slide').locator('visible=true').first();const bx=await t.boundingBox();const y=bx.y+bx.height/2;await p.mouse.move(bx.x+30,y);await p.mouse.down();for(let i=1;i<=20;i++){await p.mouse.move(bx.x+30+(bx.width-40)*i/20,y);await h.W(25)}await p.mouse.up();await h.W(1500)};
+ await h.open('/wallet-demo/');await h.act('[data-act=demo-quick]',2500);await h.act('[data-act=ob-hide]',800);
+ await h.act('[data-act=panel][data-p=protect]',2500);
+ await h.text('Open my Safe',25000);await h.act('[data-act=pct][data-v="50"]',800);
+ await h.slide();await h.W(10000);await h.btn('Done',2500);
+ await h.act('[data-act=panel][data-p=vault]',3000);await h.btn('Withdraw',2500);await h.text('12.2484 SOL',2000);
+ await h.act('[data-act=pct][data-v="25"]',800);await h.btn('Review',2500);
+ await h.slide();await h.W(10000);await h.btn('Done',4500);await h.W(3000);await p.evaluate(()=>{const e=[...document.querySelectorAll('[data-act=cancel-w]')].find(x=>x.offsetParent);e&&e.scrollIntoView({block:'center'})});await h.W(1500);await h.shot('safe');
+ await h.act('[aria-label=Back]',7000);await h.shot('home');
+ await h.act('[data-act=cancel-w]',3000);await h.shot('cancel1');await h.W(6000);await h.shot('cancel2');
+});
