@@ -13,7 +13,7 @@ let on = false, Sentry = null;
 export async function startCrashReports({ version, platform, mode, allowed, screen }) {
   if (on) return; on = true;
   try {
-    Sentry = await import("@sentry/browser");
+    Sentry = await import("./sentry-min.js");
     Sentry.init({
       dsn: "https://ecrin@ecrinprotocol.app/1", // a stand-in: Ecrin's server puts the real Sentry project in
       tunnel: CRASH_TUNNEL,

@@ -53,6 +53,17 @@ else {
 if (!process.argv.includes("--watch")) {
   const { execSync } = await import("node:child_process");
   fs.mkdirSync("../app/downloads", { recursive: true });
+  // Chrome (Manifest V3) removes extensions whose package could load code from elsewhere: refuse to package one
+  // with a link to a remote script (a .js file on another server), whatever library brought it in.
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+  const remote = walk("dist").filter((f) => /\.(m?js|html)$/.test(f)).flatMap((f) => [...fs.readFileSync(f, "utf8").matchAll(/https?:\/\/[a-zA-Z0-9.\/_-]+\.m?js\b/g)].map((m) => `${f}: ${m[0]}`))
+    .filter((x) => !/github\.com\/ethers-io\/ethers\.js$/.test(x)); // ethers' project name in a comment, not a script
+  // Links built from pieces (a script server plus a file name) are caught by the server's name.
+  for (const f of walk("dist").filter((f) => /\.(m?js|html)$/.test(f))) {
+    const t = fs.readFileSync(f, "utf8");
+    for (const host of ["sentry-cdn.com", "cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "ajax.googleapis.com", "esm.sh", "skypack.dev"]) if (t.includes(host)) remote.push(`${f}: ${host}`);
+  }
+  if (remote.length) { console.error("✘ remote code links in the package (Chrome refuses these):\n" + remote.join("\n")); process.exit(1); }
   fs.rmSync("../app/downloads/ecrin-wallet-beta.zip", { force: true });
   execSync("cd dist && zip -qr ../../app/downloads/ecrin-wallet-beta.zip .");
   console.log("zip → app/downloads/ecrin-wallet-beta.zip");
