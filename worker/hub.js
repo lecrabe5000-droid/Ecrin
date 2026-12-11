@@ -14,7 +14,7 @@ import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm } from "./
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
-import { alertLinks, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC } from "./alerts.js";
+import { alertLinks, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
 // The Bitcoin and XRP Safes (kept by the co-signer, ./cosafe): alerts follow each Safe's own address on its own network.
@@ -573,6 +573,7 @@ export class AlertHub extends DurableObject {
     if (now % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
     await this.tickSol(now).catch((e) => console.error("sol", e));
     for (const net of Object.keys(WATCH_EVM)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+    for (const net of Object.keys(WATCH_EVM)) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
   }
 
   /** Solana vaults someone watches, with their owners. */
@@ -634,6 +635,49 @@ export class AlertHub extends DurableObject {
       }
     }
     this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES ('sol', ?, ?)", key, JSON.stringify(next));
+  }
+
+  /**
+   * Safe v2 (test networks for now): reads every new event of the contract, and tells each person concerned who has
+   * alerts on: the owner, their watcher and heir, and anyone a role change names. Unlike v1, the logs aren't filtered by
+   * owner: a watcher's alerts must cover Safes whose owner never turned alerts on.
+   */
+  async tickEvmV2(net, now) {
+    const E = WATCH_EVM[net], V = E?.safeV2;
+    if (!V?.address || E.real) return;
+    const head = parseInt(await rpc(E.rpc, "eth_blockNumber", []), 16) - 2;
+    const ck = `cursor2_${net}_${V.address.toLowerCase()}`; // a new contract starts from its own fresh cursor
+    const cursor = Number(this.get(ck) || 0);
+    if (!cursor) { this.set(ck, head); return; }
+    const from = cursor + 1, to = Math.min(head, from + 1999);
+    if (from > to) return;
+    const subs = new Set(this.watched(net, "owner").map((a) => String(a).toLowerCase()));
+    if (subs.size) {
+      const logs = await rpc(E.rpc, "eth_getLogs", [{ address: V.address, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16) }]);
+      const cache = {};
+      const rolesOf = async (o) => (o in cache ? cache[o] : (cache[o] = decodeRoles(await rpc(E.rpc, "eth_call", [{ to: V.address, data: GET_ROLES + o.slice(2).padStart(64, "0") }, "latest"]).catch(() => null))));
+      for (const log of logs) {
+        const d = decodeV2Log(log, E.usdc);
+        if (!d?.event) continue;
+        const key = `wd2:${d.owner}:${d.event.id}`;
+        if (d.event.type === "requested") this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES (?, ?, ?)", net, key, JSON.stringify(d.event));
+        if (d.event.type === "cancelled" || d.event.type === "watcherCancelled") {
+          const q = this.sql.exec("SELECT data FROM snaps WHERE net = ? AND k = ?", net, key).toArray()[0];
+          if (q) { Object.assign(d.event, { amount: JSON.parse(q.data).amount }); this.sql.exec("DELETE FROM snaps WHERE net = ? AND k = ?", net, key); }
+        }
+        const who = v2Recipients(d.event, d.owner, await rolesOf(d.event.type === "moved" ? d.event.to : d.owner));
+        for (const [addr, role] of who) {
+          const a = addr.toLowerCase();
+          if (!subs.has(a)) continue;
+          const open = (lang) => [{ label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/app?net=${net}&tab=vault` }];
+          await this.notify(net, { col: "owner", val: a }, (lang) => {
+            const m = messageV2(d.event, { net, owner: d.owner, role, now, lang });
+            return m && { text: m.text, links: role === "owner" ? alertLinks(d.event, net, SITE, d.owner, lang) : open(lang) };
+          });
+        }
+      }
+    }
+    this.set(ck, to);
   }
 
   /** Reads new contract events on one Ethereum-style network for the owners someone watches. */

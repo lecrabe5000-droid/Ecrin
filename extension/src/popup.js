@@ -342,6 +342,8 @@ function pushTargets() {
   const sol = rows.find((r) => NETS[r.k].fam === "sol" && NETS[r.k].test), evm = rows.find((r) => NETS[r.k].fam === "evm");
   if (sol && ACCT?.sol) out.push({ net: sol.k, owner: ACCT.sol.publicKey.toBase58(), vault: sol.v.main.address?.toBase58?.() || ENG?.vaultAddress?.() || "" });
   if (evm && ACCT?.evm) out.push({ net: evm.k, owner: ACCT.evm.address });
+  // a watcher or an heir with no Safe of their own: their address, for the Safes they look after (Safe v2)
+  else if (ACCT?.evm && S.people?.list?.length) out.push({ net: S.people.list[0].k, owner: ACCT.evm.address });
   return out.filter((t) => t.net !== "sol" || t.vault);
 }
 async function pushCheck() {
@@ -6585,7 +6587,9 @@ async function applyEverywhere(jobs) {
 }
 
 async function alertCall(path, extra) {
-  const vs = openVaults(), sol = vs.find((r) => r.k === "sol"), evm = vs.find((r) => famOf(r.k) === "evm");
+  const vs = openVaults(), sol = vs.find((r) => r.k === "sol");
+  // A watcher or an heir gets alerts for the Safes they look after even without a Safe of their own (Safe v2).
+  const evm = vs.find((r) => famOf(r.k) === "evm") || (ACCT?.evm && S.people?.list?.length ? { k: S.people.list[0].k } : null);
   if (!sol && !evm) throw new Error("Open your Safe first, then turn on alerts.");
   const t = (r) => ({ net: r.k, owner: r.k === "sol" ? ACCT.sol.publicKey.toBase58() : ACCT.evm.address, vault: r.k === "sol" ? r.v.main.address?.toBase58?.() : undefined });
   const [first, ...also] = [sol, evm].filter(Boolean).map(t);

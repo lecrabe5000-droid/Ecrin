@@ -1,6 +1,6 @@
 // Tests for worker/alerts.js. Run from evm/ (it borrows ethers from there): node ../worker/alerts.test.mjs
 import { createRequire } from "node:module";
-import { alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC } from "./alerts.js";
+import { decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES, alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC } from "./alerts.js";
 
 const require = createRequire(new URL("../evm/package.json", import.meta.url));
 const { ethers } = require("ethers");
@@ -174,5 +174,65 @@ test("alerts speak French to French subscribers", () => {
   eq(alertLinks({ type: "requested", id: 3 }, "sol", undefined, "o", "fr").map((l) => l.label), ["Annuler", "Geler le coffre"]);
   ok(message({ type: "changed", kind: "SetWithdrawDelay", value: "259200" }, { net: "eth", owner: OWNER, lang: "fr" }).text.includes("Les retraits attendent 3 jours"));
 });
+
+// --- Safe v2: events, who hears about them, and what each is told
+{
+  const iface = new ethers.Interface([
+    "event RescueRequested(address indexed owner, address to, uint64 readyAt)", "event ClaimStarted(address indexed owner, address indexed heir, uint64 readyAt)",
+    "event SafeMoved(uint256 indexed safe, address indexed from, address indexed to, bool clean)", "event FrozenBy(address indexed owner, address indexed watcher, uint64 until)",
+    "event ChangeQueued(address indexed owner, uint32 id, uint8 kind, uint256 value, address addr, uint64 readyAt)", "event WithdrawalQueued(address indexed owner, uint32 id, address dest, uint256 amount, uint64 readyAt)",
+    "function getRoles(address) view returns ((address watcher, uint64 frozenUntil, uint64 lastFreeze, address heir, uint64 inactivity, uint64 claimDelay, uint64 lastActive, uint64 claimReadyAt, bytes32 rescueKey, uint64 rescueNonce, address rescueTo, uint64 rescueReadyAt, uint64 watcherSince, uint32 voidBelow, bool claimVetoed))",
+  ]);
+  const O = "0x1111111111111111111111111111111111111111", Wt = "0x2222222222222222222222222222222222222222", Hr = "0x3333333333333333333333333333333333333333", X = "0x4444444444444444444444444444444444444444";
+  const log = (name, args) => { const l = iface.encodeEventLog(name, args); return { ...l, blockNumber: "0x10", transactionHash: "0x" + "ab".repeat(32) }; };
+  const roles = { watcher: Wt, heir: Hr };
+  test("getRoles' selector and answer", () => {
+    eq(GET_ROLES, iface.getFunction("getRoles").selector);
+    const data = iface.encodeFunctionResult("getRoles", [[Wt, 0, 0, Hr, 0, 0, 0, 0, ethers.ZeroHash, 0, ethers.ZeroAddress, 0, 0, 0, false]]);
+    eq(decodeRoles(data), { watcher: Wt.toLowerCase(), heir: Hr.toLowerCase() });
+  });
+  test("a rescue warns the owner and their watcher, not the heir", () => {
+    const d = decodeV2Log(log("RescueRequested", [O, X, 1_900_000_000]));
+    eq(d.event, { type: "rescueRequested", to: X.toLowerCase(), readyAt: "1900000000" });
+    const who = v2Recipients(d.event, d.owner, roles);
+    eq(who.map((x) => x[1]), ["owner", "watcher"]);
+    const mo = messageV2(d.event, { net: "eth", owner: d.owner, role: "owner", now: 1_899_000_000 }), mw = messageV2(d.event, { net: "eth", owner: d.owner, role: "watcher", now: 1_899_000_000 });
+    ok(mo.urgent && /Your Safe is being moved/.test(mo.text) && /rescue key/.test(mo.text), mo.text);
+    ok(mw.urgent && /not yours/.test(mw.text) && /stop it/.test(mw.text), mw.text);
+    ok(/en train d'être déplacé/.test(messageV2(d.event, { net: "eth", owner: d.owner, lang: "fr", now: 1_899_000_000 }).text));
+  });
+  test("a claim tells the owner to tap I'm still here, the heir when it's theirs, and the watcher", () => {
+    const d = decodeV2Log(log("ClaimStarted", [O, Hr, 1_900_000_000]));
+    const who = v2Recipients(d.event, d.owner, roles);
+    eq(who.map((x) => x[1]).sort(), ["heir", "owner", "watcher"]);
+    ok(/I'm still here/.test(messageV2(d.event, { net: "eth", owner: O, role: "owner" }).text));
+    ok(/Your claim started/.test(messageV2(d.event, { net: "eth", owner: O, role: "heir" }).text));
+  });
+  test("being named watcher or heir is announced to that person", () => {
+    const w = decodeV2Log(log("ChangeQueued", [O, 3, 9, 0, Wt, 1_900_000_000]));
+    eq(w.event.kind, "SetWatcher");
+    const ww = v2Recipients(w.event, w.owner, {});
+    ok(ww.some(([a, r]) => a.toLowerCase() === Wt.toLowerCase() && r === "namedWatcher"));
+    ok(/being made this Safe's watcher/.test(messageV2(w.event, { net: "eth", owner: O, role: "namedWatcher" }).text));
+    const h = decodeV2Log(log("ChangeQueued", [O, 4, 10, (180n * 86400n) | ((90n * 86400n) << 64n), Hr, 1_900_000_000]));
+    eq(h.event.value, { heir: Hr.toLowerCase(), inactivity: String(180 * 86400) });
+    ok(/6 months/.test(messageV2(h.event, { net: "eth", owner: O, role: "namedHeir" }).text));
+    ok(/Lost access protection/.test(messageV2(h.event, { net: "eth", owner: O, role: "owner", now: 1_899_000_000 }).text));
+    const k = decodeV2Log(log("ChangeQueued", [O, 5, 11, 12345, ethers.ZeroAddress, 1_900_000_000]));
+    ok(/New rescue key/.test(messageV2(k.event, { net: "eth", owner: O, role: "owner", now: 1_899_000_000 }).text));
+  });
+  test("a watcher hears about withdrawals, without the owner's 'Cancel it' wording", () => {
+    const d = decodeV2Log(log("WithdrawalQueued", [O, 7, X, 10n ** 18n, 1_900_000_000]));
+    const m = messageV2(d.event, { net: "eth", owner: O, role: "watcher", now: 1_899_000_000 });
+    ok(m.urgent && /withdrawal was requested/.test(m.text) && /Not them/.test(m.text), m.text);
+    eq(messageV2(d.event, { net: "eth", owner: O, role: "heir" }), null);
+  });
+  test("a move tells the old and the new owner", () => {
+    const d = decodeV2Log(log("SafeMoved", [1, O, X, false]));
+    const who = v2Recipients(d.event, d.owner, roles);
+    eq(who.slice(0, 2), [[O.toLowerCase(), "owner"], [X.toLowerCase(), "newOwner"]]);
+    ok(/now yours/.test(messageV2(d.event, { net: "eth", owner: O, role: "newOwner" }).text));
+  });
+}
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
