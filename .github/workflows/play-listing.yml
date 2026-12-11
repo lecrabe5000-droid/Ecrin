@@ -1,0 +1,52 @@
+name: play-listing
+# Google Play store listing pictures, through the Play Developer API (same service account as the releases).
+#   status : read only. The listing languages and how many phone screenshots / feature graphic each has.
+#   upload : replaces the phone screenshots (store/screenshots/android/<en|fr>/*.png, in name order) and the feature
+#            graphic (store/graphics/play-feature-<en|fr>.png) for English and French, then commits the edit.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "status or upload", type: choice, options: [status, upload], default: status }
+permissions: { contents: read }
+concurrency: play-listing
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: store, sparse-checkout-cone-mode: true }
+      - run: pip install -q google-api-python-client google-auth
+      - name: Play listing
+        env: { J: "${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}", MODE: "${{ inputs.mode }}" }
+        run: |
+          python3 - <<'PY'
+          import json, os, glob
+          from google.oauth2 import service_account
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          pkg = "app.ecrinprotocol.wallet"
+          cred = service_account.Credentials.from_service_account_info(json.loads(os.environ["J"]), scopes=["https://www.googleapis.com/auth/androidpublisher"])
+          e = build("androidpublisher", "v3", credentials=cred, cache_discovery=False).edits()
+          eid = e.insert(packageName=pkg, body={}).execute()["id"]
+          langs = [l["language"] for l in e.listings().list(packageName=pkg, editId=eid).execute().get("listings", [])]
+          for l in langs:
+              n = len(e.images().list(packageName=pkg, editId=eid, language=l, imageType="phoneScreenshots").execute().get("images", []))
+              f = len(e.images().list(packageName=pkg, editId=eid, language=l, imageType="featureGraphic").execute().get("images", []))
+              print(f"{l}: {n} phone screenshots, feature graphic {'yes' if f else 'no'}")
+          if os.environ["MODE"] != "upload":
+              e.delete(packageName=pkg, editId=eid).execute(); raise SystemExit(0)
+          for l in langs:
+              k = "fr" if l.startswith("fr") else "en" if l.startswith("en") else None
+              if not k: print(f"{l}: skipped (no pictures for this language)"); continue
+              shots = sorted(glob.glob(f"store/screenshots/android/{k}/*.png"))
+              e.images().deleteall(packageName=pkg, editId=eid, language=l, imageType="phoneScreenshots").execute()
+              for s in shots: e.images().upload(packageName=pkg, editId=eid, language=l, imageType="phoneScreenshots", media_body=MediaFileUpload(s, mimetype="image/png")).execute()
+              e.images().deleteall(packageName=pkg, editId=eid, language=l, imageType="featureGraphic").execute()
+              e.images().upload(packageName=pkg, editId=eid, language=l, imageType="featureGraphic", media_body=MediaFileUpload(f"store/graphics/play-feature-{k}.png", mimetype="image/png")).execute()
+              print(f"{l}: uploaded {len(shots)} phone screenshots and the feature graphic")
+          try: r = e.commit(packageName=pkg, editId=eid).execute()
+          except Exception as x:
+              if "changesNotSentForReview" in str(x) or "sent for review" in str(x): r = e.commit(packageName=pkg, editId=eid, changesNotSentForReview=True).execute(); print("Saved; send it for review in Play Console → Publishing overview.")
+              else: raise
+          print("Committed edit", r.get("id"))
+          PY
