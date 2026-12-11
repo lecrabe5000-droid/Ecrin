@@ -1,0 +1,82 @@
+// Runs the browser client (app/evm.js) against Safe v2 on Hardhat's chain: reading roles, and the watcher and heir
+// flows the app's screens use. The rescue key's signing has its own tests.
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+const { time } = require("@nomicfoundation/hardhat-network-helpers");
+const path = require("path");
+const { pathToFileURL } = require("url");
+const DAY = 86400;
+
+describe("app/evm.js client on Safe v2", () => {
+  let mod, owner, watcher, heir, bank, me, wc, hc;
+  before(async () => {
+    mod = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "evm.js")).href);
+    [owner, watcher, heir, bank] = await ethers.getSigners();
+    const lib = async (n) => (await (await ethers.getContractFactory(n)).deploy()).getAddress();
+    const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await lib("Wots"), SafeStake: await lib("SafeStake") } });
+    const address = await (await F.deploy(ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress, 0)).getAddress();
+    const EVM = { chainId: 31337, address, v2: true };
+    const mk = (s) => mod.createEvmClient({ ethers, EVM, readProvider: ethers.provider, getSigner: async () => s });
+    me = mk(owner); wc = mk(watcher); hc = mk(heir);
+  });
+
+  it("has no roles before a Safe exists, and none set after opening one", async () => {
+    expect(await me.roles.fetch(owner.address)).to.equal(null);
+    await me.ops.create({ kind: "gentle" });
+    await me.ops.deposit(1e9);
+    const r = await me.roles.fetch(owner.address);
+    expect(r.watcher).to.equal(null);
+    expect(r.heir).to.equal(null);
+    expect(r.rescueKey).to.equal(null);
+    expect(r.rescueReadyAt).to.equal(null);
+  });
+
+  it("proposes a watcher, an heir and a rescue key, shows them waiting, then applies them", async () => {
+    await me.ops.proposeChange({ kind: "SetWatcher", value: watcher.address });
+    await me.ops.proposeChange({ kind: "SetHeir", value: { heir: heir.address, inactivity: 180 * DAY, claimDelay: 90 * DAY } });
+    const fp = ethers.keccak256(ethers.toUtf8Bytes("a rescue key fingerprint"));
+    await me.ops.proposeChange({ kind: "SetRescueKey", value: fp });
+    const v = await me.fetchVault(owner.address);
+    const byKind = Object.fromEntries(v.changes.map((c) => [c.change.kind, c]));
+    expect(byKind.SetWatcher.change.value.equals(watcher.address)).to.equal(true);
+    expect(byKind.SetHeir.change.value.heir.equals(heir.address)).to.equal(true);
+    expect(byKind.SetHeir.change.value.inactivity).to.equal(180 * DAY);
+    expect(byKind.SetHeir.change.value.claimDelay).to.equal(90 * DAY);
+    expect(byKind.SetRescueKey.change.value).to.equal(fp);
+    // Gentle: roles wait the 3-day rule delay, the rescue key a full week.
+    const now = await time.latest();
+    expect(byKind.SetWatcher.readyAt - now).to.be.closeTo(3 * DAY, 5);
+    expect(byKind.SetRescueKey.readyAt - now).to.be.closeTo(7 * DAY, 5);
+    await time.increase(7 * DAY);
+    for (const c of v.changes) await me.ops.applyChange(owner.address, c.id);
+    const r = await me.roles.fetch(owner.address);
+    expect(r.watcher.equals(watcher.address)).to.equal(true);
+    expect(r.heir.equals(heir.address)).to.equal(true);
+    expect(r.inactivity).to.equal(180 * DAY);
+    expect(r.rescueKey).to.equal(fp);
+  });
+
+  it("lets the watcher cancel a withdrawal and freeze the Safe", async () => {
+    await me.ops.requestWithdrawal(bank.address, 0.5e9);
+    let v = await me.fetchVault(owner.address);
+    await wc.roles.ops.cancelWithdrawal(owner.address, v.withdrawals[0].id);
+    v = await me.fetchVault(owner.address);
+    expect(v.withdrawals).to.have.length(0);
+    await wc.roles.ops.freeze(owner.address);
+    const r = await me.roles.fetch(owner.address);
+    expect(r.frozenUntil - (await time.latest())).to.be.closeTo(72 * 3600, 5);
+  });
+
+  it("lets the heir claim after the inactivity period and take the Safe over", async () => {
+    await time.increase(180 * DAY);
+    await hc.roles.ops.startClaim(owner.address);
+    let r = await me.roles.fetch(owner.address);
+    expect(r.claimReadyAt).to.be.greaterThan(0);
+    await time.increase(90 * DAY);
+    const fresh = ethers.Wallet.createRandom().address;
+    await hc.roles.ops.finishClaim(owner.address, fresh);
+    expect(await me.fetchVault(owner.address)).to.equal(null);
+    const v = await me.fetchVault(fresh);
+    expect(v.balance).to.equal(1e9);
+  });
+});

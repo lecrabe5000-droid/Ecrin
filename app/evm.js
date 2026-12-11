@@ -5,6 +5,18 @@
 // Works in the browser (ethers = window.ethers, wallet = window.ethereum) and in Node tests (pass a signer).
 import { ERRORS } from "./chain.js";
 
+// Safe v2 only (evm/contracts/EcrinSafe.sol): the watcher, the heir and the rescue key.
+export const ABI_V2 = [
+  "function getRoles(address owner) view returns ((address watcher, uint64 frozenUntil, uint64 lastFreeze, address heir, uint64 inactivity, uint64 claimDelay, uint64 lastActive, uint64 claimReadyAt, bytes32 rescueKey, uint64 rescueNonce, address rescueTo, uint64 rescueReadyAt, uint64 watcherSince, uint32 voidBelow, bool claimVetoed))",
+  "function ping()",
+  "function watcherCancelWithdrawal(address owner, uint32 id)", "function watcherCancelTokenWithdrawal(address owner, address token, uint32 id)",
+  "function watcherCancelChange(address owner, uint32 id)", "function watcherCancelTokenChange(address owner, address token, uint32 id)",
+  "function watcherFreeze(address owner)", "function watcherCancelClaim(address owner)", "function watcherCancelRescue(address owner)", "function watcherDisableRescueKey(address owner)",
+  "function startClaim(address owner)", "function finishClaim(address owner, address to)",
+  "function rescueDigest(address owner, uint8 action, address to, bytes32 next) view returns (bytes32)",
+  "function rescue(address owner, uint8 action, address to, bytes32 next, bytes32 seed, bytes32[67] sig)",
+  "function finishRescue(address owner)",
+];
 export const ABI = [
   "function createVault(uint8 preset, address guardian, uint64 lockUntil) payable",
   "function deposit() payable",
@@ -43,7 +55,8 @@ const ERC20 = ["function balanceOf(address) view returns (uint256)", "function a
 
 const LIDO_WST = ["function getStETHByWstETH(uint256) view returns (uint256)"];
 const LIDO_QUEUE = ["function getWithdrawalStatus(uint256[] ids) view returns ((uint256 amountOfStETH, uint256 amountOfShares, address owner, uint256 timestamp, bool isFinalized, bool isClaimed)[])"];
-const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted"];
+// The order of EcrinSafe.sol's Kind enum. v1 contracts stop at RemoveTrusted; the rest are Safe v2's.
+const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey"];
 const PRESETS = { gentle: 0, strong: 1, locked: 2 };
 const GWEI = 1_000_000_000n;
 const EXTRA_ERRORS = { StakingOff: "Staking isn't available on this network.", VaultExists: "This wallet already has a Safe.", TransferFailed: "The destination refused the transfer.", Reentered: "That call was refused." };
@@ -67,7 +80,8 @@ export function explainEvmError(err, iface) {
 
 export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
   const read = readProvider || new ethers.JsonRpcProvider(EVM.rpc, new ethers.Network(`ecrin-${EVM.chainId}`, EVM.chainId), { staticNetwork: true });
-  const contract = new ethers.Contract(EVM.address, ABI, read);
+  // Safe v2 contracts answer everything v1 does, plus the roles (EVM.v2 = true).
+  const contract = new ethers.Contract(EVM.address, EVM.v2 ? [...ABI, ...ABI_V2] : ABI, read);
 
   // Tron reuses this client: EVM.toHex turns its T… addresses into the 0x form the contract speaks, EVM.show turns
   // them back for display, EVM.decimals is 6 (TRX), and EVM.sendTx signs and sends a call the Tron way.
@@ -93,6 +107,9 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       : kind === "SetLockedUntil" ? orNull(c.value, Number)
       : kind === "SetGuardian" ? addrOrNull(c.addr)
       : kind === "AddTrusted" || kind === "RemoveTrusted" ? new Addr(c.addr)
+      : kind === "SetWatcher" ? addrOrNull(c.addr)
+      : kind === "SetHeir" ? (BigInt(c.addr) === 0n ? null : { heir: new Addr(c.addr), inactivity: Number(BigInt.asUintN(64, BigInt(c.value))), claimDelay: Number(BigInt(c.value) >> 64n) })
+      : kind === "SetRescueKey" ? (BigInt(c.value) === 0n ? null : ethers.toBeHex(c.value, 32))
       : Number(c.value);
     return { kind, value };
   }
@@ -104,6 +121,10 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     if (kind === "SetLockedUntil") return { kind: k, value: BigInt(value ?? 0), addr: zero };
     if (kind === "SetGuardian") return { kind: k, value: 0n, addr: value ? H(value) : zero };
     if (kind === "AddTrusted" || kind === "RemoveTrusted") return { kind: k, value: 0n, addr: H(value) };
+    if (kind === "SetWatcher") return { kind: k, value: 0n, addr: value ? H(value) : zero };
+    // The heir: their address, and how long you must be inactive (seconds) and how long their claim then waits, packed in one number.
+    if (kind === "SetHeir") return value ? { kind: k, value: BigInt(value.inactivity) | (BigInt(value.claimDelay) << 64n), addr: H(value.heir) } : { kind: k, value: 0n, addr: zero };
+    if (kind === "SetRescueKey") return { kind: k, value: value ? BigInt(value) : 0n, addr: zero };
     return { kind: k, value: BigInt(value), addr: zero };
   }
 
@@ -197,8 +218,36 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     };
   })() : null;
 
+  /** Safe v2: the watcher, heir and rescue key of a Safe, and what each of them can do. Times in seconds. */
+  const roles = EVM.v2 ? {
+    async fetch(owner) {
+      const o = H(owner);
+      if (!(await contract.hasVault(o))) return null;
+      const r = await contract.getRoles(o), z = (x) => (BigInt(x) === 0n ? null : Number(x));
+      return {
+        watcher: addrOrNull(r.watcher), watcherSince: z(r.watcherSince), frozenUntil: z(r.frozenUntil), lastFreeze: z(r.lastFreeze),
+        heir: addrOrNull(r.heir), inactivity: z(r.inactivity), claimDelay: z(r.claimDelay), lastActive: z(r.lastActive), claimReadyAt: z(r.claimReadyAt), claimVetoed: r.claimVetoed,
+        rescueKey: BigInt(r.rescueKey) === 0n ? null : r.rescueKey, rescueNonce: Number(r.rescueNonce), rescueTo: addrOrNull(r.rescueTo), rescueReadyAt: z(r.rescueReadyAt), voidBelow: Number(r.voidBelow),
+      };
+    },
+    digest: async (owner, action, to, next) => contract.rescueDigest(H(owner), action, H(to), next),
+    ops: {
+      ping: () => tx((c) => c.ping()),
+      freeze: (owner) => tx((c) => c.watcherFreeze(H(owner))),
+      cancelWithdrawal: (owner, id) => tx((c) => c.watcherCancelWithdrawal(H(owner), id)),
+      cancelChange: (owner, id) => tx((c) => c.watcherCancelChange(H(owner), id)),
+      cancelClaim: (owner) => tx((c) => c.watcherCancelClaim(H(owner))),
+      cancelRescue: (owner) => tx((c) => c.watcherCancelRescue(H(owner))),
+      disableRescueKey: (owner) => tx((c) => c.watcherDisableRescueKey(H(owner))),
+      startClaim: (owner) => tx((c) => c.startClaim(H(owner))),
+      finishClaim: (owner, to) => tx((c) => c.finishClaim(H(owner), H(to))),
+      finishRescue: (owner) => tx((c) => c.finishRescue(H(owner))),
+      rescue: (owner, action, to, next, seed, sig) => tx((c) => c.rescue(H(owner), action, H(to), next, seed, sig)),
+    },
+  } : null;
+
   return {
-    staking,
+    staking, roles,
     key, fromWei, toWei, fetchVault, token, encodeChange, decodeChange, iface: contract.interface,
     balance: async (k) => fromWei(await read.getBalance(H(k))),
     chainTime: async () => (await read.getBlock("latest")).timestamp,
