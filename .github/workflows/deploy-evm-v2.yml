@@ -12,8 +12,11 @@ on:
       mode:
         description: deploy or live
         type: choice
-        options: [deploy, live]
+        options: [deploy, live, record]
         default: deploy
+      record:
+        description: 'For record: "network:deployTx:wotsAddress:safeStakeAddress" entries, space-separated'
+        required: false
       network:
         description: Where (all = every test network)
         type: choice
@@ -62,7 +65,8 @@ jobs:
           for n in $nets; do
             echo "::group::$n"
             if [ "$n" = hyperevmTestnet ] && ! node scripts/hyper-big-blocks.js on; then failed="$failed $n"; echo "::endgroup::"; continue; fi
-            REDEPLOY=$redeploy npx hardhat run scripts/deploy-v2.js --network "$n" && echo "$n" >> /tmp/deployed || failed="$failed $n"
+            # 15 minutes per network at most, so one stuck network can't hold up the others
+            REDEPLOY=$redeploy timeout 900 npx hardhat run scripts/deploy-v2.js --network "$n" && echo "$n" >> /tmp/deployed || failed="$failed $n"
             [ "$n" = hyperevmTestnet ] && { node scripts/hyper-big-blocks.js off || true; }
             echo "::endgroup::"
           done
@@ -89,12 +93,21 @@ jobs:
           failed=""
           for n in $nets; do
             echo "::group::$n"
-            npx hardhat run scripts/v2-live.js --network "$n" || failed="$failed $n"
+            timeout 900 npx hardhat run scripts/v2-live.js --network "$n" || failed="$failed $n"
             echo "::endgroup::"
           done
           echo "FAILED=$failed" >> "$GITHUB_ENV"
+      - name: Record deployments a stopped run left out
+        if: env.MODE == 'record'
+        env:
+          ENTRIES: ${{ inputs.record }}
+        run: |
+          for e in $ENTRIES; do
+            IFS=: read n tx wots stake <<< "$e"
+            RECORD="$tx $wots $stake" npx hardhat run scripts/v2-record.js --network "$n" && echo "$n" >> /tmp/deployed
+          done
       - name: Record the deployment
-        if: env.MODE == 'deploy'
+        if: always() && (env.MODE == 'deploy' || env.MODE == 'record')
         working-directory: .
         run: |
           git config user.name "github-actions[bot]"
