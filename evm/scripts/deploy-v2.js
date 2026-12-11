@@ -35,9 +35,15 @@ async function main() {
   const bal = await ethers.provider.getBalance(deployer.address);
   console.log(`Deployer ${deployer.address} has ${ethers.formatEther(bal)} ${cfg.unit} on ${network.name}`);
 
+  // Start from the last MINED transaction count, so a transaction stuck from an earlier run is replaced rather than
+  // queued behind; Polygon Amoy also refuses tips under about 25 gwei, so it gets 30.
+  let nonce = await ethers.provider.getTransactionCount(deployer.address, "latest");
+  const fee = await ethers.provider.getFeeData();
+  const tip = network.name === "polygonAmoy" ? ethers.parseUnits("30", "gwei") : (fee.maxPriorityFeePerGas || 0n);
+  const fees = fee.maxFeePerGas ? { maxPriorityFeePerGas: tip, maxFeePerGas: fee.maxFeePerGas * 2n + tip } : { gasPrice: (fee.gasPrice * 3n) / 2n };
   const deploy = async (name, opts, ...args) => {
     const F = await ethers.getContractFactory(name, opts);
-    const c = await F.deploy(...args);
+    const c = await F.deploy(...args, { nonce: nonce++, ...fees });
     const rc = await c.deploymentTransaction().wait(network.name === "localhost" ? 1 : 2); // a local chain only mines when asked
     console.log(`${name} at ${await c.getAddress()} (gas ${rc.gasUsed}, tx ${rc.hash})`);
     return { c, rc };
