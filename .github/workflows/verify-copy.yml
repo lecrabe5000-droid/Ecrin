@@ -1,0 +1,43 @@
+name: verify-copy
+# Publishes the Safe contract's source on networks where it isn't verified yet, by copying the verified source from
+# another network where the very same contract (same address, same code) is already verified. Uses Etherscan's API (v2,
+# one key for every network). Needs the ETHERSCAN_API_KEY secret. Read-only for the contract: it only publishes source.
+on:
+  workflow_dispatch:
+    inputs:
+      from: { description: "Chain id where it is verified (8453 = Base)", default: "8453" }
+      to: { description: "Chain ids to publish on, comma-separated (1 Ethereum, 10 Optimism, 137 Polygon)", default: "1,10,137" }
+      address: { description: "Contract address", default: "0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2" }
+permissions: { contents: read }
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Copy the verified source
+        env: { K: "${{ secrets.ETHERSCAN_API_KEY }}", FROM: "${{ inputs.from }}", TO: "${{ inputs.to }}", ADDR: "${{ inputs.address }}" }
+        run: |
+          cat > v.mjs <<'JS'
+          const { K, FROM, TO, ADDR } = process.env, API = "https://api.etherscan.io/v2/api";
+          if (!K) { console.log("::error::Add the ETHERSCAN_API_KEY secret first."); process.exit(1); }
+          const get = (q) => fetch(`${API}?${new URLSearchParams({ ...q, apikey: K })}`).then((r) => r.json());
+          const src = (await get({ chainid: FROM, module: "contract", action: "getsourcecode", address: ADDR })).result?.[0];
+          if (!src?.SourceCode) { console.log(`::error::Not verified on chain ${FROM}`); process.exit(1); }
+          console.log(`Source on ${FROM}: ${src.ContractName}, ${src.CompilerVersion}, optimizer ${src.OptimizationUsed}/${src.Runs}`);
+          let bad = 0;
+          for (const to of TO.split(",").map((x) => x.trim()).filter(Boolean)) {
+            const have = (await get({ chainid: to, module: "contract", action: "getsourcecode", address: ADDR })).result?.[0];
+            if (have?.SourceCode) { console.log(`${to}: already verified`); continue; }
+            const std = src.SourceCode.startsWith("{{"), body = new URLSearchParams({ chainid: to, module: "contract", action: "verifysourcecode", apikey: K, contractaddress: ADDR,
+              sourceCode: std ? src.SourceCode.slice(1, -1) : src.SourceCode, codeformat: std ? "solidity-standard-json-input" : "solidity-single-file",
+              contractname: std ? (Object.keys(JSON.parse(src.SourceCode.slice(1, -1)).sources).find((p) => p.endsWith(`/${src.ContractName}.sol`) || p === `${src.ContractName}.sol`) || "contracts/EcrinVault.sol") + ":" + src.ContractName : src.ContractName,
+              compilerversion: src.CompilerVersion, optimizationUsed: src.OptimizationUsed, runs: src.Runs, constructorArguements: src.ConstructorArguments || "", evmversion: src.EVMVersion === "Default" ? "" : src.EVMVersion, licenseType: "3" });
+            const r = await fetch(API + "?chainid=" + to, { method: "POST", body }).then((x) => x.json());
+            if (r.status !== "1") { console.log(`${to}: refused: ${r.result}`); bad++; continue; }
+            let s; for (let i = 0; i < 20; i++) { await new Promise((z) => setTimeout(z, 6000)); s = await get({ chainid: to, module: "contract", action: "checkverifystatus", guid: r.result }); if (!/pending/i.test(s.result)) break; }
+            console.log(`${to}: ${s.result}`); if (!/pass|already/i.test(s.result)) bad++;
+          }
+          process.exit(bad ? 1 : 0);
+          JS
+          node v.mjs
