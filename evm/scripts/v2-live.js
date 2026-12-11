@@ -56,7 +56,9 @@ async function main() {
   const send = async (what, c, method, args = [], ov = {}) => {
     const est = await c[method].estimateGas(...args, ov);
     const from = await c.runner.getAddress();
-    const rc = await (await c[method](...args, { ...ov, ...(await feeOv()), nonce: await nextNonce(from), gasLimit: (est * 3n) / 2n })).wait(confirmations);
+    const tx = await c[method](...args, { ...ov, ...(await feeOv()), nonce: await nextNonce(from), gasLimit: (est * 3n) / 2n });
+    console.log(`  … ${what}: sent ${tx.hash} (nonce ${tx.nonce}), waiting`);
+    const rc = await tx.wait(confirmations);
     gasLog.push(`${what}: ${rc.gasUsed} gas`);
     return rc;
   };
