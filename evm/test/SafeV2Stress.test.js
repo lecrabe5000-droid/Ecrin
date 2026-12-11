@@ -112,7 +112,8 @@ async function run(seed, steps) {
       const to = action === R.Move ? fresh[nextFresh % fresh.length].address : ZERO;
       const next = fp(si, k + 1);
       const digest = await safe.rescueDigest(owner, action, to, next);
-      rc = await ok(safe.connect(stranger).rescue(owner, action, to, next, W.sign(sd, k, digest)));
+      const sg = W.sign(sd, k, digest);
+      rc = await ok(safe.connect(stranger).rescue(owner, action, to, next, sg.pub, sg.sig));
       if (rc) { hit("rescue " + action); keyIdx[si] = k + 1; }
     } else if (c === 8) { rc = await ok(safe.connect(stranger).finishRescue(owner)); if (rc) { hit("rescued"); nextFresh++; } }
     else if (c === 9) { rc = await ok(safe.connect(heir).startClaim(owner)); if (rc) hit("claim"); }

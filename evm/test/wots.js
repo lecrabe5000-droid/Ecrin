@@ -6,7 +6,7 @@ const { ethers } = require("ethers");
 const CHAINS = 67, W = 16;
 const coder = ethers.AbiCoder.defaultAbiCoder();
 
-const step = (x, i, j) => ethers.keccak256(ethers.concat([x, ethers.toBeHex((BigInt(i) << 8n) | BigInt(j), 32)]));
+const step = (pub, x, i, j) => ethers.keccak256(ethers.concat([pub, x, ethers.toBeHex((BigInt(i) << 8n) | BigInt(j), 32)]));
 
 function digits(digest) {
   const n = BigInt(digest), d = [];
@@ -17,26 +17,28 @@ function digits(digest) {
 }
 
 const secret = (seed, k, i) => ethers.keccak256(coder.encode(["bytes32", "uint256", "uint256"], [seed, k, i]));
+/** Key k's public seed: published with its signature, and part of its fingerprint. */
+const pubSeed = (seed, k) => ethers.keccak256(coder.encode(["string", "bytes32", "uint256"], ["public", seed, k]));
 
-function walk(x, i, from, to) { for (let j = from; j < to; j++) x = step(x, i, j); return x; }
+function walk(pub, x, i, from, to) { for (let j = from; j < to; j++) x = step(pub, x, i, j); return x; }
 
 /** The fingerprint of one-time key `k` from `seed`. */
 function fingerprint(seed, k) {
-  const ends = [];
-  for (let i = 0; i < CHAINS; i++) ends.push(walk(secret(seed, k, i), i, 0, W - 1));
-  return ethers.keccak256(ethers.concat(ends));
+  const pub = pubSeed(seed, k), ends = [];
+  for (let i = 0; i < CHAINS; i++) ends.push(walk(pub, secret(seed, k, i), i, 0, W - 1));
+  return ethers.keccak256(ethers.concat([pub, ...ends]));
 }
 
-/** Signs `digest` with one-time key `k`: 67 chain values. */
+/** Signs `digest` with one-time key `k`: its public seed and 67 chain values. */
 function sign(seed, k, digest) {
-  const d = digits(digest);
-  return d.map((v, i) => walk(secret(seed, k, i), i, 0, v));
+  const d = digits(digest), pub = pubSeed(seed, k);
+  return { pub, sig: d.map((v, i) => walk(pub, secret(seed, k, i), i, 0, v)) };
 }
 
 /** What the contract computes from a signature (for tests). */
-function recover(digest, sig) {
+function recover(digest, pub, sig) {
   const d = digits(digest);
-  return ethers.keccak256(ethers.concat(sig.map((x, i) => walk(x, i, d[i], W - 1))));
+  return ethers.keccak256(ethers.concat([pub, ...sig.map((x, i) => walk(pub, x, i, d[i], W - 1))]));
 }
 
-module.exports = { fingerprint, sign, recover, digits, step, CHAINS };
+module.exports = { fingerprint, sign, recover, digits, step, pubSeed, CHAINS };

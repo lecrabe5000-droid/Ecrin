@@ -12,8 +12,8 @@ import {SafeStake} from "./SafeStake.sol";
 ///
 /// What v2 adds, each role weaker than the owner and none able to skip a delay:
 /// - A Safe has its own number, apart from the wallet that owns it, so ownership can move without the coins moving.
-/// - Watcher: someone trusted who can cancel anything waiting (except a change that removes or replaces the watcher)
-///   and freeze the Safe for 72 hours, once every 7 days. It can never move money or change a rule.
+/// - Watcher: someone trusted who can cancel anything waiting (except a change that removes or replaces the watcher;
+///   an heir's claim only once) and freeze the Safe for 72 hours, once every 7 days. It never moves money or rules.
 /// - Heir: one address. After the owner has done nothing for the inactivity period they chose, the heir may start a
 ///   claim; after the claim delay (90 days or more) the heir takes over the Safe, which starts clean (no trusted
 ///   addresses, guardian, watcher, heir or rescue key of the old owner). Any owner action cancels the claim.
@@ -24,7 +24,7 @@ import {SafeStake} from "./SafeStake.sol";
 /// - Whoever holds two of the three secrets (wallet key, rescue key, watcher) wins: a watcher of 30 days or more can
 ///   switch a stolen rescue key off; a thief with only the wallet key can't stop the owner's rescue.
 /// - Setting, changing or removing the rescue key, the heir or the watcher waits the rule delay (the first watcher
-///   too): a thief with the wallet key could otherwise plant their own. Only removing the heir applies at once.
+///   too): a thief with the wallet key could otherwise plant their own, or quietly take the owner's away.
 contract EcrinSafe {
     uint64 public constant HOUR = 3600;
     uint64 public constant DAY = 86400;
@@ -96,6 +96,7 @@ contract EcrinSafe {
         uint64 rescueReadyAt; // 0 = no rescue in progress
         uint64 watcherSince; // when the current watcher took the role
         uint32 voidBelow; // anything queued with a smaller id was voided by a rescue or a takeover
+        bool claimVetoed; // the watcher already cancelled a claim since the owner was last active
     }
 
     uint256 public constant MAX_PENDING_UNSTAKES = 4;
@@ -338,12 +339,13 @@ contract EcrinSafe {
 
     function proposeChange(Change calldata change) external returns (uint32 cid) {
         (uint256 id, Vault storage v) = _own();
-        _notRescuing(id);
         _checkChange(v, msg.sender, change);
+        // Stricter always applies at once, even during a rescue; anything looser waits, and none can start mid-rescue.
         if (isStricter(msg.sender, change)) {
             _apply(id, v, msg.sender, change);
             return 0;
         }
+        _notRescuing(id);
         if (v.changes.length >= MAX_PENDING_CHANGES) revert TooManyPending();
         uint64 readyAt = _max(uint64(block.timestamp) + v.ruleDelay, v.lockedUntil);
         cid = _nextId(v);
@@ -437,6 +439,7 @@ contract EcrinSafe {
     function requestTokenWithdrawal(address token, address dest, uint256 amount) external returns (uint32 wid) {
         (uint256 id, Vault storage v) = _own();
         _notRescuing(id);
+        _sweep(id, token);
         TokenVault storage t = tokenVaults[id][token];
         if (amount == 0) revert ZeroAmount();
         if (dest == address(0) || dest == address(this)) revert InvalidValue();
@@ -485,13 +488,14 @@ contract EcrinSafe {
 
     function proposeTokenLimit(address token, uint256 limit) external returns (uint32 cid) {
         (uint256 id, Vault storage v) = _own();
-        _notRescuing(id);
         TokenVault storage t = tokenVaults[id][token];
         if (_limitStricter(t.dailyLimit, limit)) {
             t.dailyLimit = limit;
             emit TokenLimitApplied(msg.sender, token, limit);
             return 0;
         }
+        _notRescuing(id);
+        _sweep(id, token);
         if (t.changes.length >= MAX_PENDING_CHANGES) revert TooManyPending();
         uint64 readyAt = _max(uint64(block.timestamp) + v.ruleDelay, v.lockedUntil);
         cid = _nextId(v);
@@ -540,6 +544,10 @@ contract EcrinSafe {
     /// token queues can't be listed on-chain, so anyone may sweep them, token by token).
     function sweepVoided(address owner, address token) external {
         (uint256 id, ) = _safe(owner);
+        _sweep(id, token);
+    }
+
+    function _sweep(uint256 id, address token) private {
         uint32 vb = roles[id].voidBelow;
         TokenVault storage t = tokenVaults[id][token];
         for (uint256 i = t.withdrawals.length; i > 0; i--) if (t.withdrawals[i - 1].id < vb) _removeW(t.withdrawals, i - 1);
@@ -625,9 +633,13 @@ contract EcrinSafe {
         emit FrozenBy(owner, msg.sender, r.frozenUntil);
     }
 
+    /// Once only: after that, a new claim can be stopped only by the owner's own activity, so a watcher who turned
+    /// against the heir can't block the inheritance forever once the owner is gone.
     function watcherCancelClaim(address owner) external {
         (uint256 id, ) = _watcher(owner);
         if (roles[id].claimReadyAt == 0) revert NotFound();
+        if (roles[id].claimVetoed) revert TooSoon();
+        roles[id].claimVetoed = true;
         roles[id].claimReadyAt = 0;
         emit ClaimCancelled(owner, msg.sender);
     }
@@ -685,12 +697,14 @@ contract EcrinSafe {
         return keccak256(abi.encode("Ecrin Safe rescue v1", block.chainid, address(this), id, roles[id].rescueNonce, action, to, next));
     }
 
-    function rescue(address owner, Rescue action, address to, bytes32 next, bytes32[67] calldata sig) external {
+    /// `seed` is the public seed of the one-time key used (it is part of the key's fingerprint, so it can't be swapped).
+    function rescue(address owner, Rescue action, address to, bytes32 next, bytes32 seed, bytes32[67] calldata sig) external {
         (uint256 id, Vault storage v) = _safe(owner);
         Roles storage r = roles[id];
         if (r.rescueKey == bytes32(0)) revert NoRescue();
-        if (next == bytes32(0) || action == Rescue.None) revert InvalidValue();
-        if (Wots.fingerprint(rescueDigest(owner, action, to, next), sig) != r.rescueKey) revert BadSignature();
+        // `next` must be a new key: naming the one in use would let it sign a second message.
+        if (next == bytes32(0) || next == r.rescueKey || action == Rescue.None) revert InvalidValue();
+        if (Wots.fingerprint(rescueDigest(owner, action, to, next), seed, sig) != r.rescueKey) revert BadSignature();
         // A valid signature always uses its key up, even if what it asks for can't happen now: the signature is public
         // from here on, so the same one-time key must never sign again.
         emit RescueKeyUsed(owner, r.rescueNonce, action);
@@ -720,6 +734,8 @@ contract EcrinSafe {
         Roles storage r = roles[id];
         if (r.rescueReadyAt == 0) revert NoRescue();
         if (block.timestamp < r.rescueReadyAt) revert TooEarly();
+        // The new wallet opened its own Safe meanwhile: end the rescue rather than leave the Safe frozen.
+        if (safeOf[r.rescueTo] != 0) { emit RescueRefused(owner, Rescue.Move); return _endRescue(id, owner); }
         _move(id, owner, r.rescueTo, false);
     }
 
@@ -772,8 +788,8 @@ contract EcrinSafe {
         // Every watcher change waits, the first one included: a watcher can cancel a rescue, so a thief with the wallet
         // key who could name themselves at once would block the owner's rescue. A rescue request voids a waiting one.
         if (c.kind == Kind.SetWatcher) return c.addr == address(0) && r.watcher == address(0);
-        // Removing the heir takes a way in away; naming one adds a way in, so it waits.
-        if (c.kind == Kind.SetHeir) return c.addr == address(0);
+        // Naming an heir adds a way in; removing one could be a thief quietly taking the owner's heir away. Both wait.
+        if (c.kind == Kind.SetHeir) return c.addr == address(0) && r.heir == address(0);
         // Any rescue key change waits, removing one included: a thief with the wallet key could otherwise plant
         // their own key, or take the owner's escape away.
         if (c.kind == Kind.SetRescueKey) return c.value == 0 && r.rescueKey == bytes32(0);
@@ -791,6 +807,7 @@ contract EcrinSafe {
         v = vaults[id];
         Roles storage r = roles[id];
         r.lastActive = uint64(block.timestamp);
+        r.claimVetoed = false;
         if (r.claimReadyAt != 0) { r.claimReadyAt = 0; emit ClaimCancelled(msg.sender, msg.sender); }
     }
 

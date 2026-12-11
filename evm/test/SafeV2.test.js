@@ -53,7 +53,8 @@ async function withWatcher(c, addr, who = c.owner) {
 async function useRescue(c, ownerAddr, action, to, k, seed = SEED, from = c.anyone) {
   const next = W.fingerprint(seed, k + 1);
   const digest = await c.safe.rescueDigest(ownerAddr, action, to, next);
-  return c.safe.connect(from).rescue(ownerAddr, action, to, next, W.sign(seed, k, digest));
+  const { pub, sig } = W.sign(seed, k, digest);
+  return c.safe.connect(from).rescue(ownerAddr, action, to, next, pub, sig);
 }
 
 describe("Safe v2: rescue key signatures (Winternitz)", () => {
@@ -61,26 +62,29 @@ describe("Safe v2: rescue key signatures (Winternitz)", () => {
     const { wots } = await setup();
     for (const msg of ["a", "b", "ecrin"]) {
       const digest = ethers.keccak256(ethers.toUtf8Bytes(msg));
-      const sig = W.sign(SEED, 3, digest);
-      expect(await wots.fingerprint(digest, sig)).to.equal(W.fingerprint(SEED, 3));
-      expect(W.recover(digest, sig)).to.equal(W.fingerprint(SEED, 3));
+      const { pub, sig } = W.sign(SEED, 3, digest);
+      expect(await wots.fingerprint(digest, pub, sig)).to.equal(W.fingerprint(SEED, 3));
+      expect(W.recover(digest, pub, sig)).to.equal(W.fingerprint(SEED, 3));
     }
   });
 
   it("a signature of one message proves nothing for another", async () => {
     const { wots } = await setup();
     const a = ethers.keccak256(ethers.toUtf8Bytes("move to A")), b = ethers.keccak256(ethers.toUtf8Bytes("move to B"));
-    expect(await wots.fingerprint(b, W.sign(SEED, 0, a))).to.not.equal(W.fingerprint(SEED, 0));
+    const s = W.sign(SEED, 0, a);
+    expect(await wots.fingerprint(b, s.pub, s.sig)).to.not.equal(W.fingerprint(SEED, 0));
+    // nor does the same signature under another key's public seed
+    expect(await wots.fingerprint(a, W.pubSeed(SEED, 1), s.sig)).to.not.equal(W.fingerprint(SEED, 0));
   });
 
   it("the checksum stops raising a digit: pushing any chain forward breaks the signature", async () => {
     const { wots } = await setup();
     const digest = ethers.keccak256(ethers.toUtf8Bytes("checksum"));
-    const sig = W.sign(SEED, 0, digest), d = W.digits(digest);
+    const { pub, sig } = W.sign(SEED, 0, digest), d = W.digits(digest);
     const i = d.findIndex((v) => v < 15);
     const forged = [...sig];
-    forged[i] = W.step(sig[i], i, d[i]); // what an attacker can compute from the public signature
-    expect(await wots.fingerprint(digest, forged)).to.not.equal(W.fingerprint(SEED, 0));
+    forged[i] = W.step(pub, sig[i], i, d[i]); // what an attacker can compute from the public signature
+    expect(await wots.fingerprint(digest, pub, forged)).to.not.equal(W.fingerprint(SEED, 0));
   });
 });
 
@@ -182,7 +186,7 @@ describe("Safe v2: heir", () => {
     await c.safe.applyChange(c.owner.address, ch[0].id);
   }
 
-  it("naming an heir waits the rule delay; removing one applies at once", async () => {
+  it("naming an heir and removing one both wait the rule delay", async () => {
     const c = await setup();
     await c.safe.connect(c.owner).proposeChange(change(K.SetHeir, heirValue(SIX_MONTHS, NINETY), c.heir.address));
     expect((await c.safe.getRoles(c.owner.address)).heir).to.equal(ZERO);
@@ -190,8 +194,8 @@ describe("Safe v2: heir", () => {
     const [, , , , , , , , , , ch] = await c.safe.getVault(c.owner.address);
     await c.safe.applyChange(c.owner.address, ch[0].id);
     expect((await c.safe.getRoles(c.owner.address)).heir).to.equal(c.heir.address);
-    await c.safe.connect(c.owner).proposeChange(change(K.SetHeir, 0, ZERO));
-    expect((await c.safe.getRoles(c.owner.address)).heir).to.equal(ZERO);
+    await c.safe.connect(c.owner).proposeChange(change(K.SetHeir, 0, ZERO)); // a thief can't quietly remove the heir
+    expect((await c.safe.getRoles(c.owner.address)).heir).to.equal(c.heir.address);
   });
 
   it("refuses periods outside the limits", async () => {
@@ -221,6 +225,20 @@ describe("Safe v2: heir", () => {
     await c.safe.connect(c.heir).startClaim(c.owner.address);
     await c.safe.connect(c.watcher).watcherCancelClaim(c.owner.address);
     expect((await c.safe.getRoles(c.owner.address)).claimReadyAt).to.equal(0);
+  });
+
+  it("attack: a watcher who turned against the heir can cancel a claim only once", async () => {
+    const c = await setup();
+    await withWatcher(c, c.watcher.address);
+    await withHeir(c);
+    await later(SIX_MONTHS);
+    await c.safe.connect(c.heir).startClaim(c.owner.address);
+    await c.safe.connect(c.watcher).watcherCancelClaim(c.owner.address);
+    await c.safe.connect(c.heir).startClaim(c.owner.address);
+    await expect(c.safe.connect(c.watcher).watcherCancelClaim(c.owner.address)).to.be.revertedWithCustomError(c.safe, "TooSoon");
+    await later(NINETY);
+    await c.safe.connect(c.heir).finishClaim(c.owner.address, c.heirNew.address);
+    expect(await c.safe.hasVault(c.heirNew.address)).to.equal(true);
   });
 
   it("after inactivity and the claim delay, the heir takes over a clean Safe with every coin still inside", async () => {
@@ -294,7 +312,7 @@ describe("Safe v2: rescue key", () => {
     await expect(c.safe.connect(c.owner).requestWithdrawal(c.thief.address, eth(1))).to.be.revertedWithCustomError(c.safe, "RescuePending");
     await expect(c.safe.connect(c.owner).proposeChange(change(K.SetRescueKey, W.fingerprint(OTHER_SEED, 0)))).to.be.revertedWithCustomError(c.safe, "RescuePending");
     await expect(c.safe.connect(c.owner).proposeChange(change(K.SetWatcher, 0, c.thief.address))).to.be.revertedWithCustomError(c.safe, "RescuePending");
-    await expect(c.safe.connect(c.owner).proposeTokenLimit(usdc, 0n)).to.be.revertedWithCustomError(c.safe, "RescuePending");
+    await expect(c.safe.connect(c.owner).requestTokenWithdrawal(usdc, c.thief.address, 1n)).to.be.revertedWithCustomError(c.safe, "RescuePending");
     await expect(c.safe.finishRescue(c.owner.address)).to.be.revertedWithCustomError(c.safe, "TooEarly");
     await later(4 * DAY);
     await c.safe.connect(c.anyone).finishRescue(c.owner.address);
@@ -316,13 +334,14 @@ describe("Safe v2: rescue key", () => {
     await withRescueKey(c);
     const next = W.fingerprint(SEED, 1);
     const digest = await c.safe.rescueDigest(c.owner.address, R.Move, c.newWallet.address, next);
-    const sig = W.sign(SEED, 0, digest);
-    await c.safe.rescue(c.owner.address, R.Move, c.newWallet.address, next, sig);
-    await expect(c.safe.rescue(c.owner.address, R.Move, c.newWallet.address, next, sig)).to.be.revertedWithCustomError(c.safe, "BadSignature");
+    const { pub, sig } = W.sign(SEED, 0, digest);
+    await c.safe.rescue(c.owner.address, R.Move, c.newWallet.address, next, pub, sig);
+    await expect(c.safe.rescue(c.owner.address, R.Move, c.newWallet.address, W.fingerprint(SEED, 5), pub, sig)).to.be.revertedWithCustomError(c.safe, "BadSignature");
     await expect(useRescue(c, c.owner.address, R.Cancel, ZERO, 0, OTHER_SEED)).to.be.revertedWithCustomError(c.safe, "BadSignature");
     // A valid signature for one destination doesn't move the Safe somewhere else.
     const d2 = await c.safe.rescueDigest(c.owner.address, R.Cancel, ZERO, W.fingerprint(SEED, 2));
-    await expect(c.safe.rescue(c.owner.address, R.Move, c.thief.address, W.fingerprint(SEED, 2), W.sign(SEED, 1, d2))).to.be.revertedWithCustomError(c.safe, "BadSignature");
+    const s2 = W.sign(SEED, 1, d2);
+    await expect(c.safe.rescue(c.owner.address, R.Move, c.thief.address, W.fingerprint(SEED, 2), s2.pub, s2.sig)).to.be.revertedWithCustomError(c.safe, "BadSignature");
   });
 
   it("a signature for one Safe doesn't work on another", async () => {
@@ -335,7 +354,8 @@ describe("Safe v2: rescue key", () => {
     await c.safe.applyChange(c.guardian.address, ch[0].id);
     const next = W.fingerprint(SEED, 1);
     const digest = await c.safe.rescueDigest(c.owner.address, R.Move, c.newWallet.address, next);
-    await expect(c.safe.rescue(c.guardian.address, R.Move, c.newWallet.address, next, W.sign(SEED, 0, digest))).to.be.revertedWithCustomError(c.safe, "BadSignature");
+    const s0 = W.sign(SEED, 0, digest);
+    await expect(c.safe.rescue(c.guardian.address, R.Move, c.newWallet.address, next, s0.pub, s0.sig)).to.be.revertedWithCustomError(c.safe, "BadSignature");
   });
 
   it("a request that can't happen still uses the key up, so it never signs twice", async () => {
@@ -448,6 +468,50 @@ describe("Safe v2: rescue key", () => {
     await expect(c.safe.connect(c.heir).startClaim(c.owner.address)).to.be.revertedWithCustomError(c.safe, "RescuePending");
   });
 
+  it("refuses naming the key in use as the next one, so a key can never sign twice", async () => {
+    const c = await setup();
+    await withRescueKey(c);
+    const cur = W.fingerprint(SEED, 0);
+    const digest = await c.safe.rescueDigest(c.owner.address, R.Cancel, ZERO, cur);
+    const { pub, sig } = W.sign(SEED, 0, digest);
+    await expect(c.safe.rescue(c.owner.address, R.Cancel, ZERO, cur, pub, sig)).to.be.revertedWithCustomError(c.safe, "InvalidValue");
+  });
+
+  it("stricter rules still apply at once during a rescue; looser ones are refused", async () => {
+    const c = await setup();
+    const usdc = await c.usdc.getAddress();
+    await withRescueKey(c);
+    await useRescue(c, c.owner.address, R.Move, c.newWallet.address, 0);
+    await c.safe.connect(c.owner).proposeChange(change(K.SetDailyLimit, eth(1)));
+    expect((await c.safe.getVault(c.owner.address))[3]).to.equal(eth(1));
+    await c.safe.connect(c.owner).proposeTokenLimit(usdc, 10n);
+    await expect(c.safe.connect(c.owner).proposeChange(change(K.SetDailyLimit, 0))).to.be.revertedWithCustomError(c.safe, "RescuePending");
+    await expect(c.safe.connect(c.owner).proposeTokenLimit(usdc, 0n)).to.be.revertedWithCustomError(c.safe, "RescuePending");
+  });
+
+  it("voided token withdrawals don't block the new wallet's own requests", async () => {
+    const c = await setup();
+    const usdc = await c.usdc.getAddress();
+    await withRescueKey(c);
+    for (let i = 0; i < 4; i++) await c.safe.connect(c.owner).requestTokenWithdrawal(usdc, c.thief.address, 1000n);
+    await useRescue(c, c.owner.address, R.Move, c.newWallet.address, 0);
+    await later(7 * DAY);
+    await c.safe.finishRescue(c.owner.address);
+    await c.safe.connect(c.newWallet).requestTokenWithdrawal(usdc, c.dest.address, 1000n);
+    expect((await c.safe.getTokenVault(c.newWallet.address, usdc))[4].length).to.equal(1);
+  });
+
+  it("if the new wallet opened its own Safe meanwhile, finishing ends the rescue instead of leaving the Safe frozen", async () => {
+    const c = await setup();
+    await withRescueKey(c);
+    await useRescue(c, c.owner.address, R.Move, c.newWallet.address, 0);
+    await c.safe.connect(c.newWallet).createVault(Gentle, ZERO, 0);
+    await later(7 * DAY);
+    await expect(c.safe.finishRescue(c.owner.address)).to.emit(c.safe, "RescueRefused");
+    expect((await c.safe.getRoles(c.owner.address)).rescueReadyAt).to.equal(0);
+    await c.safe.connect(c.owner).requestWithdrawal(c.dest.address, eth(1)); // no longer frozen
+  });
+
   it("costs: one rescue signature check", async () => {
     const c = await setup();
     await withRescueKey(c);
@@ -455,5 +519,39 @@ describe("Safe v2: rescue key", () => {
     const gas = (await tx.wait()).gasUsed;
     console.log(`      rescue request gas: ${gas}`);
     expect(gas).to.be.lessThan(400_000n);
+  });
+});
+
+describe("Safe v2: staked ETH follows the Safe", () => {
+  it("after a rescue, the new wallet owns the stake and Lido's payout lands in the same Safe", async () => {
+    const [owner, other, newWallet, thief] = await ethers.getSigners();
+    const st = await (await ethers.getContractFactory("MockStETH")).deploy();
+    const wst = await (await ethers.getContractFactory("MockWstETH")).deploy(await st.getAddress());
+    const q = await (await ethers.getContractFactory("MockQueue")).deploy(await st.getAddress(), await wst.getAddress());
+    const wots = await (await ethers.getContractFactory("Wots")).deploy();
+    const stake = await (await ethers.getContractFactory("SafeStake")).deploy();
+    const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } });
+    const safe = await F.deploy(await st.getAddress(), await wst.getAddress(), await q.getAddress(), 500);
+    await st.connect(other).submit(ZERO, { value: eth(100) });
+    await safe.connect(owner).createVault(Gentle, ZERO, 0, { value: eth(10) });
+    await safe.connect(owner).stakeEth(eth(6));
+    const c = { safe, owner, anyone: other };
+    await withRescueKey(c);
+    await useRescue(c, owner.address, R.Move, newWallet.address, 0);
+    // The thief holding the old wallet key can still unstake (harmless: it can only come back inside), never take.
+    await later(7 * DAY);
+    await safe.finishRescue(owner.address);
+    const [w] = await safe.getStake(newWallet.address);
+    expect(w).to.be.gt(0n);
+    expect((await safe.getStake(owner.address))[0]).to.equal(0n);
+    await expect(safe.connect(owner).unstakeEth(1)).to.be.revertedWithCustomError(safe, "NotFound");
+    const id = await safe.connect(newWallet).unstakeEth.staticCall(w);
+    await safe.connect(newWallet).unstakeEth(w);
+    const [amount] = await q.reqs(id);
+    await q.finalize(id, { value: amount });
+    const before = (await safe.getVault(newWallet.address))[0];
+    await safe.connect(thief).claimUnstaked(newWallet.address, id);
+    expect((await safe.getVault(newWallet.address))[0]).to.be.gt(before);
+    expect(await ethers.provider.getBalance(await safe.getAddress())).to.equal((await safe.getVault(newWallet.address))[0] + (await safe.feesOwed()));
   });
 });
