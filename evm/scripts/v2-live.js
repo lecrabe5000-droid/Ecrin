@@ -17,6 +17,8 @@ const K = { SetWatcher: 9, SetHeir: 10, SetRescueKey: 11 };
 const R = { Move: 1 };
 // What each test wallet gets, in the network's own coin: enough for a few transactions and a small deposit.
 const GAS = { ETH: "0.004", POL: "0.4", BNB: "0.01", AVAX: "0.06", HYPE: "0.05" };
+// The rollups (Base, Arbitrum, OP) cost a fraction of Ethereum: their wallets get less.
+const CHEAP = new Set(["baseSepolia", "arbitrumSepolia", "optimismSepolia"]);
 
 const lines = [];
 const say = (s) => { console.log(s); lines.push(s); };
@@ -40,7 +42,15 @@ async function main() {
   const safe = (await ethers.getContractAt("EcrinSafe", dep.address)).connect(deployer);
   const as = (w) => safe.connect(w);
   const gasLog = [];
-  const send = async (what, p) => { const rc = await (await p).wait(); gasLog.push(`${what}: ${rc.gasUsed} gas`); return rc; };
+  // Public test-network servers can lag a block behind and under-estimate gas (Arbitrum adds its Ethereum fee):
+  // every transaction gets 50% more gas than estimated, and waits 2 blocks before anything is checked.
+  const confirmations = network.name === "localhost" ? 1 : 2;
+  const send = async (what, c, method, args = [], ov = {}) => {
+    const est = await c[method].estimateGas(...args, ov);
+    const rc = await (await c[method](...args, { ...ov, gasLimit: (est * 3n) / 2n })).wait(confirmations);
+    gasLog.push(`${what}: ${rc.gasUsed} gas`);
+    return rc;
+  };
   const refusedWith = async (p, name, what) => {
     try { await p; check(false, `${what} (it went through)`); }
     catch (e) {
@@ -52,24 +62,25 @@ async function main() {
   };
   const now = BigInt((await ethers.provider.getBlock("latest")).timestamp);
   const proposeRoles = async () => {
-    await send("propose a watcher", as(owner).proposeChange({ kind: K.SetWatcher, value: 0, addr: watcher.address }));
-    await send("propose an heir", as(owner).proposeChange({ kind: K.SetHeir, value: BigInt(90 * DAY) + (BigInt(90 * DAY) << 64n), addr: heir.address }));
-    await send("propose a rescue key", as(owner).proposeChange({ kind: K.SetRescueKey, value: W.fingerprint(SEED, 0), addr: ZERO }));
+    await send("propose a watcher", as(owner), "proposeChange", [{ kind: K.SetWatcher, value: 0, addr: watcher.address }]);
+    await send("propose an heir", as(owner), "proposeChange", [{ kind: K.SetHeir, value: BigInt(90 * DAY) + (BigInt(90 * DAY) << 64n), addr: heir.address }]);
+    await send("propose a rescue key", as(owner), "proposeChange", [{ kind: K.SetRescueKey, value: W.fingerprint(SEED, 0), addr: ZERO }]);
     const r = await safe.getRoles(owner.address);
     check(r.watcher === ZERO && r.heir === ZERO && r.rescueKey === ethers.ZeroHash, "watcher, heir and rescue key all wait the rule delay");
   };
-  const DEP = ethers.parseEther(GAS[cfg.unit]) / 4n; // what goes into the Safe
+  const budget = ethers.parseEther(GAS[cfg.unit]) / (CHEAP.has(network.name) ? 4n : 1n);
+  const DEP = budget / 4n; // what goes into the Safe
   say(`Safe v2 live run on ${cfg.name} ${cfg.net}, contract ${dep.address}`);
 
   const idOld = await safe.safeOf(owner.address), idNew = await safe.safeOf(fresh.address);
   if (idOld === 0n && idNew === 0n) {
     say("Day 0: opening the test Safe");
     for (const [w, share] of [[owner, 1n], [watcher, 4n], [heir, 8n], [fresh, 4n]]) {
-      const want = ethers.parseEther(GAS[cfg.unit]) / share;
-      if ((await ethers.provider.getBalance(w.address)) < want / 2n) await send("fund a test wallet", deployer.sendTransaction({ to: w.address, value: want }));
+      const want = budget / share;
+      if ((await ethers.provider.getBalance(w.address)) < want / 2n) { const rc = await (await deployer.sendTransaction({ to: w.address, value: want })).wait(confirmations); gasLog.push(`fund a test wallet: ${rc.gasUsed} gas`); }
     }
-    await send("open a Safe (Gentle) with a deposit", as(owner).createVault(0, ZERO, 0, { value: DEP }));
-    await send("request a withdrawal", as(owner).requestWithdrawal(deployer.address, DEP / 4n));
+    await send("open a Safe (Gentle) with a deposit", as(owner), "createVault", [0, ZERO, 0], { value: DEP });
+    await send("request a withdrawal", as(owner), "requestWithdrawal", [deployer.address, DEP / 4n]);
     const v = await safe.getVault(owner.address);
     await refusedWith(safe.executeWithdrawal.staticCall(owner.address, v[9][0].id), "TooEarly", "a payout before its 24 h is refused");
     await proposeRoles();
@@ -81,7 +92,7 @@ async function main() {
       else {
         say("Day 10: finishing the rescue");
         const bal = v[0];
-        await send("finish the rescue", safe.finishRescue(owner.address));
+        await send("finish the rescue", safe, "finishRescue", [owner.address]);
         check(await safe.safeOf(fresh.address) === idOld, "the new wallet owns the Safe");
         check(await safe.safeOf(owner.address) === 0n, "the old wallet has no way in");
         check((await safe.getVault(fresh.address))[0] === bal, "every coin is still inside");
@@ -90,12 +101,12 @@ async function main() {
       }
     } else if (v[10].length && v[10].every((c) => c.readyAt <= now)) {
       say("Day 3: roles, freeze and rescue");
-      for (const c of v[10]) await send("apply a waiting change", safe.applyChange(owner.address, c.id));
+      for (const c of v[10]) await send("apply a waiting change", safe, "applyChange", [owner.address, c.id]);
       r = await safe.getRoles(owner.address);
       check(r.watcher === watcher.address && r.heir === heir.address && r.rescueKey === W.fingerprint(SEED, 0), "the watcher, heir and rescue key applied after the rule delay");
       v = await safe.getVault(owner.address);
       if (v[9].length) {
-        await send("watcher: freeze 72 h", as(watcher).watcherFreeze(owner.address));
+        await send("watcher: freeze 72 h", as(watcher), "watcherFreeze", [owner.address]);
         if (v[9][0].readyAt <= now) await refusedWith(safe.executeWithdrawal.staticCall(owner.address, v[9][0].id), "Frozen", "nothing leaves during the freeze");
       }
       await refusedWith(as(heir).startClaim.staticCall(owner.address), "TooEarly", "the heir can't claim while the owner is active");
@@ -103,7 +114,7 @@ async function main() {
       check(W.fingerprint(SEED, k) === r.rescueKey, "the paper key matches the Safe's fingerprint");
       const digest = await safe.rescueDigest(owner.address, R.Move, fresh.address, next);
       const { pub, sig } = W.sign(SEED, k, digest);
-      await send("rescue key: request a rescue (one-time hash signature)", safe.rescue(owner.address, R.Move, fresh.address, next, pub, sig));
+      await send("rescue key: request a rescue (one-time hash signature)", safe, "rescue", [owner.address, R.Move, fresh.address, next, pub, sig]);
       r = await safe.getRoles(owner.address);
       check(r.rescueTo === fresh.address && r.rescueReadyAt > 0n, "the rescue is on its way, 7 days");
       check((await safe.getVault(owner.address))[9].length === 0, "everything the old wallet had waiting is void");
@@ -121,10 +132,10 @@ async function main() {
       if (dueNow.length && !(v[10].length && v[10].every((c) => c.readyAt <= now))) {
         say("Day 1: payout after the delay");
         const w = dueNow[0], before = await ethers.provider.getBalance(deployer.address);
-        const rc = await send("run the due withdrawal", safe.executeWithdrawal(owner.address, w.id));
+        const rc = await send("run the due withdrawal", safe, "executeWithdrawal", [owner.address, w.id]);
         const after = await ethers.provider.getBalance(deployer.address);
         check(after - before + rc.gasUsed * rc.gasPrice === w.amount, "it paid exactly the amount asked, to the address asked");
-        if ((await safe.getVault(owner.address))[9].length === 0) await send("request a second withdrawal", as(owner).requestWithdrawal(deployer.address, DEP / 4n));
+        if ((await safe.getVault(owner.address))[9].length === 0) await send("request a second withdrawal", as(owner), "requestWithdrawal", [deployer.address, DEP / 4n]);
         say("Next: day 3 (the roles apply after the 3-day rule delay)");
         did = true;
       }
