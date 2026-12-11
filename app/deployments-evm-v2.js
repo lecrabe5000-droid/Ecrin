@@ -50,12 +50,12 @@ export const DEPLOYED_V2 = {
     "staking": false
   },
   "arbitrumSepolia": {
-    "address": "0x04E92FC6b1521cEd6A3d61141DE8823142552Af3",
-    "fromBlock": 336744189,
+    "address": "0xe27059C6954544907408070BEBb71123168264Fb",
+    "fromBlock": 336971866,
     "v": 6,
     "libraries": {
-      "Wots": "0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
-      "SafeStake": "0xbA9E5a02F20644c5a7F67d507c39e7E9A10E67A9"
+      "Wots": "0xA6A4aDad8Fb34Afc0F46Cb42b000058C92c722cf",
+      "SafeStake": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",
