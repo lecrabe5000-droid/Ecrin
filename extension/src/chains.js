@@ -305,11 +305,15 @@ function evmEngine({ ethers, acct, N, dev }) {
   const E = { ...N.E, ...(dev.evm?.[N.key] || {}) };
   const provider = evmProvider(ethers, E, dev.evm?.[N.key]?.rpc);
   const wallet = acct.evm.connect(provider);
-  const client = E.address ? createEvmClient({ ethers, EVM: E, readProvider: provider, getSigner: async () => wallet }) : null;
+  const mk = (EVM) => createEvmClient({ ethers, EVM, readProvider: provider, getSigner: async () => wallet });
+  // Safe v2 (test networks only for now): new Safes open on it; a Safe already on the v1 contract stays there.
+  const c1 = E.address ? mk(E) : null, c2 = !E.real && E.safeV2?.address ? mk({ ...E, ...E.safeV2, v2: true }) : null;
+  let client = c1 || c2, picked = !(c1 && c2);
   const usdc = E.usdc && new ethers.Contract(E.usdc, ["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"], wallet);
   const GWEI = 1_000_000_000n;
   const done = async (t) => { emitSent(t.hash); const r = await t.wait(); if (!r || r.status !== 1) throw new Error("The transaction failed on-chain."); return t.hash; };
-  const vt = client && E.usdc ? client.token(E.usdc) : null;
+  let vt = client && E.usdc ? client.token(E.usdc) : null;
+  const use = (c) => { client = c; vt = c && E.usdc ? c.token(E.usdc) : null; picked = true; };
   async function feeFor(speed) {
     if (!speed || speed === "normal") return {};
     const f = await provider.getFeeData(), m = speed === "fast" ? 150n : 85n;
@@ -332,10 +336,14 @@ function evmEngine({ ethers, acct, N, dev }) {
     },
     async vault() {
       if (!client) return null;
-      const [v, u] = await Promise.all([client.fetchVault(wallet.address), N.tokens && vt ? vt.fetch(wallet.address).catch(() => null) : null]);
+      if (!picked) use((await c1.fetchVault(wallet.address)) ? c1 : c2);
+      const [v, u, roles] = await Promise.all([client.fetchVault(wallet.address), N.tokens && vt ? vt.fetch(wallet.address).catch(() => null) : null,
+        client.roles ? client.roles.fetch(wallet.address).catch(() => null) : null]);
       if (!v) return null;
-      return { main: v, usdc: u };
+      return { main: v, usdc: u, roles, v2: !!client.roles };
     },
+    /** Safe v2's roles, on a network whose Safe is on v2: the watcher's and heir's actions, and the rescue. */
+    get roles() { return client?.roles || null; },
     reserve: async (asset) => (asset === "native" ? gasUnits(21_000) : 0),
     feeText: () => "a little " + N.unit + " for gas",
     /** Today's fee for a plain send, in the network's coin: the current gas price times a transfer's gas (a token: about 65,000). */

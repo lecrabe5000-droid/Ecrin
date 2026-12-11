@@ -220,6 +220,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
 
   /** Safe v2: the watcher, heir and rescue key of a Safe, and what each of them can do. Times in seconds. */
   const roles = EVM.v2 ? {
+    chainId: Number(EVM.chainId), contract: EVM.address,
     async fetch(owner) {
       const o = H(owner);
       if (!(await contract.hasVault(o))) return null;

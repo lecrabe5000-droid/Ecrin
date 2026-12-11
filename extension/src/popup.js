@@ -20,6 +20,7 @@ import { xrpAddress } from "./xrp.js";
 import { newRecoveryWords, isRecoveryWords, normWords, recoveryPub } from "./cosafe.js";
 import * as btcLib from "@scure/btc-signer";
 import { suiAddress } from "./sui.js";
+import { createRescueKey } from "../../app/rescuekey.js";
 import { ed25519 } from "@noble/curves/ed25519";
 import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
@@ -3929,6 +3930,20 @@ const actions = {
     S.accts = [...list, { id, kind: "key", fam: k.fam, pub: k.pub, name: name || `Imported ${list.filter((a) => a.kind === "key").length + 1}`, c: list.length % COLORS.length }];
     await saveAccts(); $("[data-pk]").value = ""; toast("Account imported"); switchAccount(id);
   },
+  // Safe v2 rescue key: 12 words shown once, three typed back, then its fingerprint set on every v2 network (each its own key chain).
+  "rk-step": (el) => { const P = S.panel, to = el.dataset.s; P.err = null;
+    if (to === "words") { P.rkWords ||= RK().newWords(); P.rkOk = false; }
+    if (to === "quiz") { const q = new Set(); while (q.size < 3) q.add(Math.floor(Math.random() * 12)); P.rkQ = [...q].sort((a, b) => a - b); }
+    P.rk = to; renderPanel(); },
+  "rk-chk": () => { S.panel.rkOk = !S.panel.rkOk; renderPanel(); },
+  "rk-quiz": async () => { const P = S.panel, w = P.rkWords.split(" ");
+    const bad = P.rkQ.some((i) => (document.querySelector(`[data-rk-q="${i}"]`)?.value || "").trim().toLowerCase() !== w[i]);
+    if (bad) { P.err = "That doesn't match. Check your paper."; return renderPanel(); }
+    const words = P.rkWords; P.rkWords = null; P.rk = null; P.err = null;
+    await applyEverywhere([["v2", (e) => { if (!e.roles) throw new Error("This Safe can't hold a rescue key yet."); return { kind: "SetRescueKey", value: RK().setupFingerprint(words, e.roles.chainId, e.roles.contract) }; }]]);
+  },
+  "rk-off": async () => { if (!confirm("Remove your rescue key?\n\nWithout it, nothing can move your Safe away from a stolen wallet.")) return; await applyEverywhere([["v2", { kind: "SetRescueKey", value: null }]]); },
+  "heir-m": (el) => { document.querySelectorAll("[data-heirm]").forEach((b) => { b.classList.toggle("on", b === el); b.setAttribute("aria-pressed", String(b === el)); }); },
   "rule-open": (el) => { S.panel.edit = el.dataset.k; renderPanel(); },
   "rule-back": () => { S.panel.edit = null; renderPanel(); },
   "rule-set": async (el) => {
@@ -3942,6 +3957,13 @@ const actions = {
       if (k === "trust") { const t = val("[data-trust]"), fams = [...new Set(openVaults().map((r) => famOf(r.k)))], f = fams.find((x) => validFor(x, t));
         if (!t) return; if (!f) throw new Error(`That isn't an address for ${andList(fams.map((x) => FAM[x].short || FAM[x].name))}.`); jobs.push([f, { kind: "AddTrusted", value: t }]); }
       if (k === "untrust") jobs.push([el.dataset.f, { kind: "RemoveTrusted", value: el.dataset.a }]);
+      if (k === "watcher") { const t = el.dataset.v === "off" ? null : val("[data-watcher]"); if (t !== null && !validFor("evm", t)) throw new Error("That isn't an Ethereum-style address."); if (t && t.toLowerCase() === ACCT.evm.address.toLowerCase()) throw new Error("Your watcher must be someone else's wallet."); jobs.push(["v2", { kind: "SetWatcher", value: t }]); }
+      if (k === "heir") {
+        if (el.dataset.v === "off") jobs.push(["v2", { kind: "SetHeir", value: null }]);
+        else { const t = val("[data-heir]"), mo = Number(document.querySelector("[data-heirm].on")?.dataset.heirm || 0);
+          if (!validFor("evm", t)) throw new Error("That isn't an Ethereum-style address."); if (t.toLowerCase() === ACCT.evm.address.toLowerCase()) throw new Error("Pick someone else's wallet.");
+          if (!mo) throw new Error("Pick how long first.");
+          jobs.push(["v2", { kind: "SetHeir", value: { heir: t, inactivity: mo * 30 * 86400, claimDelay: 90 * 86400 } }]); } }
       if (k === "strict") jobs.push(["strict", { kind: el.dataset.w === "tw" ? "SetTrustedWaits" : "SetNoExit", value: el.dataset.v === "1" }]);
       if (!jobs.length) throw new Error("Nothing to change.");
     } catch (e) { return toast(e.message, "err"); }
@@ -6470,10 +6492,10 @@ async function applyEverywhere(jobs) {
   // and count the Safe of the network you're on even if the list hasn't caught up with it.
   await loadAll();
   const targets = [...openVaults()]; if (S.vault && !targets.some((r) => r.k === S.net)) targets.push({ k: S.net, ok: true, v: S.vault });
-  for (const [f, change] of jobs) for (const r of targets.filter((r) => f === "all" || (f === "strict" ? !!r.v?.main?.strict : famOf(r.k) === f))) {
+  for (const [f, change] of jobs) for (const r of targets.filter((r) => f === "all" || (f === "strict" ? !!r.v?.main?.strict : f === "v2" ? !!r.v?.v2 : famOf(r.k) === f))) {
     // each network through its own connection: never by switching the wallet's network, so leaving this screen (or
     // anything else switching networks meanwhile) can't send a change to the wrong network or stop it halfway
-    try { const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }); await e.propose(change); done++; } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
+    try { const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }); await e.propose(typeof change === "function" ? change(e) : change); done++; } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
   }
   void back; P.busy = false; P.edit = null;
   if (fails.length) toast(fails[0], "err"); else toast(done ? `Done on ${done} network${done > 1 ? "s" : ""}. Stricter rules apply now; looser ones wait.` : "Open your Safe first.", done ? "win" : "err");
@@ -6491,8 +6513,14 @@ async function alertCall(path, extra) {
   return res.json().catch(() => ({}));
 }
 
+let rk_; const RK = () => (rk_ ||= createRescueKey(ethers));
+/** "6 months" from seconds (the heir's inactivity period). */
+const months = (sec) => { const m = Math.round(Number(sec) / (30 * 86400)); return m >= 12 && m % 12 === 0 ? `${m / 12} year${m > 12 ? "s" : ""}` : `${m} month${m === 1 ? "" : "s"}`; };
+
 function rulesView() {
   const P = S.panel, vs = openVaults();
+  // the rescue key's words live only while its screens are open
+  if (P.edit !== "rescue") { P.rkWords = null; P.rk = null; }
   if (!S.all) return `${phead("Rules")}<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`;
   if (!vs.length) return `${phead("Rules")}<div class="cv"><div class="cv-art">${I.shield}</div><h2>Open your Safe first</h2><p class="sub">Rules apply to your Safe on every network.</p></div><div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="protect">${I.protect}Open my Safe</button></div>`;
   const m = vs[0].v.main, t = now() + (S.clockOff || 0);
@@ -6505,11 +6533,45 @@ function rulesView() {
   const intro = (t) => `<p class="p-intro">${t}</p>`;
   const trusted = vs.flatMap((r) => (r.v.main.trusted || []).map((a) => [famOf(r.k), String(a)])).filter((x, i, a) => a.findIndex((y) => y[1] === x[1]) === i);
   const pending = vs.flatMap((r) => (r.v.main.changes || []).map((c) => ({ ...c, k: r.k })));
-  const label = (c) => ({ SetWithdrawDelay: `Delay → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off" }[c.kind] || c.kind);
+  const label = (c) => ({ SetWithdrawDelay: `Delay → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off", SetWatcher: c.value ? `Watcher → ${short(String(c.value))}` : "Remove watcher", SetHeir: c.value ? `Lost access · ${months(c.value.inactivity)}` : "Remove lost access protection", SetRescueKey: c.value ? "New rescue key" : "Remove rescue key" }[c.kind] || c.kind);
   // Strict options exist only on Safes opened on contracts that have them (for now: the newest Sui Safe).
   const sv = vs.filter((r) => r.v.main.strict), stOn = (key) => sv.length > 0 && sv.every((r) => r.v.main.strict[key]);
+  // Safe v2's people and keys, read from the first Safe on v2 (they're set on every v2 network together).
+  const v2s = vs.filter((r) => r.v.v2), RL = v2s[0]?.v.roles || null;
   if (P.edit) {
     const E = {
+      rescue: ["Rescue key", (() => {
+        const err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "";
+        if (P.rk === "words") return `<div class="co">
+          <h2 class="co-h">Write down your rescue key</h2>
+          <p class="sub co-c">If your wallet is ever stolen, these 12 words move your Safe to a new wallet. They aren't your recovery phrase: keep them apart, on paper. Ecrin never stores them.</p>
+          <p class="sub co-c"><i class="qr-badge">Quantum-ready</i> Built to resist quantum computers. It doesn't rely on the math they could break.</p>
+          <div class="co-words">${(() => { const w = P.rkWords.split(" "); return [0, 6, 1, 7, 2, 8, 3, 9, 4, 10, 5, 11].map((i) => `<span><em>${i + 1}</em>${w[i]}</span>`).join(""); })()}</div>
+          <button class="co-chk${P.rkOk ? " on" : ""}" data-act="rk-chk" role="checkbox" aria-checked="${!!P.rkOk}"><i>${P.rkOk ? I.check : ""}</i><span>I wrote them on paper, away from this device.</span></button></div>
+          <div class="pfoot"><button class="btn primary xl" data-act="rk-step" data-s="quiz" ${P.rkOk ? "" : "disabled"}>Next: check three words</button></div>`;
+        if (P.rk === "quiz") return `<div class="co">
+          <p class="sub co-c">Type three of your words, so you know they're written down right. A rescue key with a mistake is worse than none.</p>
+          <div class="stack">${P.rkQ.map((i) => `<label class="fld"><span>Word ${i + 1}</span><input data-rk-q="${i}" autocapitalize="off" autocomplete="off" spellcheck="false"/></label>`).join("")}</div>${err}
+          <button class="co-link" data-act="rk-step" data-s="words">See the words again</button></div>
+          <div class="pfoot"><button class="btn primary xl" data-act="rk-quiz">Set my rescue key</button></div>`;
+        const set = !!RL?.rescueKey;
+        return `${intro(set ? "Your rescue key is set. If your wallet is stolen, it moves your Safe to a new wallet: the move waits 7 days, and your old wallet is frozen meanwhile." : "12 words on paper that can move your Safe to a new wallet if this one is ever stolen. The move waits 7 days, with alerts, and freezes the old wallet meanwhile.")}
+          <div class="co-pts"><p><i class="qr-badge">Quantum-ready</i> Built only from hashing, so quantum computers gain nothing against it.</p><p>Setting it up${set ? " again" : ""} waits ${delay(Math.max(m.ruleDelay, 7 * 86400))}, so nobody holding your wallet can do it in a hurry.</p>${RL?.watcher ? "" : "<p>Add a watcher too: if someone finds your paper, they can stop the move.</p>"}</div>
+          <p class="fine">On ${andList(v2s.map((r) => NETS[r.k].name))}: ${v2s.length > 1 ? "one small network fee each" : "one small network fee"}. Not audited.</p>
+          <div class="pfoot">${set ? `<button class="btn xl" data-act="rk-off">Remove</button>` : ""}<button class="btn primary xl" data-act="rk-step" data-s="words">${set ? "Replace with new words" : "Create my rescue key"}</button></div>`;
+      })()],
+      watcher: ["Watcher", `${intro(`Someone you trust who gets your alerts and can stop a withdrawal or freeze your Safe for 72 hours. They can never move your money or change your rules. Adding one waits ${delay(m.ruleDelay)}.`)}
+        ${RL?.watcher ? `<div class="set-h">Your watcher</div><div class="sets"><div class="srow"><span class="ar-t"><b class="mono">${short(String(RL.watcher))}</b><small>since ${new Date(RL.watcherSince * 1000).toLocaleDateString()}</small></span><button class="btn sm" data-act="rule-set" data-k="watcher" data-v="off">Remove</button></div></div>` : ""}
+        <label class="fld"><span>${RL?.watcher ? "Replace with" : "Their wallet address"}</span><input data-watcher spellcheck="false" autocomplete="off" placeholder="0x…"/></label>
+        <p class="fine">Set on ${andList(v2s.map((r) => NETS[r.k].name))}. ${v2s.length > 1 ? "One small network fee each." : "One small network fee."}</p>
+        <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="watcher" data-need="[data-watcher]" disabled>${RL?.watcher ? "Replace watcher" : "Add watcher"}</button></div>`],
+      heir: ["Lost access protection", `${intro("If you stop using your Safe for the time you pick, the person you choose can claim it. Their claim then waits 90 more days, with reminders to you, and your watcher can stop it once.")}
+        ${RL?.heir ? `<div class="set-h">Now</div><div class="sets"><div class="srow"><span class="ar-t"><b class="mono">${short(String(RL.heir))}</b><small>after ${months(RL.inactivity)} without activity</small></span><button class="btn sm" data-act="rule-set" data-k="heir" data-v="off">Remove</button></div></div>` : ""}
+        <label class="fld"><span>Who</span><input data-heir spellcheck="false" autocomplete="off" placeholder="Their wallet address (0x…)"/></label>
+        <div class="set-h">After how long without activity</div>
+        <div class="presets p3">${[3, 6, 12].map((mo) => `<button class="preset ${mo === 6 ? "on" : ""}" data-act="heir-m" data-heirm="${mo}" aria-pressed="${mo === 6}"><b>${mo === 12 ? "1 year" : `${mo} months`}</b></button>`).join("")}</div>
+        <p class="fine">Any action of yours, even opening Ecrin and tapping “I'm still here”, restarts the count. Setting it up waits ${delay(m.ruleDelay)}.</p>
+        <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="heir" data-need="[data-heir]" disabled>Save</button></div>`],
       delay: ["Withdrawal delay", `${intro(`How long anything leaving your Safe waits. Longer applies now; shorter waits ${delay(m.ruleDelay)}.`)}<div class="presets p3">${[[86400, "24 h"], [3 * 86400, "3 days"], [7 * 86400, "7 days"]].map(([v2, l]) => `<button class="preset ${m.withdrawDelay === v2 ? "on" : ""}" data-act="rule-set" data-k="delay" data-v="${v2}"><b>${l}</b></button>`).join("")}</div>`],
       limit: ["Daily limit", `${intro(`The most that can leave your Safe in a day, per network. Lower applies now; higher waits ${delay(m.ruleDelay)}. Enter 0 for no limit.`)}
         <div class="stack">${fams.map((f) => `<label class="fld"><span>${FAM[f].name} · ${FAM[f].unit} per day</span><input data-lim="${f}" inputmode="decimal" placeholder="${f === "evm" || f === "btc" ? "e.g. 0.5" : "e.g. 5"}"/></label>`).join("")}</div>
@@ -6545,6 +6607,12 @@ function rulesView() {
       ${vs.some((r) => isCo(r.k)) ? `<button class="srow" data-act="panel" data-p="corec"><span>${I.words}Recovery key</span><span class="sv">${esc(vs.filter((r) => isCo(r.k)).map((r) => NETS[r.k].fam === "btc" ? "Bitcoin" : "XRP").join(" · "))} ${I.arrow}</span></button>` : ""}
       ${sv.length ? row("strict", I.shield, "Strict options", [stOn("trustedWaits") && "Trusted wait", stOn("noExit") && "No exit"].filter(Boolean).join(" · ") || "Off") : ""}
     </div>
+    ${v2s.length ? `<div class="set-h">People and keys</div><div class="sets">
+      <button class="srow" data-act="rule-open" data-k="rescue"><span>${I.key}<span class="rk-t">Rescue key <i class="qr-badge">Quantum-ready</i></span></span><span class="sv">${RL?.rescueKey ? "Set" : "Set up"} ${I.arrow}</span></button>
+      ${row("watcher", I.eye, "Watcher", RL?.watcher ? short(String(RL.watcher)) : "Add")}
+      ${row("heir", I.users, "Lost access protection", RL?.heir ? months(RL.inactivity) : "Set up")}
+    </div>
+    ${RL?.rescueKey && !RL?.watcher ? `<p class="fine rk-nudge">${I.warn} If someone finds your rescue key, nobody can stop them. Add a watcher.</p>` : ""}` : ""}
     ${pending.length ? `<div class="list-h"><b>Waiting changes</b><span>cancel any time</span></div><section class="list">${(() => {
       // The same change made on several networks is one row: one Apply, one Cancel for all of them.
       const groups = []; for (const c of pending) { const key = label(c.change); let g = groups.find((x) => x.key === key); if (!g) groups.push((g = { key, items: [] })); g.items.push(c); }

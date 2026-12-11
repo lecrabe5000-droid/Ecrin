@@ -3,6 +3,7 @@
 // deploy-evm workflow writes after each deploy; a network without one shows "not deployed yet".
 // USDC addresses are Circle's official testnet USDC (developers.circle.com/stablecoins/usdc-contract-addresses).
 import { DEPLOYED } from "./deployments-evm.js";
+import { DEPLOYED_V2 } from "./deployments-evm-v2.js";
 
 const NETWORKS = {
   eth: {
@@ -94,7 +95,9 @@ const MAINNETS = {
 export const EVM_MAIN = Object.fromEntries(Object.entries(MAINNETS).map(([k, n]) => { const d = n.hardhat && DEPLOYED[n.hardhat]; return [k, { key: k, ...n, real: true, address: null, fromBlock: 0, v: 2, faucet: null, ...(d ? { address: d.address, fromBlock: d.fromBlock, v: d.v } : {}) }]; }));
 
 /** Each network with its deployment: address (null until deployed), fromBlock, and v (2 = holds tokens too). */
-export const EVM_NETS = Object.fromEntries(Object.entries(NETWORKS).map(([k, n]) => [k, { key: k, ...n, address: null, fromBlock: 0, v: 1, ...(DEPLOYED[n.hardhat] || {}) }]));
+// safeV2: the Safe v2 contract (watcher, heir, rescue key) where it's deployed. Test networks only for now: new Safes open
+// there, and Safes already open on the v1 contract keep working on it.
+export const EVM_NETS = Object.fromEntries(Object.entries(NETWORKS).map(([k, n]) => [k, { key: k, ...n, address: null, fromBlock: 0, v: 1, ...(DEPLOYED[n.hardhat] || {}), safeV2: DEPLOYED_V2[n.hardhat] || null }]));
 
 /** Sepolia, for code that only knows one Ethereum network. */
 export const EVM = EVM_NETS.eth;
