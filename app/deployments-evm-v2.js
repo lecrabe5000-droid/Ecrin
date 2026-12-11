@@ -2,12 +2,12 @@
 // The app doesn't read this yet; v1 Safes stay in deployments-evm.js.
 export const DEPLOYED_V2 = {
   "sepolia": {
-    "address": "0xa338195C6B8d67CDB6abc7ef2ED3e7b3abd76196",
-    "fromBlock": 12312905,
+    "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
+    "fromBlock": 12318359,
     "v": 6,
     "libraries": {
-      "Wots": "0xe27059C6954544907408070BEBb71123168264Fb",
-      "SafeStake": "0x138f863c5E1A58f1d37845fc8706615D3540Fb9d"
+      "Wots": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
+      "SafeStake": "0x66E959db41fd31a41CB8E0f5f8e2B20660fBcd99"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",
@@ -18,12 +18,12 @@ export const DEPLOYED_V2 = {
     "staking": false
   },
   "hoodi": {
-    "address": "0x04E92FC6b1521cEd6A3d61141DE8823142552Af3",
-    "fromBlock": 4188894,
+    "address": "0xe27059C6954544907408070BEBb71123168264Fb",
+    "fromBlock": 4194308,
     "v": 6,
     "libraries": {
-      "Wots": "0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
-      "SafeStake": "0xbA9E5a02F20644c5a7F67d507c39e7E9A10E67A9"
+      "Wots": "0xA6A4aDad8Fb34Afc0F46Cb42b000058C92c722cf",
+      "SafeStake": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254"
     },
     "args": [
       "0x3508A952176b3c15387C97BE809eaffB1982176a",
