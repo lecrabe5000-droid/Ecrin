@@ -33,10 +33,10 @@ async function setup() {
 const change = (kind, value = 0, addr = ZERO) => ({ kind, value, addr });
 const later = async (s) => time.increase(s);
 
-/** Sets a rescue key (key 0 of SEED): proposed, then applied after the rule delay. */
+/** Sets a rescue key (key 0 of SEED): proposed, then applied after a week (rescue keys always wait at least 7 days). */
 async function withRescueKey(c, seed = SEED) {
   await c.safe.connect(c.owner).proposeChange(change(K.SetRescueKey, W.fingerprint(seed, 0)));
-  await later(3 * DAY);
+  await later(7 * DAY);
   const [, , , , , , , , , , changes] = await c.safe.getVault(c.owner.address);
   await c.safe.applyChange(c.owner.address, changes[changes.length - 1].id);
 }
@@ -284,10 +284,14 @@ describe("Safe v2: heir", () => {
 });
 
 describe("Safe v2: rescue key", () => {
-  it("setting, replacing and removing the rescue key all wait the rule delay", async () => {
+  it("setting, replacing and removing the rescue key all wait a full week, even with a shorter rule delay", async () => {
     const c = await setup();
     await c.safe.connect(c.owner).proposeChange(change(K.SetRescueKey, W.fingerprint(SEED, 0)));
     expect((await c.safe.getRoles(c.owner.address)).rescueKey).to.equal(ethers.ZeroHash);
+    const [, , , , , , , , , , ch0] = await c.safe.getVault(c.owner.address);
+    await later(3 * DAY); // the Gentle rule delay is over, the week isn't
+    await expect(c.safe.applyChange(c.owner.address, ch0[0].id)).to.be.revertedWithCustomError(c.safe, "TooEarly");
+    await c.safe.connect(c.owner).cancelChange(ch0[0].id);
     await withRescueKey(c, SEED);
     expect((await c.safe.getRoles(c.owner.address)).rescueKey).to.equal(W.fingerprint(SEED, 0));
     await c.safe.connect(c.owner).proposeChange(change(K.SetRescueKey, 0));
@@ -349,7 +353,7 @@ describe("Safe v2: rescue key", () => {
     await withRescueKey(c);
     await c.safe.connect(c.guardian).createVault(Gentle, ZERO, 0, { value: eth(1) });
     await c.safe.connect(c.guardian).proposeChange(change(K.SetRescueKey, W.fingerprint(SEED, 0)));
-    await later(3 * DAY);
+    await later(7 * DAY);
     const [, , , , , , , , , , ch] = await c.safe.getVault(c.guardian.address);
     await c.safe.applyChange(c.guardian.address, ch[0].id);
     const next = W.fingerprint(SEED, 1);

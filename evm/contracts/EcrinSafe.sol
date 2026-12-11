@@ -347,7 +347,10 @@ contract EcrinSafe {
         }
         _notRescuing(id);
         if (v.changes.length >= MAX_PENDING_CHANGES) revert TooManyPending();
-        uint64 readyAt = _max(uint64(block.timestamp) + v.ruleDelay, v.lockedUntil);
+        // A rescue key outranks the wallet: setting, changing or removing one waits at least a full week, whatever the
+        // rule delay, so a thief holding the wallet can't plant their own without a week of alerts.
+        uint64 wait = change.kind == Kind.SetRescueKey ? _max(v.ruleDelay, RESCUE_WAIT) : v.ruleDelay;
+        uint64 readyAt = _max(uint64(block.timestamp) + wait, v.lockedUntil);
         cid = _nextId(v);
         v.changes.push(PendingChange(cid, change, readyAt));
         emit ChangeQueued(msg.sender, cid, change.kind, change.value, change.addr, readyAt);

@@ -3,9 +3,9 @@
 //   day 0   open a Safe, deposit, request a withdrawal (an early payout must be refused); propose a watcher,
 //           an heir and a rescue key (none may apply at once)
 //   day 1   the withdrawal pays out after its 24 h; a second one is requested
-//   day 3   the roles apply after the rule delay; the watcher freezes (a payout must be refused); a real rescue request,
+//   day 7   the roles apply (the rescue key always waits a week); the watcher freezes (a payout must be refused); a real rescue request,
 //           signed with a one-time hash key, freezes the old wallet and voids what it had waiting
-//   day 10  the rescue finishes: a new wallet owns the Safe, every coin still inside
+//   day 14  the rescue finishes: a new wallet owns the Safe, every coin still inside
 // The test wallets and the rescue seed are derived from the testnet deployer key; nothing here touches a real network.
 //   npx hardhat run scripts/v2-live.js --network baseSepolia
 const { ethers, network } = require("hardhat");
@@ -101,7 +101,7 @@ async function main() {
     if (r.rescueReadyAt !== 0n) {
       if (now < r.rescueReadyAt) { say(`Waiting: the rescue finishes in ${((r.rescueReadyAt - now) / 3600n)} h`); }
       else {
-        say("Day 10: finishing the rescue");
+        say("Day 14: finishing the rescue");
         const bal = v[0];
         await send("finish the rescue", safe, "finishRescue", [owner.address]);
         check(await safe.safeOf(fresh.address) === idOld, "the new wallet owns the Safe");
@@ -111,7 +111,7 @@ async function main() {
         say("complete");
       }
     } else if (v[10].length && v[10].every((c) => c.readyAt <= now)) {
-      say("Day 3: roles, freeze and rescue");
+      say("Day 7: roles, freeze and rescue");
       for (const c of v[10]) await send("apply a waiting change", safe, "applyChange", [owner.address, c.id]);
       r = await safe.getRoles(owner.address);
       check(r.watcher === watcher.address && r.heir === heir.address && r.rescueKey === W.fingerprint(SEED, 0), "the watcher, heir and rescue key applied after the rule delay");
@@ -130,7 +130,7 @@ async function main() {
       check(r.rescueTo === fresh.address && r.rescueReadyAt > 0n, "the rescue is on its way, 7 days");
       check((await safe.getVault(owner.address))[9].length === 0, "everything the old wallet had waiting is void");
       await refusedWith(as(owner).requestWithdrawal.staticCall(deployer.address, 1n), "RescuePending", "the old wallet can't start anything new");
-      say("Next: day 10 (the rescue finishes after 7 days)");
+      say("Next: day 14 (the rescue finishes after 7 days)");
     } else {
       let did = false;
       // Day 0, resumed if a run stopped half-way: the three roles proposed, none applied at once.
@@ -147,7 +147,7 @@ async function main() {
         const after = await ethers.provider.getBalance(deployer.address);
         check(after - before + rc.gasUsed * rc.gasPrice === w.amount, "it paid exactly the amount asked, to the address asked");
         if ((await safe.getVault(owner.address))[9].length === 0) await send("request a second withdrawal", as(owner), "requestWithdrawal", [deployer.address, DEP / 4n]);
-        say("Next: day 3 (the roles apply after the 3-day rule delay)");
+        say("Next: day 7 (the roles apply; a rescue key always waits a week)");
         did = true;
       }
       if (!did) say("Waiting: nothing is due yet");

@@ -21,7 +21,7 @@ describe("Safe v2: gas per action", () => {
     await g("propose a watcher", safe.connect(owner).proposeChange({ kind: 9, value: 0, addr: watcher.address }));
     await g("propose an heir", safe.connect(owner).proposeChange({ kind: 10, value: BigInt(90 * DAY) + (BigInt(90 * DAY) << 64n), addr: heir.address }));
     await g("propose a rescue key", safe.connect(owner).proposeChange({ kind: 11, value: W.fingerprint(ethers.id("s"), 0), addr: ZERO }));
-    await time.increase(3 * DAY);
+    await time.increase(7 * DAY);
     await applyAll(owner.address);
     await g("watcher: freeze 72 h", safe.connect(watcher).watcherFreeze(owner.address));
     await g("owner: I'm here", safe.connect(owner).ping());

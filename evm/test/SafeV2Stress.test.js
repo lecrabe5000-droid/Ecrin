@@ -51,7 +51,7 @@ async function run(seed, steps) {
   // Start with every role in place (each waits the rule delay), so the rare combinations come up.
   for (const ch of [{ kind: K.SetWatcher, value: 0, addr: watcher.address }, { kind: K.SetHeir, value: BigInt(90 * DAY) + (BigInt(90 * DAY) << 64n), addr: heir.address }, { kind: K.SetRescueKey, value: fp(0, 0), addr: ZERO }])
     await safe.connect(first).proposeChange(ch);
-  await time.increase(3 * DAY);
+  await time.increase(7 * DAY);
   for (const ch of (await safe.getVault(first.address))[10]) await safe.applyChange(first.address, ch.id);
   // How often each action comes up: weighted toward the roles and the clock.
   const MIX = [].concat(...[[0, 2], [1, 8], [2, 2], [3, 8], [4, 8], [5, 8], [6, 12], [7, 6], [8, 5], [9, 5], [10, 5], [11, 3], [12, 12], [13, 2], [14, 1]].map(([x, w]) => Array(w).fill(x)));
