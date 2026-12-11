@@ -43,7 +43,9 @@ async function main() {
   const fees = fee.maxFeePerGas ? { maxPriorityFeePerGas: tip, maxFeePerGas: fee.maxFeePerGas * 2n + tip } : { gasPrice: (fee.gasPrice * 3n) / 2n };
   const deploy = async (name, opts, ...args) => {
     const F = await ethers.getContractFactory(name, opts);
-    const c = await F.deploy(...args, { nonce: nonce++, ...fees });
+    // Some servers (Polygon Amoy) under-estimate what storing a large contract costs: 30% more than the estimate.
+    const est = await ethers.provider.estimateGas({ ...(await F.getDeployTransaction(...args)), from: deployer.address });
+    const c = await F.deploy(...args, { nonce: nonce++, gasLimit: (est * 13n) / 10n, ...fees });
     const rc = await c.deploymentTransaction().wait(network.name === "localhost" ? 1 : 2); // a local chain only mines when asked
     console.log(`${name} at ${await c.getAddress()} (gas ${rc.gasUsed}, tx ${rc.hash})`);
     return { c, rc };
