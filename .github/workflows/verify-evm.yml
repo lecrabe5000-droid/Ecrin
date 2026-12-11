@@ -31,7 +31,7 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Use the deployed source
         if: inputs.source != ''
-        run: git checkout "${{ inputs.source }}" -- contracts && echo "Contract source from ${{ inputs.source }}"
+        run: git checkout "${{ inputs.source }}" -- contracts/EcrinVault.sol && rm -f contracts/EcrinVaultTron.sol && echo "EcrinVault.sol from ${{ inputs.source }}"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
