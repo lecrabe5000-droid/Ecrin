@@ -80,5 +80,21 @@ export const DEPLOYED_V2 = {
       0
     ],
     "staking": false
+  },
+  "polygonAmoy": {
+    "address": "0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
+    "fromBlock": 55141444,
+    "v": 6,
+    "libraries": {
+      "Wots": "0x147305C4d4Bab9b03A10e798f3d8f4B8bDE51e46",
+      "SafeStake": "0x3476AeE0E20c94F757765731c63BaF1dF540BaFB"
+    },
+    "args": [
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      0
+    ],
+    "staking": false
   }
 };
