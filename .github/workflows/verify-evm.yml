@@ -12,6 +12,11 @@ on:
         default: sepolia
         options: [ethereum, base, arbitrum, optimism, polygon, bsc, avalanche, hyperevm, sepolia, hoodi, baseSepolia, arbitrumSepolia, optimismSepolia, polygonAmoy, bscTestnet, avalancheFuji]
 
+      source:
+        description: Optional git commit whose contract source was deployed (when the contract changed since)
+        required: false
+        default: ""
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -23,6 +28,10 @@ jobs:
       SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Use the deployed source
+        if: inputs.source != ''
+        run: git checkout "${{ inputs.source }}" -- contracts && echo "Contract source from ${{ inputs.source }}"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
