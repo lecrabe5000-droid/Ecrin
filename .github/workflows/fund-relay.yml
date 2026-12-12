@@ -1,0 +1,45 @@
+name: fund-relay
+
+# Tops up the Safe v2 rescue relay with test ETH from the testnet deployer. TEST networks only (the script refuses
+# real ones). Run by hand: Actions → fund-relay, with the relay's public address (the live server shows it).
+on:
+  workflow_dispatch:
+    inputs:
+      relay:
+        description: The relay's public address (0x…)
+        required: true
+      amount:
+        description: Test ETH to bring it up to, per network
+        default: "0.05"
+      networks:
+        description: Hardhat network names, space-separated
+        default: "baseSepolia arbitrumSepolia optimismSepolia hoodi sepolia"
+
+permissions:
+  contents: read
+
+jobs:
+  fund:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evm
+    env:
+      DEPLOYER_KEY: ${{ secrets.EVM_DEPLOYER_KEY || secrets.SEPOLIA_DEPLOYER_KEY }}
+      SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
+      RELAY: ${{ inputs.relay }}
+      AMOUNT: ${{ inputs.amount }}
+      NETS: ${{ inputs.networks }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: evm/package-lock.json
+      - run: npm ci
+      - name: Top up each network
+        run: |
+          failed=""
+          for n in $NETS; do timeout 300 npx hardhat run scripts/fund-relay.js --network "$n" || failed="$failed $n"; done
+          [ -z "$failed" ] || { echo "::error::Not topped up on:$failed"; exit 1; }
