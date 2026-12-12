@@ -6,7 +6,7 @@
 //   replacing it (window.ethereum is only set when no other wallet did).
 (() => {
   if (window.__ecrinWallet) return;
-  const CH = "ecrin-wallet", ICON = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2F5BFF"/><rect x="6" y="6" width="20" height="20" rx="6" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M16 10.5l4.8 5.5L16 21.5 11.2 16z" fill="#fff"/></svg>');
+  const CH = "ecrin-wallet", ICON = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#2f5bff"/><polygon points="50,14.6 80,50 50,85.4 20,50" fill="none" stroke="#fff" stroke-width="4.6" stroke-linejoin="round"/><polygon points="50,35.132 62.6,50 50,64.868 37.4,50" fill="#fff"/></svg>');
   const target = location.origin === "null" ? "*" : location.origin;
   let seq = 0;
   const pending = new Map(), handlers = { sol: {}, evm: {} };

@@ -2646,7 +2646,7 @@ Message: ${r}.
       ${t("tog",U.sort,"Order coins by",l.order==="name"?"Name":"Value",'data-k="order"')}`)}
     ${n("About",`
       ${t("tog",U.bug||U.shield,"Send crash reports",e(!l.noCrash),'data-k="noCrash"')}
-      ${t("panel",U.sparkle,"What's new",`${nl} \xB7 12112328 ${U.arrow}`,'data-p="news"')}
+      ${t("panel",U.sparkle,"What's new",`${nl} \xB7 12120222 ${U.arrow}`,'data-p="news"')}
       <a class="srow" href="https://ecrinprotocol.app/" target="_blank"><span>${U.globe}Website</span><span class="sv">${U.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/how-it-works/" target="_blank"><span>${U.shield}How the Safe works</span><span class="sv">${U.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/security/" target="_blank"><span>${U.check}Security and audits</span><span class="sv">${U.ext}</span></a>
