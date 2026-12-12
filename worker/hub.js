@@ -8,7 +8,7 @@ import { EVM_NETS, EVM_MAIN } from "../app/config-evm.js";
 const WATCH_EVM = { ...EVM_NETS, ...Object.fromEntries(Object.entries(EVM_MAIN).filter(([, n]) => n.address)) };
 import { SOL_USDC } from "../app/config-tokens.js";
 import { faucetSend } from "./faucet.js";
-import { relayRescue, relayFinish, checkRequest, RelayError } from "./relay.js";
+import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from "./relay.js";
 import { handlePrices } from "./prices.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
 import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm } from "./push.js";
@@ -228,6 +228,11 @@ export class AlertHub extends DurableObject {
     if (!this.env.RELAY_EVM_KEY) return json({ error: "Ecrin's rescue relay isn't switched on yet. Send it from a wallet with a little ETH." }, 503);
     const body = await request.json().catch(() => ({})), ip = request.headers.get("cf-connecting-ip") || "";
     const run = async () => {
+      if (body?.status) { // the relay's public address and its test ETH on each network (never the key)
+        const address = relayAddress(this.env.RELAY_EVM_KEY), balances = {};
+        for (const [k, E] of Object.entries(EVM_NETS)) if (!E.real && E.safeV2?.address) balances[k] = await rpc(E.rpc, "eth_getBalance", [address, "latest"]).then((b) => Number(BigInt(b) / 10n ** 12n) / 1e6).catch(() => null);
+        return json({ address, balances });
+      }
       if (body?.finish) { // finishing a rescue whose 7 days are over (for a new wallet with no ETH for the fee)
         const E = EVM_NETS[String(body.net || "")];
         if (!E || E.real || !E.safeV2?.address) return json({ error: "The relay works on test networks only, for now." }, 400);
