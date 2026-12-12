@@ -144,10 +144,13 @@ async function main() {
       const dueNow = v[9].filter((w) => w.readyAt <= now);
       if (dueNow.length && !(v[10].length && v[10].every((c) => c.readyAt <= now))) {
         say("Day 1: payout after the delay");
-        const w = dueNow[0], before = await ethers.provider.getBalance(deployer.address);
+        const w = dueNow[0];
         const rc = await send("run the due withdrawal", safe, "executeWithdrawal", [owner.address, w.id]);
-        const after = await ethers.provider.getBalance(deployer.address);
-        check(after - before + rc.gasUsed * rc.gasPrice === w.amount, "it paid exactly the amount asked, to the address asked");
+        // Balances read at the blocks around the payout (not "latest", which a load-balanced node can serve late), and the
+        // whole fee: OP-stack networks charge an extra L1 data fee that isn't in gasUsed × gasPrice.
+        const before = await ethers.provider.getBalance(deployer.address, rc.blockNumber - 1), after = await ethers.provider.getBalance(deployer.address, rc.blockNumber);
+        const raw = await ethers.provider.send("eth_getTransactionReceipt", [rc.hash]), l1Fee = raw?.l1Fee ? BigInt(raw.l1Fee) : 0n;
+        check(after - before + rc.gasUsed * rc.gasPrice + l1Fee === w.amount, "it paid exactly the amount asked, to the address asked");
         if ((await safe.getVault(owner.address))[9].length === 0) await send("request a second withdrawal", as(owner), "requestWithdrawal", [deployer.address, DEP / 4n]);
         say("Next: day 7 (the roles apply; a rescue key always waits a week)");
         did = true;
