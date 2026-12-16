@@ -14,7 +14,6 @@ const get=()=>T('Get Ecrin','Obtenir Ecrin')
 const media=window.previewMedia
 const shot=n=> media?.shots[(fr?'fr':'en')+n] || '../../store/screenshots/ios-6.9/'+(fr?'fr':'en')+'/'+n+'.png'
 const frame=(n,size='hi')=>media?.[size][n] || '../../app/preview/seat4/'+size+'/f-'+String(n).padStart(3,'0')+'.webp'
-const safe=(n=0)=>'<img class="safe" alt="" src="'+frame(n)+'">'
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 const stops=[0,50,86,100]
 let target=0, position=0, raf=0, last=0
@@ -115,10 +114,10 @@ function render(){
  <div id="receipt"></div></div></section>
  <section id="time" class="night sequence"><div class="wrap block duo pin">
  <div class="copy"><div class="over">02　 /　 ${T('A moment to pause','Un temps de réflexion')}</div><h2>${T('An urge can pass.<br><em>Give it time.</em>','Une envie peut passer.<br><em>Donnez-vous du temps.</em>')}</h2>
- <p>${T('Decide on a calm day how much time you want. If you feel the urge to spend later, you’ll have room to reconsider a waiting withdrawal.','Dans un moment calme, choisissez le temps qu’il vous faut. Si l’envie de dépenser revient, vous aurez le temps de reconsidérer un retrait en attente.')}</p>
+ <p>${T('Choose your delay on a calm day. If you start a withdrawal at 3 am and change your mind by morning, you can still cancel it.','Choisissez votre délai à tête reposée. Si vous demandez un retrait à 3 h et changez d’avis au réveil, vous pouvez encore l’annuler.')}</p>
  <div class="switch">${[24,72,168].map((v,i)=>`<button data-hours="${v}">${[T('24 hours','24 heures'),T('3 days','3 jours'),T('7 days','7 jours')][i]}</button>`).join('')}</div></div>
  <div id="clock" aria-live="polite"></div></div></section>
- <section id="protection" class="sequence"><div class="wrap duo pin">
+ <section id="protection"><div class="wrap duo block">
  <div class="copy"><div class="over">03　 /　 Protection</div><h2>${T('Your Safe.<br><em>Your rules.</em>','Votre Safe.<br><em>Vos règles.</em>')}</h2>
  <p>${T('Stricter rules apply right away. Looser rules have to wait. Try a change below.','Les règles plus strictes s’appliquent tout de suite. Les assouplir prend du temps. Essayez une modification.')}</p>
  <div class="topics">${examples().map(([name],i)=>`<button data-topic="${i}">${name}</button>`).join('')}</div></div>
@@ -126,7 +125,7 @@ function render(){
  <div class="limitValue"></div><div class="gauge" aria-hidden="true"></div>
  <div class="options"></div><div class="effect" aria-live="polite" aria-atomic="true"><b></b><p></p></div>
  </div></div></section>
- <section class="wrap research"><div class="keyart" aria-hidden="true">${safe(100)}</div>
+ <section id="rescue" class="wrap research"><div class="keyart" aria-hidden="true">${rescuePaper()}</div>
  <div class="copy"><div class="over"><i></i>${T('In development · Testnet only','En développement · Réseau de test')}</div>
  <h2>${T('A rescue key<br>for your Safe.','Une clé de secours<br>pour votre Safe.')}</h2>
  <p>${T('We’re testing a rescue key designed to resist quantum attacks. If your wallet is stolen, the key starts a seven-day transfer of your Safe to a new wallet.','Nous testons une clé de secours conçue pour résister aux attaques quantiques. Si votre portefeuille est volé, la clé lance le transfert de votre Safe vers un nouveau portefeuille après un délai de sept jours.')}</p>
@@ -172,7 +171,7 @@ function render(){
  document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>jump(+b.dataset.ch))
  document.querySelectorAll('[data-hours]').forEach(b=>b.onclick=()=>{hours=+b.dataset.hours;showTime();syncStep('time',[24,72,168].indexOf(hours))})
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;showPhone();syncStep('wallet',tab)})
- document.querySelectorAll('[data-topic]').forEach((b,i)=>b.onclick=()=>{topic=i;const n=i?i+2:0;rule=ruleSteps[n][1];showRule();syncStep('protection',n)})
+ document.querySelectorAll('[data-topic]').forEach((b,i)=>b.onclick=()=>{topic=i;rule=[0,1,0,1,0,0][i];showRule()})
  pinSize.disconnect()
  splitPanels()
  document.querySelectorAll('.pin').forEach(pin=>pinSize.observe(pin))
@@ -216,11 +215,11 @@ function syncStep(id,i,restore=false){
  if(travel<2)return
  const y=pin.getBoundingClientRect().top
  const edge=parseFloat(getComputedStyle(pin).top)
- if(restore||Math.abs(y-edge)<3)scrollBy({top:track.getBoundingClientRect().top+intro-edge+travel*(i+.5)/(id==='protection'?ruleSteps.length:3),behavior:'instant'})
+ if(restore||Math.abs(y-edge)<3)scrollBy({top:track.getBoundingClientRect().top+intro-edge+travel*(i+.5)/3,behavior:'instant'})
  track.dataset.step=i
 }
 function trackSteps(){
- for(const id of ['wallet','time','protection']){
+ for(const id of ['wallet','time']){
   const track=$(id),pin=track.querySelector('.pin')
   const intro=track.querySelector('.lead')?.offsetHeight||0
   const travel=track.offsetHeight-pin.offsetHeight-intro
@@ -229,13 +228,12 @@ function trackSteps(){
   if(rect.top>innerHeight||rect.bottom<0)continue
   const edge=parseFloat(getComputedStyle(pin).top)
   const p=Math.max(0,Math.min(1,(edge-rect.top-intro)/travel))
-  const count=id==='protection'?ruleSteps.length:3
+  const count=3
   const i=Math.min(count-1,Math.floor(p*count))
   if(track.dataset.step===String(i))continue
   track.dataset.step=i
   if(id==='wallet'){tab=i;showPhone()}
   else if(id==='time'){hours=[24,72,168][i];showTime()}
-  else{[topic,rule]=ruleSteps[i];showRule()}
  }
 }
 function scrollFilm(){
@@ -329,6 +327,52 @@ function showPhone(){
  selected.parentElement.style.setProperty('--active',tab)
 
 }
+// Draw a fixed landscape once. Only the sky, sun and week indicator move.
+function horizon(){
+ let seed=37
+ const rand=()=> (seed=seed*16807%2147483647)/2147483647
+ const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+ const ridge=(points,color,noise)=>{
+  let y=0
+  return '<path fill="'+color+'" d="M0 303 '+repeat(501,x=>{
+   const i=Math.floor(x/50), t=x/50-i
+   y=y*.81+(rand()-.5)*noise
+   return 'L'+x+' '+Math.round(points[i]*(1-t)+(points[i+1]??points[i])*t+y)
+  })+' V303Z"/>'
+ }
+ return `<div class="horizon" aria-hidden="true">
+ <svg viewBox="0 0 500 500" class="land">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#061239"/><stop offset=".42" stop-color="#254ed3"/><stop offset=".74" stop-color="#859aff"/><stop offset=".92" stop-color="#ffc6ae"/><stop offset="1" stop-color="#ffe7c4"/></linearGradient>
+  <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#869cfb"/><stop offset=".21" stop-color="#365edc"/><stop offset=".66" stop-color="#122665"/><stop offset="1" stop-color="#050e30"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#fffbe7"/><stop offset=".24" stop-color="#ffbb87" stop-opacity=".8"/><stop offset="1" stop-color="#ff978e" stop-opacity="0"/></radialGradient>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H500V310H0Z"/>
+ <g fill="white">${repeat(155,()=>`<circle cx="${rand()*500}" cy="${rand()*212}" r="${rand()*1.25}" opacity="${rand()*.8}"/>`)}</g>
+ <g class="sun"><circle cx="250" cy="255" r="148" fill="url(#halo)"/><circle cx="250" cy="255" r="23" fill="#fffce5"/></g>
+ ${ridge([174,187,229,210,253,276,253,224,190,233,194],'#666dc6',3)}
+ ${ridge([189,206,245,256,271,286,268,254,232,190,173],'#344ca9',2)}
+ ${ridge([204,234,260,276,289,296,281,276,248,221,208],'#122c76',1.5)}
+ <path fill="url(#lake)" d="M0 297H500V500H0Z"/>
+ <g class="glint" fill="#ffdfc1">${repeat(230,()=>{const t=rand();return `<rect x="${242+(rand()-.5)*(36+145*t)}" y="${297+t*183}" width="${rand()*19}" height="1.2" opacity="${(1-t)*rand()}"/>`})}</g>
+ <g fill="#bad6ff">${repeat(350,()=>`<rect x="${rand()*500}" y="${297+rand()*175}" width="${rand()*43}" height=".8" opacity="${rand()*.33}"/>`)}</g>
+ <path fill="#081948" d="M0 226L108 294L183 308L0 327ZM500 211L391 283L332 301L500 309Z"/>
+ <path fill="#050e2b" d="M0 264L65 313L139 330L0 345ZM500 266L439 307L355 324L500 349Z"/>
+ </svg>
+ <svg class="week" viewBox="0 0 500 500">
+ ${repeat(84,i=>`<path transform="rotate(${i*360/84} 250 250)" stroke="white" opacity="${i%12?.35:.94}" stroke-width="1.5" d="M250 0v${i%12?5:11}"/>`)}
+ <circle cx="250" cy="250" r="257" fill="none" stroke="#cbe3ff" stroke-opacity=".23"/>
+ <circle class="arc" cx="250" cy="250" r="257" pathLength="7" transform="rotate(-90 250 250)" fill="none" stroke="#cbe3ff" stroke-width="2"/>
+ </svg><div class="hand"></div><div class="duration"></div></div>`
+}
+
+function rescuePaper(){
+ return `<div class="stationery"><div class="sheet">
+ <div class="paperTitle">${mark} Ecrin</div>
+ <div class="slots">${Array.from({length:12},(_,i)=>`<span>${String(i+1).padStart(2,'0')}</span>`).join('')}</div>
+ </div><div class="sleeve"><b>${T('Rescue key','Clé de secours')}</b><span>${T('Can’t open a wallet','Ne peut pas ouvrir un portefeuille')}</span></div></div>`
+}
+
 function showTime(){
  selectButtons('hours',hours)
  const day=hours===24?T('Tuesday','Mardi'):hours===72?T('Thursday','Jeudi'):T('Next Monday','Lundi suivant')
@@ -336,18 +380,18 @@ function showTime(){
  const clock=$('clock')
  $('time').querySelector('.switch').style.setProperty('--active',active)
  if(!clock.firstElementChild){
-  clock.innerHTML=`<div class="dusk"><div class="timepiece">${safe(220)}
-    <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="94" pathLength="7"/><circle class="arc" cx="100" cy="100" r="94" pathLength="7"/></svg>
-    <div class="hand"></div></div>
+  clock.innerHTML=`<div class="dusk">${horizon()}
     <div class="dates"><span>${T('Monday · 3 am','Lundi · 3 h')}</span>${ic('arrow')}<strong></strong></div>
     <small>${T('Example · Earliest release','Exemple · Première libération possible')}</small></div>`
  }
  const date=clock.querySelector('strong')
  date.textContent=day+' · '+T('3 am','3 h')
  clock.style.setProperty('--days',hours/24)
+ clock.style.setProperty('--sunX',[-42,0,53][active]+'px')
+ clock.style.setProperty('--sunY',[19,0,-27][active]+'px')
+ clock.querySelector('.duration').textContent=[T('24 hours','24 heures'),T('3 days','3 jours'),T('7 days','7 jours')][active]
  if(!still.matches)date.animate([{opacity:.2,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:440,easing:'cubic-bezier(.22,1,.36,1)'})
 }
-const ruleSteps=[[0,0],[0,1],[0,2],[1,1],[2,0],[3,1],[4,0],[5,0]]
 const examples=()=>[
  [T('Daily limit','Limite quotidienne'),[
   [T('Current','Actuelle'),'500 USDC',T('Current limit','Limite actuelle'),T('Up to 500 USDC can leave each day.','Vous pouvez retirer jusqu’à 500 USDC par jour.')],
@@ -382,7 +426,7 @@ function showRule(){
  if(options.dataset.group!==String(topic)){
   options.dataset.group=topic
   options.innerHTML=choices.map(([label],i)=>`<button data-choice="${i}">${label}</button>`).join('')
-  options.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{rule=i;showRule();if(topic===0)syncStep('protection',rule)})
+  options.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{rule=i;showRule()})
  }
  selectButtons('choice',rule)
  card.dataset.tone=tone||'active'
