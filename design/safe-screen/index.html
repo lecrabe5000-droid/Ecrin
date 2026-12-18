@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ecrin · Safe B · Design review</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+*{box-sizing:border-box}body{margin:0;background:#e7e9f0;color:#0a1545;font:16px 'IBM Plex Sans',sans-serif}
+header,main{max-width:828px;margin:auto;padding:16px 12px}header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}strong{margin-right:auto}
+button,select{font:inherit;background:white;color:inherit;border:1px solid #c3cdf2;padding:10px 14px;border-radius:30px;cursor:pointer}
+main{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;padding-top:0}section{width:min(390px,100%)}svg{width:100%;height:auto;display:block;border-radius:34px}
+h2{font-size:17px;font-weight:500;margin:0 0 10px}
+.door,.value{transform-origin:center;transform-box:fill-box}
+.door{animation:open 540ms cubic-bezier(.22,1,.36,1) both}
+.value{animation:rise 260ms 90ms cubic-bezier(.22,1,.36,1) both}
+@keyframes open{from{transform:scale(.96);opacity:.58}}
+@keyframes rise{from{transform:translateY(6px);opacity:.65}}
+@media(prefers-reduced-motion:reduce){.door,.value{animation:none}}
+.orbit{animation:lightIn 1200ms ease-out both}
+.orbit path{animation:around 8000ms linear infinite}
+.orbit path:last-child{filter:drop-shadow(0 0 4px #A1BBFF)}
+@keyframes around{from{stroke-dashoffset:-16}to{stroke-dashoffset:-116}}
+@keyframes lightIn{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.orbit,.orbit path{animation:none}}
+@media(max-width:420px){main{padding:0}h2{padding-left:12px}}
+</style>
+<header><strong>Ecrin / Safe B</strong>
+<select aria-label="State"><option value="pending">One pending</option><option value="two">Two pending</option><option value="ready">Ready</option><option value="large">Large total</option><option value="frozen">Frozen</option><option value="empty">Empty</option></select>
+<button id="lang">Français</button><button id="replay">Replay</button></header>
+<main></main>
+<script>
+function frame(state,fr=false,light=false){
+ const t=(en,ca)=>fr?ca:en,empty=state==='empty',ice=state==='frozen',two=state==='two',ready=state==='ready',large=state==='large',pending=state==='pending'||two
+ const green=light?'#096246':'#76E6C0'
+ const ink=light?'#0A1545':'#FFFFFF',muted=light?'#485578':'#C3CDF2',edge=light?'#D2D7E6':'#304077',card=light?'#FFFFFF':'#111F5C',accent=light?'#1E3BFF':'#A1BBFF',amber=light?'#894609':'#FFCF85',cold=light?'#245599':'#A7DCFF',bg=light?'#F2F1ED':'#050A1E',top=light?'#F9F9FF':'#0A1545',w='#FFFFFF'
+ const txt=(x,y,v,z=15,weight=400,c=ink,a='start',mono=false)=>`<text x="${x}" y="${y}" font-family="${mono?'IBM Plex Mono, monospace':'IBM Plex Sans, Arial, sans-serif'}" font-size="${z}" font-weight="${weight}" fill="${c}" text-anchor="${a}" style="font-variant-numeric:tabular-nums">${v}</text>`
+ const mid=(y,v,...p)=>txt(195,y,v,...p,'middle'),end=(y,v,...p)=>txt(352,y,v,...p,'end')
+ const rect=(x,y,width,height,r,fill,stroke='none')=>`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}" fill="${fill}" stroke="${stroke}"/>`
+ const line=(d,c=edge,width=1)=>`<path d="${d}" stroke="${c}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`
+ const logo=(x,y,size,color)=>`<g transform="translate(${x} ${y}) scale(${size/18.18}) translate(-16 -16)"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="${color}" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="${color}"/></g>`
+ const panel=(y,h)=>rect(20,y,350,h,18,card,edge)
+ const pill=(x,y,width,v,primary=false)=>rect(x,y,width,48,24,primary?'url(#blue)':card,primary?'none':edge)+txt(x+width/2,y+30,v,16,500,primary?w:ink,'middle')
+ const amount=large?t('$1,234,567.89','1 234 567,89 $'):empty?t('$0.00','0,00 $'):t('$12,480.00','12 480,00 $')
+ const status=empty?t('Empty Safe','Safe vide'):ice?t('Frozen until Fri 14:00','Gelé jusqu’à ven. 14 h'):two?t('2 withdrawals pending','2 retraits en attente'):pending?t('1 withdrawal pending','1 retrait en attente'):ready?t('Ready to release','Prêt à libérer'):t('Protected','Protégé')
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-label="B · Safe · ${state} · ${fr?'FR':'EN'} · ${light?"light":"dark"}">
+ <defs>
+ <linearGradient id="page" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bg}"/></linearGradient>
+ <linearGradient id="blue" x2="1" y2=".6"><stop stop-color="#3456FF"/><stop offset="1" stop-color="#1E3BFF"/></linearGradient>
+ <linearGradient id="rim" x2=".6" y2="1"><stop stop-color="#DDEAFF"/><stop offset=".28" stop-color="#5B84FF"/><stop offset=".58" stop-color="#1E3BFF"/><stop offset=".88" stop-color="#709EFF"/><stop offset="1" stop-color="#EFF6FF"/></linearGradient>
+ <radialGradient id="pool"><stop stop-color="${ice?'#5B84FF':'#1E3BFF'}" stop-opacity="${light?.18:.54}"/><stop offset="1" stop-color="#3456FF" stop-opacity="0"/></radialGradient>
+ <linearGradient id="steel" x2=".25" y2="1"><stop stop-color="#3456FF"/><stop offset=".55" stop-color="#142E9A"/><stop offset="1" stop-color="#0A1545"/></linearGradient>
+ </defs>`+rect(0,0,390,844,0,'url(#page)')+`<ellipse cx="195" cy="232" rx="300" ry="212" fill="url(#pool)"/>`
+ s+=txt(31,31,'9:41',15,600)+[0,1,2,3].map(i=>rect(284+i*4,29-3*i,3,3+i*3,1,ink)).join('')+line('M306 22q7-6 14 0M309 25q4-4 8 0M312 28h2',ink,2)+rect(327,19,23,11,3,'none',muted)+rect(329,21,18,7,1.5,ink)+line('M352 23v3',muted,2)
+ s+=line('M37 61l-8 8 8 8',ink,2)+mid(76,'Safe',20,600,ink)
+ const gem=(x,y,h)=>`M${x} ${y-h}l${h*.847} ${h} -${h*.847} ${h} -${h*.847} -${h}Z`
+ // The light follows the existing diamond, independently of the timers.
+ const outline=gem(195,234,140)
+ const orbit=[9,5,2.5,1].map((len,i)=>'<path d="'+outline+'" pathLength="100" fill="none" stroke="'+(light?'#1E3BFF':'#FFFFFF')+'" stroke-width="'+(i===3?2.6:2)+'" stroke-linecap="round" opacity="'+[.1,.22,.45,1][i]+'" stroke-dasharray="0 '+(100-len)+' '+len+' 0" stroke-dashoffset="-16"/>').join('')
+ s+='<g class="door">'
+ s+='<defs><linearGradient id="veil" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset=".22" stop-color="white"/><stop offset=".78" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="92" width="390" height="289"><rect x="0" y="92" width="390" height="289" fill="url(#veil)"/></mask></defs>'
+ s+='<g mask="url(#cut)">'
+ for(let j=1;j<8;j++)s+='<g opacity="'+(.34-j*.038)+'">'+line(gem(195,234,140+j*9),'url(#rim)',1)+'</g>'
+ s+='</g><path d="'+outline+'" fill="url(#steel)" stroke="url(#rim)" stroke-width="2"/><path d="M195 94L313.58 234H76.42Z" fill="#FFFFFF" opacity=".045"/>'
+ s+=logo(195,155,36,w)+'<g class="orbit">'+orbit+'</g></g>'
+ s+='<g class="value">'+mid(201,status,15,500,ice?'#CDEFFF':pending?'#FFE1AB':ready?'#B4FFDC':w)
+ s+=mid(244,amount,large?26:32,500,w)+mid(270,'Ethereum, Base, Solana',14,400,'#E5EBFF')+'</g>'
+ const rules=y=>line('M20 '+y+'H370')+txt(22,y+35,t('Rules','Règles'),17,600)+txt(96,y+35,t('3-day delay · 2 trusted addresses','3 jours · 2 adresses de confiance'),14,400,muted)+line('M356 '+(y+24)+'l6 6-6 6',accent,1.8)
+ const actions=y=>pill(20,y,169,t('Protect more','Protéger plus'),true)+pill(201,y,169,t('Withdraw','Retirer'))
+ const address=second=>txt(38,0,t('To','Vers'),14,400,muted)+txt(fr?76:62,0,'<tspan font-weight="600" fill="'+ink+'">'+(second?'0x39':'0x7A')+'</tspan>'+(second?'B1…6D':'92…3A')+'<tspan font-weight="600" fill="'+ink+'">'+(second?'C054':'8F21')+'</tspan>',14,400,muted,'start',true)
+ function receipt(y,second=false){
+   const net=second?'Base':'Ethereum',qty=second?t('0.25 ETH','0,25 ETH'):'850 USDC'
+   const time=ready?t('Ready','Prêt'):second?t('31h 10m left','Encore 31 h 10 min'):t('18h 24m left','Encore 18 h 24 min')
+   const date=second?t('Sat 02:46','Sam. 2 h 46'):t('Fri 14:00','Ven. 14 h')
+   const label=t('Cancel','Annuler')
+   let r=panel(y,two?120:164)+txt(38,y+29,net,15,500,muted)+end(y+29,time,16,600,ready?green:amber)
+   r+=txt(38,y+62,qty,two?21:24,500)
+   r+='<g transform="translate(0 '+(y+86)+')">'+address(second)+'</g>'
+   if(two)return r+pill(238,y+49,114,label,true)+txt(38,y+108,t('Ready ','Prêt ')+date,14,400,muted)
+   if(!ready)r+=end(y+86,t('Ready Fri 14:00','Prêt ven. 14 h'),14,400,muted)
+   return r+(ready?pill(38,y+102,150,label)+pill(202,y+102,150,t('Release','Libérer'),true):pill(38,y+102,314,label,true))
+ }
+ const frozen=y=>panel(y,143)+line('M48 '+(y+17)+'v22m-10-16 20 10m-20 0 20-10',cold,2)+txt(69,y+34,t('All three networks frozen','Les trois réseaux sont gelés'),18,600,cold)+txt(38,y+74,t('Funds can’t leave during the freeze.','Les fonds restent ici pendant le gel.'),16,400,muted)+txt(38,y+99,t('Check the freeze in Rules.','Consultez le gel dans Règles.'),16,400,muted)
+ const welcome=y=>panel(y,174)+txt(38,y+37,t('Add your first funds','Premier dépôt'),20,600)+txt(38,y+69,t('Move funds here from your Wallet.','Transférez des fonds du Wallet ici.'),15,400,muted)+txt(38,y+92,t('Cancel a withdrawal while it waits.','Annulez un retrait pendant le délai.'),15,400,muted)+pill(38,y+111,314,t('Protect funds','Protéger des fonds'),true)
+ const holdings=y=>txt(22,y,t('In your Safe','Dans votre Safe'),17,600)+txt(368,y,t('All networks','Tous les réseaux'),14,400,muted,'end')
+ if(two)s+=receipt(386)+receipt(516,true)+actions(650)+rules(710)
+ else if(empty)s+=welcome(395)+rules(590)+holdings(698)+mid(742,t('No assets yet','Aucun actif pour le moment'),15,400,muted)
+ else if(large){
+   s+=actions(400)+rules(471)+holdings(585)+panel(605,148)+line('M38 679H352')
+   s+=txt(38,636,'USD Coin',17,500)+end(636,t('$800,000.00','800 000,00 $'),17,500)+txt(38,660,'USDC',14,400,muted)+end(660,t('64.8%','64,8 %'),14,400,muted)
+   s+=txt(38,710,'Ether',17,500)+end(710,t('$434,567.89','434 567,89 $'),17,500)+txt(38,734,'ETH',14,400,muted)+end(734,t('35.2%','35,2 %'),14,400,muted)
+ }else s+=(ice?frozen(395):receipt(395))+actions(579)+rules(648)+holdings(754)
+ s+=line('M20 780H370')+mid(804,t('Public beta · On-chain · Code not audited','Bêta publique · Sur la chaîne · Code non audité'),14,400,muted)+rect(128,831,134,5,3,ink)
+ return s+'</svg>'
+}
+let french=false
+const get=id=>document.getElementById(id),select=document.querySelector('select')
+function draw(){
+ document.documentElement.lang=french?'fr-CA':'en'
+ get('lang').textContent=french?'English':'Français'
+ get('replay').textContent=french?'Rejouer':'Replay'
+ Array.from(select.options).forEach((o,i)=>o.textContent=(french?['Un retrait en attente','Deux retraits en attente','Prêt','Solde élevé','Gelé','Vide']:['One pending','Two pending','Ready','Large total','Frozen','Empty'])[i])
+ document.querySelector('main').innerHTML=['dark','light'].map(theme=>{
+   const light=theme==='light'
+   const svg=frame(select.value,french,light).replaceAll('id="','id="'+theme+'-').replaceAll('url(#','url(#'+theme+'-')
+   return '<section><h2>'+(light?(french?'Clair':'Light'):(french?'Sombre':'Dark'))+'</h2>'+svg+'</section>'
+ }).join('')
+}
+get('lang').onclick=()=>{french=!french;draw()}
+get('replay').onclick=select.onchange=draw
+draw()
+</script></html>
