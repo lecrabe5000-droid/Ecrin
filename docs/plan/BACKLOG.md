@@ -33,6 +33,12 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Found (0.30.179): the "Coins received" switch showed On by default on phones while the server wasn't following the wallet. It now shows the
   truth; a failed registration turns it back off; "Send a test alert" is in Notifications. Delivered/refused counts in /api/alerts/health (push_app,
   push_web, push_email). NOT proven to be the only cause: Brave's extension notices are local, so they say nothing about the server.
+  **0.30.180:** Astra's new Home top (number and colour line, open digits; the Safe keeps its diamond, owner's call), guided paper backup, private key
+  by network, Settings regrouped. Fixed: checking or revealing an account with its own 12 words used the main phrase. Phones: copied words and keys leave
+  the clipboard after 60 s; Android blocks screenshots while they show, and the recent-apps picture of the wallet. To check on a real phone.
+  **0.30.181:** smoothness and bug pass. Home redraws no longer land during a page's slide or behind a page; the edge light starts after the slide; Home's
+  number no longer forces a page layout; offline keeps Home in place. Fixed: "Watching a Safe" froze the app when its first read failed; a refused copy
+  showed nothing. Checks: every screen EN/FR, 1,100+ random taps online and offline.
   Also 0.30.179: money received by email (double opt-in, 20 a day at most); Send lists only coins held, other tokens included.
   Dec 23, 18:05 UTC: the phone's first push was accepted by Firebase (17:56:57) but nothing showed; $1.20 USDC on Arbitrum not announced or not shown.
   Fixed on the server: an open app silenced the push even when it showed nothing. /api/alerts/health "received" now counts why it stays silent.

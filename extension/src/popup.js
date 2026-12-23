@@ -585,6 +585,7 @@ function keepFocus(box) {
 // frame, instead of one full redraw each. Right after Home appears they wait for its arrival motion to finish
 // (at launch five of them used to land on top of it, one after another, and made the diamond's drawing stutter).
 function arrivalLeft() {
+  const slide = 300 - (performance.now() - (S.slideT ?? -1e9)); if (slide > 16) return slide; // a page is sliding in or out: it gets the phone to itself
   const since = S.screen === "home" && S.homeT0 ? performance.now() - S.homeT0 : 1e9; if (since > 2000) return 0;
   let left = 0; // until Home's opening animations end (they're timed, not looping), at most 2 s after it appeared
   for (const a of document.getElementById("root")?.getAnimations({ subtree: true }) || []) {
@@ -604,6 +605,8 @@ function bgDraw(which, draw) {
 function bgDrawNow(which, draw) {
   const box = document.getElementById(which), a = document.activeElement;
   if (!box) return draw();
+  // Home fully covered by a page: no redraw nobody can see. Closing the page brings Home up to date (closePanel).
+  if (which === "root" && !FULL && S.screen === "home" && S.panel && !S.fly && document.querySelector("#panel.in > .pane:not(.as-sheet)")) return;
   if (a && box.contains(a) && a.matches(TEXT_FIELD)) { BG_LATER.set(which, draw); return; }
   const vals = [...box.querySelectorAll(TEXT_FIELD)].filter((f) => "value" in f && f.value !== f.defaultValue)
     .map((f) => { const sel = fieldSel(f); return { sel, i: [...box.querySelectorAll(sel)].indexOf(f), v: f.value }; });
@@ -747,6 +750,7 @@ function fakeHistory(cg, days, last) {
   const f = (last || 100) / pts[n - 1][1]; return pts.map(([t, y]) => [t, y * f]);
 }
 async function loadSeriesFor(cg) {
+  if (!cg) return true; // a token without a price feed has no history to load
   const k = `${cg}:${S.range}`, hit = S.series[k];
   if (hit && Date.now() - hit.at < 300_000) return true;
   const days = Number(S.range);
@@ -1754,10 +1758,9 @@ function homeView() {
   const short = (document.getElementById("root")?.clientHeight || innerHeight) <= 640; // small phones: tighter spacing above the coins
   const savedAt = S.balAt ? new Date(S.balAt).toLocaleTimeString(numLoc(), { hour: "numeric", minute: "2-digit" }) : "";
   const heroIn = conn === "none" ? `<div class="lz-un"><b>Balance unavailable</b><button class="btn sm ghost" data-act="bal-retry">Retry</button></div>`
-    : conn === "saved" ? `<div class="lz-saved">${S.offline ? `<small class="lz-off">Offline</small>` : ""}<div class="hero-l"><span class="lbl">Last balance</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
-        <div class="big${(() => { const n = String(money(w.total ?? 0)).length; return n > 13 ? " xs" : n > 10 ? " sm" : ""; })()}">${mask(fig(money(w.total)))}</div>
-        ${savedAt ? `<small class="lz-when">Saved at ${esc(savedAt)} · ${esc(nname(N))}</small>` : ""}<button class="btn sm ghost" data-act="bal-retry">Retry</button></div>` : "";
-  const chipEl = conn === "updating" ? `<div class="lz-chg plain lz-upd" aria-live="polite">Updating…</div>` : conn ? "" : `<button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>`;
+    : "";
+  // The last balance keeps the number exactly where it was: only the label and the line under it change.
+  const chipEl = conn === "saved" ? `<button class="lz-chg plain lz-ret" data-act="bal-retry"><span>${S.offline ? "<i>Offline</i>" : ""}${savedAt ? `<i>Saved at ${esc(savedAt)}</i>` : ""}</span><b>Retry</b></button>` : conn === "updating" ? `<div class="lz-chg plain lz-upd" aria-live="polite">Updating…</div>` : conn ? "" : `<button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>`;
   return `<div class="home${introCls()}${acIn}${conn ? ` conn-${conn}` : ""}${short ? " short" : ""}${S.hide ? " masked" : ""}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
     <header class="top">
       <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(curAcct().name)}</span><span class="top-total">${loading ? "" : mask(money(w.total))}</span>${I.chev}</button>
@@ -1773,7 +1776,7 @@ function homeView() {
     <section class="hero"><svg class="hero-g" viewBox="0 0 360 230" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<ellipse cx="${180 + Math.sin(i / 2.6) * 6}" cy="${-10 + Math.cos(i / 2.6) * 4}" rx="${40 + i * 9}" ry="${22 + i * 6.2}"/>`).join("")}</svg>
       ${heroIn || `<div class="nw">
         <div class="nw-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
-          <div class="hero-l"><span class="lbl">Net worth</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
+          <div class="hero-l"><span class="lbl">${conn === "saved" ? "Last balance" : "Net worth"}</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
           <div class="big${loading ? " sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.total)))}</div>
           ${worthLine(w, loading)}
         </div>
@@ -1821,14 +1824,20 @@ function worthLine(w, loading) {
 }
 /** The total is as large as it can be and always on one line: a long amount gets smaller, never cut. The size is worked
  *  out from the number's own width once, so a redraw or a rolling digit never measures the page twice. */
-const nwFit = new Map();
+const nwFit = new Map(); let nwW = 0; addEventListener("resize", () => { nwW = 0; }); // reading the window's width is itself a measure
 function fitWorth(root) {
   const big = root.querySelector(".home .nw .big:not(.sk)"), box = big?.parentElement; if (!big || !box) return;
-  const len = big.textContent.replace(/\d/g, "0"), key = `${len}|${innerWidth}|${document.documentElement.dataset.numFace || ""}`;
+  const len = big.textContent.replace(/\d/g, "0"), key = `${len}|${(nwW ||= innerWidth)}|${document.documentElement.dataset.numFace || ""}`;
   let f = nwFit.get(key);
   if (!f) {
+    const base = nwW < 380 ? 54 : 60;
+    // Most amounts plainly fit (a digit is .6 of the type size, the cents are smaller): only a long one is worth measuring,
+    // because measuring makes the browser lay the whole page out in the middle of a tab change.
+    const room = Math.min(nwW, 430) - 48;
+    const cut = len.search(/[.,\s]0{1,2}\D*$/), main = cut > 0 ? len.slice(0, cut) : len, em = (t) => [...t].reduce((a, c) => a + (c === "0" ? 0.62 : /[.,'’\s]/.test(c) ? 0.62 * 0.6 : 0.95), 0);
+    if ((em(main) + em(len.slice(main.length)) * 0.62) * base < room) { nwFit.set(key, base); big.style.setProperty("font-size", `${base}px`, "important"); return; }
     const max = box.clientWidth; if (!max) return;
-    const base = innerWidth < 380 ? 54 : 60; big.style.setProperty("font-size", `${base}px`, "important");
+    big.style.setProperty("font-size", `${base}px`, "important");
     const w = big.scrollWidth; f = w > max ? Math.max(22, Math.floor((base * max * 10) / w) / 10) : base;
     if (document.fonts?.status !== "loading") nwFit.set(key, f);
   }
@@ -2749,11 +2758,11 @@ function goBack() {
 // page instead, so it jumps up over the first token rows: a blank or faded strip until the slide ends. body.stacked
 // and body.settling hide it while home is moved, and it fades back once home is still.
 function settleHome() { const b = document.body; clearTimeout(S.settleT); b.classList.add("settling"); S.settleT = setTimeout(() => b.classList.remove("settling"), 460); }
-function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; guardScreen();
+function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
   // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
   const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
   // The bottom bar rises back in under the page leaving, instead of popping up over it.
-  const tb = document.getElementById("tabbar"); if (tb && S.screen === "home") { tb.classList.remove("back-in"); void tb.offsetWidth; tb.classList.add("back-in"); setTimeout(() => tb.classList.remove("back-in"), 500); syncTabbar(); } // at once, not after Home's update
+  const tb = document.getElementById("tabbar"); if (tb && S.screen === "home") { if (tb.classList.contains("back-in")) { tb.classList.remove("back-in"); void tb.offsetWidth; } tb.classList.add("back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in"), 500); syncTabbar(); } // at once, not after Home's update
   // Home is brought up to date only once the slide is under way: doing it in the same instant held the first frames,
   // and on a phone the slide then looked like a cut. (Once started, the slide runs on its own while home updates.)
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -2912,6 +2921,7 @@ function renderPanel(enter = false) {
   el.classList.toggle("sheeted", SHEET_PANES.has(P.p) && !S.pstack?.length);
   if (enter) document.body.classList.toggle("grow-open", !!grow);
   P.fresh = false;
+  if (enter) S.slideT = performance.now();
   if (enter) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
   globalThis.__pm?.("p:pre");bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el); globalThis.__pm?.("p:hooks");
   if (P.seal && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
@@ -2939,6 +2949,8 @@ const secureNative = () => (globalThis.Capacitor?.isNativePlatform?.() ? globalT
 /** Copies a secret and empties the clipboard 60 s later. In the phone apps the phone itself does it (iPhone: the copy
  *  expires on its own, even with Ecrin closed, and never syncs to other devices). In a browser it's cleared if it
  *  still holds the secret and Ecrin is still open. */
+/** Copies, or says it couldn't: a refused clipboard must never look like a copied address. */
+async function copyText(v) { try { if (!v) throw 0; await navigator.clipboard.writeText(String(v)); return true; } catch (_) { toast("Couldn't copy", "err"); return false; } }
 async function copySecret(el, w) {
   if (!w) return;
   try { const N = secureNative(); if (N) await N.copySecret({ text: w, seconds: 60 }); else throw 0; }
@@ -5126,6 +5138,7 @@ const actions = {
     if (P.quiz.some((x) => !x.ok)) return;
     S.backup = { ...S.backup, done: true }; await local.set({ backup: S.backup }); P.words = P.quiz = null; P.step = "done"; renderPanel(); render(); haptic("success"); },
   // Back to where the check was started: Recovery phrase, or Home when it came from the reminder.
+  "watch-retry": () => { const P = S.panel; if (P?.p !== "watch") return; P.err = null; renderPanel(); },
   "bk-close": () => { S.panel.step = "form"; goBack(); },
   "pk-open": (el) => { S.panel.ki = +el.dataset.i; renderPanel(); }, "pk-list": () => { S.panel.ki = null; renderPanel(); },
   // Later on the words screen at setup: the wallet opens now; the words are shown and checked when real coins arrive.
@@ -5300,17 +5313,17 @@ const actions = {
   "copy-phrase": (el) => { const src = el.dataset.src; return copySecret(el, src === "new" ? S.phrase : src === "np" ? S.panel?.ph : S.panel?.words); }, // "bk": the backup flow's words
   "copy-key": (el) => copySecret(el, S.panel?.keys?.[S.panel.ki]?.[1]),
   copy: async (el) => {
-    await navigator.clipboard.writeText(el.dataset.v);
+    if (!(await copyText(el.dataset.v))) return;
     if (!el.classList.contains("ad-copy") && copied(el)) return;
     if (el.classList.contains("ad-copy")) { const t = el.querySelector("span"); el.classList.add("ok"); t.textContent = S.lang === "fr" ? "Copiée" : "Copied"; clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove("ok"); t.textContent = S.lang === "fr" ? "Copier l'adresse" : "Copy address"; }, 1600); navigator.vibrate?.(8); }
     else toast("Address copied", "win");
   },
   "qr-for": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); refresh(); } S.panel = { p: "receive", step: "form", asset: "native", amount: "", to: "" }; renderPanel(); },
   "copy-addr-tap": async (el) => {
-    await navigator.clipboard.writeText(ENG.address); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+    if (!(await copyText(ENG?.address))) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
     const b = document.querySelector("#panel .rc-copy"); if (!copied(b)) { haptic("light"); toast("Address copied", "win"); }
   },
-  "copy-addr": async (el) => { await navigator.clipboard.writeText(ENG.address); if (!copied(el)) toast("Address copied", "win"); },
+  "copy-addr": async (el) => { if (!(await copyText(ENG?.address))) return; if (!copied(el)) toast("Address copied", "win"); },
   hide: async () => { S.hide = !S.hide; await local.set({ hide: S.hide }); render(); if (S.panel) renderPanel(); recvSoon(); }, // (hidden balances: no amounts in notifications either)
   panel: async (el) => {
     const p = el.dataset.p;
@@ -7619,7 +7632,7 @@ function cosafeView() {
   if (st === "intro") return `${phead(title)}<div class="co pad-x">
     <div class="co-keys" aria-hidden="true"><svg viewBox="0 0 316 200" preserveAspectRatio="none"><path d="M128 25 L66 110 M188 25 L250 110 M90 141 H226"/></svg>
       <div class="co-k" style="left:50%;top:0"><i><svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12.5" rx="3"/><path d="M15.5 12.75h2M6.5 6.5l8.5-2.5 1 2.5"/></svg></i><b>Your wallet</b><small>signs every move</small></div>
-      <div class="co-k" style="left:18%;top:116px"><i><svg viewBox="0 0 24 24"><path d="M12 3.5l7 8.5-7 8.5-7-8.5z"/><path d="M12 9.2l2.3 2.8-2.3 2.8-2.3-2.8z" fill="currentColor" stroke="none"/></svg></i><b>Ecrin</b><small>keeps the wait</small></div>
+      <div class="co-k" style="left:18%;top:116px"><i><svg viewBox="0 0 24 24"><path d="M12 3.5l7 8.5-7 8.5-7-8.5z"/><path d="M12 9.2l2.3 2.8-2.3 2.8-2.3-2.8z" fill="currentColor" stroke="none"/></svg></i><b>Ecrin</b><small>Keeps the wait</small></div>
       <div class="co-k" style="left:82%;top:116px"><i><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg></i><b>Recovery key</b><small>12 words, on paper</small></div></div>
     <h2 class="co-h">Any two keys move it</h2>
     <div class="co-pts"><p>You and Ecrin: withdrawals leave after your wait, and you can cancel them the whole time.</p><p>You and your recovery key: you can always move your ${N.fam === "btc" ? "bitcoin" : "XRP"}, even without Ecrin.</p><p>Ecrin alone, or a thief alone, can never move it.</p></div>
@@ -8053,8 +8066,9 @@ function watchView() {
   const P = S.panel, N = NETS[P.k], title = P.as === "watcher" ? "Watching a Safe" : "A Safe you'd inherit";
   // the network's own clock (what the contract checks), not the phone's
   const t = P.data ? P.data.t0 + Math.floor((Date.now() - P.data.at) / 1000) : now();
-  if (!P.data) { if (!P.loading) { P.loading = true; (async () => { try { const e = await v2Eng(P.k); const [roles, v, t0] = await Promise.all([e.v2.fetch(P.o), e.v2.vault(P.o), e.chainTime().catch(() => now())]); P.data = { roles, v, t0, at: Date.now() }; } catch (e) { P.err = errText(e); } P.loading = false; renderPanel(); })(); }
-    return `${phead(title)}${P.err ? `<p class="co-err pad">${esc(P.err)}</p>` : `<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`}`; }
+  if (!P.data) { if (!P.loading && !P.err) { P.loading = true; // a failed read waits for "Try again": retrying on every redraw froze the screen
+    (async () => { try { const e = await v2Eng(P.k); const [roles, v, t0] = await Promise.all([e.v2.fetch(P.o), e.v2.vault(P.o), e.chainTime().catch(() => now())]); P.data = { roles, v, t0, at: Date.now() }; } catch (e) { P.err = errText(e); } P.loading = false; if (S.panel === P) renderPanel(); })(); }
+    return `${phead(title)}${P.err ? `<p class="co-err pad">${esc(P.err)}</p><button class="btn" data-act="watch-retry">Try again</button>` : `<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`}`; }
   const { roles: r, v } = P.data, day = (s) => new Date(s * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const b = (act, label, extra = "", pri = false) => `<button class="btn ${pri ? "primary" : ""}" data-act="${act}" ${extra} ${P.busy ? "disabled" : ""}>${label}</button>`;
   const head = `<div class="ap-card w-head"><span class="sx-k">${esc(short(P.o))} · ${esc(N.name)}</span><b class="sx-fig">${amt(v?.balance || 0, "native")} ${N.unit}</b>
