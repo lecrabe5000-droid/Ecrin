@@ -1,5 +1,6 @@
 package app.ecrinprotocol.wallet;
 
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.ViewGroup;
@@ -17,7 +18,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(EcrinSecurePlugin.class);
         super.onCreate(savedInstanceState);
+        // The recent-apps view shows no picture of the wallet (Android 13 and up), like the iPhone app's cover.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         if (bridge == null) return;
         // Back button and back gesture: the wallet closes what's on top (a screen, a step, a sheet). Only on the
         // home screen with nothing open does the app go to the background (it stays open, as Android users expect).

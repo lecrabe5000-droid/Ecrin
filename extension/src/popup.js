@@ -921,22 +921,22 @@ function setLit(x, y) {
     litRaf = 0; const L = lit(), d = document.querySelector(".lz defs"); if (d) d.innerHTML = litDefs(L);
   });
 }
-addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && (S.screen === "home" || S.screen === "welcome") && !S.panel) setLit((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
+addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && S.screen === "welcome" && !S.panel) setLit((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
 // No motion sensors: the wallet never asks for motion access and never moves with the phone.
 
 // ------------------------------------------------------------------ money moves
 // After protecting or withdrawing, a small diamond travels between the Wallet side and the Safe ring, and the ring beats.
 function flyFx(kind) {
   if (document.documentElement.dataset.rot) return; // sideways: skip the flourish
-  const w = document.querySelector(".wsplit .sp-w b"), z = kind === "released" ? document.querySelector(".wsplit .sp-s b") : document.querySelector(".lz-wrap"); if (!w || !z) return;
+  const w = document.querySelector(".wsplit .sp-w b"), z = document.querySelector(".wsplit .sp-s b"); if (!w || !z) return;
   const a = w.getBoundingClientRect(), b = z.getBoundingClientRect();
   const from = { x: a.left + a.width / 2, y: a.top + a.height / 2 }, to = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   const [p0, p1] = kind === "protect" ? [from, to] : [to, from], mid = { x: (p0.x + p1.x) / 2 + 40, y: Math.min(p0.y, p1.y) - 30 };
   const d = document.createElement("i"); d.className = "fly-d"; document.body.append(d);
   const at = (p, s) => `translate(${p.x - 7}px, ${p.y - 7}px) rotate(45deg) scale(${s})`;
   const an = d.animate([{ transform: at(p0, 0.4), opacity: 0 }, { transform: at(p0, 1), opacity: 1, offset: 0.12 }, { transform: at(mid, 1.15), offset: 0.5 }, { transform: at(p1, 0.7), opacity: 1, offset: 0.9 }, { transform: at(p1, 0.2), opacity: 0 }], { duration: 900, easing: "cubic-bezier(.5, 0, .3, 1)" });
-  an.onfinish = () => { d.remove(); const r = document.querySelector(".lz"); if (r) { r.classList.remove("beat"); void r.getBoundingClientRect(); r.classList.add("beat"); }
-    if (kind === "released") w.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)", color: "#9db0ff", offset: 0.35 }, { transform: "scale(1)" }], { duration: 650, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  an.onfinish = () => { d.remove(); 
+    (kind === "released" ? w : z).animate([{ transform: "scale(1)" }, { transform: "scale(1.12)", color: "#9db0ff", offset: 0.35 }, { transform: "scale(1)" }], { duration: 650, easing: "cubic-bezier(.2, .8, .2, 1)" });
     haptic("medium"); };
 }
 
@@ -1266,7 +1266,7 @@ function render() {
   }
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
   if (FULL) { const on = S.tour != null && S.tour < TOUR.length ? S.tour : -1; for (const e of document.querySelectorAll(".fp-ft")) e.classList.toggle("on", Number(e.dataset.ti) === on); }
-  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") fitHome(root); globalThis.__pm?.("r:fitHome"); fitLz(root); globalThis.__pm?.("r:fitLz"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
+  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") fitWorth(root); globalThis.__pm?.("r:fit"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
   // The three floating buttons live outside #root, made once, so re-renders and panels never make them blink.
   let tb = document.getElementById("tabbar");
   if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", TABBAR); tb = document.getElementById("tabbar"); tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
@@ -1405,7 +1405,7 @@ function countUp(el, from = 0) {
 function bindAcctSwipe() {
   if (S.swBound) return; S.swBound = true; // one set of listeners for the page: a home redraw mid-swipe can't drop it
   const SW = { x0: null, y0: 0, dx: 0, lock: null };
-  const list = () => S.accts || DEF_ACCTS, idx = () => Math.max(0, list().findIndex((a) => a.id === S.sel)), mover = () => document.querySelector(".home .hero .lz-wrap");
+  const list = () => S.accts || DEF_ACCTS, idx = () => Math.max(0, list().findIndex((a) => a.id === S.sel)), mover = () => document.querySelector(".home .hero .nw");
   const reset = () => { const m = mover(); if (m) { m.style.transition = "transform .35s cubic-bezier(.2, .9, .2, 1), opacity .35s"; m.style.transform = ""; m.style.opacity = ""; } SW.x0 = null; SW.lock = null; };
   document.addEventListener("pointerdown", (e) => {
     if (S.screen !== "home" || S.panel || list().length < 2 || !e.target.closest?.(".home .hero") || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -1416,7 +1416,7 @@ function bindAcctSwipe() {
     if (!SW.lock && Math.hypot(SW.dx, dy) > 8) SW.lock = Math.abs(SW.dx) > Math.abs(dy) * 1.3 ? "x" : "y";
     if (SW.lock !== "x") return;
     const edge = (SW.dx > 0 && i0 === 0) || (SW.dx < 0 && i0 === n - 1), d = edge ? SW.dx * 0.25 : SW.dx * 0.6; // rubber band at either end
-    const m = mover(); if (m) { m.style.transition = "none"; m.style.transform = `translateX(${d.toFixed(1)}px) rotate(${(d / 40).toFixed(2)}deg)`; m.style.opacity = String(Math.max(0.35, 1 - Math.abs(d) / 260)); }
+    const m = mover(); if (m) { m.style.transition = "none"; m.style.transform = `translateX(${d.toFixed(1)}px)`; m.style.opacity = String(Math.max(0.35, 1 - Math.abs(d) / 260)); }
   });
   const up = () => {
     if (SW.x0 == null) return; const go = SW.lock === "x" && Math.abs(SW.dx) > 64 ? (SW.dx < 0 ? 1 : -1) : 0, next = list()[idx() + go];
@@ -1751,7 +1751,7 @@ function homeView() {
   // or no connection shows the last verified balance with its time and network, or "Balance unavailable" if there's
   // none. Never a zero standing in for a balance we couldn't read.
   const stale = S.offline || S.errLong, conn = stale ? (loading ? "none" : "saved") : S.errSince ? "updating" : "";
-  const short = (document.getElementById("root")?.clientHeight || innerHeight) <= 640; // small phones: the period control goes below the actions
+  const short = (document.getElementById("root")?.clientHeight || innerHeight) <= 640; // small phones: tighter spacing above the coins
   const savedAt = S.balAt ? new Date(S.balAt).toLocaleTimeString(numLoc(), { hour: "numeric", minute: "2-digit" }) : "";
   const heroIn = conn === "none" ? `<div class="lz-un"><b>Balance unavailable</b><button class="btn sm ghost" data-act="bal-retry">Retry</button></div>`
     : conn === "saved" ? `<div class="lz-saved">${S.offline ? `<small class="lz-off">Offline</small>` : ""}<div class="hero-l"><span class="lbl">Last balance</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
@@ -1771,13 +1771,14 @@ function homeView() {
     ${updateBanner()}
     ${isMain() ? "" : `<div class="brand-sig" title="Test networks: these coins have no value"><i>Testnet</i></div>`}
     <section class="hero"><svg class="hero-g" viewBox="0 0 360 230" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<ellipse cx="${180 + Math.sin(i / 2.6) * 6}" cy="${-10 + Math.cos(i / 2.6) * 4}" rx="${40 + i * 9}" ry="${22 + i * 6.2}"/>`).join("")}</svg>
-      ${heroIn || `<div class="lz-wrap"${S.lzSize ? ` style="--lz:${S.lzSize}px"` : ""}>${lozenge(w, loading)}
-        <div class="lz-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
+      ${heroIn || `<div class="nw">
+        <div class="nw-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
           <div class="hero-l"><span class="lbl">Net worth</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
-          <div class="big ${loading ? "sk" : ""}${(() => { const n = String(money(w.total ?? 0)).length; return n > 13 ? " xs" : n > 10 ? " sm" : ""; })()}">${loading ? "&nbsp;" : mask(fig(money(w.total)))}</div>
+          <div class="big${loading ? " sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.total)))}</div>
+          ${worthLine(w, loading)}
         </div>
       </div>`}
-      ${short ? "" : chipEl}
+      ${chipEl}
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
     ${isEmpty(w) ? "" : `<section class="wsplit" style="--s:${pct}%">
@@ -1789,7 +1790,6 @@ function homeView() {
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
     ${isEmpty(w) ? addMoney() : ""}
-    ${short ? chipEl : ""}
     ${backupCard()}${homeFlight()}
     ${stakedCard()}
     ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
@@ -1800,9 +1800,7 @@ function homeView() {
   </div>`;
 }
 
-// ------------------------------------------------------------------ the Ecrin lozenge
-// Your money as the Ecrin diamond: the outer edge is split by coin (each coin's share, in its colour); the inner edge
-// fills with Ecrin blue as more of it sits in your Safe. Thin lines, drawn once when you open the wallet.
+// ------------------------------------------------------------------ net worth at the top of Home
 // One colour per coin, whatever network it sits on (USDC on Solana and on Base is one USDC). Picked from each coin's
 // own brand and kept apart from each other on the dark background.
 // Ecrin's own palette: every coin a shade of blue or grey, far enough apart to tell on the diamond, readable on dark and
@@ -1814,68 +1812,28 @@ function lozShares(w) {
   const tot = Object.values(by).reduce((a, b) => a + b, 0);
   return tot ? Object.entries(by).sort((a, b) => b[1] - a[1]).map(([u, v]) => ({ u, f: v / tot })) : [];
 }
-/** The Safe's share as the inner edge: exactly that fraction of it. The line's rounded ends add a little length at each
- *  end (half the line's width; about 0.25 of the 100 units around), taken back off so a small share isn't drawn bigger
- *  than it is. An empty Safe draws nothing (a zero-length line would still show its round end as a dot). */
-function safeArc(safe) {
-  if (!(safe > 0.003)) return "";
-  const len = safe >= 0.999 ? 100 : Math.max(0.2, safe * 100 - 0.51);
-  return `<rect class="lz-safe" x="51" y="51" width="118" height="118" rx="24" pathLength="100" style="stroke-dasharray:${len.toFixed(2)} ${(100 - len).toFixed(2)}"/>`;
-}
-function lozenge(w, loading) {
-  const sh = loading ? [] : lozShares(w), safe = !loading && w.total ? w.sav / w.total : 0, G = sh.length > 1 ? 0.9 : 0;
-  let at = 0;
-  const segs = sh.map(({ u, f }, i) => { const len = Math.max(0.6, f * 100 - G); const d = `<rect class="lz-seg r${Math.min(i, 3)}" data-u="${u}" x="38" y="38" width="144" height="144" rx="30" pathLength="100" style="--cc:${COIN_COL[u] || "#9aa0b4"};stroke-dasharray:${len.toFixed(2)} ${(100 - len).toFixed(2)};stroke-dashoffset:${(-at).toFixed(2)};--o:${(-at).toFixed(2)};--dl:${len.toFixed(2)};--dg:${(100 - len).toFixed(2)};--i:${Math.min(i, 6)}"/>`; at += f * 100; return d; }).join("");
-  // The opening spin lasts 2.2s; a re-render in that time picks the animation up where it was, so it never restarts or cuts.
+/** What your money is made of: one fine line under the total, each coin's share in its colour. Flat when balances are
+ *  hidden (the split would say too much) or there's nothing yet. Drawn once when the wallet opens. */
+function worthLine(w, loading) {
+  const sh = loading || S.hide ? [] : lozShares(w).filter((x) => x.f >= 0.004);
   if (!loading && !S.lzT0) S.lzT0 = performance.now();
-  const el = S.lzT0 ? performance.now() - S.lzT0 : 1e9, draw = el < 2300;
-  const L = lit(), hot = !loading && w.leaving ? " hot" : "", wait = loading ? `<rect class="lz-wait" x="38" y="38" width="144" height="144" rx="30" pathLength="100"/><rect class="lz-wait in" x="51" y="51" width="118" height="118" rx="24" pathLength="100"/>` : "";
-  return `<svg class="lz${draw ? " draw" : ""}${hot}" style="--lt:${-Math.round(el)}ms;--at:${-Math.round(performance.now() - AURA_T0)}ms" viewBox="0 0 220 220" aria-hidden="true">
-    <defs>${litDefs(L)}</defs>
-    <g transform="rotate(45 110 110)">
-    <rect class="lz-base" x="38" y="38" width="144" height="144" rx="30"/>${segs}${wait}
-    <rect class="lz-base in" x="51" y="51" width="118" height="118" rx="24"/>
-    ${safeArc(safe)}
-    <rect class="lz-sheen" x="38" y="38" width="144" height="144" rx="30"/><rect class="lz-sheen in" x="51" y="51" width="118" height="118" rx="24"/></g></svg>`;
+  return `<div class="nw-line${sh.length ? "" : " flat"}" aria-hidden="true">${sh.map(({ u, f }) => `<i data-u="${u}" style="--cc:${COIN_COL[u] || "#9aa0b4"};flex:${f.toFixed(4)} 1 0"></i>`).join("")}</div>`;
 }
-/** The balance always sits inside the diamond's inner edge, cents included: when a number is too wide for it, it
- *  gets smaller (never cut). Runs again whenever the number changes. */
-/** Home's height budget: account, network, balance, the Wallet/Safe split and the four actions always fit above the
- *  bottom bar. The diamond takes whatever height is left (between 150 and 300 pt), measured on the real screen. */
-function fitHome(root) {
-  const home = root.querySelector(".home"), wrap = root.querySelector(".home .lz-wrap"), acts = root.querySelector(".home .acts"); if (!home || !wrap || !acts) return;
-  // (when nothing moved, this only reads the layout the browser does anyway: no second layout)
-  const tb = document.getElementById("tabbar"), rr = root.getBoundingClientRect();
-  const dockTop = tb && !tb.hidden && tb.getBoundingClientRect().height ? tb.getBoundingClientRect().top : rr.bottom;
-  const limit = dockTop - rr.top - 10; // the actions' labels end 10 pt above the bar
-  for (let i = 0; i < 3; i++) {
-    const cur = wrap.getBoundingClientRect().height, bottom = acts.getBoundingClientRect().bottom - home.getBoundingClientRect().top;
-    const next = Math.round(Math.max(150, Math.min(300, cur + (limit - bottom))));
-    if (Math.abs(next - cur) < 2) break;
-    wrap.style.setProperty("--lz", `${next}px`); S.lzSize = next;
+/** The total is as large as it can be and always on one line: a long amount gets smaller, never cut. The size is worked
+ *  out from the number's own width once, so a redraw or a rolling digit never measures the page twice. */
+const nwFit = new Map();
+function fitWorth(root) {
+  const big = root.querySelector(".home .nw .big:not(.sk)"), box = big?.parentElement; if (!big || !box) return;
+  const len = big.textContent.replace(/\d/g, "0"), key = `${len}|${innerWidth}|${document.documentElement.dataset.numFace || ""}`;
+  let f = nwFit.get(key);
+  if (!f) {
+    const max = box.clientWidth; if (!max) return;
+    const base = innerWidth < 380 ? 54 : 60; big.style.setProperty("font-size", `${base}px`, "important");
+    const w = big.scrollWidth; f = w > max ? Math.max(22, Math.floor((base * max * 10) / w) / 10) : base;
+    if (document.fonts?.status !== "loading") nwFit.set(key, f);
   }
+  big.style.setProperty("font-size", `${f}px`, "important");
 }
-function fitLz(root) {
-  const big = root.querySelector(".lz-in .big"), wrap = big?.closest(".lz-wrap"); if (!big || !wrap) return;
-  const fit = () => {
-    // The number and its label keep the same size relative to the diamond (Home shrinks the diamond on shorter
-    // screens): the number about 47% of its width. A long amount shrinks so it never passes 56%.
-    const w0 = wrap.getBoundingClientRect().width; if (!w0) return;
-    wrap.style.setProperty("--lzk", Math.min(1, Math.max(0.75, w0 / 300)).toFixed(3));
-    let f = Math.min(38, Math.max(18, w0 * 0.115)); big.style.setProperty("font-size", `${f.toFixed(1)}px`, "important");
-    const bw = big.getBoundingClientRect().width, max = w0 * 0.56;
-    if (bw > max) { f = Math.max(16, (f * max) / bw); big.style.setProperty("font-size", `${f.toFixed(1)}px`, "important"); }
-  };
-  fit(); big.__mo?.disconnect(); (big.__mo = new MutationObserver(fit)).observe(big, { childList: true, subtree: true, characterData: true });
-}
-function lozLegend(w, loading) {
-  if (loading || !w.total) return "";
-  const sh = lozShares(w).slice(0, 4), safe = Math.round((w.sav / w.total) * 100);
-  const LK = { SOL: "sol", ETH: "eth", USDC: "usdc", USDT: "usdt", BNB: "bnb", AVAX: "avax", TRX: "tron", POL: "pol", HYPE: "hype", SUI: "sui" };
-  const grow = S.lzT0 && performance.now() - S.lzT0 < 2300 ? " grow" : "", pill = (cls, col, ic, name, pct) => `<span class="lp ${cls}${grow}" style="--pc:${col};--pf:${pct}%">${ic}<b>${name}</b><em>${pct}%</em><i class="lp-bar"></i></span>`;
-  return `<div class="lz-leg">${sh.map(({ u, f }) => pill("", COIN_COL[u] || "#9aa0b4", LK[u] ? coin(LK[u], "lp-c") : `<i class="lp-d"></i>`, u, Math.round(f * 100))).join("")}${pill("lz-s", "#5b7cff", `<span class="lp-lock">${I.lock}</span>`, "Safe", safe)}</div>`;
-}
-
 /** Every coin you hold on every network, biggest first. Tapping one opens Send on its network. */
 function tokenList(w) {
   if (!w.ready) return `<section class="list">${[1, 2, 3].map(() => `<div class="arow"><span class="coin sk"></span><span class="ar-t"><b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b><small class="sk">&nbsp;&nbsp;&nbsp;&nbsp;</small></span></div>`).join("")}</section>`;
@@ -2020,8 +1978,8 @@ const SRCH_SETS = () => [
   ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="phrase"'],
   ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'], ["Safe alerts", "alerts safe withdrawal notifications telegram email", I.shield, 'data-act="srch-go" data-x="panel" data-p="salerts"'],
   ["Currency", "currency dollar euro cad pound yen fiat", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
-  ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="settings"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="settings"'],
-  ["Haptics and sounds", "haptics vibration sounds", I.sound, 'data-act="srch-go" data-x="settings"'], ["Token permissions", "token permissions approvals revoke allowance", I.ban, 'data-act="srch-go" data-x="perms"'],
+  ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="setLook"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="panel" data-p="setLock"'],
+  ["Haptics and sounds", "haptics vibration sounds", I.sound, 'data-act="srch-go" data-x="panel" data-p="setPref"'], ["Token permissions", "token permissions approvals revoke allowance", I.ban, 'data-act="srch-go" data-x="perms"'],
   ["Add a token", "add custom token contract", I.plus, 'data-act="srch-go" data-x="panel" data-p="addTok"'], ["Help", "help support questions faq", I.help, 'data-act="srch-go" data-x="panel" data-p="help"'],
   ["Report a problem", "report bug problem issue", I.msg || I.help, 'data-act="srch-go" data-x="panel" data-p="bug"'], ["Lock now", "lock now sign out", I.lock, 'data-act="srch-go" data-x="lock"'],
 ];
@@ -2678,11 +2636,15 @@ function contactsView() {
 // ------------------------------------------------------------------ export a private key
 function pkeyView() {
   const P = S.panel, A0 = curAcct();
-  if (!P.keys) return `${phead("Private key")}<form class="stack pad" data-form="pkey"><div class="note warn">${I.warn}<span>A private key gives full control of <b>${esc(A0.name)}</b>. Anyone who sees it can take everything in its Wallet. Never paste it on a website or give it to anyone, including "support".</span></div>
-    <label class="fld"><span>Password</span><input name="pw" type="password" autofocus required/></label><p class="err" data-err></p><button class="btn primary xl">Show private key</button></form>`;
-  return `${phead("Private key")}<p class="sub pad">For <b>${esc(A0.name)}</b>. Import it only into a wallet you trust.</p>
-    ${P.keys.map(([label, k]) => `<div class="ad-card pk"><header class="ad-h"><span><b>${label}</b></span><button class="ib sm" data-act="copy" data-v="${esc(k)}" aria-label="Copy">${I.copy}</button></header><div class="ad-a mono" data-notr>${esc(k)}</div></div>`).join("")}
-    <p class="fine pad">Your Safe can't be emptied with this key alone in a hurry: its delay still applies.</p>`;
+  if (!P.keys) return `${phead("Private key")}${authView("pkey", "key", "View your private key", A0.name)}`;
+  if (P.ki == null) return `${phead("Private key")}<div class="bks"><div class="bk-in">${crest(I.key)}<h2>Choose a network</h2><p>Each kind of network has its own key for <span data-notr>${esc(A0.name)}</span>.</p></div>
+    <div class="sets s2">${P.keys.map(([label], i) => `<button class="srow" data-act="pk-open" data-i="${i}"><span>${label}</span><span class="sv">${I.arrow}</span></button>`).join("")}</div></div>`;
+  const [label, k] = P.keys[P.ki];
+  return `${phead("Private key")}<div class="bks"><div class="bk-in">${crest(I.key)}<h2>${label}</h2><p>${S.lang === "fr" ? "Pour" : "For"} <span data-notr>${esc(A0.name)}</span> only</p></div>
+    <div class="bk-box"><span class="bk-lbl">Private key</span><code class="bk-key" data-notr>${esc(k)}</code><button type="button" class="bk-copy" data-act="copy-key">${I.copy}<span>Copy private key</span></button></div>
+    <div class="bk-warn">${I.warn}<span>Anyone with this key can use this account. Never paste it on a website.</span></div>
+    <p class="bk-fine">Your Safe can't be emptied with this key alone in a hurry: its delay still applies.</p></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="${P.keys.length > 1 ? "pk-list" : "close"}">Done</button></div>`;
 }
 
 // ---- Pending transactions (Ethereum-style networks): followed until they land, with Speed up and Cancel like MetaMask.
@@ -2764,6 +2726,9 @@ function goBack() {
   if (P.p === "send" && P.whoPick && !P.whoDone) { P.whoPick = false; return renderPanel(); }
   if ((P.p === "send" || P.p === "bridge") && P.step === "receipt") { P.step = "done"; return renderPanel(); }
   if (P.p === "send" && P.step === "form" && P.whoDone) { P.whoDone = false; P.anim = false; return renderPanel(); }
+  if (P.p === "pkey" && P.keys?.length > 1 && P.ki != null) { P.ki = null; return renderPanel(); }
+  if (P.p === "backup" && P.step === "done") P.step = "form";
+  if (P.p === "backup" && P.quiz) { P.quiz = P.bad = null; return renderPanel(); } // back to the words
   if (P.step === "review" || P.step === "to") { P.step = P.p === "withdraw" && P.step === "review" && P.dest ? "form" : "form"; P.anim = false; return renderPanel(); }
   const prev = S.pstack?.pop();
   if (prev) {
@@ -2784,7 +2749,7 @@ function goBack() {
 // page instead, so it jumps up over the first token rows: a blank or faded strip until the slide ends. body.stacked
 // and body.settling hide it while home is moved, and it fades back once home is still.
 function settleHome() { const b = document.body; clearTimeout(S.settleT); b.classList.add("settling"); S.settleT = setTimeout(() => b.classList.remove("settling"), 460); }
-function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null;
+function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; guardScreen();
   // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
   const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
   // The bottom bar rises back in under the page leaving, instead of popping up over it.
@@ -2871,6 +2836,9 @@ function stepPhase(P) {
   if (st === "receipt") return 4;
   if (["sending", "done", "failed", "declined", "unknown"].includes(st)) return 3;
   if (st === "review") return 2;
+  if (P.p === "backup") return P.quiz || P.ask ? 1 + (P.qn || 0) : P.words ? 0.5 : 0;
+  if (P.p === "pkey") return !P.keys ? 0 : P.ki == null ? 1 : 2;
+  if (P.p === "reveal") return P.words ? 1 : 0;
   return P.p === "send" && P.whoDone && !P.whoPick ? 1 : 0;
 }
 /** A flow that moves to another phase: its content slides 12 pt and fades in (240 ms), forward from the right and
@@ -2927,9 +2895,9 @@ function renderPanel(enter = false) {
   globalThis.__pm?.("p0");
   if (S.holdPanel && !enter) { S.panelDirty = true; return; } // a moment is playing on this page: redraw right after it
   queueMicrotask(syncTabbar);
-  const el = $("#panel"), P = S.panel;
+  const el = $("#panel"), P = S.panel; guardScreen();
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
@@ -2955,7 +2923,7 @@ function renderPanel(enter = false) {
   if (pane) requestAnimationFrame(() => setTimeout(() => { if (!pane.isConnected) return; const fits = pane.scrollHeight - pane.clientHeight < 4; pane.classList.toggle("fits", fits); if (fits && pane.scrollTop) { pane.scrollTop = 0; pane.classList.remove("scrolled"); } }, 0));
   // A new step (form → review → sending → done) starts at the top, like a new screen: never half-scrolled, and the
   // phone's own page shift (left by the keyboard) is undone.
-  const key = `${P.p}:${P.step}:${P.whoDone ? 1 : 0}:${P.mode || ""}:${P.pick || ""}`;
+  const key = `${P.p}:${P.step}:${P.whoDone ? 1 : 0}:${P.mode || ""}:${P.pick || ""}:${["backup", "pkey", "reveal"].includes(P.p) ? stepPhase(P) : ""}`;
   if (key !== S.panelKey) { S.panelKey = key; if (pane) pane.classList.remove("scrolled"); /* a page just built is already at the top */ if (globalThis.ECRIN_WEB && !el.contains(document.activeElement)) window.scrollTo(0, 0); }
   else if (pane && was) { const at = () => pane.scrollTo({ top: was, behavior: "instant" }); at(); requestAnimationFrame(() => { if (pane.isConnected && Math.abs(pane.scrollTop - was) > 1) at(); }); } // same screen redrawn (a switch flipped): stay where you were, at once (the phone scrolls smoothly otherwise)
 }
@@ -2966,6 +2934,41 @@ function renderPanel(enter = false) {
 // put the page back where it belongs.
 if (globalThis.ECRIN_WEB) document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 120));
 
+// ---------------------------------------------------- secrets on screen and in the clipboard
+const secureNative = () => (globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.Plugins?.EcrinSecure : null);
+/** Copies a secret and empties the clipboard 60 s later. In the phone apps the phone itself does it (iPhone: the copy
+ *  expires on its own, even with Ecrin closed, and never syncs to other devices). In a browser it's cleared if it
+ *  still holds the secret and Ecrin is still open. */
+async function copySecret(el, w) {
+  if (!w) return;
+  try { const N = secureNative(); if (N) await N.copySecret({ text: w, seconds: 60 }); else throw 0; }
+  catch (_) {
+    try { await navigator.clipboard.writeText(w); } catch (_) { return toast("Couldn't copy", "err"); }
+    clearTimeout(S.phClip); S.phClip = setTimeout(async () => { try { if ((await navigator.clipboard.readText().catch(() => w)) === w) await navigator.clipboard.writeText(""); } catch (_) {} }, 60_000);
+  }
+  const t = el.querySelector("span"), was = el.dataset.was ||= t.textContent; el.classList.add("ok"); t.textContent = S.lang === "fr" ? "Copié · effacé dans 60 s" : "Copied · clears in 60 s"; haptic("light");
+  clearTimeout(el._t); el._t = setTimeout(() => { if (el.isConnected) { el.classList.remove("ok"); t.textContent = was; } }, 4000);
+}
+/** While words or a key are on screen, Android keeps them out of screenshots, screen recordings and the recent-apps
+ *  view (the iPhone app covers itself whenever you leave it). */
+let guardOn = false;
+function guardScreen() {
+  const P = S.panel, on = !!(P?.words || P?.keys || P?.ph || S.phrase); if (on === guardOn) return; guardOn = on;
+  try { secureNative()?.guard?.({ on })?.catch?.(() => {}); } catch (_) {}
+}
+// Leaving the app hides a key or the words you were viewing again: coming back asks for the password.
+document.addEventListener("visibilitychange", () => { const P = S.panel; if (document.hidden && P && ["reveal", "pkey"].includes(P.p) && (P.words || P.keys)) { P.words = P.keys = null; P.ki = null; renderPanel(); } });
+
+// ---------------------------------------------------- backup, private key: the shared pieces (Astra, design/security-settings)
+/** The Ecrin mark that fills as your paper copy is checked: a third for each right word, closed when all three are. */
+const BKM = "M90 12 150 90 90 168 30 90Z";
+const bkMark = (n, fresh) => `<svg class="bk-mark" viewBox="0 0 180 180" aria-hidden="true"><path class="bm-t" style="stroke-width:10!important" d="${BKM}"/>${n >= 3 && !fresh ? `<path class="bm-s" style="stroke-width:10!important" d="${BKM}"/>` : Array.from({ length: Math.min(3, n) }, (_, i) => `<path class="bm-s${fresh && i === n - 1 ? " new" : ""}" d="${BKM}" pathLength="300" style="stroke-width:10!important;stroke-dashoffset:${-i * 100}"/>`).join("")}<path class="bm-d" d="M90 55 116 90 90 125 64 90Z"/></svg>`;
+const crest = (ic) => `<span class="bk-crest">${ic}</span>`;
+/** The password step before anything secret is shown. */
+const authView = (form, icon, title, who) => `<form class="bks bk-auth" data-form="${form}"><div class="bk-in">${icon === "key" ? crest(I.key) : bkMark(0)}<h2>${title}</h2><p>Enter your password for <span data-notr>${esc(who)}</span>.</p></div>
+  <label class="bk-pw">${I.lock}<input name="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" autofocus required/></label><p class="err" data-err role="status"></p>
+  <div class="pfoot"><button class="btn primary xl">Continue</button>${form === "reveal" && S.bio ? `<button type="button" class="btn link bk-2" data-act="reveal-bio">${I.face}Use ${bioName()}</button>` : ""}</div></form>`;
+const bkRows = (rows) => `<div class="bk-sum">${rows.map(([a, b, ok]) => `<div><span>${a}</span><b${ok ? ' class="ok"' : ""}>${b}</b></div>`).join("")}</div>`;
 const phead = (title, extra = "") => `<header class="phead"><button class="ib" data-act="close" aria-label="Back">${I.back}</button><b>${title}</b><span>${extra}</span></header>`;
 
 function assetPick() {
@@ -3159,7 +3162,7 @@ function safety() {
     { ok: vaults > 0, pts: 20, t: "Safe set up", tip: "Set up your Safe", act: "panel", p: "vault" },
     { ok: share >= 0.5, pts: 15, t: "Most of your money is in the Safe", tip: `Move more into your Safe (${Math.round(share * 100)}% now)`, act: "panel", p: "protect" },
     { ok: S.alertsOn, pts: 10, t: "Safe alerts on", tip: "Turn on Telegram or email alerts", act: "panel", p: "rules" },
-    { ok: S.autolock > 0 && S.autolock <= 15, pts: 10, t: "Auto-lock in 15 minutes or less", tip: "Lock the wallet sooner", act: "settings" },
+    { ok: S.autolock > 0 && S.autolock <= 15, pts: 10, t: "Auto-lock in 15 minutes or less", tip: "Lock the wallet sooner", act: "panel", p: "setLock" },
     { ok: perms === 0, pts: 10, t: "No open token permissions", tip: `Revoke ${perms} token permission${perms > 1 ? "s" : ""}`, act: "perms" },
     { ok: !!(G.daily || G.cool), pts: 10, t: "Spending limit or cooling-off on", tip: "Add a spending limit", act: "go-limit" },
   ];
@@ -4114,62 +4117,58 @@ function notifsView() {
     ${phonePush && (S.pushOn || (permOk && recvWanted())) ? `<div class="sets">${row("push-test", I.send, "Send a test alert", "To this device", S.pushTesting ? `<i class="spin"></i>` : I.arrow)}</div>` : ""}
     <p class="fine pad nf-note">${phonePush ? (recvWanted() ? "Coins received, Safe alerts and price alerts reach you even when Ecrin is closed. Coins sent show while Ecrin is open." : "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open.") : "Coins received and sent show while Ecrin is open or in the background."}</p>`;
 }
+// Settings (Astra, design/security-settings): Security first, then three pages. Every row keeps the conditions, values and
+// actions it always had; a choice shows its value, a switch flips in place, an arrow opens a page.
+const setRow = (act, ic, label, val = "", extra = "") => `<button class="srow" data-act="${act}" ${extra}><span>${ic}${label}</span><span class="sv">${val}${act === "panel" || act === "perms" || act === "report" ? I.arrow : ""}</span></button>`;
+const setSw = (act, ic, label, on, extra = "") => `<button class="srow" role="switch" aria-checked="${!!on}" data-act="${act}" ${extra}><span>${ic}${label}</span><span class="sv"><span class="tsw${on ? " on" : ""}" aria-hidden="true"><i></i></span></span></button>`;
+const setLink = (href, ic, label, val = "") => `<a class="srow" href="${href}" target="_blank"><span>${ic}${label}</span><span class="sv">${val}${I.ext}</span></a>`;
+const setGrp = (body, title = "") => `${title ? `<div class="set-h">${title}</div>` : ""}<div class="sets s2">${body}</div>`;
+const LOCK_T = [[0, "When I leave"], [1, "1 min"], [5, "5 min"], [15, "15 min"], [60, "1 h"]], LOOKS = [["auto", "Automatic"], ["ecrin", "Ecrin"], ["dark", "Dark"], ["light", "Light"]];
+const setTo = (p, ic, label, val = "") => setRow("panel", ic, label, val, `data-p="${p}"`);
+const phraseChecked = () => { const own = ownPhrase(); return !!(own ? S.wbk?.[own.id] : S.backup)?.done; }; // never "checked" from a missing record
+const setLockRow = () => setTo("setLock", I.clock, "Auto-lock", LOCK_T.find(([m]) => m === S.autolock)?.[1] || "");
+const setBioRow = () => (globalThis.ECRIN_WEB && bioPossible() ? setSw("bio-toggle", I.face, bioName() === "Face ID" ? "Face ID" : "Biometric unlock", S.bio) : "");
+const setPhraseRow = (dot) => `<button class="srow set-bk" data-act="panel" data-p="phrase"><span>${dot ? `<i class="st-dot wt"></i>` : I.words}<span class="set-2"><b>Recovery phrase</b><small>${phraseChecked() ? "Paper copy checked" : "Paper copy not checked"}</small></span></span><span class="sv">${I.arrow}</span></button>`;
 function settingsView() {
-  if (sideOk() && S.sideOn === undefined) { S.sideOn = false; sideOn().then((v) => { S.sideOn = v; if (S.panel?.p === "settings") renderPanel(); }); }
-  const row = (act, ic, label, val = I.arrow, extra = "") => `<button class="srow" data-act="${act}" ${extra}><span>${ic}${label}</span><span class="sv">${val}</span></button>`;
-  const onOff = (v) => `<span class="tsw${v ? " on" : ""}" aria-hidden="true"><i></i></span><span class="vh">${v ? "On" : "Off"}</span>`;
-  const sec = (title, body) => `<div class="set-h">${title}</div><div class="sets">${body}</div>`;
-  return `${phead("Settings")}
-    ${(() => { const b = S.backup, st = b?.done ? ["ok", S.lang === "fr" ? "Confirmée" : "Confirmed"] : b?.skipped ? ["wt", "Save my phrase"] : ["wt", "Check your 12 words"]; // never "confirmed" from a missing record
-      return sec("Your phrase & keys", `
-      <button class="srow set-bk" data-act="panel" data-p="phrase"><span>${I.words}<span class="set-2"><b>Recovery phrase</b><small><i class="st-dot ${st[0]}"></i>${st[1]}</small></span></span><span class="sv">${I.arrow}</span></button>
-      ${row("panel", I.key, "Export private key", I.arrow, 'data-p="pkey"')}`) + sec("This device", `
-      <div class="srow"><span>${I.clock}Auto-lock</span><span class="seg">${[0, 1, 5, 15, 60].map((m) => `<button data-act="autolock" data-v="${m}" aria-pressed="${S.autolock === m}">${m === 0 ? "Always" : m < 60 ? m + "m" : "1h"}</button>`).join("")}</span></div>
-      ${globalThis.ECRIN_WEB && bioPossible() ? row("bio-toggle", I.face, bioName() === "Face ID" ? "Face ID" : "Biometric unlock", onOff(S.bio)) : ""}
-      ${row("lock", I.lock, "Lock now", "")}`); })()}
-    ${sec("Accounts", `
-      <button class="srow" data-act="panel" data-p="accts"><span>${I.users}<span class="set-2"><b>Switch account</b><small>${esc(curAcct().name)}</small></span></span><span class="sv">${I.arrow}</span></button>`)}
-    ${sec("Safe rules", `
-      ${row("panel", I.shield, "Safety", `Limits, freeze ${I.arrow}`, 'data-p="safety"')}`)}
-    ${sec("Connected apps", `
-      ${row("perms", I.ban, "Token permissions")}
-      ${globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? "" : row("panel", I.link, "Connected sites", I.arrow, 'data-p="sites"')}
-      ${globalThis.ECRIN_WEB ? row("panel", I.link, "Connected apps (WalletConnect)", I.arrow, 'data-p="wc"') : ""}`)}
-    ${sec("Preferences", `
-      ${IS_EXT && !FULL ? row("open-full", I.ext, "Open in a tab", I.arrow) : ""}${FULL ? row("open-popup", I.ext, "Open as popup", I.arrow) : ""}
-      ${row("panel", I.coinD, "Currency", `${S.cur || "USD"} ${I.arrow}`, 'data-p="currency"')}
-      ${row("panel", I.spark, "Price alerts", `${(() => { const n = Object.values(S.palerts || {}).filter(Boolean).length; return n ? `${n} on` : "Off"; })()} ${I.arrow}`, 'data-p="alerts"')}
-      <div class="srow"><span>${I.globe}Language</span><span class="seg">${LANGS.map(([k, l]) => `<button data-act="lang" data-v="${k}" aria-pressed="${S.lang === k}">${l}</button>`).join("")}</span></div>
-      <div class="srow th-row"><span>${look() === "light" ? I.sun : I.moon}Appearance</span></div>
-      <div class="th-pick" role="radiogroup" aria-label="Appearance">${[["auto", "Automatic"], ["ecrin", "Ecrin"], ["dark", "Dark"], ["light", "Light"]].map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div>
-      ${row("panel", '<b class="nf-ico">1.2</b>', "Numbers", `${NUM_FACES.find(([k]) => k === S.nums.face)[1]} ${I.arrow}`, 'data-p="numbers"')}`)}
-    ${sec("Networks", `
-      ${STORE ? "" : `<div class="srow"><span>${I.nodes}Networks</span><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span></div>`}
-      ${!STORE && isMain() && Object.values(NETS).some((N) => N.real && N.contract) ? row("tog", I.lock, "Safe on mainnet · early access", onOff(S.earlySafe), 'data-k="earlySafe"') : ""}
-      <p class="set-note">${isMain() ? (STORE ? `The Safe works on ${earlyList()}. It has not been audited yet.` : S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p>`)}
-    ${sec("Wallet", `
-      ${row("panel", I.users, "Contacts", `${Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0) || ""} ${I.arrow}`, 'data-p="contacts"')}
-      ${row("report", I.bars, "Monthly report")}`)}
-    ${sec("Home screen", `
-      ${row("panel", I.bell, "Notifications", `${notifOn() ? "On" : "Off"} ${I.arrow}`, 'data-p="notifs"')}
-      ${row("tog", I.sound, "Sounds", onOff(S.sounds), 'data-k="sounds"')}
-      ${row("tog", I.spark || I.sound, "Haptics", onOff(S.haptics !== false), 'data-k="haptics"')}
-      ${sideOk() ? row("side-toggle", I.side, "Open in the side panel", onOff(S.sideOn), 'data-hint="side"') : ""}
-      ${row("tog", I.img, "Show collectibles (NFTs)", onOff(S.showNfts), 'data-k="showNfts"')}
-      ${row("tog", I.eyeOff, "Hide balances of $1 or less", onOff(S.hideSmall), 'data-k="hideSmall"')}
-      ${row("tog", I.sort, "Order coins by", S.order === "name" ? "Name" : "Value", 'data-k="order"')}`)}
-    ${sec("About", `
-      ${row("tog", I.bug || I.shield, "Send crash reports", onOff(!S.noCrash), 'data-k="noCrash"')}
-      ${row("panel", I.sparkle, "What's new", `${VERSION}${typeof __ECRIN_BUILD__ !== "undefined" ? ` · ${__ECRIN_BUILD__}` : ""} ${I.arrow}`, 'data-p="news"')}
-      <a class="srow" href="https://ecrinprotocol.app/" target="_blank"><span>${I.globe}Website</span><span class="sv">${I.ext}</span></a>
-      <a class="srow" href="https://ecrinprotocol.app/how-it-works/" target="_blank"><span>${I.shield}How the Safe works</span><span class="sv">${I.ext}</span></a>
-      <a class="srow" href="https://ecrinprotocol.app/security/" target="_blank"><span>${I.check}Security and audits</span><span class="sv">${I.ext}</span></a>
-      ${row("panel", I.help, "Help & support", I.arrow, 'data-p="help"')}
-      ${row("panel", I.msg, "Report a problem or an idea", I.arrow, 'data-p="bug"')}
-      <a class="srow" href="https://ecrinprotocol.app/privacy/" target="_blank"><span>${I.lock}Privacy</span><span class="sv">${I.ext}</span></a>
-      <a class="srow" href="https://ecrinprotocol.app/terms/" target="_blank"><span>${I.card}Terms</span><span class="sv">${I.ext}</span></a>`)}
-    <div class="sets danger-z"><button class="srow danger" data-act="forget"><span>${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : IS_EXT ? "Remove wallet from this browser" : "Remove wallet from this browser"}</span><span></span></button></div>
-    <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · ${STORE ? "" : "beta · "}not audited</small></div>`;
+  const ok = phraseChecked();
+  return `${phead("Settings")}<div class="set2">${ok ? "" : setGrp(setPhraseRow(1))}
+    ${setGrp(`${ok ? setPhraseRow(0) : ""}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("setSec", I.key, "All security settings")}`, "Security")}
+    ${setGrp(`${setTo("setAcc", I.users, "Accounts & apps")}${STORE ? "" : setTo("setNet", I.nodes, "Networks", isMain() ? "Mainnet" : "Testnet")}${setTo("setPref", I.sort, "Preferences")}${setTo("setHelp", I.help, "Help & about")}`, "Wallet")}
+    <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · ${STORE ? "" : "beta · "}not audited</small></div></div>`;
+}
+function setSecView() {
+  return `${phead("Security")}<div class="set2">${setGrp(`${setPhraseRow(0)}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}`)}
+    ${setGrp(setTo("pkey", I.key, "Export private key"), "Private access")}
+    <button class="set-rm" data-act="forget">${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : "Remove wallet from this browser"}</button></div>`;
+}
+function setAccView() {
+  const people = Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0);
+  return `${phead("Accounts & apps")}<div class="set2">${setGrp(`${setTo("accts", I.users, "Switch account", `<span data-notr>${esc(curAcct().name)}</span>`)}${setTo("contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', "Contacts", people || "")}${setRow("report", I.bars, "Monthly report")}`)}
+    ${setGrp(`${setRow("perms", I.ban, "Token permissions")}${globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? "" : setTo("sites", I.link, "Connected sites")}${globalThis.ECRIN_WEB ? setTo("wc", I.link, "Connected apps (WalletConnect)") : ""}`)}
+    ${STORE ? `<p class="set-note">The Safe works on ${earlyList()}. It has not been audited yet.</p>` : ""}</div>`;
+}
+function setNetView() {
+  const main = isMain(), early = main && Object.values(NETS).some((N) => N.real && N.contract);
+  return `${phead("Networks")}<div class="set2">${setPick("net-mode", [["main", "Mainnet", "Real money"], ["test", "Testnet", "Free test coins"]], S.mode || DEFAULT_MODE)}
+    ${early ? setGrp(setSw("tog", I.lock, "Safe on mainnet · early access", S.earlySafe, 'data-k="earlySafe"')) : ""}
+    <p class="set-note">${main ? (S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p></div>`;
+}
+const setPick = (act, opts, cur) => `<div class="sets s2" role="radiogroup">${opts.map(([v, l, sub]) => `<button class="srow set-o" role="radio" aria-checked="${String(v) === String(cur)}" data-act="${act}" data-v="${v}"><span>${sub ? `<span class="set-2"><b>${l}</b><small>${sub}</small></span>` : l}</span><span class="sv">${String(v) === String(cur) ? I.check : ""}</span></button>`).join("")}</div>`;
+const setLockView = () => `${phead("Auto-lock")}<div class="set2"><p class="set-note">Ecrin locks itself after this long without being used.</p>${setPick("autolock", LOCK_T, S.autolock)}</div>`;
+const setLangView = () => `${phead("Language")}<div class="set2">${setPick("lang", LANGS.map(([k]) => [k, k === "fr" ? "Français" : "English"]), S.lang)}</div>`;
+const setLookView = () => `${phead("Appearance")}<div class="set2"><div class="sets s2 th-card"><div class="th-pick" role="radiogroup" aria-label="Appearance">${LOOKS.map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div></div></div>`;
+function setPrefView() {
+  if (sideOk() && S.sideOn === undefined) { S.sideOn = false; sideOn().then((v) => { S.sideOn = v; if (S.panel?.p === "setPref") renderPanel(); }); }
+  const al = Object.values(S.palerts || {}).filter(Boolean).length;
+  return `${phead("Preferences")}<div class="set2">${setGrp(`${setTo("currency", "", "Currency", S.cur || "USD")}${setTo("numbers", "", "Numbers", NUM_FACES.find(([k]) => k === S.nums.face)[1])}${setTo("setLang", "", "Language", S.lang === "fr" ? "Français" : "English")}${setTo("setLook", "", "Appearance", LOOKS.find(([t]) => t === S.theme)?.[1] || "")}`)}
+    ${setGrp(`${setTo("alerts", "", "Price alerts", al ? `${al} on` : "Off")}${setTo("notifs", "", "Notifications", notifOn() ? "On" : "Off")}${setSw("tog", "", "Sounds", S.sounds, 'data-k="sounds"')}${setSw("tog", "", "Haptics", S.haptics !== false, 'data-k="haptics"')}`)}
+    ${setGrp(`${setSw("tog", "", "Show collectibles (NFTs)", S.showNfts, 'data-k="showNfts"')}${setSw("tog", "", "Hide balances of $1 or less", S.hideSmall, 'data-k="hideSmall"')}${setRow("tog", "", "Order coins by", S.order === "name" ? "Name" : "Value", 'data-k="order"')}`)}
+    ${IS_EXT ? setGrp(`${!FULL ? setRow("open-full", "", "Open in a tab", I.ext) : setRow("open-popup", "", "Open as popup", I.ext)}${sideOk() ? setSw("side-toggle", "", "Open in the side panel", S.sideOn, 'data-hint="side"') : ""}`, "Chrome") : ""}</div>`;
+}
+function setHelpView() {
+  const W = "https://ecrinprotocol.app/";
+  return `${phead("Help & about")}<div class="set2">${setGrp(`${setTo("help", "", "Help & support")}${setTo("bug", "", "Report a problem or an idea")}${setTo("news", "", "What's new", `${VERSION}${typeof __ECRIN_BUILD__ !== "undefined" ? ` · ${__ECRIN_BUILD__}` : ""}`)}`)}
+    ${setGrp(`${setLink(W + "how-it-works/", "", "How the Safe works")}${setLink(W + "security/", "", "Security and audits", "Not audited")}${setSw("tog", "", "Send crash reports", !S.noCrash, 'data-k="noCrash"')}${setLink(W, "", "Website")}${setLink(W + "privacy/", "", "Privacy")}${setLink(W + "terms/", "", "Terms")}`)}</div>`;
 }
 // ---- Report a problem: straight to the team, with what helps fix it (never keys, the phrase or balances).
 const REPORT_URL = "https://ecrinprotocol.app/api/report";
@@ -4319,18 +4318,27 @@ async function phraseOfOpenWallet(main) {
 }
 /** The one place for the 12 words: see them again, or check the paper copy. */
 function phraseView() {
-  const b = S.backup, done = !!b?.done;
-  if (!done && b?.skipped) return backupNewView(); // never seen yet: show them, then check
-  return `${phead("Recovery phrase")}<p class="p-intro">${done ? "Your paper copy is checked. You can see your 12 words again or check the copy any time." : "These 12 words are the only way back to your Wallet if you lose this device. Check that your paper copy is right."}</p>
-    <div class="sets">
-      <button class="srow" data-act="panel" data-p="backup"><span>${I.shield}Check my paper copy</span><span class="sv">${I.arrow}</span></button>
-      <button class="srow" data-act="panel" data-p="reveal"><span>${I.eye}Show my 12 words</span><span class="sv">${I.arrow}</span></button>
-    </div>`;
+  const own = ownPhrase(), b = own ? S.wbk?.[own.id] : S.backup, done = !!b?.done, never = !own && !done && !!b?.skipped;
+  const go = (p, ic, t) => `<button class="srow" data-act="panel" data-p="${p}"><span>${ic}${t}</span><span class="sv">${I.arrow}</span></button>`;
+  return `${phead("Recovery phrase")}<div class="bks"><div class="bk-in">${bkMark(done ? 3 : 0)}<h2>${done ? "Paper copy checked" : never ? "Make a paper backup" : "Paper copy not checked"}</h2>
+    <p>${done ? "Keep your paper copy somewhere private. You can check it again whenever you need to." : never ? "Your 12 words let you restore this wallet on another device. Have paper and a pen ready." : "Your 12 words let you restore this wallet on another device. Make sure your paper copy is right."}</p></div>
+    ${bkRows([["Account", `<span data-notr>${esc(phraseCovers(own))}</span>`], ["Recovery phrase", "12 words"]])}
+    ${never ? "" : `<div class="sets s2 bk-go">${go("reveal", I.words, "View my 12 words")}</div>`}</div>
+    <div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="backup">${never ? "View my 12 words" : "Check my paper copy"}</button>${never ? `<button class="btn link bk-2" data-act="close">Later</button>` : ""}</div>`;
 }
-function revealView(title = "Recovery phrase") {
+/** The account on screen when it was imported with its own 12 words (else null: it belongs to the Ecrin phrase). */
+const ownPhrase = () => { const a = curAcct(); return a?.kind === "phrase" ? a : null; };
+/** Which accounts these 12 words bring back. */
+const phraseCovers = (own) => { if (own) return own.name; const l = (S.accts || DEF_ACCTS).filter((a) => a.kind === "hd"); return l.length === 1 ? l[0].name : S.lang === "fr" ? `${l.length} comptes` : `${l.length} accounts`; };
+/** The 12 words as you'd write them: 1 to 6 down the left, 7 to 12 down the right. Copy sits in the same card. */
+const wordList = (words, src) => `<div class="bk-sheet"><ol class="bk-words" data-notr>${words.map((w, i) => `<li><i>${i + 1}</i><b>${esc(w)}</b></li>`).join("")}</ol><button type="button" class="bk-copy" data-act="copy-phrase" data-src="${src}">${I.copy}<span>Copy the 12 words</span></button></div>`;
+function revealView() {
   const P = S.panel, a = curAcct(), own = a?.kind === "phrase", key = a?.kind === "key";
-  if (P.words) return `${phead(own ? `Recovery phrase of ${esc(a.name)}` : "Recovery phrase")}<p class="sub pad">${own ? `These 12 words are ${esc(a.name)}'s own, separate from your Ecrin recovery phrase${a.i ? ` (it is account ${a.i + 1} of this phrase)` : ""}. ` : key ? `${esc(a.name)} is an imported private key: it is not in this phrase. Its backup is the key itself (Export private key). ` : ""}Never type these anywhere but a wallet you trust. Ecrin will never ask for them.</p>${wordsTag("phrase")}<div class="phrase k-phrase shown">${P.words.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div><button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="panel">${I.copy}<span>Copy the 12 words</span></button>`;
-  return `${phead(title)}<form class="stack pad" data-form="reveal"><p class="sub">Enter your password to see your 12 words. Make sure nobody can see your screen.</p>${S.bio ? `<button type="button" class="btn primary bio-btn" data-act="reveal-bio">${I.face}Show with ${bioName()}</button><p class="or">or use your password</p>` : ""}<label class="fld"><span>Password</span><input name="pw" type="password" autofocus required/></label><p class="err" data-err></p><button class="btn primary xl">Show</button></form>`;
+  if (!P.words) return `${phead("Recovery phrase")}${authView("reveal", "gem", "View your 12 words", own ? a.name : "Ecrin")}`;
+  return `${phead("Recovery phrase")}<div class="bks bk-list">${own ? `<p class="bk-top">These 12 words are <span data-notr>${esc(a.name)}</span>'s own, separate from your Ecrin recovery phrase.${a.i ? ` It is account ${a.i + 1} of this phrase.` : ""}</p>` : key ? `<p class="bk-top"><span data-notr>${esc(a.name)}</span> is an imported private key: it is not in this phrase. Its backup is the key itself.</p>` : ""}
+    ${wordList(P.words.split(" "), "panel")}
+    <div class="bk-warn">${I.warn}<span>Keep your words private. Ecrin will never ask for them.</span></div></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="close">Done</button></div>`;
 }
 
 // ------------------------------------------------------------------ actions
@@ -4551,7 +4559,7 @@ const actions = {
   "ct-del": async (el) => { const f = el.dataset.f, a = el.dataset.a, n = S.book?.[f]?.[a]; if (!(await ask(`Delete ${n} from your contacts?`, { ok: "Delete", danger: true }))) return; delete S.book[f][a]; await local.set({ book: S.book }); renderPanel(); },
   report: async () => { S.stats = (await local.get("stats")).stats || {}; await loadActivity(); openPanel("report", { month: monthKey() }); },
   "rp-m": (el) => { if (!el.dataset.v) return; S.panel.month = el.dataset.v; renderPanel(); },
-  "reveal-bio": async () => { try { const words = await bioUnlock(S.bio); S.panel.words = await phraseOfOpenWallet(normalize(words)); renderPanel(); } catch (e) { toast(`${bioName()} didn't work. Use your password.`, "err"); } },
+  "reveal-bio": async () => { try { const words = await bioUnlock(S.bio); S.panel.words = S.panel.p === "backup" ? normalize(words) : await phraseOfOpenWallet(normalize(words)); renderPanel(); } catch (e) { toast(`${bioName()} didn't work. Use your password.`, "err"); } },
   cur: async (el) => { S.cur = el.dataset.v; await local.set({ cur: S.cur }); await loadFx(); toast(S.cur === "USD" || S.fx?.[S.cur] ? `Showing ${S.cur}` : `Couldn't get today's ${S.cur} rate. Showing USD until it loads.`, S.cur === "USD" || S.fx?.[S.cur] ? "win" : ""); renderPanel(); render(); },
   lang: async (el) => { S.lang = el.dataset.v; document.documentElement.lang = S.lang; await local.set({ lang: S.lang }); render(); renderPanel(); },
   "tour-go": (el) => { const i = Number(el.dataset.v), now = S.tour || 0; if (S.tour == null || S.tour >= TOUR.length || i === now) return; S.tourDir = i > now ? "fwd" : "back"; S.tour = i; render(); },
@@ -5111,25 +5119,21 @@ const actions = {
     if (S.backup?.skipped) { S.bkHide = true; return render(); } // hidden until Ecrin opens again
     S.backup = { ...S.backup, at: Date.now(), later: Date.now() }; await local.set({ backup: S.backup }); render();
   },
-  "bk-to-check": () => { const P = S.panel; if (!P.words || !P.wrote) return; P.quiz = wordQuiz(P.words.split(" ")); P.quizErr = false; renderPanel(); },
-  "bk-pick": (el) => { const P = S.panel, q = P.quiz?.find((x) => !x.ok); if (!q) return; if (el.dataset.w === P.words.split(" ")[q.i]) { q.ok = true; P.quizErr = false; haptic("select"); } else { P.quizErr = true; haptic("error"); } renderPanel(); },
-  "bk-done": async () => { const P = S.panel; if (!P.quiz || P.quiz.some((x) => !x.ok)) return;
-    S.backup = { ...S.backup, done: true }; P.words = null; await local.set({ backup: S.backup }); closePanel(); render(); haptic("success"); toast("Your recovery phrase is saved. Keep that paper safe.", "win"); },
+  "bk-to-check": () => { const P = S.panel; if (!P.words || !P.wrote) return; P.quiz = wordQuiz(P.words.split(" ")); P.qn = 0; P.bad = null; renderPanel(); },
+  "bk-pick": (el) => { const P = S.panel, q = P.quiz?.[P.qn || 0]; if (!q || q.ok) return; if (el.dataset.w === P.words.split(" ")[q.i]) { q.ok = P.fresh3 = true; P.bad = null; haptic("select"); } else { P.bad = el.dataset.w; haptic("error"); } renderPanel(); },
+  "bk-next": async () => { const P = S.panel; if (!P.quiz?.[P.qn || 0]?.ok) return; P.bad = null;
+    if ((P.qn || 0) < 2) { P.qn = (P.qn || 0) + 1; return renderPanel(); }
+    if (P.quiz.some((x) => !x.ok)) return;
+    S.backup = { ...S.backup, done: true }; await local.set({ backup: S.backup }); P.words = P.quiz = null; P.step = "done"; renderPanel(); render(); haptic("success"); },
+  // Back to where the check was started: Recovery phrase, or Home when it came from the reminder.
+  "bk-close": () => { S.panel.step = "form"; goBack(); },
+  "pk-open": (el) => { S.panel.ki = +el.dataset.i; renderPanel(); }, "pk-list": () => { S.panel.ki = null; renderPanel(); },
   // Later on the words screen at setup: the wallet opens now; the words are shown and checked when real coins arrive.
   "phrase-later": async () => {
     const c = await choose({ icon: I.shield, title: "Save them before money arrives", text: careP("Your wallet works now. These 12 words are the only way back into it if this phone is lost or broken. When your first coins arrive, Ecrin will ask you to write them down and check them."), safe: "Write them now", go: "Later", fine: "You can also do it any time in Settings, Recovery phrase." });
     if (c !== "go") return;
     S.busy = true; render(); await saveWallet(S.phrase, S.pw); await local.set({ backup: { at: Date.now(), done: false, skipped: true } });
     S.busy = false; S.phrase = S.pw = null; S.revealed = S.wrote = false; S.offerBio = true; home(); },
-  "bk-check": async () => {
-    const wa = wbkDue(), { phrase } = await session.get("phrase");
-    const own = wa ? (await openKeys((await local.get("keysBox")).keysBox, phrase).catch(() => ({})))[wa.id] : null;
-    const w = (own || phrase).split(" "), P = S.panel;
-    const ok = P.ask.every((i) => (document.querySelector(`[data-bk="${i}"]`)?.value || "").trim().toLowerCase() === w[i]);
-    if (!ok) return toast("Not quite. Check your paper and try again.", "err");
-    if (wa && own) { S.wbk = { ...S.wbk, [wa.id]: { ...S.wbk[wa.id], done: true } }; await local.set({ wbk: S.wbk }); closePanel(); render(); return toast(`${wa.name}'s backup confirmed. Keep that paper safe.`, "win"); }
-    S.backup = { ...S.backup, done: true }; await local.set({ backup: S.backup }); closePanel(); toast("Backup confirmed. Keep that paper safe.", "win");
-  },
   "bio-unlock": async () => {
     if (S.busy || !S.bio || S.bioRun) return;
     S.bioRun = true; S.bioBusy = "scan"; render();
@@ -5291,16 +5295,10 @@ const actions = {
   // Skipping the check: the wallet opens now, and the "Check your backup" card comes back tomorrow until it's done.
   "verify-later": async () => { S.busy = true; render(); await saveWallet(S.phrase, S.pw); await local.set({ backup: { at: Date.now() - (BK_DAYS - 1) * 86400_000, done: false } }); S.busy = false; S.phrase = S.pw = null; S.offerBio = true; home(); },
   forgot: async () => { if (await ask("Without the password, the only way back in is your recovery phrase. Remove this wallet from this device and import it again?", { title: "Forgot your password?", ok: "Remove and re-import", danger: true })) forget(); },
-  // Copying the 12 words: some people keep an encrypted copy in a password manager. The clipboard is emptied after
-  // 60 s (if it still holds the phrase and Ecrin is still open), so the words don't linger for other apps to read.
-  "copy-phrase": async (el) => {
-    const src = el.dataset.src, w = src === "new" ? S.phrase : src === "np" ? S.panel?.ph : S.panel?.words; // "bk": the backup flow's words
-    if (!w) return;
-    try { await navigator.clipboard.writeText(w); } catch (_) { return toast("Couldn't copy", "err"); }
-    const t = el.querySelector("span"); el.classList.add("ok"); t.textContent = "Copied · clears in 60 s"; navigator.vibrate?.(8);
-    toast("Copied. Paste it only into a password manager or wallet you trust.", "win");
-    clearTimeout(S.phClip); S.phClip = setTimeout(async () => { try { if ((await navigator.clipboard.readText().catch(() => w)) === w) await navigator.clipboard.writeText(""); } catch (_) {} if (el.isConnected) { el.classList.remove("ok"); t.textContent = "Copy the 12 words"; } }, 60_000);
-  },
+  // Copying the 12 words or a private key: some people keep an encrypted copy in a password manager. The clipboard is
+  // emptied after 60 s, so the secret doesn't linger for other apps to read.
+  "copy-phrase": (el) => { const src = el.dataset.src; return copySecret(el, src === "new" ? S.phrase : src === "np" ? S.panel?.ph : S.panel?.words); }, // "bk": the backup flow's words
+  "copy-key": (el) => copySecret(el, S.panel?.keys?.[S.panel.ki]?.[1]),
   copy: async (el) => {
     await navigator.clipboard.writeText(el.dataset.v);
     if (!el.classList.contains("ad-copy") && copied(el)) return;
@@ -5622,7 +5620,7 @@ const actions = {
   num: async (el) => { S.nums[el.dataset.k] = el.dataset.v; applyNums(); await local.set({ nums: S.nums }); renderPanel(); render(); },
   autolock: async (el) => { S.autolock = Number(el.dataset.v); await local.set({ autolock: S.autolock }); await touch(); renderPanel(); },
   theme: async (el) => { S.theme = el.dataset.v; applyTheme(); await local.set({ theme: S.theme }); render(); renderPanel(); },
-  lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = null; S.counted = false; S.entered = false; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
+  lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = null; guardScreen(); S.counted = false; S.entered = false; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
 };
 
@@ -5978,7 +5976,7 @@ document.addEventListener("pointerdown", (e) => {
 document.addEventListener("submit", async (e) => {
   const f = e.target, kind = f.dataset.form; if (!kind) return;
   e.preventDefault();
-  const d = Object.fromEntries(new FormData(f)), err = (m) => { const x = f.querySelector("[data-err]"); if (x) x.textContent = m; };
+  const d = Object.fromEntries(new FormData(f)), err = (m) => { const x = f.querySelector("[data-err]"); if (x) { x.textContent = m; if (S.lang !== "en") translate(x, S.lang); } };
   if (kind === "pw") {
     if (strength(d.pw) < 2) return err("Use at least 8 characters, mixing letters and numbers.");
     if (d.pw !== d.pw2) return err("The two passwords don't match.");
@@ -6023,12 +6021,24 @@ document.addEventListener("submit", async (e) => {
       if (ACCT.sui && !ACCT.only) keys.push(["Sui", suiKeyHex(ACCT.sui)]);
       if (ACCT.btc && !ACCT.only) keys.push(["Bitcoin (WIF)", btcLib.WIF().encode(ACCT.btc.priv)]);
       if (ACCT.xrp && !ACCT.only) keys.push(["XRP Ledger (secp256k1, hex)", Array.from(ACCT.xrp.priv, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase()]);
-      S.panel.keys = keys; renderPanel();
-    } catch (_) { err("Wrong password."); }
+      S.panel.keys = keys; S.panel.ki = keys.length === 1 ? 0 : null; renderPanel();
+    } catch (_) { err("Wrong password"); }
     return;
   }
+  if (kind === "bkword") {
+    const P = S.panel;
+    if (P.ok) { P.ok = P.bad = false; P.typed = "";
+      if (P.qn < 2) { P.qn++; return renderPanel(); }
+      if (P.who) { S.wbk = { ...S.wbk, [P.who.id]: { ...S.wbk?.[P.who.id], done: true } }; await local.set({ wbk: S.wbk }); }
+      else { S.backup = { ...S.backup, done: true }; await local.set({ backup: S.backup }); }
+      P.step = "done"; renderPanel(); render(); haptic("success"); return; }
+    const { phrase } = await session.get("phrase"), own = P.who ? (await openKeys((await local.get("keysBox")).keysBox, phrase).catch(() => ({})))[P.who.id] : null;
+    if (P.who && !own) return toast("Couldn't read this account's words. Try again.", "err"); // never checked against another account's words
+    P.typed = String(d.word || "").trim().toLowerCase(); P.ok = P.typed === (own || phrase).split(" ")[P.ask[P.qn]]; P.bad = !P.ok; if (P.ok) P.fresh3 = true;
+    haptic(P.ok ? "select" : "error"); renderPanel(); return;
+  }
   if (kind === "reveal") {
-    try { const { box } = await local.get("box"); S.panel.words = await phraseOfOpenWallet(await open(box, d.pw)); renderPanel(); } catch (_) { err("Wrong password"); }
+    try { const { box } = await local.get("box"); const w = await open(box, d.pw); S.panel.words = S.panel.p === "backup" ? w : await phraseOfOpenWallet(w); renderPanel(); } catch (_) { err("Wrong password"); }
   }
 });
 
@@ -6889,22 +6899,23 @@ function backupCard() {
 /** A backup whose words were never shown (Later at setup): unlock, show the 12 words, then the same word check as setup. */
 function backupNewView() {
   const P = S.panel;
-  if (!P.words) return revealView("Save your recovery phrase");
+  if (P.step === "done") return bkDoneView();
+  if (!P.words) return `${phead("Recovery phrase")}${authView("reveal", "gem", "View your 12 words", "Ecrin")}`;
   const words = P.words.split(" ");
-  if (!P.quiz) return `${phead("Save your recovery phrase")}<div class="stack pad bk-flow">
-    <p class="sub">Write these 12 words on paper, in order. Keep the paper somewhere safe, offline.</p>
-    ${wordsTag("phrase")}<div class="phrase k-phrase shown">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div>
-    <button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="bk">${I.copy}<span>Copy the 12 words</span></button>
-    <label class="tick"><input type="checkbox" data-bkwrote ${P.wrote ? "checked" : ""}/><span>I wrote it down somewhere safe, offline</span></label></div>
-    <div class="pfoot"><button class="btn primary xl" data-act="bk-to-check" ${P.wrote ? "" : "disabled"}>Continue</button></div>`;
-  const q = P.quiz.find((x) => !x.ok) || null;
-  return `${phead("Check your words")}<div class="stack pad bk-flow">
-    <p class="sub">Pick the right word for each number. This proves your copy is complete.</p>
-    <div class="quiz">${P.quiz.map((x) => `<span class="qz ${x.ok ? "ok" : x === q ? "now" : ""}"><i>#${x.i + 1}</i>${x.ok ? esc(words[x.i]) : "—"}</span>`).join("")}</div>
-    ${q ? `<div class="choices">${q.opts.map((w) => `<button class="choice" data-act="bk-pick" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : `<div class="allset">${I.check}<b>All correct</b></div>`}
-    <p class="err">${P.quizErr ? "Not that one. Check your paper." : ""}</p></div>
-    <div class="pfoot"><button class="btn primary xl" data-act="bk-done" ${q ? "disabled" : ""}>Done</button></div>`;
+  if (!P.quiz) return `${phead("Recovery phrase")}<div class="bks bk-list">
+    <div class="bk-in"><h2>Write these 12 words down</h2><p>On paper, from 1 to 12. Down the left, then down the right.</p></div>${wordList(words, "bk")}
+    <div class="bk-warn">${I.warn}<span>Keep your words private. Ecrin will never ask for them.</span></div></div>
+    <div class="pfoot"><label class="tick bk-tick"><input type="checkbox" data-bkwrote ${P.wrote ? "checked" : ""}/><span>I wrote it down</span></label><button class="btn primary xl" data-act="bk-to-check" ${P.wrote ? "" : "disabled"}>Check my paper copy</button></div>`;
+  const n = P.qn || 0, q = P.quiz[n];
+  return `${phead("Check backup")}<div class="bks"><div class="bk-in">${bkMark(n + (q.ok ? 1 : 0), bkFresh(P))}<small>Check ${n + 1} of 3</small><h2>Word ${q.i + 1}</h2><p>Which word is in this position on your paper?</p></div>
+    <div class="bk-opts" role="radiogroup" data-notr>${q.opts.map((w) => { const st = q.ok && w === words[q.i] ? "ok" : P.bad === w ? "no" : ""; return `<button class="${st}" role="radio" aria-checked="${!!st}" data-act="bk-pick" data-w="${esc(w)}" ${q.ok ? "disabled" : ""}><span>${esc(w)}</span><i>${st === "ok" ? I.check : st === "no" ? I.x : ""}</i></button>`; }).join("")}</div>
+    <p class="bk-res ${q.ok ? "ok" : "no"}" role="status">${q.ok ? "Correct." : P.bad ? "Check your paper and try again." : ""}</p></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="bk-next" ${q.ok ? "" : "disabled"}>${n === 2 ? "Finish" : "Continue"}</button></div>`;
 }
+/** True once, on the redraw right after a right word: its third of the mark draws itself then, never again. */
+function bkFresh(P) { const f = !!P.fresh3; if (f) queueMicrotask(() => { P.fresh3 = false; }); return f; }
+const bkDoneView = () => `${phead("Check backup")}<div class="bks"><div class="bk-in">${bkMark(3)}<h2>Backup confirmed</h2><p>Your paper copy matches. Keep it somewhere private, away from this device.</p></div>
+  ${bkRows([["Backup", "Checked", 1], ["Method", "Paper copy"]])}</div><div class="pfoot"><button class="btn primary xl" data-act="bk-close">Done</button></div>`;
 /** Three numbers to check, each with six choices (the right word and five others). */
 function wordQuiz(words) {
   const idx = []; while (idx.length < 3) { const i = Math.floor(Math.random() * 12); if (!idx.includes(i)) idx.push(i); }
@@ -6912,13 +6923,17 @@ function wordQuiz(words) {
 }
 function backupView() {
   const P = S.panel;
-  if (!wbkDue() && S.backup?.skipped) return backupNewView();
-  if (!P.ask) { const a = new Set(); while (a.size < 3) a.add(Math.floor(Math.random() * 12)); P.ask = [...a].sort((x, y) => x - y); }
-  const wa = wbkDue();
-  return `${phead(wa ? `Check ${esc(wa.name)}'s backup` : "Check your backup")}
-    <p class="p-intro">Look at the paper where you wrote ${wa ? `${esc(wa.name)}'s 12 words` : "your recovery phrase"} and type these words.</p>
-    <div class="stack pad">${P.ask.map((i) => `<label class="fld"><span>Word #${i + 1}</span><input data-bk="${i}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>`).join("")}</div>
-    <div class="pfoot"><button class="btn primary xl" data-act="bk-check">Confirm</button></div>`;
+  if (P.step === "done") return bkDoneView();
+  // Whose words: from an account's own page, that account's; from the reminder on Home, the one it names.
+  if (P.who === undefined) { const own = ownPhrase(); P.who = (S.pstack?.some((x) => x.p === "phrase") ? own : wbkDue() || own) || null; }
+  const wa = P.who;
+  if (!wa && S.backup?.skipped && !S.backup.done) return backupNewView();
+  if (!P.ask) { const a = new Set(); while (a.size < 3) a.add(Math.floor(Math.random() * 12)); P.ask = [...a].sort((x, y) => x - y); P.qn = 0; }
+  const n = P.qn;
+  return `${phead("Check backup")}<form class="bks bk-type" data-form="bkword"><div class="bk-in">${bkMark(n + (P.ok ? 1 : 0), bkFresh(P))}<small>Check ${n + 1} of 3${wa ? ` · <span data-notr>${esc(wa.name)}</span>` : ""}</small><h2>Word ${P.ask[n] + 1}</h2><p>Type this word from your paper copy.</p></div>
+    <label class="bk-pw${P.ok ? " ok" : P.bad ? " no" : ""}"><input name="word" type="text" value="${esc(P.typed || "")}" placeholder="Word ${P.ask[n] + 1}" aria-label="Word ${P.ask[n] + 1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required ${P.ok ? "readonly" : ""}/>${P.ok ? I.check : ""}</label>
+    <p class="bk-res ${P.ok ? "ok" : "no"}" role="status">${P.ok ? "Correct." : P.bad ? "Check your paper and try again." : ""}</p>
+    <div class="pfoot"><button class="btn primary xl">${!P.ok ? "Check word" : n === 2 ? "Finish" : "Continue"}</button></div></form>`;
 }
 
 /* ------------------------------------------------------------------ address book, incoming coins, phone touches */
@@ -6975,7 +6990,7 @@ function playRecv() {
 }
 /** The coin that just arrived lights up its part of the diamond once. */
 function glowSeg(u) {
-  for (const e of document.querySelectorAll(`.lz-seg[data-u="${CSS.escape(u)}"]`)) e.animate([{ strokeWidth: 2.2, filter: "none" }, { strokeWidth: 5.5, filter: "drop-shadow(0 0 9px var(--cc))", offset: 0.3 }, { strokeWidth: 2.2, filter: "none" }], { duration: 1800, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  for (const e of document.querySelectorAll(`.nw-line i[data-u="${CSS.escape(u)}"]`)) e.animate([{ transform: "none" }, { transform: "scaleY(3)", offset: 0.3 }, { transform: "none" }], { duration: 1800, easing: "cubic-bezier(.2, .8, .2, 1)" });
 }
 /** Kept as a no-op for its callers: Astra's motion has no count-up. */
 function worthCountUp() { /* Astra: no count-up; changed digits fade in through rollDigits */ }

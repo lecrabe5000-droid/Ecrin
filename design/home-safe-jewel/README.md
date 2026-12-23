@@ -39,3 +39,9 @@ Review [short French long balance](screens/home-short-fr-light-long.png), [hidde
 The uninterrupted 9-unit rim, 6-unit inset bevel and 66 × 78 sapphire centre share a 180-unit viewBox. Keep the negative space open at small sizes. Use the two oblique side cuts to leave the centre face uninterrupted. No centre seam or looping light. A separate fine perimeter shows time.
 
 Compare [Testnet](screens/home.png) and [Mainnet](screens/mainnet.png). The badge collapses when absent. The primary is white on navy and dark ink on light as in Backup. Checked 368 layouts across four viewports, English and French, light and dark, including hidden and four numeric presets for both Home variants and the resting Safe.
+
+## What the app uses (owner's decisions, 23 Dec 2026)
+
+- **Home top: used as designed**, with more open digits: letter-spacing -0.01em (not -0.055em), cents at 60%.
+- **Safe: the jewel is not used.** The Safe keeps the outlined diamond it had in 0.30.179, with the number inside. Please start from that one.
+- **Words screen** (design/security-settings): numbered 1 to 6 down the left and 7 to 12 down the right, larger words, Copy inside the card, "I wrote it down" as a full-width row.

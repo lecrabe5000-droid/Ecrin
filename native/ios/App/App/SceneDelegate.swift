@@ -49,6 +49,7 @@ class EcrinViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(EcrinReviewPlugin())
         bridge?.registerPluginInstance(EcrinLivePlugin())
+        bridge?.registerPluginInstance(EcrinSecurePlugin())
         hideKeyboardBar()
         // No dark flash on opening: the app, and the page's very first paint, are already the wallet's colour.
         paintBehind()
@@ -127,6 +128,25 @@ public class EcrinReviewPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
         }
     }
+}
+
+/// Copies recovery words or a private key so that iOS itself forgets them after a while (even with Ecrin closed) and
+/// never sends them to the person's other devices.
+@objc(EcrinSecurePlugin)
+public class EcrinSecurePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "EcrinSecurePlugin"
+    public let jsName = "EcrinSecure"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "copySecret", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "guard", returnType: CAPPluginReturnPromise)]
+    @objc func copySecret(_ call: CAPPluginCall) {
+        guard let text = call.getString("text"), !text.isEmpty else { call.reject("Nothing to copy"); return }
+        let seconds = call.getInt("seconds") ?? 60
+        DispatchQueue.main.async {
+            UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(TimeInterval(seconds))])
+            call.resolve()
+        }
+    }
+    /// The iPhone app already covers itself in the app switcher (SceneDelegate), so there is nothing to switch on.
+    @objc(guard:) func guardScreen(_ call: CAPPluginCall) { call.resolve() }
 }
 
 /// The Live Activity's data. The same type is declared in the EcrinLive extension: ActivityKit matches them by name.
