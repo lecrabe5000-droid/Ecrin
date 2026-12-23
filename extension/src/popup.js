@@ -529,11 +529,11 @@ async function recvSync() {
 const recvSoon = () => recvSync().catch((e) => console.warn("received alerts", e));
 /** You're looking at Ecrin and it just showed this arrival: the server doesn't push the same money a minute later. */
 async function recvSeen(got) {
-  if (document.hidden || !recvWanted() || !(await local.get("recvSig")).recvSig) return;
+  if (document.hidden || S.screen !== "home" || S.panel || !recvWanted() || !(await local.get("recvSig")).recvSig) return;
   const keyOf = (i) => (i.a === "usdc" ? "usdc" : i.a === "native" ? "nat" : isTokA(i.a) ? recvTokenKey(i.k, tokAddrOf(i.a)) : null);
   const seen = got.filter((x) => keyOf(x.i)).map((x) => { const fam = NETS[x.i.k]?.fam, dec = x.i.a === "usdc" ? 6 : isTokA(x.i.a) ? tokMeta(x.i.k, tokAddrOf(x.i.a)).dec : fam === "evm" ? 18 : 9;
     return { net: x.i.k, addr: recvAddrs().find((y) => y.fam === fam)?.addr, asset: keyOf(x.i), amount: String(toRaw(x.d.toFixed(Math.min(dec, 9)), dec)) }; }).filter((x) => x.addr && x.amount !== "0");
-  if (seen.length) await recvPost({ sub: { endpoint: (await pushSub()).endpoint }, seen });
+  if (seen.length) await recvPost({ sub: { endpoint: (await pushSub()).endpoint }, seen, shown: true });
 }
 async function pushStop() {
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
