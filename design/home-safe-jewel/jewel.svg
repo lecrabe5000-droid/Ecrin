@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+ <defs>
+  <linearGradient id="rim" x1=".12" y1="0" x2=".84" y2="1">
+   <stop stop-color="#7b99ef"/><stop offset=".23" stop-color="#f8ffff"/>
+   <stop offset=".46" stop-color="#a5c6ff"/><stop offset=".65" stop-color="#567be1"/>
+   <stop offset=".86" stop-color="#dcefff"/><stop offset="1" stop-color="#859aff"/>
+  </linearGradient>
+  <linearGradient id="edge" x1=".9" y1="0" x2=".1" y2="1">
+   <stop stop-color="#ffffff"/><stop offset=".31" stop-color="#638bff"/>
+   <stop offset=".63" stop-color="#d8f0ff"/><stop offset="1" stop-color="#4561c9"/>
+  </linearGradient>
+  <linearGradient id="core" x1=".24" y1="0" x2=".68" y2="1">
+   <stop stop-color="#efffff"/><stop offset=".29" stop-color="#9dcaff"/>
+   <stop offset=".61" stop-color="#487aff"/><stop offset="1" stop-color="#233ed0"/>
+  </linearGradient>
+  <radialGradient id="aura">
+   <stop stop-color="#558bff" stop-opacity=".44"/><stop offset="1" stop-color="#356aff" stop-opacity="0"/>
+  </radialGradient>
+ </defs>
+ <circle cx="90" cy="90" r="90" fill="url(#aura)"/>
+ <g stroke-linejoin="round">
+  <path d="M90 15 154 90 90 165 26 90Z" stroke="url(#edge)" stroke-width="9"/>
+  <path d="M90 15 154 90 90 165 26 90Z" stroke="url(#rim)" stroke-width="6"/>
+  <path d="M90 51 123 90 90 129 57 90Z" fill="url(#core)" stroke="url(#edge)" stroke-width="1.5"/>
+ </g>
+ <path d="M90 52 72 80 90 128 58 90Z" fill="#e1ffff" opacity=".32"/>
+ <path d="M90 52 122 90 90 128 108 100Z" fill="#193bab" opacity=".32"/>
+ <path d="M58 90 90 52 72 80Z" fill="white" opacity=".25"/>
+ <path d="M90 52 108 100 122 90Z" fill="#bcdcff" opacity=".3"/>
+</svg>
