@@ -437,9 +437,42 @@ main>section:focus{outline:none}
 #story{height:330svh;background:#091339}
 .film{position:sticky;top:0;height:100svh;display:grid;align-items:center;overflow:clip;background:radial-gradient(ellipse closest-side at 73% 50%,#162f76,transparent)}
 .cut .copy{min-width:0}
-.prism{display:block;width:100%;height:min(68svh,41vw,660px);
- -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);
- mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+/* The Safe card in the story. One unit (em) is a thirtieth of the card, so it all scales as one piece. */
+.tale{container-type:size;display:grid;justify-items:center;width:100%;height:min(68svh,41vw,660px);perspective:1500px;pointer-events:none;user-select:none}
+.tale-in{--rows:2;--f:0;position:absolute;inset:0;margin:auto;font-size:min(3.12cqw,3.5cqh,16.4px);width:30em;height:17.7em;transform:translateY(calc(var(--rows)*-1.35em - .5em)) rotateY(-9deg) rotateX(4deg);transition:transform .8s cubic-bezier(.22,1,.36,1);font-family:"IBM Plex Sans",Inter,system-ui,sans-serif;letter-spacing:0;text-align:left;color:#fff}
+.tale[data-step="1"] .tale-in{--rows:1;--f:3;transform:translateY(-1.85em) rotateY(-6deg) rotateX(3deg)}
+.tale[data-step="2"] .tale-in{--rows:3;--f:71;transform:translateY(-4.55em) rotateY(-3deg) rotateX(2deg)}
+.tale[data-step="3"] .tale-in{transform:translateY(-3.2em) rotateY(-9deg) rotateX(4deg)}
+.tale .card{position:absolute;inset:0;border-radius:1.7em;overflow:hidden;background:#12110b;box-shadow:0 2.2em 4.4em -1.1em #000316d9,0 0 0 1px #ffffff1a}
+.tale .art{position:absolute;inset:-.4%;width:100.8%;height:100.8%;object-fit:cover;max-width:none}
+.tale .brand{position:absolute;left:1.6em;top:1.45em;display:flex;align-items:center;gap:.7em;font-weight:500;font-size:1.3em;line-height:1}
+.tale .brand svg{width:1.7em;height:1.7em}
+.tale .big{position:absolute;left:1.95em;bottom:1.65em;transition:opacity .38s,transform .5s cubic-bezier(.22,1,.36,1)}
+.tale .big>b{display:block;font-size:3.65em;line-height:1;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tale .big>b small{display:inline;margin:0;font-size:.6em;letter-spacing:0;color:#c7cfe6}
+.tale .big>span{display:block;margin-top:.75em;font-size:1.28em;line-height:1.2;color:#dbe0ef}
+.tale .facts{display:flex;gap:2.1em;margin-top:1.25em}
+.tale .facts small{display:block;font-size:.88em;line-height:1;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:#d3d8e6;margin-bottom:.6em;white-space:nowrap}
+.tale .facts b{display:block;font-size:1.27em;line-height:1.1;font-weight:500;white-space:nowrap}
+.tale .swap{display:grid}.tale .swap>span{grid-area:1/1;opacity:0;transition:opacity .38s}
+.tale .f1 b,.tale .f2 b,.tale .gold{color:#ffd58a}
+.tale[data-step="0"] .rest,.tale:not([data-step="0"]) .first{opacity:0;transform:translateY(.5em)}
+.tale[data-step="1"] .f1,.tale[data-step="2"] .f2,.tale[data-step="3"] .f3,.tale[data-step="0"] .f3{opacity:1}
+.tale .edge{position:absolute;inset:-.2em;width:calc(100% + .4em);height:calc(100% + .4em);overflow:visible;fill:none;filter:drop-shadow(0 0 .45em #ffcd78a6);opacity:0;transition:opacity .6s .25s}
+.tale .edge rect{width:100%;height:100%;rx:1.85em;stroke:#ffcf85;stroke-width:.2em;stroke-linecap:round;stroke-dasharray:var(--f) 200;transition:stroke-dasharray 1.3s cubic-bezier(.35,0,.15,1)}
+.tale[data-step="1"] .edge,.tale[data-step="2"] .edge{opacity:1;transition:opacity .2s}
+.tale .slip{position:absolute;left:6%;right:6%;top:calc(100% - 1.8em);height:calc(var(--rows)*2.7em + 2.9em);border-radius:0 0 1.4em 1.4em;overflow:hidden;background:linear-gradient(#152870,#11205c);box-shadow:inset 0 0 0 1px #aabeff29,0 1.6em 3.2em -1.2em #000316cc;transition:height .7s cubic-bezier(.22,1,.36,1)}
+.tale .slip>div{position:absolute;inset:2.3em 1.4em auto;opacity:0;transform:translateY(-.8em);transition:opacity .26s,transform .5s cubic-bezier(.22,1,.36,1)}
+.tale[data-step="0"] .s0,.tale[data-step="1"] .s1,.tale[data-step="2"] .s2,.tale[data-step="3"] .s3{opacity:1;transform:none;transition-delay:.14s}
+.tale .slip>div>div{display:flex;align-items:center;justify-content:space-between;gap:1em;height:2.7em;box-sizing:border-box;white-space:nowrap}
+.tale .slip>div>div+div{border-top:1px solid #aabeff24}
+.tale .slip span,.tale .slip b,.tale .slip em{font-size:1em;font-style:normal}
+.tale .slip span{display:flex;align-items:center;color:#b3c0ef}.tale .slip b{font-weight:500;color:#fff}.tale .slip em{font-weight:400;color:#b3c0ef}
+.tale .slip em.gold{color:#ffd58a}.tale .slip b.done{color:#7fe3b8}
+.tale .slip .coin{display:block;width:1.5em;height:1.5em;margin:0 .6em 0 0;flex:none}
+.tale .slip .coin svg{display:block;width:100%;height:100%}
+.tale .slip i:not(.coin){display:block;width:1.35em;height:1.35em;border-radius:50%;box-shadow:inset 0 0 0 1.5px #aabeff73}
+.tale .slip i.on:not(.coin){box-shadow:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1748' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 12.4l3 3 6-6.300'/%3E%3C/svg%3E")}
 .lines{display:grid}
 .lines>div{grid-area:1/1}
 .lines>div:not(:first-child){opacity:0}
@@ -449,7 +482,8 @@ main>section:focus{outline:none}
 @media(max-width:810px){
  .film{background:radial-gradient(ellipse 65% 38% at 50% 28%,#162f76,transparent)}
  .cut{grid-template-columns:100%;gap:3svh}
- .prism{grid-row:1;height:min(40svh,90vw)}
+ .tale{grid-row:1;height:min(40svh,90vw)}
+ .tale .tale-in{font-size:min(2.95cqw,3.5cqh)}
  .cut .copy{width:min(100%,460px);margin:auto}
  .cut .over{margin-bottom:12px}
  .lines h2{font-size:clamp(33px,min(10vw,6.3svh),54px)}
@@ -479,7 +513,7 @@ main>section:focus{outline:none}
  #top .intro h1{font-size:min(10vw,5.4svh)}
  #top .intro p{font-size:14px;line-height:1.32}
  #top .sculpture{flex-basis:180px;min-height:180px}
- #story .prism{height:34svh}
+ #story .tale{height:34svh}
  #story .lines h2{font-size:min(9vw,5.35svh)}
  #story .lines p{font-size:15px;line-height:1.38;margin-top:10px}
  #story .switch{margin-top:13px}
@@ -492,6 +526,7 @@ main>section:focus{outline:none}
  #top .intro p,.buttons{margin-top:14px}
 }
 @media(prefers-reduced-motion:reduce){
+ .tale *{transition:none!important}
  #story .switch:before,#time .switch:before,#wallet .switch:before{transition:none}
 }
 
@@ -538,4 +573,9 @@ main>section:focus{outline:none}
  /* Screen height plus the proportional bezel totals 2.09 times the width. */
  #wallet .storeShot{width:min(86%,calc((100cqh - 18px)/2.09),310px)}
  #wallet #tabnote{max-width:34ch}
+}
+/* Very short phones: the card keeps its size and tells the step by itself. */
+@container (max-height:235px){
+ .tale .tale-in{font-size:min(3.1cqw,5.3cqh);transform:none!important}
+ .tale .slip{display:none}
 }

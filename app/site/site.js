@@ -26,13 +26,29 @@ const site='https://ecrinprotocol.app'
 const tabs=()=>[T('Wallet','Portefeuille'),'Safe',T('Activity','Activité')]
 const chapters=()=>[
  [T('You choose<br><em>the delay.</em>','Vous fixez<br><em>le délai.</em>'),T('When you withdraw from your Safe to a new address, the money waits. You can cancel the withdrawal during that time.','Vous choisissez le délai de retrait vers une nouvelle adresse. Vous pouvez annuler le retrait à tout moment pendant ce délai.')],
- [T('The countdown<br><em>starts.</em>','Le décompte<br><em>commence.</em>'),T('You request a withdrawal of 300 USDC to a new address. Your 24-hour delay starts now. The money stays in your Safe.','Vous demandez un retrait de 300 USDC vers une nouvelle adresse. Le délai de 24 h commence. Les fonds restent dans votre Safe.')],
+ [T('The countdown<br><em>starts.</em>','Le décompte<br><em>commence.</em>'),T('You request a withdrawal of 300 USDC to a new address. Your 72-hour delay starts now. The money stays in your Safe.','Vous demandez un retrait de 300 USDC vers une nouvelle adresse. Le délai de 72 h commence. Les fonds restent dans votre Safe.')],
  [T('You check<br><em>the details.</em>','Vous vérifiez<br><em>les détails.</em>'),T('Check the amount and address. When the delay ends, you can release the withdrawal in Ecrin. Nothing is sent automatically.','Vérifiez le montant et l’adresse. Une fois le délai écoulé, vous pouvez libérer le retrait dans Ecrin. Rien ne part automatiquement.')],
  [T('Changed your<br><em>mind?</em>','Vous changez<br><em>d’avis?</em>'),T('Cancel while the withdrawal is waiting. The 300 USDC stay in your Safe. Once sent, the transfer can’t be reversed.','Annulez pendant le délai. Les 300 USDC restent dans votre Safe. Une fois les fonds envoyés, le transfert est irréversible.')]
 ]
 
 function accordion(rows){
  return rows.map(([q,a])=>`<details><summary>${q}${ic('plus')}</summary><p>${a}</p></details>`).join('')
+}
+// The Safe card tells the four steps. Every state is in the page; data-step on .tale shows the right one (style.css).
+function tale(){
+ const usdc=coin('usdc')
+ const fact=(cls,label,value)=>`<span class="${cls}"><small>${label}</small><b>${value}</b></span>`
+ const row=(a,b)=>`<div><span>${a}</span><b>${b}</b></div>`
+ return `<div class="tale" data-step="0" aria-hidden="true"><div class="tale-in">
+ <div class="slip"><div class="s0">${row('<b>'+T('72 hours','72 heures')+'</b>','<i class="on"></i>')}${row(T('24 hours','24 heures'),'<i></i>')}</div>
+ <div class="s1">${row(usdc+'<b>300 USDC</b>','<em>'+T('Requested just now','Demandé à l’instant')+'</em>')}</div>
+ <div class="s2">${row(usdc+'<b>300 USDC</b>','<em class="gold">'+T('Waiting','En attente')+'</em>')}${row(T('To','À'),'0x7A92…8F12')}${row(T('Ready','Prêt'),T('Thu 3:56 p.m.','jeu. 15 h 56'))}</div>
+ <div class="s3">${row('<b class="done">✓ '+T('Withdrawal cancelled','Retrait annulé')+'</b>','')}${row(T('Still in your Safe','Toujours dans votre Safe'),'300 USDC')}</div></div>
+ <div class="card"><img class="art" src="/site/card-mona.webp" alt="" decoding="async"><span class="brand">${mark}Safe</span>
+ <div class="big first"><b>72 h</b><span>${T('to change your mind','pour changer d’avis')}</span></div>
+ <div class="big rest"><b>${T('$1,500<small>.00</small>','1 500<small>,00 $</small>')}</b><div class="facts">${fact('',T('Delay','Délai'),'72 h')}<span class="swap">${fact('f1',T('Ready in','À libérer dans'),T('2 d 23 h','2 j 23 h'))}${fact('f2',T('Ready in','À libérer dans'),'21 h')}${fact('f3',T('Daily limit','Limite / jour'),T('None','Aucune'))}</span></div></div></div>
+ <svg class="edge"><rect pathLength="100"/></svg>
+ </div></div>`
 }
 function render(){
  document.documentElement.lang=fr?'fr-CA':'en'
@@ -58,7 +74,7 @@ function render(){
  <div class="lines">${chapters().map(([title,body])=>`<div><h2>${title}</h2><p>${body}</p></div>`).join('')}</div>
  <div class="switch">${[T('Delay','Délai'),T('Request','Demande'),T('Review','Vérifier'),T('Cancel','Annuler')].map((label,i)=>`<button data-scene="${i}">${label}</button>`).join('')}</div>
  </div>
- <canvas class="prism" aria-hidden="true"></canvas>
+ ${tale()}
  </div></div></section>
 
  <section id="wallet" class="sequence"><div class="wrap duo block pin"><div class="copy"><div class="over">01<span class="divider">/</span>${T('The app','L’application')}</div><h2>${T('One Wallet. <br>One Safe.','Un portefeuille. <br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
@@ -198,97 +214,6 @@ function trackSteps(){
   displayStep(id,index)
  }
 }
-// Project the Safe outlines through a moving camera. All units are relative
-// to the half-height of the glass. Draw only when the playhead changes.
-function suspendedLight(canvas,t){
- const w=canvas.clientWidth,h=canvas.clientHeight
- if(!w||!h)return
- const d=Math.min(devicePixelRatio||1,3840/w,3840/h,Math.sqrt(6000000/(w*h)))
- const key=[w,h,d,t].join('/')
- if(canvas.dataset.pose===key)return
- canvas.dataset.pose=key
- if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
-  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
- }
- const ctx=canvas.getContext('2d')
- const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
- const arrival=ease((t+.12)/1.36), retreat=ease((t-2.52)/1.06)
- const held=arrival-retreat
- const radius=Math.min(h*.407,w*.392)*(1+.035*held)
- const yaw=.29-.45*ease(t/4),sin=Math.sin(yaw),cos=Math.cos(yaw)
- ctx.resetTransform()
- ctx.clearRect(0,0,canvas.width,canvas.height)
- ctx.setTransform(d,0,0,d,w*d/2,h*d*.49)
- ctx.scale(radius,radius)
- const edge=w/(2*radius)
- function glow(x,y,a,b,color){
-  ctx.save()
-  ctx.translate(x,y);ctx.scale(a,b)
-  const g=ctx.createRadialGradient(0,0,0,0,0,1)
-  g.addColorStop(0,color);g.addColorStop(1,'transparent')
-  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
- }
- function facet(points,paint,stroke,width=.004){
-  ctx.beginPath()
-  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y))
-  ctx.closePath()
-  if(paint){ctx.fillStyle=paint;ctx.fill()}
-  if(stroke){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
- }
- function ramp(a,b,colors){
-  const g=ctx.createLinearGradient(...a,...b)
-  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
-  return g
- }
- function project(x,y,z){
-  const depth=z*cos-x*sin
-  const k=6/(6-depth)
-  return [(x*cos+z*sin)*k,(y+.065*depth)*k]
- }
- const ring=(r,z)=>[[0,-r],[r*.84,0],[0,r],[-r*.84,0]].map(([x,y])=>project(x,y,z))
- // The nested outlines follow the Safe balance screen.
- glow(0,0,1.46,1.46,'#224dd950')
- const rail=ramp([-edge,0],[edge,0],['#476aae00','#91aff955','#9ab8fc66','#799df733','#476aae00'])
- ctx.fillStyle=rail;ctx.fillRect(-edge,-.002,edge*2,.004)
- for(const [size,alpha] of [[1.085,.15],[.915,.21]]){
-  facet(ring(size,0),null,'rgba(133,165,255,'+alpha+')',.006)
- }
- // A broad blue reflection under a precise, moving hairline.
- const rim=ring(1,.045)
- const light=ease(t/3.74)
- const sweep=-.82+1.64*light
- const silver=ramp([-.88,-.68],[.82,.68],['#d5e4ff','#789afe','#476ace','#b0d0ff','#628afa'])
- const catchlight=ctx.createLinearGradient(-1,-.5,1,.5)
- const u=.16+.68*light
- catchlight.addColorStop(u-.15,'#deeeff00')
- catchlight.addColorStop(u,'#ffffff')
- catchlight.addColorStop(u+.15,'#deeeff00')
- for(const [width,opacity] of [[.14,.035],[.072,.065],[.036,.13]]){
-  ctx.globalAlpha=opacity
-  facet(rim,null,'#5888ff',width)
- }
- ctx.globalAlpha=1
- facet(rim,ramp([-.7,-.7],[.8,.68],['#90c2ff24','#3456ff09','#142d9b14','#5b84ff30']),silver,.019)
- facet(rim,null,catchlight,.021)
- facet(ring(.979,.046),null,'#b6ceff55',.004)
- const core=ring(.35,.01)
- const enamel=ramp([-.21+sweep*.12,-.29],[.12,.31],['#a8caff','#608fff','#3456ff','#1e3bff','#1431c4'])
- glow(0,0,.74,.78,'#214aff70')
- facet(core,enamel,'#9cbaffaa',.006)
- ctx.globalCompositeOperation='lighter'
- const x=-Math.min(edge*.79,2.7)*(1-held)
- const tail=(retreat>0?1:-1)*Math.min(.96,edge*.15)
- glow(x,0,.56,.19,'#205bff85')
- glow(x,0,.11,.11,'#75bbff')
- glow(x,0,.28,.01,'#a5d8ff')
- ctx.globalAlpha=1-held
- const trail=ramp([x,0],[x+tail,0],['#f1ffff','#4a9fff88','#3575ff00'])
- facet([[x,-.007],[x+tail,0],[x,.007]],trail)
- ctx.globalAlpha=1
- glow(x,0,.056,.056,'#ffffff')
- ctx.fillStyle='white';ctx.beginPath();ctx.arc(x,0,.026,0,Math.PI*2);ctx.fill()
- ctx.globalCompositeOperation='source-over'
-}
 // A discrete gesture selects a complete pose on each pinned track.
 // The first and last poses let outward gestures continue down or up the page.
 let manualScene=0
@@ -399,31 +324,14 @@ addEventListener('keydown',e=>{
  const dir=({ArrowDown:1,ArrowUp:-1,PageDown:1,PageUp:-1})[e.key]
  if(dir&&canStep()&&advance(dir))e.preventDefault()
 })
-function moveLight(canvas,current){
- const goal=[0,1.38,2.48,3.74][current]
- if(canvas.goal===goal){
-  suspendedLight(canvas,canvas.pose)
-  return
- }
- const start=canvas.pose??goal,begin=performance.now()
- cancelAnimationFrame(canvas.running)
- canvas.goal=goal
- function paint(now){
-  if(!canvas.isConnected)return
-  const u=still.matches||start===goal?1:Math.min(1,Math.max(0,(now-begin)/780))
-  canvas.pose=start+(goal-start)*u*u*(3-2*u)
-  suspendedLight(canvas,canvas.pose)
-  if(u<1)canvas.running=requestAnimationFrame(paint)
- }
- paint(begin)
-}
 function drawStory(){
  const story=$('story'), rect=story.getBoundingClientRect()
  if(rect.bottom<0||rect.top>innerHeight*1.6)return
  const distance=filmTravel()
  const current=sceneAt(rect.top,distance)
  const lines=story.querySelectorAll('.lines>div')
- moveLight(story.querySelector('canvas'),current)
+ const card=story.querySelector('.tale')
+ if(card.dataset.step!==String(current))card.dataset.step=current
  story.querySelectorAll('[data-scene]').forEach((b,i)=>{
   const active=i===current
   const line=lines[i]
