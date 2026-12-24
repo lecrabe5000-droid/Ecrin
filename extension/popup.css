@@ -6860,3 +6860,15 @@ html:root:not([data-fp-dash="1"]) body #root .home .tab-body section.list > .aro
 .crd.lt .crd-pen { color: #2b2413; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(60, 48, 20, .16); } .vt-stage:active .crd-pen { transform: scale(.92); }
 #panel .as-tab .phead.srch-h { margin-top: 8px; } #panel .srch-h > :first-child { min-width: 0; }
 @media (max-width: 350px) { html:root:not([data-fp-dash="1"]) body #root .home nav.acts button:not(#z):not(#y):not(#x):not(#w):not(#v) { gap: 5px !important; padding: 0 !important; font-size: 12.5px !important; } }
+/* 0.30.187: the card laid out like a bank card: whose it is on top, the balance and two facts at the foot, the middle left to the art */
+.vt-in { inset: 17px 20px 19px; justify-content: space-between; }
+.vt-id { display: flex; align-items: center; gap: 9px; height: 32px; font: 500 15px/1 var(--font); color: var(--ci); } .vt-id svg { display: block; width: 26px !important; height: 26px !important; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 1.5 !important; } .vt-id .d-in { fill: currentColor; stroke: none; }
+.vt-bt { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 100%; }
+html:root .vt-bt b.vt-sum:not(#z) { margin: 0 !important; line-height: 1 !important; }
+.vt-fs { display: flex; gap: 26px; margin-top: 15px; max-width: 100%; } .vt-fs > span { display: grid; gap: 6px; min-width: 0; }
+.vt-fs small { font: 500 10.5px/1 var(--font); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: var(--cs); } .vt-fs b { font: 500 15px/1.1 var(--font); white-space: nowrap; color: var(--ci); font-variant-numeric: tabular-nums; }
+.crd.wait .vt-fs .st { color: var(--cw); } .crd.ice .vt-fs .st { color: var(--cz); } .vt-bt > .vt-status { margin-top: 12px; } .vt-bt > .vt-lbl { margin-bottom: 9px; }
+.crd-pen { top: 0; right: 0; }
+.vt-stage.im:not(.long)::before { content: ""; position: absolute; inset: 0; z-index: 0; background: radial-gradient(62% 78% at 20% 88%, rgba(var(--cb), .86) 46%, rgba(var(--cb), .5) 72%, transparent); }
+@media (max-width: 350px) { .vt-in { inset: 13px 16px 15px; } .vt-fs { gap: 18px; margin-top: 12px; } }
+.vt-bt > .vt-status:not(#z) { max-width: 100%; }

@@ -3917,7 +3917,7 @@ function sendMaxProtect() { const a = S.panel.asset, open = !S.vault ? (NETS[S.n
 function openCard(kind, busy) {
   const P = S.panel, h = kind === "gentle" ? 24 : 72;
   if (!P.cvSeen) { P.cvSeen = Date.now() + 380; queueMicrotask(() => { if (S.panel === P) playCard($("#panel"), S.card, 340); }); }
-  return vtCard(`<span class="vt-lbl">Withdrawals wait</span><b class="vt-sum${Date.now() - (P.kindT || 0) < 300 ? " tick" : ""}">${h} h</b><span class="vt-status"><span>${busy ? "Opening your Safe" : "Cancel any time before release"}</span></span>`, { cls: busy ? " busy" : !isLive(S.card) && Date.now() - P.cvSeen < 1700 ? " pass" : "", since: Date.now() - P.cvSeen });
+  return vtCard(`<b class="vt-sum${Date.now() - (P.kindT || 0) < 300 ? " tick" : ""}">${h} h</b><span class="vt-status"><span>${busy ? "Opening your Safe" : "to change your mind"}</span></span>`, { cls: busy ? " busy" : !isLive(S.card) && Date.now() - P.cvSeen < 1700 ? " pass" : "", since: Date.now() - P.cvSeen });
 }
 const waitPick = (act, cur, off) => `<section class="cd-set"><h2>Withdrawal delay</h2><div class="wt-pick" role="radiogroup" aria-label="Withdrawal delay">${[["strong", "72 hours", "Recommended"], ["gentle", "24 hours", "Lighter protection"]].map(([k, n, d]) => `<button class="wt-o" role="radio" aria-checked="${cur === k}" data-act="${act}" data-k="${k}" ${off ? "disabled" : ""}><span><b>${n}</b><small>${d}</small></span><i>${I.check}</i></button>`).join("")}</div></section>`;
 function lookPick(off) {
@@ -3948,7 +3948,14 @@ const VT_PATH = {
 const vtI = (k, w = 20) => `<svg class="vt-i" width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true"><path d="${VT_PATH[k]}"/></svg>`;
 const vtHead = (total) => `<header class="vt-hd"><i class="vt-hbg"></i>${atTab() ? `<i class="vt-nob"></i>` : `<button data-act="close" aria-label="Back">${vtI("back", 23)}</button>`}<h1>Safe</h1><div class="vt-cmp" aria-hidden="true">${total ? `<span data-notr>${total}</span>` : ""}</div><button data-act="hide" aria-label="${S.hide ? "Show balances" : "Hide balances"}">${vtI(S.hide ? "closed" : "eye")}</button></header>`;
 /** The Safe's card (card.js draws its face). A light passes over it once when the page opens; --vt = how long ago that started, so a redraw picks up where it was. */
-const vtCard = (inner, { tone = "", cls = "", since = 9999, tag = "div", act = "", ring = "" } = {}) => `<${tag} class="vt-stage crd crd-live${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${cls}" ${act} style="${cardVars(S.card)};--vt:${-since}ms">${cardFace(S.card, "s", { tone })}${ring}<i class="crd-sheen" aria-hidden="true"></i><span class="vt-in">${inner}</span></${tag}>`;
+const vtCard = (inner, { tone = "", cls = "", since = 9999, tag = "div", act = "", ring = "" } = {}) => `<${tag} class="vt-stage crd crd-live${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${cls}" ${act} style="${cardVars(S.card)};--vt:${-since}ms">${cardFace(S.card, "s", { tone })}${ring}<i class="crd-sheen" aria-hidden="true"></i><span class="vt-in"><span class="vt-id" aria-hidden="true">${DIA}<span>Safe</span></span><span class="vt-bt">${inner}</span></span></${tag}>`;
+/** The two facts at the foot of the card: how long withdrawals wait, and the daily limit or whatever is happening now. */
+const vtFact = (label, value, cls = "") => `<span><small>${label}</small><b class="${cls}">${value}</b></span>`;
+function vtFacts(safes, now2 = "") {
+  const one = (l, none) => (l.length > 1 ? "Varies" : l.length ? l[0] : none), known = safes.filter((r) => r.v.main.withdrawDelay != null); if (!known.length) return now2 ? `<span class="vt-fs">${now2}</span>` : "";
+  const d = [...new Set(known.map((r) => vtDelay(r.v.main.withdrawDelay)))], l = [...new Set(known.map((r) => (r.v.main.dailyLimit ? `<span data-notr>${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}</span>` : "None")))];
+  return `<span class="vt-fs">${vtFact("Delay", one(d))}${now2 || vtFact(S.lang === "fr" ? "<span data-notr>Limite / jour</span>" : "Daily limit", one(l))}</span>`;
+}
 const vtBtn = (label, act, { ic = "", pri = false, off = false } = {}) => `<button class="vt-b${pri ? " pri" : ""}" ${act}${off ? ` disabled aria-disabled="true"` : ""}>${ic ? vtI(ic, 17) : ""}<span>${label}</span></button>`;
 const vtActs = (h) => `<div class="vt-acts">${h}</div>`;
 /** A card that needs attention: title, what's going on, how long is left, and what can be done about it. */
@@ -3984,7 +3991,7 @@ function vaultView() {
   // Every network answered and none could be read, or they're all slow: say so, never a $0 or a page that shimmers forever
   const allDone = rows && !(S.allWait || new Set()).size, allSlow = !rows?.some((r) => r.ok) && S.allSlow?.size && [...(S.allWait || [])].every((k) => S.allSlow.has(k));
   if (!rows?.some((r) => r.ok) && (allDone || allSlow)) return `<div class="vt">${vtHead("")}${vtNote("Safe balance unavailable", "Ecrin couldn't reach the networks just now. Nothing in your Safe has changed.", vtBtn("Retry", `data-act="bal-retry"`, { pri: true }))}</div>`;
-  if (!rows || !rows.some((r) => r.ok)) return `<div class="vt load">${vtHead("")}${vtCard(`<span class="vt-lbl">In your Safe</span><b class="vt-sum sk">&nbsp;</b><span class="vt-status">&nbsp;</span>`)}
+  if (!rows || !rows.some((r) => r.ok)) return `<div class="vt load">${vtHead("")}${vtCard(`<b class="vt-sum sk">&nbsp;</b><span class="vt-status">&nbsp;</span>`)}
     <div class="sk-list">${[0, 1, 2].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div></div>`;
   const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
   const isMine = (d) => mine.includes(String(d)) || mine.includes(String(d).toLowerCase());
@@ -3998,7 +4005,7 @@ function vaultView() {
   const tokSav = w.items.filter((i) => i.tok && i.sav > 0 && i.usd != null && i.chq + i.sav > 0).reduce((x, i) => x + (i.usd * i.sav) / (i.chq + i.sav), 0);
   const total = safes.reduce((x, r) => x + usdOf(r), 0) + tokSav;
   const pend = safes.flatMap((r) => pendIn(r.v, r)).filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt);
-  const names = [...new Set(safes.map((r) => NETS[r.k].name))], netOf = (k) => esc(NETS[k]?.name || "");
+  const netOf = (k) => esc(NETS[k]?.name || "");
   const uniq = (l) => [...new Set(l)];
 
   // ---- what just happened (this device's record of a confirmed transaction), kept in view for ten minutes
@@ -4023,12 +4030,13 @@ function vaultView() {
   const frozen = safes.filter((r) => r.v.main.lockedUntil && r.v.main.lockedUntil > t), allFrozen = safes.length && frozen.length === safes.length;
   const noSafe = !safes.length, empty = !noSafe && !pend.length && total < 0.005 && !coins.length, intro = (noSafe || empty) && !done.length;
   const delays = uniq(safes.map((r) => r.v.main.withdrawDelay).filter((d) => d != null));
-  const coming = pend.filter((x) => x.readyAt > t), ready = pend.filter((x) => x.readyAt <= t && !isCo(x.r.k)), one = ready.length ? ready : coming, amtOf = (x) => `<span data-notr>${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}</span>`;
-  // one line on the card: a freeze first, then money ready to release, then money on its way, otherwise how long withdrawals wait
-  const status = frozen.length ? `<span>${allFrozen && names.length > 1 ? "Every network frozen" : `${andList(uniq(frozen.map((r) => NETS[r.k].name)))} frozen`}</span>`
-    : ready.length ? (ready.length > 1 ? `<span>${ready.length} withdrawals ready</span>` : `${amtOf(one[0])} <span>ready to release</span>`)
-    : coming.length ? (coming.length > 1 ? `<span>${coming.length} withdrawals waiting</span>` : `${amtOf(one[0])} <span>${isCo(one[0].r.k) ? "leaves in" : "ready in"}</span> <span data-until="${one[0].readyAt}" data-fmt="until">${untilTxt(one[0].readyAt - t)}</span>`)
-    : total < 0.005 && !coins.length ? "<span>Nothing protected yet</span>" : delays.length > 1 ? "<span>Protected</span> · <span>delays vary by network</span>" : delays.length ? `<span>Protected</span> · <span>${vtDelay(delays[0])} delay</span>` : "<span>Protected</span>";
+  const coming = pend.filter((x) => x.readyAt > t), ready = pend.filter((x) => x.readyAt <= t && !isCo(x.r.k)), amtOf = (x) => `<span data-notr>${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}</span>`;
+  // the card's second fact: a freeze first, then money ready to release, then money on its way, otherwise the daily limit
+  const until0 = frozen.length ? Math.max(...frozen.map((r) => r.v.main.lockedUntil)) : 0;
+  const status = vtFacts(safes, frozen.length ? (allFrozen ? vtFact("Frozen until", `<span data-notr>${new Date(until0 * 1000).toLocaleDateString(numLoc(), { month: "short", day: "numeric" })}</span>`, "st") : vtFact("Frozen", frozen.length > 1 ? `${frozen.length} networks` : netOf(frozen[0].k), "st"))
+    : ready.length ? vtFact("Ready to release", ready.length > 1 ? `${ready.length} withdrawals` : amtOf(ready[0]), "st")
+    : coming.length > 1 ? vtFact("Waiting", `${coming.length} withdrawals`, "st")
+    : coming.length ? vtFact(isCo(coming[0].r.k) ? "Leaves in" : "Ready in", `<span data-until="${coming[0].readyAt}" data-fmt="until">${untilTxt(coming[0].readyAt - t)}</span>`, "st") : "");
   const tone = frozen.length ? "ice" : ready.length ? "go" : coming.length ? "wait" : "";
   const totTxt = money(total), len = String(totTxt).length, totCls = S.hide ? " hid" : len > 15 ? " xxs" : len > 12 ? " xs" : len > 9 ? " sm" : "";
   // the light passes over the card once: when the page opens, when a withdrawal becomes releasable, after a confirmed move
@@ -4084,12 +4092,12 @@ function vaultView() {
   const kept = cut.length ? `<div class="vt-kept">${vtI("shield", 18)}<span>Kept after cancellations</span><b>${saved >= 1 && saved <= total && cut.every((e) => e.n) ? mask(money(saved)) : cut.length === 1 ? "1 withdrawal" : `${cut.length} withdrawals`}</b></div>` : "";
 
   const people = peopleCards(), foot = `<p class="vt-foot">On-chain · Code not audited</p>`;
-  if (intro) return `<div class="vt intro">${vtHead("")}${stage(`<span class="vt-lbl">Your Safe</span><b class="vt-sum">${noSafe ? "Not open yet" : "Ready"}</b><span class="vt-status"><span>${noSafe ? "It takes a minute" : "Nothing protected yet"}</span></span>`)}
+  if (intro) return `<div class="vt intro">${vtHead("")}${stage(`<b class="vt-sum">${noSafe ? "Not open yet" : "Ready"}</b>${noSafe ? `<span class="vt-status"><span>It takes a minute</span></span>` : status}`)}
     <div class="vt-hero"><h2>Give yourself time to reconsider.</h2><p>${noSafe ? "Choose a withdrawal delay. Cancel any time before release." : delays.length === 1 ? `Your Safe is open. Move funds here to protect them with a ${vtDelay(delays[0])} delay.` : "Your Safe is open. Move funds here to protect them."}</p>
     ${vtActs(noSafe ? vtBtn("Open my Safe", `data-act="safe-go" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) : vtBtn("Protect funds", `data-act="safe-pick" data-p="protect"`, { ic: "shield", pri: true }))}</div>
     ${urgent}${protection}${people}${foot}</div>`;
   return `<div class="vt">${vtHead(mask(totTxt))}
-    ${stage(`<span class="vt-lbl">In your Safe</span><b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b><span class="vt-status">${status}</span>`)}
+    ${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}
     ${urgent ? `${urgent}<div class="vt-late">${acts}</div>` : acts}
     ${protNote}${recs}${recsDone}${stays}
     ${vtSec("Assets", `<span class="vt-dim">All networks</span>`, `${assets || `<p class="vt-hint">No assets yet</p>`}<button class="vt-row add" data-act="safe-pick" data-p="protect"><span class="vt-bdg">${vtI("plus", 19)}</span><span class="vt-st"><b>Protect on another network</b></span><span class="vt-ch">${vtI("go", 16)}</span></button>`)}
@@ -4250,7 +4258,7 @@ const setLangView = () => `${phead("Language")}<div class="set2">${setPick("lang
 /** Your card: the Safe's look. The one you pick is saved at once and plays in the big card on top. */
 function cardView() {
   const c = CARDS[S.card], tile = (id) => `<button class="cd-o" role="radio" aria-checked="${id === S.card}" data-act="card" data-v="${id}"><span class="crd">${cardFace(id, `t-${id}`, { tile: true })}<i class="cd-ck">${I.check}</i></span><b>${CARDS[id].name}</b></button>`;
-  return `${phead("Your card")}<div class="cd-view"><div class="cd-top">${vtCard(`<span class="vt-lbl">In your Safe</span><b class="vt-sum" data-notr>${S.hide ? mask("") : fig(money(worth().sav || 0))}</b><span class="vt-status"><span>${(worth().sav || 0) < 0.005 ? "Nothing protected yet" : "Protected"}</span></span>`, { cls: String(money(worth().sav || 0)).length > 9 && !S.hide ? " long sm" : "" })}
+  return `${phead("Your card")}<div class="cd-view"><div class="cd-top">${vtCard(`<b class="vt-sum" data-notr>${S.hide ? mask("") : fig(money(worth().sav || 0))}</b>${vtFacts((S.all || []).filter((r) => r.v)) || `<span class="vt-status"><span>Nothing protected yet</span></span>`}`, { cls: String(money(worth().sav || 0)).length > 9 && !S.hide ? " long sm" : "" })}
     <div class="cd-cap"><b>${c.name}</b><small>${c.by || "Ecrin engraving"}</small></div></div>
     ${CARD_SETS.map(([k, n]) => `<section class="cd-set"><h2>${n}</h2><div class="cd-grid" role="radiogroup" aria-label="${n}">${Object.keys(CARDS).filter((id) => CARDS[id].set === k).map(tile).join("")}</div></section>`).join("")}</div>`;
 }

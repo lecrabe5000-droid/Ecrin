@@ -28,6 +28,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      words checked those words, then marked the main phrase as saved. Fixed since 0.30.180; public builds still have it. 0.30.184 (branch
      launch-fix) also opens faster, starts in the theme's colour and shows the Safe card's picture at once. Needs: the owner's go to build, a phone
      test, then his go for production. Chrome and the App Store get it with their next version, once the current reviews end.
+- **0.30.187 (built Dec 24, layout B chosen by the owner): the Safe card laid out like a bank card.** Diamond and "Safe" on top, balance and two facts at the foot (Delay, and Daily limit or what is happening now). Same on the design chooser and when opening a Safe.
 - **0.30.186 (Dec 24): the bar that stays and six new cards.** Wallet, Safe and Search are tabs that remember their place; Swap is its own round button. Home: three buttons, next step in the Safe card, total in the top bar on scroll, the Safe card opens in one movement. Six original cards that move, finer engraving on the art cards, an edge that fills during a withdrawal, a pen on the Safe card to change it.
      Then 0.30.185 (shipped to TestFlight and Android internal the same morning): the line under the balance shows loading and settles once; no bar
      beside network names. It replaces 0.30.184 for the phone test and for production.
