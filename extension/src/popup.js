@@ -3832,33 +3832,26 @@ async function openSafeEverywhere(kind) {
 }
 function sendMaxProtect() { const a = S.panel.asset, open = !S.vault ? (NETS[S.net].fam === "sol" ? 6_000_000 : 0) : 0; return a === "native" ? Math.max(0, (S.bal?.native || 0) - (S.panel.reserve || 0) - (NETS[S.net].fam === "sol" ? 3_000_000 : 0) - open) : isTokA(a) ? Number(tokWalletRaw(a)) : S.bal?.usdc || 0; }
 
-/** Opening a Safe: the Shield from the Safe page, its arc filling as you arrive, the delay you're choosing in the middle. */
-function cvShield(label) {
-  if (!S.cvT0) S.cvT0 = performance.now();
-  const el = performance.now() - S.cvT0;
-  return `<div class="sf cv-sf${el < 2600 ? " intro" : ""}" style="--lt:${-Math.round(el)}ms"><div class="sf-stage"><svg class="sf-sh" viewBox="0 0 300 300" aria-hidden="true">
-    <defs><linearGradient id="sfg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".45" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient>
-      <radialGradient id="sfc" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#3a5cff" stop-opacity=".55"/><stop offset=".6" stop-color="#1a2160" stop-opacity=".35"/><stop offset="1" stop-color="#0b0d1c" stop-opacity=".1"/></radialGradient></defs>
-    <g transform="rotate(45 150 150)"><rect class="sf-tk" x="34" y="34" width="232" height="232" rx="52" pathLength="100"/><rect class="sf-base" x="52" y="52" width="196" height="196" rx="44"/>
-      <rect class="sf-arc" x="52" y="52" width="196" height="196" rx="44" pathLength="100" style="--p:100"/><rect class="sf-run" x="52" y="52" width="196" height="196" rx="44" pathLength="100"/>
-      <rect class="sf-core" x="66" y="66" width="168" height="168" rx="36"/></g></svg>
-    <div class="sf-mid"><span class="sf-ic">${I.shield}</span><span class="lbl">Withdrawals wait</span><b class="sf-tot">${label}</b></div></div></div>`;
+/** Opening a Safe: the card you're about to get. Its number is the wait you choose, and you can pick its look here. */
+function openCard(kind, busy) {
+  const P = S.panel, h = kind === "gentle" ? 24 : 72;
+  if (!P.cvSeen) { P.cvSeen = Date.now() + 380; queueMicrotask(() => { if (S.panel === P) playCard($("#panel"), S.card, 340); }); }
+  return vtCard(`<span class="vt-lbl">Withdrawals wait</span><b class="vt-sum${Date.now() - (P.kindT || 0) < 300 ? " tick" : ""}">${h} h</b><span class="vt-status"><span>${busy ? "Opening your Safe" : "Cancel any time before release"}</span></span>`, { cls: busy ? " busy" : !CARDS[S.card].live && Date.now() - P.cvSeen < 1700 ? " pass" : "", since: Date.now() - P.cvSeen });
+}
+const waitPick = (act, cur, off) => `<section class="cd-set"><h2>Withdrawal delay</h2><div class="wt-pick" role="radiogroup" aria-label="Withdrawal delay">${[["strong", "72 hours", "Recommended"], ["gentle", "24 hours", "Lighter protection"]].map(([k, n, d]) => `<button class="wt-o" role="radio" aria-checked="${cur === k}" data-act="${act}" data-k="${k}" ${off ? "disabled" : ""}><span><b>${n}</b><small>${d}</small></span><i>${I.check}</i></button>`).join("")}</div></section>`;
+function lookPick(off) {
+  const ids = ["navy", "black", "champagne", "mona", "wave"]; if (!ids.includes(S.card)) ids[4] = S.card;
+  return `<section class="cd-set"><div class="cd-h"><h2>Your card</h2><button data-act="panel" data-p="card" ${off ? "disabled" : ""}>See all</button></div><div class="cd-row" role="radiogroup" aria-label="Your card">${ids.map((id) => `<button class="cd-o" role="radio" aria-checked="${id === S.card}" aria-label="${CARDS[id].name}" data-act="card" data-v="${id}" ${off ? "disabled" : ""}><span class="crd">${cardFace(id, `o-${id}`, { tile: true })}</span></button>`).join("")}</div></section>`;
 }
 function createVaultView(title) {
-  const P = S.panel, other = (S.all || []).find((r) => r.v && r.k !== S.net);
+  const P = S.panel, other = (S.all || []).find((r) => r.v && r.k !== S.net), busy = P.step === "sending", poor = S.bal && !S.bal.native;
   if (other && !P.kind) P.kind = other.v.main.withdrawDelay >= 72 * 3600 ? "strong" : "gentle";
-  const same = other ? `<p class="note">${I.lock}<span>Same rules as your Safe on ${NETS[other.k].name}: <b>${delay(other.v.main.withdrawDelay)}</b> delay. One tap opens it here too.</span></p>` : "";
-  return `${phead(title)}
-    <div class="cv">
-      <div class="cv-art">${cvShield(P.kind === "gentle" ? "24 h" : "72 h")}</div>
-      <h2>Open your Safe</h2>
-      <p class="sub">Money you move here can't leave in a hurry: every withdrawal waits, and you can cancel it the whole time. Your Wallet stays instant.</p>
-      <div class="presets">
-        ${[["gentle", "Gentle", "24 h", "Lighter protection"], ["strong", "Strong", "72 h", "Recommended"]].map(([k, n, d, s]) => `<button class="preset ${P.kind === k || (!P.kind && k === "strong") ? "on" : ""}" data-act="kind" data-k="${k}"><b>${n}</b><span class="pd">${d}</span><small>${s}</small></button>`).join("")}
-      </div>
-    </div>
-    ${S.bal && !S.bal.native ? `<p class="note">${I.recv}<span>Your Wallet has no ${NETS[S.net].unit} yet. Opening your Safe costs a tiny network fee. ${faucetBtn(NETS[S.net])}</span></p>` : ""}
-    ${same}<div class="pfoot">${P.step === "sending" ? hold("Opening…", true) : `<button class="btn primary xl" data-act="create-vault" ${S.bal && !S.bal.native ? "disabled" : ""}>Open my Safe</button>`}</div>`;
+  const same = other ? `<p class="note">${I.lock}<span>Same rules as your Safe on ${NETS[other.k].name}: <b>${delay(other.v.main.withdrawDelay)}</b> delay. One tap opens it here too.</span></p>` : "", kind = P.kind || "strong";
+  return `${phead("Open your Safe")}
+    <div class="cd-view op-view"><div class="cd-top">${openCard(kind, busy)}</div>
+      ${waitPick("kind", kind, busy)}${lookPick(busy)}
+      ${poor ? `<p class="note">${I.recv}<span>Your Wallet has no ${NETS[S.net].unit} yet. Opening your Safe costs a tiny network fee. ${faucetBtn(NETS[S.net])}</span></p>` : ""}${same}</div>
+    <div class="pfoot">${busy ? hold("Opening…", true) : `<button class="btn primary xl" data-act="create-vault" ${poor ? "disabled" : ""}>Open my Safe</button>`}</div>`;
 }
 
 /** One Safe for everything (Astra's Safe screen, Dec 2026): the diamond and its total, two actions, each withdrawal in
@@ -5431,7 +5424,7 @@ const actions = {
     const G = S.guard; P.coolUntil = G.cool && usd != null && usd >= G.coolOver ? Date.now() + G.cool * 1000 : 0; if (P.coolUntil) bump("cool");
     renderPanel(); if (P.coolUntil) coolTick();
   },
-  kind: (el) => { S.panel.kind = el.dataset.k; renderPanel(); },
+  kind: (el) => { const P = S.panel; if ((P.kind || "strong") !== el.dataset.k) { P.kindT = Date.now(); haptic("select"); } P.kind = el.dataset.k; renderPanel(); },
   "create-vault": async () => {
     if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); return; }
     const P = S.panel, back = P.p;
@@ -7668,15 +7661,14 @@ function cosafeView() {
     <div class="pfoot"><button class="btn primary xl" data-act="co-enter">Continue</button></div>`;
   if (st === "kind") { const kd = P.kind || "strong";
     return `${phead(title)}<div class="co pad-x">
-    <h2 class="co-h">How long should withdrawals wait?</h2>
-    <p class="sub co-c">You can cancel a withdrawal the whole time it waits. Making the wait longer later applies at once; making it shorter waits a week.</p>
-    <div class="co-opts">${[["gentle", "Gentle", "24 h", "Lighter protection"], ["strong", "Strong", "72 h", "Recommended"]].map(([v, a, b, c]) => `<button class="co-opt${kd === v ? " on" : ""}" data-act="co-kind" data-k="${v}" aria-pressed="${kd === v}"><b>${a}</b><strong>${b}</strong><small>${c}</small></button>`).join("")}</div>
+    <div class="cd-top">${openCard(kd)}</div>${waitPick("co-kind", kd)}
+    <p class="sub co-c">Making the wait longer later applies at once; making it shorter waits a week.</p>
     ${N.fam === "xrp" ? `<p class="fine co-fine">Opening moves about 1.3 XRP into the Safe: 1.2 XRP stays there for good (the XRP Ledger's reserve for an account and its keys).</p>` : ""}${err}</div>
     <div class="pfoot"><button class="btn primary xl" data-act="co-open">Open my Safe</button></div>`; }
   // opening
   const at = P.at || 0, steps = N.fam === "xrp" ? [["Safe account created", "1.2 XRP stays there for good: the XRP Ledger's reserve."], ["Adding the three keys", "Your wallet, Ecrin and your recovery key; any two."], ["Switching off the Safe's own key", "After this, only two of the three keys can move it."]] : [["Opening your Safe", "Its address comes from your three keys."]];
   return `${phead(title)}<div class="co pad-x">
-    <svg class="co-dia" viewBox="0 0 150 174" aria-hidden="true"><path class="b" d="M75 4 L146 87 L75 170 L4 87 Z" pathLength="100"/><path class="p" d="M75 4 L146 87 L75 170 L4 87 Z" pathLength="100" style="stroke-dasharray:${Math.round((Math.min(at, steps.length) / steps.length) * 100)} 100"/><path d="M75 62 L96 87 L75 112 L54 87 Z" class="m"/><path d="M75 78 L83 87 L75 96 L67 87 Z" class="c"/></svg>
+    <div class="cd-top">${openCard(P.kind || "strong", true)}</div>
     <h2 class="co-h">Setting up your Safe</h2>
     <div class="co-steps" role="status">${steps.map(([b, sm], i) => `<div class="co-st ${i < at ? "d" : i === at ? "w" : "n"}"><i>${i < at ? I.check : ""}</i><span><b>${b}</b><small>${sm}</small></span></div>`).join("")}</div>
     <p class="fine co-fine">${N.fam === "xrp" ? "About 10 seconds. Keep the app open." : "A moment."}</p></div>`;

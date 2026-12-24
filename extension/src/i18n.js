@@ -1055,3 +1055,5 @@ Object.assign(FR, { "Your card": "Votre carte", "Safe card": "Carte du Safe", "Y
   "Mona Lisa": "La Joconde", "The Pearl Earring": "La Perle", "The Great Wave": "La Grande Vague", "The Rhinoceros": "Le Rhinocéros", "Self-portrait, 1887": "Autoportrait, 1887",
   "Leonardo da Vinci, about 1503": "Léonard de Vinci, vers 1503", "Johannes Vermeer, about 1665": "Johannes Vermeer, vers 1665", "Katsushika Hokusai, about 1831": "Katsushika Hokusai, vers 1831" });
 FR_RE.unshift([/^(\d+) withdrawals ready$/, "$1 retraits à libérer"], [/^(\d+) withdrawals waiting$/, "$1 retraits en attente"], [/^(\d+) (h|days?) delay$/, (_, n, u) => `délai de ${n} ${u === "h" ? "h" : n > 1 ? "jours" : "jour"}`]);
+Object.assign(FR, { "Withdrawals wait": "Les retraits attendent", "Cancel any time before release": "Annulable jusqu'à la libération", "Opening your Safe": "Ouverture de votre Safe", "72 hours": "72 heures", "24 hours": "24 heures", "See all": "Tout voir",
+  "Making the wait longer later applies at once; making it shorter waits a week.": "Allonger le délai plus tard s'applique tout de suite ; le raccourcir attend une semaine." });
