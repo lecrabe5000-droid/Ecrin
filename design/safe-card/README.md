@@ -17,3 +17,10 @@ The Safe's balance sits on an engraved card. The person picks its look (tap the 
 
 ## Art sources (public domain, from Wikimedia Commons, redrawn as line engravings)
 Mona Lisa, Leonardo da Vinci, about 1503 · Girl with a Pearl Earring, Johannes Vermeer, about 1665 · Self-portrait, Vincent van Gogh, 1887 · The Great Wave off Kanagawa, Katsushika Hokusai, about 1831 · The Rhinoceros, Albrecht Dürer, 1515.
+
+## Originals (0.30.186)
+
+Astronaut, Hourglass, Vault door, King, Jellyfish and Moon are Ecrin's own: modelled in code, no photograph and no third-party
+picture. In `tools/`: `originals.py` holds the 3D scenes, `pack.py` writes `<id>-src.webp` (light, depth, outline and second ink
+side by side) and the numbers `FORM` in `extension/src/card.js`, and `stills.mjs` draws every still picture with the same shader
+that moves the card, so the two always match. After a change: pack, copy the sources to `extension/cards/`, then stills.

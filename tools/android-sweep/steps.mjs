@@ -29,10 +29,10 @@ export async function sweep({ ev, shot, wait, words, back = async () => {}, tap 
     await step(`${th}-10-home`, async () => { await click("[data-act=tb-home]"); await wait(1500); });
     await step(`${th}-11-home-scrolled`, async () => { await ev(`(document.scrollingElement||document.body).scrollTo(0,700)`); });
     await ev(`(document.scrollingElement||document.body).scrollTo(0,0)`);
-    await step(`${th}-12-safe`, async () => { await click("#tabbar button[aria-label=Safe]"); await wait(1500); });
-    await step(`${th}-13-swap`, async () => { await click("#tabbar button[aria-label=Swap]"); await wait(1500); });
+    await step(`${th}-12-safe`, async () => { await click("#tb button[aria-label=Safe]"); await wait(1500); });
+    await step(`${th}-13-swap`, async () => { await click("#tb button[aria-label=Swap]"); await wait(1500); });
     await closeAll();
-    await step(`${th}-14-search`, async () => { await click("#tabbar button[aria-label=Search]"); });
+    await step(`${th}-14-search`, async () => { await click("#tb button[aria-label=Search]"); });
     await closeAll(); await click("[data-act=tb-home]"); await wait(800);
     await step(`${th}-15-send`, async () => { await click("[data-act=panel][data-p=send]"); });
     await closeAll();
@@ -48,7 +48,7 @@ export async function sweep({ ev, shot, wait, words, back = async () => {}, tap 
   await tour("dark");
 
   // Android's own: the back button closes a screen (and doesn't leave the app); the keyboard over a field
-  for (const [name, open] of [["Send", () => click("[data-act=panel][data-p=send]")], ["Receive", () => click("[data-act=panel][data-p=receive]")], ["Settings", () => click("button[aria-label=Settings]")], ["Swap tab", () => click("#tabbar button[aria-label=Swap]")]]) {
+  for (const [name, open] of [["Send", () => click("[data-act=panel][data-p=send]")], ["Receive", () => click("[data-act=panel][data-p=receive]")], ["Settings", () => click("button[aria-label=Settings]")], ["Swap tab", () => click("#tb button[aria-label=Swap]")]]) {
     await open(); await wait(1500); await back(); await wait(1800);
     report.push(`back button on ${name}: ${(await panel()) === "none" ? "closes it, stays in the app" : "still on " + (await panel())}`);
   }

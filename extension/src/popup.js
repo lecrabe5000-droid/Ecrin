@@ -26,7 +26,7 @@ import { startOrbits, watchMoving } from "./orbits.js";
 import { ed25519 } from "@noble/curves/ed25519";
 import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
-import { CARDS, CARD_SETS, cardId, cardLight, cardFace, cardVars, warmCard, playCard, keepCard } from "./card.js";
+import { CARDS, CARD_SETS, cardId, cardLight, cardFace, cardVars, warmCard, playCard, keepCard, isLive } from "./card.js";
 
 const VERSION = chrome.runtime.getManifest().version;
 // The browser extension can also run as a full page (set-up opens there, like other serious wallets): the same wallet,
@@ -825,14 +825,19 @@ S.offline = !navigator.onLine;
 addEventListener("offline", () => { S.offline = true; if (S.screen === "home") render(); });
 addEventListener("online", () => { S.offline = false; if (S.screen === "home") { render(); refresh?.(); loadPrices?.(); } });
 
-// The bar steps aside while you read down the page and comes back as soon as you scroll up (or reach the top).
-let tbY = 0;
-document.addEventListener("scroll", (ev) => {
-  const tb = document.getElementById("tabbar"); if (!tb || tb.hidden) return;
-  const t = ev.target === document ? document.scrollingElement : ev.target; if (!t || !t.closest?.("#root, html")) return;
-  const y = t.scrollTop, dy = y - tbY; if (Math.abs(dy) < 6) return;
-  tb.classList.toggle("away", dy > 0 && y > 140); tbY = y;
-}, { capture: true, passive: true });
+// Reading down Home, the total stays with you in a slim bar at the top (tap it to go back up).
+const MINI_AT = 150;
+document.addEventListener("scroll", (ev) => { if (ev.target?.id === "root") syncMini(ev.target.scrollTop); }, { capture: true, passive: true });
+function syncMini(y = document.getElementById("root")?.scrollTop || 0) {
+  const m = document.getElementById("mini"); if (!m) return;
+  const on = y > MINI_AT && S.screen === "home" && !S.panel; if (m.classList.contains("on") === on) return;
+  m.classList.toggle("on", on); m.inert = !on;
+}
+/** The slim bar's words: the same total and change as the big ones, hidden when balances are. */
+function miniHTML(w) {
+  const c = chartData(), d = c && !c.coinOnly && w.total ? c.vals[c.vals.length - 1] - c.vals[0] : null, pc = d == null ? NaN : (d / (c.vals[0] || 1)) * 100;
+  return `<button data-act="tb-home" aria-label="Back to top"><b data-notr>${mask(money(w.total))}</b>${Number.isFinite(pc) ? `<small class="${pc >= 0 ? "up" : "dn"}" data-notr>${pc >= 0 ? "+" : "−"}${pctTxt(Math.abs(pc), 2)}</small>` : ""}</button>`;
+}
 // ------------------------------------------------------------------ getting started
 // For a new wallet: three steps that show what Ecrin is for, with progress. Gone once done or dismissed.
 // Test coins straight from Ecrin's faucet on Solana devnet; other networks link to their public faucet.
@@ -860,15 +865,12 @@ function addMoney() {
     <span>${test ? "Test coins are free and have no value. Use them to try sending and the Safe." : canBuy ? "Buy crypto with a card, or move coins in from an exchange or another wallet." : "Move coins in from an exchange or another wallet: share your address."}</span>
     <div class="am-b">${a.map(([t, ic, at, pri]) => `<button class="btn${pri ? " primary" : ""}" ${at}>${ic}${t}</button>`).join("")}</div></section>`;
 }
-function startCard(w) {
-  if (S.obHide || !w.ready || isMain()) return ""; // the guide walks through the Safe, which is on Testnet for now
-  const acts = S.activity || [], did = (t) => acts.some((e) => t.includes(e.t));
-  const steps = [["Get free test coins", w.total > 0 || (w.items || []).some((i) => (i.chq || 0) + (i.sav || 0) > 0), 'data-act="panel" data-p="testcoins"'], ["Protect some in your Safe", w.sav > 0 || did(["protect"]), 'data-act="panel" data-p="protect"'],
-    ["Start a withdrawal, then cancel it", did(["cancel", "withdraw", "release"]), 'data-act="panel" data-p="vault"']];
-  const n = steps.filter((x) => x[1]).length; if (n === 3) return "";
-  // Only the next step: one line, the count as a small ring, a way to hide it.
-  const i = steps.findIndex((x) => !x[1]), [t, , a] = steps[i];
-  return `<section class="ob ob1"><button class="ob-next" ${a}><span class="ob-ring" style="--p:${(n / 3) * 100}" aria-label="${n} of 3 done"><b>${n}/3</b></span><span class="ob-t"><small>Next step</small><b>${t}</b></span>${I.arrow}</button><button class="ob-x" data-act="ob-hide" aria-label="Hide">×</button></section>`;
+/** On Testnet, the one thing worth trying next, as a few words on the Safe card itself. Gone once done. */
+function nextStep(w) {
+  if (S.obHide || !w.ready || isMain() || isEmpty(w)) return "";
+  const did = (t) => (S.activity || []).some((e) => t.includes(e.t));
+  if (!(w.sav > 0)) return did(["protect"]) ? "" : "Protect some to try it";
+  return did(["cancel", "withdraw", "release"]) ? "" : "Try a withdrawal";
 }
 
 // ------------------------------------------------------------------ the entrance
@@ -891,12 +893,53 @@ function stageHome(root) {
   let i = 0; for (const c of h.children) if (!c.classList.contains("aura")) c.style.setProperty("--i", Math.min(i++, 9));
   h.querySelectorAll(".tab-body > .list > .arow").forEach((r, j) => r.style.setProperty("--j", Math.min(j, 6)));
 }
+/** Safe and Search are places, like Home: they open at once and the bar stays. Anything opened from them is a page. */
+const TABS = ["vault", "search"];
+const wide = () => document.documentElement.dataset.fpDash === "1"; // the wide desktop layout has its own menu instead of the bar
+const atTab = (P = S.panel) => !!P?.tab && !S.pstack?.length;
 function syncTabbar() {
-  const tb = document.getElementById("tabbar"); if (!tb) return;
-  const cur = S.panel ? S.panel.p : "home", show = S.screen === "home" && !S.panel; // only on the home screen, never over a page
-  if (tb.hidden !== !show) tb.classList.remove("away");
-  tb.hidden = !show;
+  const tb = document.getElementById("tb"); if (!tb) return;
+  const P = S.panel, el = document.getElementById("panel"), cur = P ? P.p : "home";
+  // hidden on pages, under a sheet, next to a page's own button, and while the phone's keyboard is up
+  const show = S.screen === "home" && !S.typing && (!P || (atTab() && !el.querySelector(".sheet, .pfoot")));
+  if (show && tb.hidden && !tb.classList.contains("enter")) { tb.classList.add("back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in"), 420); }
+  tb.hidden = !show; tb.classList.toggle("over", !!P); syncMini();
   tb.querySelectorAll("button").forEach((b) => { const on = b.dataset.tab === cur; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+}
+if (matchMedia("(pointer: coarse)").matches) { // a field in Search has the keyboard: the bar and Cancel trade places
+  let t = 0; const set = (v) => { clearTimeout(t); t = setTimeout(() => { if (!!S.typing === v) return; S.typing = v; document.body.classList.toggle("typing", v); syncTabbar(); }, v ? 0 : 140); };
+  document.addEventListener("focusin", (e) => { if (e.target.matches?.("#panel [data-srch]")) set(true); });
+  document.addEventListener("focusout", (e) => { if (e.target.matches?.("#panel [data-srch]")) set(false); });
+}
+/** What a tab looked like when you left it: the same page, at the same place, for ten minutes. */
+function keepTab() { const P = S.panel; if (atTab(P)) (S.tabs ||= {})[P.p] = { P, y: $("#panel .pane")?.scrollTop || 0, at: Date.now(), sel: S.sel }; }
+function openTab(p) {
+  if (S.panel?.p === p && atTab()) { $("#panel .pane")?.scrollTo({ top: 0, behavior: "smooth" }); if (p === "search") $("#panel [data-srch]")?.focus({ preventScroll: true }); return; }
+  keepTab(); const k = S.tabs?.[p], back = k && k.sel === S.sel && Date.now() - k.at < 600_000 ? k : null;
+  S.pstack = []; S.panel = back?.P || { p, step: "form", asset: "native", amount: "", to: "", tab: true }; S.panel.picking = false;
+  renderPanel(true);
+  const pane = $("#panel .pane"), P = S.panel;
+  if (back?.y && pane) { const at = () => { if (S.panel === P && pane.isConnected) { pane.scrollTo({ top: back.y, behavior: "instant" }); pane.classList.toggle("scrolled", back.y > 6); if (p === "vault") vtSync(pane, back.y); } }; at(); requestAnimationFrame(at); }
+  if (p === "vault" && back && back.y < 40 && Date.now() - back.at > 20_000) playCard($("#panel"), S.card, 200);
+}
+/** Back to Wallet: Home was there all along, exactly where you left it. */
+function leaveTab() {
+  keepTab(); const el = $("#panel"); S.panel = null; S.pstack = []; S.cardFrom = null; S.closeGen = (S.closeGen || 0) + 1; document.activeElement?.blur?.();
+  el.classList.remove("in", "tabbed", "sheeted"); el.innerHTML = ""; document.body.classList.remove("stacked"); keepCard(null); guardScreen(); syncTabbar();
+  requestAnimationFrame(() => { if (!S.panel && S.screen === "home" && viewSig(homeView()) !== S.homeSig) render(); });
+}
+/** Tapping the Safe on Home: its strip opens out into the full card, in one movement. Moves and clips only. */
+function growCard(el) {
+  const from = S.cardFrom; S.cardFrom = null; const card = el.querySelector(".vt-stage"); if (!from || !card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = card.getBoundingClientRect(); if (!r.width || !from.width) return;
+  const k = from.width / r.width, full = r.height * k, cut = Math.max(0, full - from.height), y = CARDS[S.card].img ? CARDS[S.card].y / 100 : 0.5, top = cut * y;
+  const E = { duration: 420, easing: "cubic-bezier(.2, .85, .2, 1)", fill: "backwards" };
+  card.animate([{ transform: `translate(${from.left - r.left}px, ${from.top - r.top - top}px) scale(${k})`, clipPath: `inset(${top / k}px 0 ${(cut - top) / k}px 0 round 16px)` }, { transform: "none", clipPath: "inset(0 0 0 0 round 18px)" }], { ...E, id: "grow" }).effect && (card.style.transformOrigin = "0 0");
+  // fresh balances arriving in these few frames wait for the end: redrawing the page now would cut the movement
+  S.holdPanel = true; setTimeout(() => { S.holdPanel = false; if (S.panelDirty) { S.panelDirty = false; if (S.panel) renderPanel(); } }, 460);
+  card.style.zIndex = 5; setTimeout(() => { card.style.zIndex = ""; card.style.transformOrigin = ""; }, 440);
+  card.querySelector(".vt-in")?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], E);
+  const hero = card.parentElement; for (const e of [...hero.children, ...[...hero.parentElement.children].filter((x) => !x.contains(card) && !x.matches(".vt-hd"))]) if (e !== card) e.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { ...E, duration: 360, delay: 90 });
 }
 
 // ------------------------------------------------------------------ light on the lozenge
@@ -1165,12 +1208,12 @@ function iosTick(n = 1) {
 document.addEventListener("click", (e) => {
   const el = e.target.closest?.("[data-act]"); if (el?.disabled) return;
   const k = el && ACT_HAPTIC[el.dataset.act];
-  if (k) haptic(k); else if (e.target.closest?.(".btn.primary, .acts button, .tk-acts button, #tabbar button, .sf-go, .sa-x, .sfl-x, .al-x, .sx-btn, .sz-b, .sz-pills, .sx-set, .sx-coin")) haptic("light");
+  if (k) haptic(k); else if (e.target.closest?.(".btn.primary, .acts button, .tk-acts button, #tb button, .sf-go, .sa-x, .sfl-x, .al-x, .sx-btn, .sz-b, .sz-pills, .sx-set, .sx-coin")) haptic("light");
 }, true);
 // The bottom bar floats over Home's list. On iPhone a tap on it could land on the coin row behind it instead (the bar
 // sits on its own layer while the list scrolls): any tap inside the bar's area goes to the bar's button under it.
 document.addEventListener("click", (e) => {
-  const tb = document.getElementById("tabbar"); if (!tb || tb.hidden || tb.classList.contains("away") || !e.detail || tb.contains(e.target)) return;
+  const tb = document.getElementById("tb"); if (!tb || tb.hidden || !e.detail || tb.contains(e.target)) return;
   const r = tb.getBoundingClientRect(), x = e.clientX, y = e.clientY; if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
   e.stopImmediatePropagation(); e.preventDefault();
   const b = [...tb.querySelectorAll("button")].find((q) => { const k = q.getBoundingClientRect(); return x >= k.left - 2 && x <= k.right + 2; }); b?.click();
@@ -1205,12 +1248,12 @@ function chime(kind) {
 }
 const AURA_T0 = performance.now();
 const auraT = () => `--at:${-Math.round(performance.now() - AURA_T0)}ms`;
-const TABBAR = `<nav id="tabbar" class="tabbar" aria-label="Main">
-      <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span class="tb-logo">${LOGO}</span><b>Wallet</b></button>
-      ${STORE ? "" : `<button data-tab="swap" data-act="tb-go" data-p="swap" aria-label="Swap"><span>${I.swap}</span><b>Swap</b></button>`}
+const DIA = '<svg viewBox="0 0 24 24"><path d="M12 2.6 19.6 12 12 21.4 4.4 12z" stroke-linejoin="round"/><path class="d-in" d="M12 8.4 14.9 12 12 15.6 9.1 12z"/></svg>';
+const TABBAR = `<div id="tb" class="tb"><nav aria-label="Main">
+      <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span>${DIA}</span><b>Wallet</b></button>
       <button data-tab="vault" data-act="tb-go" data-p="vault" aria-label="Safe"><span>${I.lock}</span><b>Safe</b></button>
       <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Search"><span>${I.search}</span><b>Search</b></button>
-    </nav>`;
+    </nav>${STORE ? "" : `<button class="tb-swap" data-act="panel" data-p="swap" aria-label="Swap">${I.swap}</button>`}</div>`;
 /** Phone launch: the Ecrin mark from the opening screen turns a quarter-turn and grows into the unlock diamond,
  *  so opening the app is one continuous motion instead of a cut. Elsewhere (home after Face ID…) it simply fades up. */
 function bootMorph(svg, r, root) {
@@ -1272,9 +1315,11 @@ function render() {
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
   if (FULL) { const on = S.tour != null && S.tour < TOUR.length ? S.tour : -1; for (const e of document.querySelectorAll(".fp-ft")) e.classList.toggle("on", Number(e.dataset.ti) === on); }
   stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") { fitWorth(root); lineMotion(root); } globalThis.__pm?.("r:fit"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
-  // The three floating buttons live outside #root, made once, so re-renders and panels never make them blink.
-  let tb = document.getElementById("tabbar");
-  if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", TABBAR); tb = document.getElementById("tabbar"); tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
+  // The bar and the slim total live outside #root, made once, so re-renders and pages never make them blink.
+  let tb = document.getElementById("tb");
+  if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", `<div id="mini" class="mini" inert></div>${TABBAR}`); tb = document.getElementById("tb"); translate(tb, S.lang); tb.dataset.lang = S.lang; tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
+  if (tb && tb.dataset.lang !== S.lang) { translate(tb, S.lang); tb.dataset.lang = S.lang; }
+  if (S.screen === "home") { const w = worth(), h = w.ready ? miniHTML(w) : "", m = document.getElementById("mini"); if (m._h !== h) { m.innerHTML = m._h = h; translate(m, S.lang); } }
   syncTabbar(); globalThis.__pm?.("r:after");
   const f = root.querySelector("[autofocus]"); if (f) f.focus();
   bindHolds(root);
@@ -1785,12 +1830,12 @@ function homeView() {
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
     <nav class="acts">
-      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
+      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE || !wide() ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
     ${isEmpty(w) ? addMoney() : homeSafe(w, loading, conn)}
     ${backupCard()}${homeFlight()}
     ${stakedCard()}
-    ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
+    ${rampCard()}
     <div class="tabs ${S.showNfts ? "t3" : ""}" role="tablist">${[["tokens", "Tokens"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}<i class="tab-ind" style="--i:${{ tokens: 0, nfts: 1, activity: S.showNfts ? 2 : 1 }[S.tab] || 0}"></i></div>
     <div class="tab-body">${S.tab === "activity" ? activityList() : S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
     ${S.tab === "tokens" && !loading ? homeMore() : ""}
@@ -1812,9 +1857,15 @@ function lozShares(w) {
 }
 /** Your Safe card on Home, cut to a strip: what it holds, one tap from the Safe. */
 function homeSafe(w, loading, conn) {
-  const out = (S.all || []).filter((x) => x.ok).flatMap((x) => { const v = x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv; return v?.main ? pendIn(v, x) : []; }).filter((p) => p.readyAt != null), t = now() + (S.clockOff || 0), rd = out.filter((p) => p.readyAt <= t).length;
-  const note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
-  return `<button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}<span class="hs-t"><small><span>Safe</span>${note ? ` · <em>${note}</em>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>`;
+  const out = (S.all || []).filter((x) => x.ok).flatMap((x) => { const v = x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv; return v?.main ? pendIn(v, x).map((p) => ({ ...p, wd: v.main.withdrawDelay })) : []; }).filter((p) => p.readyAt != null), t = now() + (S.clockOff || 0), rd = out.filter((p) => p.readyAt <= t).length;
+  const next = loading || conn || out.length ? "" : nextStep(w), note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
+  return `<button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${out.length ? (rd ? " go" : " wait") : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}${ringSVG(out, t)}<span class="hs-t"><small><span>Safe</span>${note ? ` · <em>${note}</em>` : next ? ` · <span>${next}</span>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>`;
+}
+/** While a withdrawal waits, the card's edge fills with the time already passed (the next one due); full once it's ready. */
+function ringSVG(list, t) {
+  const p = list.filter((x) => x.readyAt != null && Number(x.wd) > 0).sort((a, b) => a.readyAt - b.readyAt)[0]; if (!p) return "";
+  const f = Math.max(0.02, Math.min(1, 1 - (p.readyAt - t) / Number(p.wd)));
+  return `<svg class="crd-ring" aria-hidden="true"><rect pathLength="100" style="--f:${(f * 100).toFixed(1)}"/></svg>`;
 }
 /** What your money is made of: one fine line under the total, each coin's share in its colour. Flat when balances are
  *  hidden (the split would say too much) or there's nothing yet. While balances are still arriving, a light travels along
@@ -2024,7 +2075,7 @@ const SRCH_SETS = () => [
 ];
 function searchView() {
   const q = S.panel.q || "";
-  return `<header class="phead srch-h"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" ${globalThis.ECRIN_WEB ? "" : "autofocus"}/></label><button class="srch-x" data-act="close">Cancel</button></header>
+  return `<header class="phead srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" ${globalThis.ECRIN_WEB ? "" : "autofocus"}/></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
     <div id="srl" class="srl">${searchRows(q)}</div>`;
 }
 let cgT = 0;
@@ -2748,7 +2799,9 @@ function openPanel(p, opts = {}) {
   // One Swap for everything, like other wallets: any coin to any coin, on one network or across them. Jupiter's screen
   // (every Solana token) is still there for tokens the main one doesn't list.
   if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") { S.shT0 = 0; S.szBack = false; } S.cvT0 = 0;
-  if (p === "protect" && isCo(S.net) && !S.vault && !(S.all || []).find((r) => r.k === S.net)?.v) { p = "cosafe"; opts = { k: S.net, a: opts.a || "native" }; } const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
+  if (p === "protect" && isCo(S.net) && !S.vault && !(S.all || []).find((r) => r.k === S.net)?.v) { p = "cosafe"; opts = { k: S.net, a: opts.a || "native" }; }
+  if (TABS.includes(p) && !wide() && (!S.panel || atTab()) && !Object.values(opts).some((v) => v != null)) return openTab(p);
+  const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
 /** Back: first a step back inside the current screen, then the previous screen, then home. */
 function goBack() {
   const P = S.panel; if (!P) return;
@@ -2779,7 +2832,7 @@ function goBack() {
     renderPanel();
     // Back returns to the exact place you left: the same scroll position on the previous screen.
     const y = prev.backY || 0; prev.backY = 0;
-    if (y) { const at = () => { const pane = $("#panel .pane"); if (pane && S.panel === prev) { pane.scrollTop = y; pane.classList.toggle("scrolled", pane.scrollTop > 6); } }; at(); requestAnimationFrame(at); }
+    if (y) { const at = () => { const pane = $("#panel .pane"); if (pane && S.panel === prev) { pane.scrollTo({ top: y, behavior: "instant" }); pane.classList.toggle("scrolled", pane.scrollTop > 6); } }; at(); requestAnimationFrame(at); }
     return;
   }
   closePanel();
@@ -2788,11 +2841,10 @@ function goBack() {
 // page instead, so it jumps up over the first token rows: a blank or faded strip until the slide ends. body.stacked
 // and body.settling hide it while home is moved, and it fades back once home is still.
 function settleHome() { const b = document.body; clearTimeout(S.settleT); b.classList.add("settling"); S.settleT = setTimeout(() => b.classList.remove("settling"), 460); }
-function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
+function closePanel() { if (S.earnNet != null) earnLeave(); if (atTab()) return leaveTab(); $("#panel").classList.remove("tabbed"); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
   // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
   const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
-  // The bottom bar rises back in under the page leaving, instead of popping up over it.
-  const tb = document.getElementById("tabbar"); if (tb && S.screen === "home") { if (tb.classList.contains("back-in")) { tb.classList.remove("back-in"); void tb.offsetWidth; } tb.classList.add("back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in"), 500); syncTabbar(); } // at once, not after Home's update
+  syncTabbar(); // the bottom bar rises back in under the page leaving, at once, not after Home's update
   // Home is brought up to date only once the slide is under way: doing it in the same instant held the first frames,
   // and on a phone the slide then looked like a cut. (Once started, the slide runs on its own while home updates.)
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -2946,13 +2998,15 @@ function renderPanel(enter = false) {
   const grow = P.grow && performance.now() - (P.openedAt || 0) < 700 ? P.grow : null;
   const was = enter ? 0 : el.querySelector(".pane")?.scrollTop || 0;
   const kf = enter ? () => {} : keepFocus(el); // a new screen starts fresh; a redraw of this one keeps focus
-  el.innerHTML = `<div class="pane${was > 6 ? " scrolled" : ""}${enter || P.fresh ? " fresh" : ""}${since < 2300 ? " trace" : ""}${grow ? " grow" : ""}${SHEET_PANES.has(P.p) && !S.pstack?.length ? " as-sheet" : ""}" style="--tt:${-Math.round(since)}ms${grow ? `;--gx:${Math.round(grow.x)}px;--gy:${Math.round(grow.y)}px` : ""}">${SHEET_PANES.has(P.p) && !S.pstack?.length ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : ""}${body}</div>${sheetHTML(P)}`; translate(el, S.lang);
+  el.innerHTML = `<div class="pane${was > 6 ? " scrolled" : ""}${enter || P.fresh ? " fresh" : ""}${since < 2300 ? " trace" : ""}${grow ? " grow" : ""}${atTab(P) ? " as-tab" : ""}${SHEET_PANES.has(P.p) && !S.pstack?.length ? " as-sheet" : ""}" style="--tt:${-Math.round(since)}ms${grow ? `;--gx:${Math.round(grow.x)}px;--gy:${Math.round(grow.y)}px` : ""}">${SHEET_PANES.has(P.p) && !S.pstack?.length ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : ""}${body}</div>${sheetHTML(P)}`; translate(el, S.lang);
   kf(); globalThis.__pm?.("p:dom");
   el.classList.toggle("sheeted", SHEET_PANES.has(P.p) && !S.pstack?.length);
   if (enter) document.body.classList.toggle("grow-open", !!grow);
   P.fresh = false;
-  if (enter) S.slideT = performance.now();
-  if (enter) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
+  if (enter) el.classList.toggle("tabbed", atTab(P));
+  if (enter && atTab(P)) { el.classList.add("in"); document.body.classList.remove("stacked", "grow-open"); growCard(el); syncTabbar(); }
+  else if (enter) S.slideT = performance.now();
+  if (enter && !atTab(P)) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
   globalThis.__pm?.("p:pre");keepCard(el);bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el); globalThis.__pm?.("p:hooks");
   if (P.seal && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
@@ -3863,7 +3917,7 @@ function sendMaxProtect() { const a = S.panel.asset, open = !S.vault ? (NETS[S.n
 function openCard(kind, busy) {
   const P = S.panel, h = kind === "gentle" ? 24 : 72;
   if (!P.cvSeen) { P.cvSeen = Date.now() + 380; queueMicrotask(() => { if (S.panel === P) playCard($("#panel"), S.card, 340); }); }
-  return vtCard(`<span class="vt-lbl">Withdrawals wait</span><b class="vt-sum${Date.now() - (P.kindT || 0) < 300 ? " tick" : ""}">${h} h</b><span class="vt-status"><span>${busy ? "Opening your Safe" : "Cancel any time before release"}</span></span>`, { cls: busy ? " busy" : !CARDS[S.card].live && Date.now() - P.cvSeen < 1700 ? " pass" : "", since: Date.now() - P.cvSeen });
+  return vtCard(`<span class="vt-lbl">Withdrawals wait</span><b class="vt-sum${Date.now() - (P.kindT || 0) < 300 ? " tick" : ""}">${h} h</b><span class="vt-status"><span>${busy ? "Opening your Safe" : "Cancel any time before release"}</span></span>`, { cls: busy ? " busy" : !isLive(S.card) && Date.now() - P.cvSeen < 1700 ? " pass" : "", since: Date.now() - P.cvSeen });
 }
 const waitPick = (act, cur, off) => `<section class="cd-set"><h2>Withdrawal delay</h2><div class="wt-pick" role="radiogroup" aria-label="Withdrawal delay">${[["strong", "72 hours", "Recommended"], ["gentle", "24 hours", "Lighter protection"]].map(([k, n, d]) => `<button class="wt-o" role="radio" aria-checked="${cur === k}" data-act="${act}" data-k="${k}" ${off ? "disabled" : ""}><span><b>${n}</b><small>${d}</small></span><i>${I.check}</i></button>`).join("")}</div></section>`;
 function lookPick(off) {
@@ -3892,9 +3946,9 @@ const VT_PATH = {
   contacts: "M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-2q0-4 6-4t6 4v2M16 5q6 3 0 6M17 14q5 0 5 5",
 };
 const vtI = (k, w = 20) => `<svg class="vt-i" width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true"><path d="${VT_PATH[k]}"/></svg>`;
-const vtHead = (total) => `<header class="vt-hd"><i class="vt-hbg"></i><button data-act="close" aria-label="Back">${vtI("back", 23)}</button><h1>Safe</h1><div class="vt-cmp" aria-hidden="true">${total ? `<span data-notr>${total}</span>` : ""}</div><button data-act="hide" aria-label="${S.hide ? "Show balances" : "Hide balances"}">${vtI(S.hide ? "closed" : "eye")}</button></header>`;
+const vtHead = (total) => `<header class="vt-hd"><i class="vt-hbg"></i>${atTab() ? `<i class="vt-nob"></i>` : `<button data-act="close" aria-label="Back">${vtI("back", 23)}</button>`}<h1>Safe</h1><div class="vt-cmp" aria-hidden="true">${total ? `<span data-notr>${total}</span>` : ""}</div><button data-act="hide" aria-label="${S.hide ? "Show balances" : "Hide balances"}">${vtI(S.hide ? "closed" : "eye")}</button></header>`;
 /** The Safe's card (card.js draws its face). A light passes over it once when the page opens; --vt = how long ago that started, so a redraw picks up where it was. */
-const vtCard = (inner, { tone = "", cls = "", since = 9999, tag = "div", act = "" } = {}) => `<${tag} class="vt-stage crd crd-live${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${cls}" ${act} style="${cardVars(S.card)};--vt:${-since}ms">${cardFace(S.card, "s", { tone })}<i class="crd-sheen" aria-hidden="true"></i><span class="vt-in">${inner}</span></${tag}>`;
+const vtCard = (inner, { tone = "", cls = "", since = 9999, tag = "div", act = "", ring = "" } = {}) => `<${tag} class="vt-stage crd crd-live${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${cls}" ${act} style="${cardVars(S.card)};--vt:${-since}ms">${cardFace(S.card, "s", { tone })}${ring}<i class="crd-sheen" aria-hidden="true"></i><span class="vt-in">${inner}</span></${tag}>`;
 const vtBtn = (label, act, { ic = "", pri = false, off = false } = {}) => `<button class="vt-b${pri ? " pri" : ""}" ${act}${off ? ` disabled aria-disabled="true"` : ""}>${ic ? vtI(ic, 17) : ""}<span>${label}</span></button>`;
 const vtActs = (h) => `<div class="vt-acts">${h}</div>`;
 /** A card that needs attention: title, what's going on, how long is left, and what can be done about it. */
@@ -3980,7 +4034,7 @@ function vaultView() {
   // the light passes over the card once: when the page opens, when a withdrawal becomes releasable, after a confirmed move
   if (S.sxOpen !== S.panel) { S.sxOpen = S.panel; S.panel.vtT0 = Date.now() + 380; setTimeout(() => haptic("light"), 120); const P = S.panel; queueMicrotask(() => { if (S.panel === P) playCard($("#panel"), S.card, 340); }); }
   const t0 = Math.max(S.panel.vtT0 || 0, S.eligAt || 0), since = Date.now() - t0;
-  const stage = (inner) => vtCard(inner, { tone, since, cls: `${since < 1700 && !CARDS[S.card].live ? " pass" : ""}${tone ? ` ${tone}` : ""}${len > 9 && !S.hide ? " long" : ""}`, tag: "button", act: `data-act="panel" data-p="card"` });
+  const stage = (inner) => vtCard(`${inner}<span class="crd-pen" role="img" aria-label="Change the design">${I.pen}</span>`, { tone, since, ring: frozen.length ? "" : ringSVG(pend.map((x) => ({ ...x, wd: x.r?.v?.main?.withdrawDelay })), t), cls: `${since < 1700 && !isLive(S.card) ? " pass" : ""}${tone ? ` ${tone}` : ""}${since < 1700 ? " crd-in" : ""}${len > 9 && !S.hide ? " long" : ""}`, tag: "button", act: `data-act="panel" data-p="card"` });
 
   // ---- what needs you first
   const fzDate = (s2) => new Date(s2 * 1000).toLocaleString(numLoc(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -4554,7 +4608,7 @@ async function swapToCoin(T) {
 const actions = {
   "tb-home": () => { if (S.panel) return closePanel(); $("#root").scrollTo({ top: 0, behavior: "smooth" }); },
   "bx-more": () => { const P = S.panel; if (!P) return; P.qOpen = !P.qOpen; renderPanel(); },
-  "tb-go": (el) => { if (S.panel?.p === el.dataset.p) return; if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; } openPanel(el.dataset.p); },
+  "tb-go": (el) => openTab(el.dataset.p),
   speed: async (el) => { const P = S.panel; P.speed = el.dataset.v; haptic("select"); patchPanel(); try { const e = await eng(); P.reserve = await e.reserve(P.asset, P.speed); renderPanel(); } catch (_) {} },
   palert: async (el) => { S.palerts = { ...(S.palerts || {}), [el.dataset.cg]: Number(el.dataset.v) }; await local.set({ palerts: S.palerts }); paSyncMove(el.dataset.cg, Number(el.dataset.v)); renderPanel(); checkPriceAlerts(); },
   "palert-notify": async () => {
@@ -5304,9 +5358,10 @@ const actions = {
   "srch-go": async (el) => {
     const d = el.dataset; S.srchQ = S.panel?.q || "";
     // A result that opens another page replaces Search in place (no detour through Home, which flashed for half a
-    // second with its logos reloading). Only results that lead to Home itself close Search first.
+    // second with its logos reloading). Only results that lead to Home itself close Search first. From the Search tab,
+    // the page opens over it, and back returns to your results.
     const toHome = d.x === "activity" || d.x === "net";
-    if (S.panel) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); } }
+    if (S.panel && !(atTab() && !toHome)) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in", "tabbed"); document.body.classList.remove("stacked"); } }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
     if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
     if (d.x === "mkt") { const mine = heldListed(d.u, d.nm); if (mine) return openTokPage(mine); // you hold it: its own page, with your balance
@@ -5358,7 +5413,7 @@ const actions = {
   "copy-addr": async (el) => { if (!(await copyText(ENG?.address))) return; if (!copied(el)) toast("Address copied", "win"); },
   hide: async () => { S.hide = !S.hide; await local.set({ hide: S.hide }); render(); if (S.panel) renderPanel(); recvSoon(); }, // (hidden balances: no amounts in notifications either)
   panel: async (el) => {
-    const p = el.dataset.p;
+    const p = el.dataset.p; if (p === "vault" && el.matches?.(".hs")) S.cardFrom = el.getBoundingClientRect();
     // Right after unlocking, balances can still be last visit's: Safe screens wait for the live Safe (never act on old data).
     // Not loaded yet at all (just opened) counts too: otherwise a network looks like it has no Safe and asks to open one.
     const slow = (k) => S.allSlow?.has(k), notLive = () => !S.all || S.all.some((r) => r.snap && !slow(r.k)) || [...(S.allWait || [])].some((k) => !slow(k)) || (S.vault === undefined && canSafe(S.net));
@@ -5407,6 +5462,7 @@ const actions = {
   close: () => goBack(),
   "pend-open": (el) => { const k = el.dataset.k; S.pendOpen ||= {}; S.pendOpen[k] = !S.pendOpen[k];
     if (S.panel?.p === "search") { const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(S.panel.q || ""); translate(r, S.lang); } } else if (S.panel) renderPanel(); else paintActivity(); },
+  "srch-off": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; i.closest(".srch-h").classList.remove("q"); const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(""); translate(r, S.lang); } i.blur(); },
   "srch-clear": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(""); translate(r, S.lang); } i.focus({ preventScroll: true }); },
   "snd-activity": () => { closePanel(); S.tab = "activity"; render(); },
   "snd-receipt": () => { S.panel.step = "receipt"; renderPanel(); },
@@ -5664,9 +5720,9 @@ const actions = {
   range: async (el) => { S.range = el.dataset.d; await local.set({ range: S.range }); S.drawChart = true; render(); if (S.panel?.p === "tok") { renderPanel(); loadSeriesFor(S.panel.cg).then(() => S.panel?.p === "tok" && renderPanel()); } else if (S.panel?.p === "worth") { renderPanel(); loadSeries().then(() => S.panel?.p === "worth" && (S.drawChart = true, renderPanel())); } else loadSeries(); },
   num: async (el) => { S.nums[el.dataset.k] = el.dataset.v; applyNums(); await local.set({ nums: S.nums }); renderPanel(); render(); },
   autolock: async (el) => { S.autolock = Number(el.dataset.v); await local.set({ autolock: S.autolock }); await touch(); renderPanel(); },
-  card: async (el) => { const id = cardId(el.dataset.v); if (id === S.card && !CARDS[id].live) return; S.card = id; haptic("select"); if (!CARDS[id].live) warmCard(id); local.set({ card: id }); renderPanel(); if (CARDS[id].live) playCard($("#panel"), id, 0); if (S.screen === "home") bgDraw("root", render); },
+  card: async (el) => { const id = cardId(el.dataset.v); if (id === S.card && !isLive(id)) return; S.card = id; haptic("select"); if (!isLive(id)) warmCard(id); local.set({ card: id }); renderPanel(); if (isLive(id)) playCard($("#panel"), id, 0); if (S.screen === "home") bgDraw("root", render); },
   theme: async (el) => { S.theme = el.dataset.v; applyTheme(); await local.set({ theme: S.theme }); render(); renderPanel(); },
-  lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = null; guardScreen(); S.counted = false; S.entered = false; S.lnOk = false; S.lnSh = null; S.allWait = null; lnWas = null; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
+  lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = S.tabs = null; guardScreen(); S.counted = false; S.entered = false; S.lnOk = false; S.lnSh = null; S.allWait = null; lnWas = null; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
 };
 
@@ -5876,7 +5932,7 @@ document.addEventListener("input", (e) => {
     function sync() { const ta = document.querySelector('textarea[name="phrase"]'); if (ta) ta.value = [...document.querySelectorAll("[data-w]")].map((b) => b.value.trim().toLowerCase()).filter(Boolean).join(" "); }
   }
   if (t.matches("[data-taddr]")) { S.panel.addr = t.value; S.panel.picked = null; clearTimeout(S.tokT); const v = t.value.trim(); S.tokT = setTimeout(previewTok, ethers.isAddress(v) ? 60 : /^0x/i.test(v) ? 450 : 280); return; }
-  if (t.matches("[data-srch]")) { if (S.panel?.p === "search") S.panel.q = t.value; const el = $("#srl"); if (el) { el.innerHTML = searchRows(t.value); translate(el, S.lang); } return; }
+  if (t.matches("[data-srch]")) { if (S.panel?.p === "search") { S.panel.q = t.value; t.closest(".srch-h")?.classList.toggle("q", !!t.value); } const el = $("#srl"); if (el) { el.innerHTML = searchRows(t.value); translate(el, S.lang); } return; }
   if (t.matches("[data-actq]")) { S.actQ = t.value; const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); } return; }
   if (t.matches("[data-xtag]")) { const v = t.value.replace(/\D/g, "").slice(0, 10); if (v !== t.value) t.value = v; S.panel.tag = v; return; }
   if (t.matches("[data-amount]")) {
@@ -5924,7 +5980,7 @@ document.addEventListener("input", (e) => {
       let n = e.target, top = true; while (n && n !== sh.parentElement) { if (n.scrollTop > 0) { top = false; break; } n = n.parentElement; }
       if (top) { g = { kind: "pull", el: sh, pane: sh.closest(".pane"), y0: t.clientY, x0: t.clientX, t0: performance.now(), dy: 0 }; return; }
     }
-    if (S.panel && panel?.classList.contains("in") && t.clientX < 36 && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0 }; return; }
+    if (S.panel && panel?.classList.contains("in") && t.clientX < 36 && !atTab() && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0 }; return; }
     if (S.screen === "home" && !S.panel && e.target.closest(".home .tab-body, .home .tabs") && !e.target.closest(".bx-nets, .slide, .tk-chart, input, .spark")) g = { kind: "tabs", x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0 };
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {

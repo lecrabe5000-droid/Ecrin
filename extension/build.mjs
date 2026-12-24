@@ -97,7 +97,6 @@ html:root[data-theme], html:root[data-theme] body { background: var(--bg-paint, 
 #root, #panel { top: 0; bottom: 0; }
 .home .top, .phead { padding-top: env(safe-area-inset-top, 0px) !important; height: calc(56px + env(safe-area-inset-top, 0px)) !important; box-sizing: border-box; }
 .lock, .onb, .flow, .splash, .bio-scr, .cv { padding-top: env(safe-area-inset-top, 0px); }
-#tabbar { bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) - 8px)) !important; }
 /* The see-through status bar: the app draws behind the clock. Where iPhone stops drawing the app near the bottom,
    it still paints the page's base colour, so the lowest part of every screen fades into that same colour. */
 html { background: #0c0d0f !important; } html[data-theme="light"] { background: #f4f6fa !important; } html[data-skin="ecrin"] { background: #071038 !important; }

@@ -219,7 +219,7 @@ const FR = {
   "Ecrin blocked this before you could sign.": "Ecrin l'a bloqué avant que vous puissiez signer.",
   "Check later": "Vérifier plus tard", "We'll remind you as soon as money arrives, or tomorrow. Until you check, keep your paper close.": "Nous vous le rappellerons dès que de l'argent arrive, ou demain. D'ici là, gardez votre papier à portée de main.",
   "You can change this any time in Settings.": "Vous pouvez changer cela à tout moment dans les Réglages.",
-  "Next step": "Prochaine étape", "Show less": "Afficher moins", "tap to choose": "touchez pour choisir", "choose one": "choisissez-en un", "most here": "le plus ici",
+  "Next step": "Prochaine étape", "Protect some to try it": "Protégez-en un peu", "Try a withdrawal": "Essayez un retrait", "Back to top": "Revenir en haut", "Show less": "Afficher moins", "tap to choose": "touchez pour choisir", "choose one": "choisissez-en un", "most here": "le plus ici",
   "You're offline. Nothing was sent. Reconnect, then try again.": "Vous êtes hors ligne. Rien n'a été envoyé. Reconnectez-vous, puis réessayez.",
   "This took too long to reach the network, so it expired and nothing was sent. Try again.": "L'envoi a pris trop de temps pour atteindre le réseau : il a expiré et rien n'a été envoyé. Réessayez.",
   "The price moved before the swap went through, so nothing was swapped. Get a new quote and try again.": "Le prix a bougé avant l'échange : rien n'a été échangé. Demandez un nouveau prix et réessayez.",
@@ -1046,14 +1046,16 @@ FR_RE.unshift([/^Swapped and moved to (.+) in one step$/, "Échangé et envoyé 
   [/^Ecrin checks the transaction before you sign: only the (.+) you chose can leave\.$/, "Ecrin vérifie la transaction avant que vous signiez : seuls les $1 choisis peuvent partir."]);
 Object.assign(FR, { "The network fee went up, so nothing was swapped.": "Les frais de réseau ont augmenté : rien n'a été échangé." });
 // The Safe card (0.30.182): what the card says, and the page where you choose it.
-Object.assign(FR, { "Your card": "Votre carte", "Safe card": "Carte du Safe", "Your Safe": "Votre Safe", "Not open yet": "Pas encore ouvert", "It takes a minute": "Cela prend une minute", "Ready": "Prêt", "Nothing protected yet": "Rien de protégé pour l'instant",
+Object.assign(FR, { "Your card": "Votre carte", "Safe card": "Carte du Safe", "Your Safe": "Votre Safe", "Not open yet": "À ouvrir", "It takes a minute": "Cela prend une minute", "Ready": "Prêt", "Nothing protected yet": "Rien de protégé pour l'instant",
   "Protected": "Protégé", "ready to release": "à libérer", "ready in": "à libérer dans", "leaves in": "part dans", "Leaves in": "Part dans", "Ready in": "À libérer dans", "delays vary by network": "délais selon le réseau",
   "to your Wallet": "vers votre Wallet", "Still in your Safe until you release it": "Reste dans votre Safe jusqu'à ce que vous le libériez", "Withdrawal waiting": "Retrait en attente", "Now in your Wallet": "Maintenant dans votre Wallet",
   "kept in your Safe": "gardé dans votre Safe", "released": "libéré", "Your card, saved on this device": "Votre carte, enregistrée sur cet appareil",
   "Colours": "Couleurs", "Designs": "Motifs", "Art": "Art", "Ecrin engraving": "Gravure Ecrin", "Navy": "Marine", "Black": "Noir", "Silver": "Argent", "Champagne": "Champagne", "Emerald": "Émeraude", "Burgundy": "Bordeaux",
+  "Change the design": "Changer le style", "Originals": "Originales", "Astronaut": "Astronaute", "Your diamond in the visor": "Votre diamant dans la visière", "Hourglass": "Sablier", "Time on your side": "Le temps de votre côté", "Vault door": "Porte de coffre", "The Safe itself": "Le Safe lui-même",
+  "King": "Roi", "The piece you never lose": "La pièce qu'on ne perd jamais", "Jellyfish": "Méduse", "Adrift, unhurried": "À la dérive, sans hâte", "Moon": "Lune", "Always the same side": "Toujours la même face",
   "Summit": "Sommet", "Silk": "Soie", "Mountain map lines": "Lignes de carte de montagne", "Flowing thread": "Fil en mouvement", "Stars over one long night": "Les étoiles au fil d'une longue nuit",
   "Mona Lisa": "La Joconde", "The Pearl Earring": "La Perle", "The Great Wave": "La Grande Vague", "The Rhinoceros": "Le Rhinocéros", "Self-portrait, 1887": "Autoportrait, 1887",
   "Leonardo da Vinci, about 1503": "Léonard de Vinci, vers 1503", "Johannes Vermeer, about 1665": "Johannes Vermeer, vers 1665", "Katsushika Hokusai, about 1831": "Katsushika Hokusai, vers 1831" });
 FR_RE.unshift([/^(\d+) withdrawals ready$/, "$1 retraits à libérer"], [/^(\d+) withdrawals waiting$/, "$1 retraits en attente"], [/^(\d+) (h|days?) delay$/, (_, n, u) => `délai de ${n} ${u === "h" ? "h" : n > 1 ? "jours" : "jour"}`]);
-Object.assign(FR, { "Withdrawals wait": "Les retraits attendent", "Cancel any time before release": "Annulable jusqu'à la libération", "Opening your Safe": "Ouverture de votre Safe", "72 hours": "72 heures", "24 hours": "24 heures", "See all": "Tout voir",
+Object.assign(FR, { "Withdrawals wait": "Retrait après", "Cancel any time before release": "Annulable avant la libération", "Opening your Safe": "Ouverture de votre Safe", "72 hours": "72 heures", "24 hours": "24 heures", "See all": "Tout voir",
   "Making the wait longer later applies at once; making it shorter waits a week.": "Allonger le délai plus tard s'applique tout de suite ; le raccourcir attend une semaine." });

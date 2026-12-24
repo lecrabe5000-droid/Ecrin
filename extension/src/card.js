@@ -1,8 +1,11 @@
 // The Safe card: its finishes (colours, designs, art), and the engraving that comes alive once when it opens.
-// Art: public domain paintings and prints redrawn as banknote engravings (design/safe-card/README.md has the sources).
+// Art: public domain paintings and prints redrawn as banknote engravings. Originals: modelled in 3D for Ecrin, then engraved
+// the same way (design/safe-card/README.md has the sources and the tools).
 // t: text, s: soft text, l: engraved lines, w/i: the lines and status while money waits / while frozen, b: base colour (r,g,b).
 const C = (name, g, t, s, l, w, i, b) => ({ name, set: "colour", g: `linear-gradient(135deg, ${g})`, t, s, l, w, i, b });
 const D = (name, by, b, y, o = {}) => ({ name, by, set: "design", img: 1, b, y, t: "#fff", s: "#d5deef", w: "#ffdc9a", i: "#b9f0ff", ...o });
+// An original: mo = how it moves, lift = how far the lines follow its shape, sp = space between lines, in/in2 = its two inks.
+const O = (name, by, b, y, g2, ink, ink2, form) => D(name, by, b, y, { set: "form", art: 180, g2, form: { ink, ink2, sp: 2, ...form } });
 export const CARDS = {
   navy: C("Navy", "#1b3184, #0f1f5c 38%, #152a78 62%, #0a1746", "#fff", "#b3c3ee", "#9db6ff", "#efcf8e", "#aeeeff", "15,31,92"),
   black: C("Black", "#262a33, #0e1015 38%, #1b1e26 62%, #08090c", "#fff", "#b3b9c6", "#c3cad8", "#efcf8e", "#aeeeff", "14,16,21"),
@@ -13,13 +16,19 @@ export const CARDS = {
   summit: D("Summit", "Mountain map lines", "14,26,24", 40),
   silk: D("Silk", "Flowing thread", "34,11,20", 44),
   orbit: D("Orbit", "Stars over one long night", "5,9,30", 22),
+  astro: O("Astronaut", "Your diamond in the visor", "14,17,24", 44, ["#161a24", "#07090f"], "238,242,251", "243,200,120", { mo: 1, lift: 5, c: [278, 104, 52, 62] }),
+  hour: O("Hourglass", "Time on your side", "18,13,34", 50, ["#1a1330", "#090614"], "228,220,255", "244,196,119", { mo: 2, lift: 7, c: [264, 106, 1, 1] }),
+  door: O("Vault door", "The Safe itself", "11,20,20", 50, ["#101c1c", "#060c0d"], "223,233,230", "239,207,142", { mo: 3, lift: 7, c: [0, 0, 1, 1] }),
+  king: O("King", "The piece you never lose", "28,9,14", 14, ["#2a0f16", "#0e0407"], "240,220,192", "244,196,119", { mo: 1, lift: 8, c: [262, 90, 34, 80] }),
+  jelly: O("Jellyfish", "Adrift, unhurried", "5,17,37", 20, ["#081a33", "#030a18"], "191,230,255", "255,179,209", { mo: 5, lift: 6, c: [270, 72, 1, 1] }),
+  moon: O("Moon", "Always the same side", "11,12,17", 50, ["#12141c", "#050609"], "243,236,220", "243,236,220", { mo: 6, lift: 7, sp: 1.85, c: [304, 112, 112, 112] }),
   mona: D("Mona Lisa", "Leonardo da Vinci, about 1503", "22,20,12", 32, { set: "art", live: [243, 72, "236,217,166", 0], art: 215, g2: ["#1d1a10", "#0c0b07"] }),
   pearl: D("The Pearl Earring", "Johannes Vermeer, about 1665", "11,19,39", 42, { set: "art", live: [258, 95, "233,226,207", 0.75], art: 215, g2: ["#0f1a33", "#070c1b"] }),
   gogh: D("Van Gogh", "Self-portrait, 1887", "9,32,37", 38, { set: "art", live: [258, 92, "255,217,160", 0.8], art: 215, g2: ["#0c2a30", "#06151a"] }),
   wave: D("The Great Wave", "Katsushika Hokusai, about 1831", "10,25,58", 64, { set: "art", live: [250, 120, "219,232,255", 0.35], art: 250, g2: ["#0c1f45", "#071129"] }),
   rhino: D("The Rhinoceros", "Albrecht Dürer, 1515", "228,221,205", 55, { set: "art", t: "#1b170e", s: "#443b2a", w: "#6b3d00", i: "#0b4a63" }),
 };
-export const CARD_SETS = [["colour", "Colours"], ["design", "Designs"], ["art", "Art"]];
+export const CARD_SETS = [["colour", "Colours"], ["design", "Designs"], ["form", "Originals"], ["art", "Art"]];
 export const cardId = (id) => (Object.hasOwn(CARDS, id || "") ? id : "navy");
 export const cardLight = (id) => ["silver", "champagne", "rhino"].includes(id);
 // The phone wallet also opens from the root of the iPhone and Android apps, so its pictures need the full path.
@@ -51,25 +60,46 @@ export const cardVars = (id) => { const c = CARDS[cardId(id)]; return `--ci:${c.
 // The lines draw the picture, light passes over it, and the head turns a little towards you, then it rests on the still
 // picture. A few seconds, then the graphics work stops completely. Skipped with Reduce Motion or without WebGL.
 const VS = "attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
-const FS = `precision highp float;varying vec2 u;uniform sampler2D x;uniform float t,turn,sweep,art,px,mx,sea,vh,tone;uniform vec2 c;uniform vec3 g0,g1,lc;
+// Paintings: x holds the light (left half) and the colours (right half). Originals: panels side by side, in this order:
+// light, depth, outline, second ink, and for the vault door the door without its wheel (light, depth).
+const FS = `precision highp float;varying vec2 u;uniform sampler2D x;uniform float t,turn,sweep,art,px,mx,sea,vh,tone,mo,np,sp,lift,tm,env;uniform vec2 dr;uniform vec4 c;uniform mat2 wm,wi;uniform vec3 g0,g1,lc,lc2;
 vec2 at(vec2 p){float v=(p.x-(353.-art))/art;return vec2(clamp(v,.003,.997)*.5,clamp(p.y/212.,.002,.998));}
 float L(vec2 p){return texture2D(x,at(p)).r;}
-void main(){vec2 p=vec2(u.x*353.,106.+(u.y-.5)*vh);vec2 q=p;vec2 r=(p-c)/vec2(42.,62.);float d=exp(-dot(r,r));
+float N(vec2 p,float k){float v=(p.x-(353.-art))/art;return texture2D(x,vec2((clamp(v,.004,.996)+k)/np,clamp(p.y/212.,.003,.997))).r;}
+float ln(float ph,float s,float th){return clamp((th-abs(fract(ph/s)-.5)*2.)*s*px/1.9+.5,0.,1.);}
+void main(){vec2 p=vec2(u.x*353.,106.+(u.y-.5)*vh);vec2 q=p;vec3 bg=mix(g0,g1,(u.x+p.y/212.)*.5);
+float dw=26.*(1.-t)*sin(p.x/46.+3.*t),gr=.25+.75*t;float l,ink;vec3 col;
+if(mo>.5){float k=0.,w=0.;vec2 r=(p-c.xy)/c.zw;
+if(mo<1.5){float d=exp(-dot(r,r));q.x-=turn*4.6*d;q.y-=turn*.6*d*sin(r.x);}
+else if(mo<2.5){float a=turn*.05;vec2 v=p-c.xy;q=c.xy+vec2(v.x*cos(a)+v.y*sin(a),v.y*cos(a)-v.x*sin(a));}
+else if(mo<3.5){vec2 v=wi*(p-c.xy);if(dot(v,v)<1.3){float a=turn*1.05;vec2 z=c.xy+wm*vec2(v.x*cos(a)+v.y*sin(a),v.y*cos(a)-v.x*sin(a));if(dot(v,v)<1.21&&N(z,3.)>.5){q=z;}else k=4.;}}
+else if(mo<5.5){float y=p.y-c.y,b=smoothstep(10.,130.,y);q.y+=env*2.6*sin(tm*1.5);q.x-=env*(6.5*b*sin(tm*1.5-y*.045)+.7*sin(tm*.9));q.x=c.x+(q.x-c.x)*(1.+env*.045*sin(tm*3.)*(1.-smoothstep(0.,40.,y)));}
+else{float z2=1.-dot(r,r);if(z2>0.){float a=-.2*turn*turn,z=sqrt(z2);q.x=c.x+(r.x*cos(a)+z*sin(a))*c.z;}}
+bool in1=p.x>353.-art&&q.x>353.-art+1.;l=N(q,k);float D=dr.x+dr.y*N(q,k+1.);float m=in1?N(mo>5.5?p:q,2.):0.;float s=k>3.?0.:N(q,3.);w=s;
+if(mo>1.5&&mo<2.5)l*=1.-env*w*.55*smoothstep(.2,.9,sin(q.y*.9-tm*13.+sin(q.x*2.1)*2.));
+if(m<.02)D=0.;float ph=p.y+lift*D+dw;
+ink=max(ln(ph,sp,clamp(.04+.95*l,0.,1.)*gr),.9*ln(p.y*.5+p.x*.866+lift*D*.6,sp,clamp((l-.58)*1.9,0.,.8)*gr));
+ink*=m*(.36+.64*clamp(l*1.3,0.,1.));col=mix(lc,lc2,w);}
+else{vec2 r=(p-c.xy)/vec2(42.,62.);float d=exp(-dot(r,r));
 if(sea>.5){float k=smoothstep(110.,350.,p.x);q.y-=turn*3.2*k*sin(p.x/34.+turn*1.6);q.x-=turn*1.6*k;}
 else{q.x-=turn*(5.2*d-1.3);q.y-=turn*.8*d*sin((p.x-c.x)/42.);}
-float l=L(q);float b=(l*2.+L(q+vec2(3.4,0.))+L(q-vec2(3.4,0.))+L(q+vec2(0.,3.4))+L(q-vec2(0.,3.4))+L(q+vec2(2.4,2.4))+L(q-vec2(2.4,2.4))+L(q+vec2(2.4,-2.4))+L(q+vec2(-2.4,2.4)))/10.;
-float w=p.x-353.*.72;float ph=p.y+.055*3.*w*w/353.*2.2+5.5*b+(1.-t)*26.*sin(p.x/46.+3.*t);
-float e=abs(fract(ph/2.35)-.5)*2.;float th=clamp(.05+.92*l,0.,1.)*(.25+.75*t);
+l=L(q);float b=(l*2.+L(q+vec2(3.4,0.))+L(q-vec2(3.4,0.))+L(q+vec2(0.,3.4))+L(q-vec2(0.,3.4))+L(q+vec2(2.4,2.4))+L(q-vec2(2.4,2.4))+L(q+vec2(2.4,-2.4))+L(q+vec2(-2.4,2.4)))/10.;
+float w=p.x-353.*.72;float ph=p.y+.055*3.*w*w/353.*2.2+6.*b+dw;
 float f=clamp((p.x-(353.-art))/(art*mx),0.,1.);f=f*f*(3.-2.*f);
-float ink=clamp((th-e)*2.35*px/2./.9+.5,0.,1.)*f*(.3+.7*clamp(l*1.35,0.,1.));
-vec3 s=texture2D(x,at(q)+vec2(.5,0.)).rgb;float m=max(max(s.r,s.g),max(s.b,.12));vec3 col=mix(lc,clamp(s/m*.92+.08,0.,1.),tone);
+ink=max(ln(ph,1.95,clamp(.05+.92*l,0.,1.)*gr),.9*ln(p.y*.5+p.x*.866+3.6*b,1.95,clamp((l-.58)*1.9,0.,.8)*gr))*f*(.34+.66*clamp(l*1.32,0.,1.));
+vec3 s=texture2D(x,at(q)+vec2(.5,0.)).rgb;float m=max(max(s.r,s.g),max(s.b,.12));col=mix(lc,clamp(s/m*.92+.08,0.,1.),tone);}
 float z=(p.x+p.y*.5-sweep)/46.;float h=exp(-z*z);ink=clamp(ink*(1.+.18*h),0.,1.);col=clamp(col+.16*h,0.,1.);
-gl_FragColor=vec4(mix(mix(g0,g1,(u.x+p.y/212.)*.5),col,ink),1.);}`;
+gl_FragColor=vec4(mix(bg,col,ink),1.);}`;
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const rgb = (v) => v.split(",").map((n) => n / 255);
+/** From the renderer: panels in the picture (n), depth range (d), and the vault wheel's centre and plane on the card (w). */
+const FORM = /*FORM*/{ astro: {n: 4, d: [-3.641, 4.701]}, hour: {n: 4, d: [-3.958, 5.554]}, door: {n: 6, d: [-0.517, 1.811], w: [[305.86, 98.92], [41.99, -0.0, -3.36, -45.24]]}, king: {n: 4, d: [-3.884, 5.37]}, jelly: {n: 4, d: [-3.924, 5.527]}, moon: {n: 4, d: [0.203, 1.644]} }/*END*/;
 const pics = {};
 const pic = (id) => (pics[id] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = () => { delete pics[id]; no(); }; i.src = src(id, "-src"); }));
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DUR = 4.7;
+const moves = (c) => !!(c.live || c.form);
+export const isLive = (id) => moves(CARDS[cardId(id)]);
 // One small drawing surface, prepared in the background and kept: opening the Safe then only has to draw.
 let kit = null, run = null;
 function drop() { const k = kit; kit = null; if (k) try { k.gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch (_) {} }
@@ -89,15 +119,21 @@ function prepare(id, img) {
   }
   const { gl, U } = kit, sea = id === "wave"; kit.id = id;
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
-  gl.uniform1f(U("art"), c.art); gl.uniform1f(U("mx"), sea ? 0.95 : 0.42); gl.uniform1f(U("sea"), sea ? 1 : 0); gl.uniform2f(U("c"), c.live[0], c.live[1]); gl.uniform1f(U("tone"), c.live[3]);
-  gl.uniform3fv(U("g0"), hex(c.g2[0])); gl.uniform3fv(U("g1"), hex(c.g2[1])); gl.uniform3fv(U("lc"), c.live[2].split(",").map((v) => v / 255));
+  gl.uniform1f(U("art"), c.art); gl.uniform1f(U("mo"), c.form?.mo || 0);
+  if (c.form) {
+    const o = c.form, G = FORM[id]; gl.uniform4f(U("c"), ...(G.w ? [...G.w[0], 1, 1] : o.c)); gl.uniform1f(U("np"), G.n); gl.uniform1f(U("sp"), o.sp); gl.uniform1f(U("lift"), o.lift); gl.uniform2f(U("dr"), ...G.d); gl.uniform3fv(U("lc"), rgb(o.ink)); gl.uniform3fv(U("lc2"), rgb(o.ink2));
+    if (G.w) { const [a, b, d, e] = G.w[1], q = a * e - b * d; gl.uniformMatrix2fv(U("wm"), false, [a, b, d, e]); gl.uniformMatrix2fv(U("wi"), false, [e / q, -b / q, -d / q, a / q]); }
+  } else { gl.uniform1f(U("mx"), sea ? 0.95 : 0.42); gl.uniform1f(U("sea"), sea ? 1 : 0); gl.uniform4f(U("c"), c.live[0], c.live[1], 1, 1); gl.uniform1f(U("tone"), c.live[3]); gl.uniform3fv(U("lc"), rgb(c.live[2])); }
+  gl.uniform3fv(U("g0"), hex(c.g2[0])); gl.uniform3fv(U("g1"), hex(c.g2[1]));
   gl.uniform1f(U("px"), 3); gl.uniform1f(U("vh"), 208); gl.drawArrays(gl.TRIANGLES, 0, 3); // a first, unseen drawing: the phone does its slow setup now
   return kit;
 }
+/** The still picture of a card, drawn by the same code that brings it to life (design/safe-card/tools/stills.mjs). */
+export function stillOf(id, img) { const k = prepare(id, img), { cv, gl, U } = k; gl.viewport(0, 0, (cv.width = 1059), (cv.height = 636)); for (const [n, v] of [["px", 3], ["vh", 212], ["t", 1], ["turn", 0], ["env", 0], ["sweep", -999]]) gl.uniform1f(U(n), v); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv.toDataURL("image/png"); }
 /** Has everything ready before the card is opened. */
 export function warmCard(id) {
   const c = CARDS[id = cardId(id)]; if (!c.img) return; new Image().src = src(id);
-  if (c.live && !still()) pic(id).then((img) => (globalThis.requestIdleCallback || setTimeout)(() => { if (!run && !document.hidden) try { prepare(id, img); } catch (_) {} })).catch(() => {});
+  if (moves(c) && !still()) pic(id).then((img) => (globalThis.requestIdleCallback || setTimeout)(() => { if (!run && !document.hidden) try { prepare(id, img); } catch (_) {} })).catch(() => {});
 }
 function stop() { const r = run; run = null; if (!r) return; cancelAnimationFrame(r.raf); r.cv?.classList.remove("on"); r.cv?.remove(); }
 /** Puts the running card back after its page was redrawn (or stops it when that card is gone). */
@@ -109,7 +145,7 @@ export function keepCard(root) {
 /** Plays the card once. `delay`: ms before it starts (the page is still sliding in): the picture is already there and
  *  comes alive. Just picked (no delay): its lines draw it first. */
 export async function playCard(root, id, delay = 0) {
-  stop(); const c = CARDS[id = cardId(id)], el = root?.querySelector(`.crd-live > .crd-art[data-card="${id}"]`); if (!c.live || !el || still() || document.hidden) return;
+  stop(); const c = CARDS[id = cardId(id)], el = root?.querySelector(`.crd-live > .crd-art[data-card="${id}"]`); if (!moves(c) || !el || still() || document.hidden) return;
   const me = (run = { id, el, cv: null, raf: 0, hush: !delay, t: 0 }), t0 = performance.now(), on = () => run === me;
   me.show = () => { me.hush = false; me.el.classList.remove("hush"); }; if (me.hush) el.classList.add("hush");
   const late = setTimeout(() => { if (on() && !me.t) me.show(); }, delay + 500); // slow to load: the still picture shows meanwhile
@@ -125,7 +161,7 @@ export async function playCard(root, id, delay = 0) {
       if (!on()) return; if (document.hidden) { me.show(); return stop(); }
       if (prev && now - prev > 45) slow++; prev = now; if (++n === 24 && slow > 11) return end(); // this phone can't keep it smooth: rest on the picture
       const s = Math.max(0, (now - me.t) / 1000) + (draws ? 0 : 0.7), a = Math.min(1, s / 1.1), tl = Math.max(0, s - 0.9), span = DUR - 1.1;
-      gl.uniform1f(U("t"), draws ? 1 - (1 - a) ** 3 : 1); gl.uniform1f(U("turn"), tl >= span ? 0 : Math.sin((tl / span) * 2 * Math.PI) * Math.min(1, tl / 0.5)); gl.uniform1f(U("sweep"), (-0.3 + 1.9 * ((s - 0.7) / 1.5)) * 353);
+      gl.uniform1f(U("t"), draws ? 1 - (1 - a) ** 3 : 1); gl.uniform1f(U("turn"), tl >= span ? 0 : Math.sin((tl / span) * 2 * Math.PI) * Math.min(1, tl / 0.5)); gl.uniform1f(U("tm"), tl); gl.uniform1f(U("env"), Math.max(0, Math.min(1, tl / 0.6, (span - tl) / 0.6))); gl.uniform1f(U("sweep"), (-0.3 + 1.9 * ((s - 0.7) / 1.5)) * 353);
       gl.drawArrays(gl.TRIANGLES, 0, 3); if (n === 1) { me.el.append(cv); cv.classList.add("on"); }
       if (s > DUR) return end(); me.raf = requestAnimationFrame(frame);
     };
