@@ -1271,7 +1271,7 @@ function render() {
   }
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
   if (FULL) { const on = S.tour != null && S.tour < TOUR.length ? S.tour : -1; for (const e of document.querySelectorAll(".fp-ft")) e.classList.toggle("on", Number(e.dataset.ti) === on); }
-  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") fitWorth(root); globalThis.__pm?.("r:fit"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
+  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") { fitWorth(root); lineMotion(root); } globalThis.__pm?.("r:fit"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
   // The three floating buttons live outside #root, made once, so re-renders and panels never make them blink.
   let tb = document.getElementById("tabbar");
   if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", TABBAR); tb = document.getElementById("tabbar"); tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
@@ -1778,7 +1778,7 @@ function homeView() {
         <div class="nw-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
           <div class="hero-l"><span class="lbl">${conn === "saved" ? "Last balance" : "Net worth"}</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
           <div class="big${loading ? " sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.total)))}</div>
-          ${worthLine(w, loading)}
+          ${worthLine(w, loading, conn)}
         </div>
       </div>`}
       ${chipEl}
@@ -1817,11 +1817,39 @@ function homeSafe(w, loading, conn) {
   return `<button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}<span class="hs-t"><small><span>Safe</span>${note ? ` · <em>${note}</em>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>`;
 }
 /** What your money is made of: one fine line under the total, each coin's share in its colour. Flat when balances are
- *  hidden (the split would say too much) or there's nothing yet. Drawn once when the wallet opens. */
-function worthLine(w, loading) {
-  const sh = loading || S.hide ? [] : lozShares(w).filter((x) => x.f >= 0.004);
-  if (!loading && !S.lzT0) S.lzT0 = performance.now();
-  return `<div class="nw-line${sh.length ? "" : " flat"}" aria-hidden="true">${sh.map(({ u, f }) => `<i data-u="${u}" style="--cc:${COIN_COL[u] || "#9aa0b4"};flex:${f.toFixed(4)} 1 0"></i>`).join("")}</div>`;
+ *  hidden (the split would say too much) or there's nothing yet. While balances are still arriving, a light travels along
+ *  it and the shares hold still; once they're all in, the shares glide to their places once (lineMotion). */
+function worthLine(w, loading, conn) {
+  const wait = !S.lnOk && !conn && (loading || (S.allWait ? !!S.allWait.size : !!S.all?.some((r) => r.snap))); // (saved balances show first, the live ones follow)
+  if (!loading && !wait) S.lnOk = true;
+  const live = loading ? [] : lozShares(w).filter((x) => x.f >= 0.004), sh = S.hide ? [] : wait && S.lnSh?.length ? S.lnSh : live;
+  if (!S.hide) S.lnSh = sh;
+  return `<div class="nw-line${sh.length ? "" : " flat"}${wait ? " wait" : ""}" aria-hidden="true"><u></u>${sh.map(({ u, f }) => `<i data-u="${u}" style="--cc:${COIN_COL[u] || "#9aa0b4"};flex:${f.toFixed(4)} 1 0"></i>`).join("")}</div>`;
+}
+/** Moves the line after a redraw. Transforms only, so it stays smooth while the wallet is busy loading. */
+let lnWas = null, lnGlow = null;
+function lineMotion(root) {
+  const el = root.querySelector(".nw-line"); if (!el) return;
+  const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, glow = el.querySelector("u"), wait = el.classList.contains("wait");
+  if (lnGlow && lnGlow.effect?.target !== glow) { lnGlow.cancel(); lnGlow = null; }
+  if (wait && !lnGlow && !rm) {
+    const a = lnGlow = glow.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(286%)" }], { duration: 1250, iterations: Infinity, easing: "cubic-bezier(.45, 0, .55, 1)" });
+    a.onfinish = () => { if (lnGlow === a) lnGlow = null; };
+  } else if (!wait && lnGlow && lnGlow.effect.getTiming().iterations === Infinity) { // the light finishes its pass, never cut halfway
+    lnGlow.effect.updateTiming({ iterations: (lnGlow.effect.getComputedTiming().currentIteration || 0) + 1 });
+  }
+  let x = 0; const now = {}; for (const s of S.hide ? [] : S.lnSh || []) { now[s.u] = { x, f: s.f }; x += s.f; }
+  const was = lnWas, segs = [...el.querySelectorAll("i")]; lnWas = now;
+  if (rm || !segs.length) return;
+  const T = { duration: 620, easing: "cubic-bezier(.2, .75, .25, 1)", fill: "backwards" };
+  if (!was || !Object.keys(was).length) { // first time: drawn from the left, one coin after the other
+    const D = 700; for (const e of segs) { const n = now[e.dataset.u]; if (n) e.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { ...T, duration: Math.max(160, n.f * D), delay: n.x * D, easing: segs.length > 1 ? "linear" : T.easing }); }
+    return;
+  }
+  for (const e of segs) {
+    const n = now[e.dataset.u], o = was[e.dataset.u]; if (!n || (o && Math.abs(o.x - n.x) + Math.abs(o.f - n.f) < 0.004)) continue;
+    e.animate([{ transform: o ? `translateX(${(((o.x - n.x) / n.f) * 100).toFixed(1)}%) scaleX(${(o.f / n.f).toFixed(3)})` : "scaleX(0)" }, { transform: "none" }], T);
+  }
 }
 /** The total is as large as it can be and always on one line: a long amount gets smaller, never cut. The size is worked
  *  out from the number's own width once, so a redraw or a rolling digit never measures the page twice. */
@@ -2436,7 +2464,7 @@ function netsView() {
   const allDown = !!S.all && keys.length > 1 && keys.every((k) => rows[k] && !rows[k].ok);
   const row = (k) => { const N = NETS[k], r = rows[k], st = !S.all ? "" : r?.ok ? "ok" : "down", v = usdOn(k);
     return `<button class="nr${k === S.net ? " on" : ""}" data-act="net-go" data-n="${k}">${coin(k)}
-      <span class="nr-t"><b>${esc(N.name)}${r?.v ? `<i class="nr-safe">${I.lock}Safe</i>` : ""}</b><small><i class="nr-st ${st}"></i>${st === "down" && !allDown ? "Can't reach it right now" : `${esc(N.net)} · <span class="mono">${esc(short(addrOf(k) || ""))}</span>`}</small></span>
+      <span class="nr-t"><b>${esc(N.name)}${r?.v ? `<i class="nr-safe">${I.lock}Safe</i>` : ""}</b><small>${st === "down" && !allDown ? "Can't reach it right now" : `${esc(N.net)} · <span class="mono">${esc(short(addrOf(k) || ""))}</span>`}</small></span>
       <span class="nr-r">${v ? `<b>${mask(money(v))}</b>` : `<small>—</small>`}</span>${k === S.net ? `<i class="nr-ck">${I.check}</i>` : ""}</button>`; };
   return `${phead("Networks")}
     <div class="nets">${allDown ? `<div class="banner">Ecrin can't reach the networks right now. Your coins are safe where they are.<button class="btn sm ghost" data-act="bal-retry">Retry</button></div>` : ""}
@@ -5621,7 +5649,7 @@ const actions = {
     // talking to the wrong one. They reconnect with a fresh code.
     local.get("wcOn").then(({ wcOn }) => (WC || wcOn) && wcClient().then(async (c) => { const list = c.sessions(); for (const x of list) await c.disconnect(x.topic).catch(() => {}); if (list.length) toast(`Disconnected ${list.length} app${list.length > 1 ? "s" : ""}. Reconnect them on ${m === "main" ? "Mainnet" : "Testnet"}.`); })).catch(() => {});
     const keys = netKeys(); S.net = keys.find((k) => NETS[k].name === was?.name) || keys[0]; await local.set({ net: S.net });
-    Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, hist: null, histAt: 0, activity: null, series: {}, drawChart: true, lzT0: 0 }); ENG = null;
+    Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, hist: null, histAt: 0, activity: null, series: {}, drawChart: true, lnOk: false, lnSh: null, allWait: null }); ENG = null;
     toast(m === "main" ? "Mainnet" : "Testnet: test coins with no value", m === "main" ? "" : "win");
     // From the Swap screen's "Switch to Mainnet": open the real Swap (any coin, any network), not the Solana-only one.
     if (m === "main" && S.panel?.p === "swap" && !S.panel.jup) { S.panel = null; $("#panel").innerHTML = ""; await restoreSnap(); openPanel("swap"); }
@@ -5638,7 +5666,7 @@ const actions = {
   autolock: async (el) => { S.autolock = Number(el.dataset.v); await local.set({ autolock: S.autolock }); await touch(); renderPanel(); },
   card: async (el) => { const id = cardId(el.dataset.v); if (id === S.card && !CARDS[id].live) return; S.card = id; haptic("select"); if (!CARDS[id].live) warmCard(id); local.set({ card: id }); renderPanel(); if (CARDS[id].live) playCard($("#panel"), id, 0); if (S.screen === "home") bgDraw("root", render); },
   theme: async (el) => { S.theme = el.dataset.v; applyTheme(); await local.set({ theme: S.theme }); render(); renderPanel(); },
-  lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = null; guardScreen(); S.counted = false; S.entered = false; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
+  lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = null; guardScreen(); S.counted = false; S.entered = false; S.lnOk = false; S.lnSh = null; S.allWait = null; lnWas = null; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
 };
 
