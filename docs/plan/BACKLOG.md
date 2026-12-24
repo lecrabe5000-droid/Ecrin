@@ -195,3 +195,4 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Dark and Light redone: one background on every page, one main button colour, fine print readable (it was under 3:1).
 - To check on real phones: how smooth the moving art is (it falls back to the still picture when slow).
 - Later: art that follows the phone's tilt, limited cards.
+- 0.30.183: the "Open your Safe" page uses the card (delay and look chosen on one page), also for Bitcoin and XRP Safes.
