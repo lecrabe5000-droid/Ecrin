@@ -349,8 +349,6 @@ async function boot() {
     fetch(PROXY + "status").then((r) => r.json()).then((d) => { setPrivate(d.private); local.set({ privRpc: { at: Date.now(), list: d.private || [] } }); }).catch(() => {}); }).catch(() => {});
   S.lang = st.lang || "en"; /* English unless French is chosen in Settings */ document.documentElement.lang = S.lang;
   S.bio = globalThis.ECRIN_WEB && st.bio ? st.bio : null;
-  // The phone app opens on the spinning Ecrin mark for a moment.
-  if (globalThis.ECRIN_WEB) await new Promise((r) => setTimeout(r, Math.max(0, 1300 - performance.now())));
   if (st.prices?.p && Date.now() - st.prices.at < 86400_000) S.prices = st.prices.p;
   if (st.nums) S.nums = { ...S.nums, ...st.nums };
   if (["1", "7", "30", "365"].includes(st.range)) S.range = st.range;
@@ -360,7 +358,7 @@ async function boot() {
   S.net = NETS[st.net] && netKeys().includes(st.net) ? st.net : !isMain() && netKeys().includes("eth") ? "eth" : netKeys()[0];
   S.theme = ["auto", "ecrin", "dark", "light"].includes(st.theme) ? st.theme : "ecrin"; // Ecrin is the default look
   S.autolock = st.autolock ?? 15;
-  S.card = cardId(st.card); setTimeout(() => warmCard(S.card), 1500);
+  S.card = cardId(st.card); setTimeout(() => warmCard(S.card), 600);
   try { chrome.runtime.connect?.({ name: "popup" }); } catch (_) {}
   if (!AP.id && !globalThis.ECRIN_DEMO) { try { if (await chrome.runtime.sendMessage({ type: "approval-waiting" })) return window.close(); } catch (_) {} }
   S.hide = !!st.hide;
@@ -1021,6 +1019,7 @@ function applyTheme() {
   const r = document.documentElement, L = look(); r.dataset.theme = L === "light" ? "light" : "dark";
   if (L === "ecrin") r.dataset.skin = "ecrin"; else delete r.dataset.skin;
   try { globalThis.Capacitor?.Plugins?.EcrinReview?.setLook?.({ look: L })?.catch?.(() => {}); } catch (_) {} // iPhone app: the app-switcher cover follows the theme
+  try { if (globalThis.Capacitor?.getPlatform?.() === "android") globalThis.Capacitor.Plugins?.EcrinSecure?.setLook?.({ look: L })?.catch?.(() => {}); } catch (_) {} // Android: the next opening screen does
   syncChrome();
 }
 SYS_LIGHT?.addEventListener?.("change", () => { if (S.theme === "auto") applyTheme(); });

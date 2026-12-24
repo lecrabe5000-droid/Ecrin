@@ -1,5 +1,6 @@
 package app.ecrinprotocol.wallet;
 
+import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -23,6 +24,11 @@ public class MainActivity extends BridgeActivity {
         // The recent-apps view shows no picture of the wallet (Android 13 and up), like the iPhone app's cover.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         if (bridge == null) return;
+        // Behind the page, until it draws: the theme's own colour, so opening never flashes another one.
+        String look = getSharedPreferences("ecrin", MODE_PRIVATE).getString("look", "ecrin");
+        int bg = "dark".equals(look) ? 0xFF08090C : "light".equals(look) ? 0xFFF4F6FA : 0xFF08134A;
+        getWindow().setBackgroundDrawable(new ColorDrawable(bg));
+        if (bridge.getWebView() != null) bridge.getWebView().setBackgroundColor(bg);
         // Back button and back gesture: the wallet closes what's on top (a screen, a step, a sheet). Only on the
         // home screen with nothing open does the app go to the background (it stays open, as Android users expect).
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

@@ -106,11 +106,12 @@ export function keepCard(root) {
   const el = root?.querySelector(`.crd-live > .crd-art[data-card="${run.id}"]`);
   if (!el) return stop(); if (run.el !== el) { run.el = el; if (run.cv) el.append(run.cv); el.classList.toggle("hush", run.hush); }
 }
-/** Plays the card once. `delay`: ms before it starts (the page is still sliding in). */
+/** Plays the card once. `delay`: ms before it starts (the page is still sliding in): the picture is already there and
+ *  comes alive. Just picked (no delay): its lines draw it first. */
 export async function playCard(root, id, delay = 0) {
   stop(); const c = CARDS[id = cardId(id)], el = root?.querySelector(`.crd-live > .crd-art[data-card="${id}"]`); if (!c.live || !el || still() || document.hidden) return;
-  const me = (run = { id, el, cv: null, raf: 0, hush: true, t: 0 }), t0 = performance.now(), on = () => run === me;
-  me.show = () => { me.hush = false; me.el.classList.remove("hush"); }; el.classList.add("hush");
+  const me = (run = { id, el, cv: null, raf: 0, hush: !delay, t: 0 }), t0 = performance.now(), on = () => run === me;
+  me.show = () => { me.hush = false; me.el.classList.remove("hush"); }; if (me.hush) el.classList.add("hush");
   const late = setTimeout(() => { if (on() && !me.t) me.show(); }, delay + 500); // slow to load: the still picture shows meanwhile
   try {
     const img = await pic(id); if (!on()) return clearTimeout(late);
@@ -123,7 +124,7 @@ export async function playCard(root, id, delay = 0) {
     const frame = (now) => {
       if (!on()) return; if (document.hidden) { me.show(); return stop(); }
       if (prev && now - prev > 45) slow++; prev = now; if (++n === 24 && slow > 11) return end(); // this phone can't keep it smooth: rest on the picture
-      const s = Math.max(0, (now - me.t) / 1000) + (draws ? 0 : 1.1), a = Math.min(1, s / 1.1), tl = Math.max(0, s - 0.9), span = DUR - 1.1;
+      const s = Math.max(0, (now - me.t) / 1000) + (draws ? 0 : 0.7), a = Math.min(1, s / 1.1), tl = Math.max(0, s - 0.9), span = DUR - 1.1;
       gl.uniform1f(U("t"), draws ? 1 - (1 - a) ** 3 : 1); gl.uniform1f(U("turn"), tl >= span ? 0 : Math.sin((tl / span) * 2 * Math.PI) * Math.min(1, tl / 0.5)); gl.uniform1f(U("sweep"), (-0.3 + 1.9 * ((s - 0.7) / 1.5)) * 353);
       gl.drawArrays(gl.TRIANGLES, 0, 3); if (n === 1) { me.el.append(cv); cv.classList.add("on"); }
       if (s > DUR) return end(); me.raf = requestAnimationFrame(frame);
