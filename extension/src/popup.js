@@ -683,7 +683,7 @@ async function spotPrices() {
 
 // One price request at a time, shared by Home and the Safe, and one pending retry after a failure.
 let pricesBusy = null, pricesRetry = 0;
-function loadPrices() { return (pricesBusy ||= loadPricesNow().finally(() => { pricesBusy = null; })); }
+function loadPrices() { if (!S.pxDone) setTimeout(pricesDone, 6000); return (pricesBusy ||= loadPricesNow().finally(() => { pricesBusy = null; pricesDone(); })); }
 async function loadPricesNow() {
   if (S.mock) { S.prices = { solana: { usd: 172.4, usd_24h_change: 2.31 }, binancecoin: { usd: 612.5, usd_24h_change: 0.6 }, "avalanche-2": { usd: 28.4, usd_24h_change: -1.4 }, hyperliquid: { usd: 38.2, usd_24h_change: 3.1 }, tron: { usd: 0.24, usd_24h_change: 0.9 }, sui: { usd: 1.92, usd_24h_change: -2.1 }, ethereum: { usd: 3410, usd_24h_change: -0.84 }, "polygon-ecosystem-token": { usd: 0.42, usd_24h_change: 1.2 } }; if (S.screen === "home" && !S.mockDrawn) { S.mockDrawn = true; render(); } return loadSeries(); }
   const p = await spotPrices().catch(() => null);
@@ -1792,9 +1792,13 @@ async function recordTotal() {
   if (prev && Math.abs(prev.usd - w.total) < 0.005 && Date.now() - prev.at < 600_000) return;
   S.tots[id] = { usd: w.total, at: Date.now() }; local.set({ [totKey()]: S.tots });
 }
+/** No price known yet (none saved from the last day, the first answer still on its way): a total now would count only the
+ *  dollars and leave out every other coin, so it waits. Never longer than the first answer, or 6 seconds. */
+const pricesWait = (w) => !S.pxDone && w.items.some((i) => i.usd == null && i.cg) && !Object.values(S.prices || {}).some((p) => p?.usd);
+const pricesDone = () => { if (S.pxDone) return; S.pxDone = true; if (S.screen === "home") bgDraw("root", () => S.screen === "home" && render()); };
 function homeView() {
   queueMicrotask(() => recordTotal().catch(() => {}));
-  const N = NETS[S.net], e = ENG, w = worth(), loading = !w.ready;
+  const N = NETS[S.net], e = ENG, w = worth(), loading = !w.ready, sumWait = loading || pricesWait(w);
   const addr = e?.address || "";
   const acIn = S.acctIn ? ` acct-in${S.acctIn > 0 ? " from-r" : " from-l"}` : ""; S.acctIn = 0;
   // The balance is never guessed: while a read fails it says so. A short failure shows "Updating…"; a long one (15 s)
@@ -1809,7 +1813,7 @@ function homeView() {
   const chipEl = conn === "saved" ? `<button class="lz-chg plain lz-ret" data-act="bal-retry"><span>${S.offline ? "<i>Offline</i>" : ""}${savedAt ? `<i>Saved at ${esc(savedAt)}</i>` : ""}</span><b>Retry</b></button>` : conn === "updating" ? `<div class="lz-chg plain lz-upd" aria-live="polite">Updating…</div>` : conn ? "" : `<button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>`;
   return `<div class="home${introCls()}${acIn}${conn ? ` conn-${conn}` : ""}${short ? " short" : ""}${S.hide ? " masked" : ""}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
     <header class="top">
-      <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(curAcct().name)}</span><span class="top-total">${loading ? "" : mask(money(w.total))}</span>${I.chev}</button>
+      <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(curAcct().name)}</span><span class="top-total">${sumWait ? "" : mask(money(w.total))}</span>${I.chev}</button>
       <div class="top-r">
         ${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
         <button class="ib" data-act="panel" data-p="nets" aria-label="Networks" title="Networks">${I.globe}</button>
@@ -1823,8 +1827,8 @@ function homeView() {
       ${heroIn || `<div class="nw">
         <div class="nw-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
           <div class="hero-l"><span class="lbl">${conn === "saved" ? "Last balance" : "Net worth"}</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
-          <div class="big${loading ? " sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.total)))}</div>
-          ${worthLine(w, loading, conn)}
+          <div class="big${sumWait ? " sk" : ""}">${sumWait ? "&nbsp;" : mask(fig(money(w.total)))}</div>
+          ${worthLine(w, sumWait, conn)}
         </div>
       </div>`}
       ${chipEl}
@@ -1833,7 +1837,7 @@ function homeView() {
     <nav class="acts">
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE || !wide() ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
-    ${isEmpty(w) ? addMoney() : homeSafe(w, loading, conn)}
+    ${isEmpty(w) ? addMoney() : homeSafe(w, sumWait, conn)}
     ${backupCard()}${homeFlight()}
     ${stakedCard()}
     ${rampCard()}
@@ -1869,23 +1873,25 @@ function ringSVG(list, t) {
   return `<svg class="crd-ring" aria-hidden="true"><rect pathLength="100" style="--f:${(f * 100).toFixed(1)}"/></svg>`;
 }
 /** What your money is made of: one fine line under the total, each coin's share in its colour. Flat when balances are
- *  hidden (the split would say too much) or there's nothing yet. While balances are still arriving, a light travels along
- *  it and the shares hold still; once they're all in, the shares glide to their places once (lineMotion). */
+ *  hidden (the split would say too much) or there's nothing yet. While balances are still arriving it stays one quiet
+ *  neutral line with a soft light travelling along it, no colours; once they're in, the colours draw themselves once
+ *  (lineMotion). A network that answers too slowly doesn't hold them back. */
 function worthLine(w, loading, conn) {
-  const wait = !S.lnOk && !conn && (loading || (S.allWait ? !!S.allWait.size : !!S.all?.some((r) => r.snap))); // (saved balances show first, the live ones follow)
+  const wait = !S.lnOk && !conn && (loading || !S.all || (S.allWait ? [...S.allWait].some((k) => !S.allSlow?.has(k)) : !!S.all.some((r) => r.snap))); // (saved balances show first, the live ones follow)
   if (!loading && !wait) S.lnOk = true;
-  const live = loading ? [] : lozShares(w).filter((x) => x.f >= 0.004), sh = S.hide ? [] : wait && S.lnSh?.length ? S.lnSh : live;
+  const live = loading ? [] : lozShares(w).filter((x) => x.f >= 0.004), sh = S.hide || wait ? [] : live;
   if (!S.hide) S.lnSh = sh;
   return `<div class="nw-line${sh.length ? "" : " flat"}${wait ? " wait" : ""}" aria-hidden="true"><u></u>${sh.map(({ u, f }) => `<i data-u="${u}" style="--cc:${COIN_COL[u] || "#9aa0b4"};flex:${f.toFixed(4)} 1 0"></i>`).join("")}</div>`;
 }
 /** Moves the line after a redraw. Transforms only, so it stays smooth while the wallet is busy loading. */
 let lnWas = null, lnGlow = null;
+const lnBase = (el) => getComputedStyle(el).getPropertyValue("--line").trim() || "transparent";
 function lineMotion(root) {
   const el = root.querySelector(".nw-line"); if (!el) return;
   const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, glow = el.querySelector("u"), wait = el.classList.contains("wait");
   if (lnGlow && lnGlow.effect?.target !== glow) { lnGlow.cancel(); lnGlow = null; }
   if (wait && !lnGlow && !rm) {
-    const a = lnGlow = glow.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(286%)" }], { duration: 1250, iterations: Infinity, easing: "cubic-bezier(.45, 0, .55, 1)" });
+    const a = lnGlow = glow.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(200%)" }], { duration: 1700, iterations: Infinity, easing: "cubic-bezier(.45, 0, .55, 1)" });
     a.onfinish = () => { if (lnGlow === a) lnGlow = null; };
   } else if (!wait && lnGlow && lnGlow.effect.getTiming().iterations === Infinity) { // the light finishes its pass, never cut halfway
     lnGlow.effect.updateTiming({ iterations: (lnGlow.effect.getComputedTiming().currentIteration || 0) + 1 });
@@ -1894,7 +1900,9 @@ function lineMotion(root) {
   const was = lnWas, segs = [...el.querySelectorAll("i")]; lnWas = now;
   if (rm || !segs.length) return;
   const T = { duration: 620, easing: "cubic-bezier(.2, .75, .25, 1)", fill: "backwards" };
-  if (!was || !Object.keys(was).length) { // first time: drawn from the left, one coin after the other
+  if (!was || !Object.keys(was).length) { // the quiet line fades as the colours cover it
+    el.animate([{ backgroundColor: lnBase(el) }, { backgroundColor: lnBase(el), offset: 0.6 }, { backgroundColor: "transparent" }], { duration: 1200 });
+    // first time: drawn from the left, one coin after the other
     const D = 700; for (const e of segs) { const n = now[e.dataset.u]; if (n) e.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { ...T, duration: Math.max(160, n.f * D), delay: n.x * D, easing: segs.length > 1 ? "linear" : T.easing }); }
     return;
   }
@@ -2169,7 +2177,7 @@ async function loadAllNow() {
   // Each network shows on the Safe screen the moment it answers; one that takes long is named as slow, never waited on.
   S.allWait = new Set(keys); S.allSlow = new Set();
   let painting = 0; const repaint = () => { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; if (same() && S.panel?.p === "vault") bgDraw("panel", () => S.panel?.p === "vault" && renderPanel()); }); };
-  const slowT = setTimeout(() => { if (!same()) return; for (const k of S.allWait) S.allSlow.add(k); if (S.allSlow.size) repaint(); }, SLOW_MS);
+  const slowT = setTimeout(() => { if (!same()) return; for (const k of S.allWait) S.allSlow.add(k); if (S.allSlow.size) { repaint(); if (S.screen === "home" && !S.lnOk) bgDraw("root", () => S.screen === "home" && render()); } }, SLOW_MS);
   const arrive = (row) => { if (!same()) return; S.allWait.delete(row.k); S.allSlow.delete(row.k);
     if (!row.ok && (S.all || []).some((r) => r.k === row.k && r.ok)) { repaint(); return; } // keep what we had until the final sweep result
     const cur = (S.all || []).slice(), i = cur.findIndex((r) => r.k === row.k); if (i >= 0) cur[i] = row; else cur.push(row); S.all = cur; repaint(); };
