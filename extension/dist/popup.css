@@ -6891,3 +6891,5 @@ b.vt-sum.tick { animation: cv-tick .26s cubic-bezier(.2, .8, .2, 1) both; } @key
 html:root #panel .pane .op-view ~ .pfoot :is(.btn.primary, .hold):not(#z):not(#y):not(#x) { border-radius: 14px !important; } html:root[data-skin="ecrin"] #panel .pane .op-view ~ .pfoot :is(.btn.primary, .hold):not(#z):not(#y):not(#x) { color: #0b1a4a !important; }
 .co .cd-top { margin-bottom: 4px; text-align: left; } .co .co-c { margin-top: 18px; }
 @media (max-height: 710px) { .co .vt-stage { aspect-ratio: 353 / 158; } .co .cd-set { margin-top: 16px; } .co .wt-o { min-height: 52px; } .co .co-c { margin-top: 12px; } .co b.vt-sum { margin: 10px 0 5px; } }
+/* opening the app: the mark sits exactly where the phone's own launch screen draws it, already there, so the two are one */
+html .splash.boot { padding-top: 0 !important; } .boot-mark { animation: none; }

@@ -32,6 +32,18 @@ public class EcrinSecurePlugin extends Plugin {
         });
     }
 
+    /** The wallet's current theme: the next opening starts in its colour (Android 12 and up keep a theme per app). */
+    @PluginMethod
+    public void setLook(PluginCall call) {
+        final String look = call.getString("look", "ecrin");
+        getContext().getSharedPreferences("ecrin", Context.MODE_PRIVATE).edit().putString("look", look).apply();
+        getActivity().runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= 31) getActivity().getSplashScreen().setSplashScreenTheme(
+                "dark".equals(look) ? R.style.AppTheme_Launch_Dark : "light".equals(look) ? R.style.AppTheme_Launch_Light : R.style.AppTheme_NoActionBarLaunch);
+            call.resolve();
+        });
+    }
+
     /** Copies a secret, marked sensitive (Android hides it in the copy preview), and clears it after a while unless
      *  something else was copied in between. */
     @PluginMethod

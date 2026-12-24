@@ -27,4 +27,12 @@
         <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
+
+    <!-- The opening screen for the Dark and Light themes (chosen in EcrinSecurePlugin.setLook) -->
+    <style name="AppTheme.Launch.Dark" parent="AppTheme.NoActionBarLaunch">
+        <item name="windowSplashScreenBackground">#08090C</item>
+    </style>
+    <style name="AppTheme.Launch.Light" parent="AppTheme.NoActionBarLaunch">
+        <item name="windowSplashScreenBackground">#F4F6FA</item>
+    </style>
 </resources>
