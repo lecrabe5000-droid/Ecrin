@@ -28,11 +28,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      words checked those words, then marked the main phrase as saved. Fixed since 0.30.180; public builds still have it. 0.30.184 (branch
      launch-fix) also opens faster, starts in the theme's colour and shows the Safe card's picture at once. Needs: the owner's go to build, a phone
      test, then his go for production. Chrome and the App Store get it with their next version, once the current reviews end.
-  2. **[P1] Multisig:** still nonce 0 on Base; the signer that sends has almost no ETH there. Proposed: a small approve page instead of the
-     Safe{Wallet} site (waits for the owner's go).
+  2. **[P1] Multisig:** still nonce 0 on Base; signer 1 needs about 0.00002 ETH there. ecrinprotocol.app/approve/ replaces the Safe{Wallet}
+     site: two empty tests, then the deposit brake once it is offered (the owner's go first). Tested on a private copy of Base. Owner: the two tests.
   3. **[P1] Audit quotes:** message to 2 or 3 firms (Claude drafts, owner sends). SYVORN Security wrote in on its own: check them first.
   4. **[P1] Emails in real inboxes** (owner): the email version of the money alert.
-  5. **[P2] Transak** asked how the Safe and staking work; the answer is drafted, the owner sends it. Staking is on test networks only.
+  5. **[P2] Transak** asked how the Safe and staking work; answered by the owner Dec 24, waiting for them. Staking is on test networks only.
 - **Wed Dec 23 (light day, about 20 min for the owner):** (1) **[P0]** one small real swap on 0.30.177, then his go to send it to Google Play
   production: builds before 0.30.177 (public 0.30.169 included) can offer the same swap again when the answer is lost after it was
   sent. (2) money-received alert test (Ecrin closed, a little over $1 of USDC). (3) evening: send Astra the in-app notifications brief.

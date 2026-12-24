@@ -1,0 +1,14 @@
+@font-face { font-family: Plex; src: url(/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+* { box-sizing: border-box; margin: 0; }
+html { background: #050c33; color: #fff; font: 400 16px/1.5 Plex, -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+body { min-height: 100vh; background: radial-gradient(120% 50% at 50% 0, #17318f 0, #0a1a57 45%, #050c33 100%) no-repeat; }
+main { max-width: 460px; margin: 0 auto; padding: calc(22px + env(safe-area-inset-top)) 20px 32px; }
+header { display: flex; align-items: center; gap: 10px; font-size: 15px; color: #c3cdf2; } header svg { width: 26px; height: 26px; color: #fff; }
+#app { margin-top: 36px; } .step { color: #aebbec; font-size: 14px; }
+h1 { font-size: 27px; line-height: 1.2; font-weight: 500; letter-spacing: -.01em; margin: 4px 0 8px; } p { color: #c3cdf2; } p + p { margin-top: 8px; }
+dl { margin: 22px 0; border-top: 1px solid #ffffff24; } dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #ffffff24; } dt { color: #aebbec; } dd { text-align: right; overflow-wrap: anywhere; }
+.ok { color: #7fe3b0; } .bad { color: #ffb4a8; }
+button, a.btn { display: block; width: 100%; min-height: 56px; margin-top: 12px; padding: 14px; border: 1px solid #ffffff3d; border-radius: 14px; background: none; color: #fff; font: 500 17px/1.4 Plex, system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+button.main, a.main { background: #fff; border-color: #fff; color: #0b1a4a; } button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid #8ea6ff; outline-offset: 2px; }
+#msg { min-height: 24px; margin-top: 16px; } footer { margin-top: 44px; font-size: 13.5px; color: #aebbec; }
