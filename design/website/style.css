@@ -433,22 +433,37 @@ footer>div:last-child{gap:13px}
 main>section:focus{outline:none}
 
 
+@font-face{font-family:Geist;font-weight:400;font-display:swap;src:url(../../app/fonts/geist-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Geist;font-weight:500;font-display:swap;src:url(../../app/fonts/geist-sans-latin-500-normal.woff2) format('woff2')}
 #story{height:330svh;background:#091339}
-.film{position:sticky;top:0;height:100svh;display:grid;align-items:center;overflow:clip;background:radial-gradient(ellipse closest-side at 73% 50%,#162f76,transparent)}
+.film{position:sticky;top:0;height:100svh;display:grid;align-items:center;overflow:clip}
+.cut{position:relative;isolation:isolate}
+.cut:before{content:"";position:absolute;z-index:-1;inset:-10% -7% -10% 47%;background:radial-gradient(closest-side,#1e46bd,#15368d 32%,#10245b99 69%,transparent)}
 .cut .copy{min-width:0}
-.prism{display:block;width:100%;height:min(68svh,41vw,660px);
- -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);
- mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.prism{width:100%;height:min(74svh,42vw,745px)}
+.prism text{font:500 1em Geist,sans-serif;letter-spacing:-.055em;fill:white;text-anchor:middle}
+#safe-ray{filter:drop-shadow(0 0 7px #86b7ff)}
+.safe-detail{opacity:0}
+.safe-detail.active{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ #safe-ray{transition:stroke-dashoffset .76s cubic-bezier(.32,0,.15,1)}
+ .safe-detail{transition:opacity .18s,transform .36s;transform:translateY(-9px) scale(.98)}
+ .safe-detail.active{transform:none;transition:opacity .37s .18s,transform .56s .18s cubic-bezier(.2,.75,.22,1)}
+ .safe-detail.active .safe-check{animation:safe-check .52s .2s both ease-in-out}
+}
+@keyframes safe-check{from{stroke-dasharray:0 101}to{stroke-dasharray:100 101}}
+.lines h2{font-size:min(4.52vw,9.6svh,88px);letter-spacing:-.056em;line-height:1.015}
+.lines p{font-family:Geist,sans-serif;font-weight:400;max-width:22em;font-size:clamp(16px,1.12vw,22px);line-height:1.55;letter-spacing:-.02em;text-wrap:pretty}
 .lines{display:grid}
 .lines>div{grid-area:1/1}
 .lines>div:not(:first-child){opacity:0}
 #story .switch{display:grid;grid-template-columns:repeat(4,1fr);width:min(100%,420px);position:relative;isolation:isolate;gap:0}
 #story .switch:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/4);background:white;transform:translateX(calc(100% * var(--active,0)));transition:transform .62s cubic-bezier(.3,0,.15,1);border-radius:32px;z-index:-1}
-#story .switch button{padding-inline:2px;background:transparent;font-size:clamp(13px,1.25vw,15px)}
+#story .switch button{min-height:44px;padding-inline:2px;background:transparent;font-size:clamp(13px,1.25vw,15px)}
 @media(max-width:810px){
- .film{background:radial-gradient(ellipse 65% 38% at 50% 28%,#162f76,transparent)}
+ .cut:before{inset:-4svh -6% auto;height:min(51svh,113vw)}
  .cut{grid-template-columns:100%;gap:3svh}
- .prism{grid-row:1;height:min(40svh,90vw)}
+ .prism{grid-row:1;height:min(43svh,94vw)}
  .cut .copy{width:min(100%,460px);margin:auto}
  .cut .over{margin-bottom:12px}
  .lines h2{font-size:clamp(33px,min(10vw,6.3svh),54px)}
@@ -478,7 +493,8 @@ main>section:focus{outline:none}
  #top .intro h1{font-size:min(10vw,5.4svh)}
  #top .intro p{font-size:14px;line-height:1.32}
  #top .sculpture{flex-basis:180px;min-height:180px}
- #story .prism{height:34svh}
+ #story .prism{height:37svh}
+ #story .cut:before{height:45svh}
  #story .lines h2{font-size:min(9vw,5.35svh)}
  #story .lines p{font-size:15px;line-height:1.38;margin-top:10px}
  #story .switch{margin-top:13px}
