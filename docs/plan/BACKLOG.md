@@ -21,6 +21,18 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- **Thu Dec 24, checked 12:50 UTC:** Google Play public is now 0.30.177. App Store 0.30.110 still waiting for review (day 10). Chrome 0.30.172 in
+  review, public version not readable from here. Alerts: every main network up to date, 5 pushes sent, 0 failed. 0.30.183 on TestFlight and
+  Android internal; its iOS simulator check was cancelled, the real iPhone build passed. No new pull request or Astra branch.
+  1. **[P0] Get 0.30.184 to Google Play production.** Up to 0.30.179, "Save your recovery phrase" on an account imported with its own 12
+     words checked those words, then marked the main phrase as saved. Fixed since 0.30.180; public builds still have it. 0.30.184 (branch
+     launch-fix) also opens faster, starts in the theme's colour and shows the Safe card's picture at once. Needs: the owner's go to build, a phone
+     test, then his go for production. Chrome and the App Store get it with their next version, once the current reviews end.
+  2. **[P1] Multisig:** still nonce 0 on Base; the signer that sends has almost no ETH there. Proposed: a small approve page instead of the
+     Safe{Wallet} site (waits for the owner's go).
+  3. **[P1] Audit quotes:** message to 2 or 3 firms (Claude drafts, owner sends). SYVORN Security wrote in on its own: check them first.
+  4. **[P1] Emails in real inboxes** (owner): the email version of the money alert.
+  5. **[P2] Transak** asked how the Safe and staking work; the answer is drafted, the owner sends it. Staking is on test networks only.
 - **Wed Dec 23 (light day, about 20 min for the owner):** (1) **[P0]** one small real swap on 0.30.177, then his go to send it to Google Play
   production: builds before 0.30.177 (public 0.30.169 included) can offer the same swap again when the answer is lost after it was
   sent. (2) money-received alert test (Ecrin closed, a little over $1 of USDC). (3) evening: send Astra the in-app notifications brief.

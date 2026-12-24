@@ -14,7 +14,7 @@ the same address on every network; `propose` offers it the role; the multisig th
 4. Claude, after a go per step: create it on one cheap network, propose, owner accepts (two signatures), check with `status`.
 5. Then the other networks, Ethereum last. HyperEVM also has a fee role (`propose-fee`).
 6. Update admin-keys.md and the Security page.
-7. Sui: destroy the upgrade cap (irreversible). Separate decision.
+7. Sui: done Dec 8, both mainnet packages are immutable (sui-cap run 47970787684). admin-keys.md still says otherwise: fix with step 6.
 
 ## 2. Buying crypto (P2)
 **Already built:** MoonPay buying and selling, in test mode. What's missing is a live account.
