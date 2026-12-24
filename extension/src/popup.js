@@ -1249,10 +1249,11 @@ function chime(kind) {
 const AURA_T0 = performance.now();
 const auraT = () => `--at:${-Math.round(performance.now() - AURA_T0)}ms`;
 const DIA = '<svg viewBox="0 0 24 24"><path d="M12 2.6 19.6 12 12 21.4 4.4 12z" stroke-linejoin="round"/><path class="d-in" d="M12 8.4 14.9 12 12 15.6 9.1 12z"/></svg>';
+const COMPASS = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.9 8.1 13.9 13.9 8.1 15.9 10.1 10.1z" stroke-linejoin="round"/></svg>';
 const TABBAR = `<div id="tb" class="tb"><nav aria-label="Main">
       <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span>${DIA}</span><b>Wallet</b></button>
       <button data-tab="vault" data-act="tb-go" data-p="vault" aria-label="Safe"><span>${I.lock}</span><b>Safe</b></button>
-      <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Search"><span>${I.search}</span><b>Search</b></button>
+      <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Explore"><span>${COMPASS}</span><b>Explore</b></button>
     </nav>${STORE ? "" : `<button class="tb-swap" data-act="panel" data-p="swap" aria-label="Swap">${I.swap}</button>`}</div>`;
 /** Phone launch: the Ecrin mark from the opening screen turns a quarter-turn and grows into the unlock diamond,
  *  so opening the app is one continuous motion instead of a cut. Elsewhere (home after Face ID…) it simply fades up. */
