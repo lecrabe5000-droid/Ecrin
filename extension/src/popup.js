@@ -26,6 +26,7 @@ import { startOrbits, watchMoving } from "./orbits.js";
 import { ed25519 } from "@noble/curves/ed25519";
 import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
+import { CARDS, CARD_SETS, cardId, cardLight, cardFace, cardVars, warmCard, playCard, keepCard } from "./card.js";
 
 const VERSION = chrome.runtime.getManifest().version;
 // The browser extension can also run as a full page (set-up opens there, like other serious wallets): the same wallet,
@@ -337,7 +338,7 @@ async function eng() {
 
 async function boot() {
   const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = STORE || !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
-  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades", "pendingTx"]);
+  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades", "pendingTx", "card"]);
   S.devEvm = st.dev?.evm || null; S.rescues = Array.isArray(st.rescues) ? st.rescues : [];
   S.upgrades = Array.isArray(st.upgrades) ? st.upgrades : [];
   S.pendingTx = Array.isArray(st.pendingTx) ? st.pendingTx : [];
@@ -359,6 +360,7 @@ async function boot() {
   S.net = NETS[st.net] && netKeys().includes(st.net) ? st.net : !isMain() && netKeys().includes("eth") ? "eth" : netKeys()[0];
   S.theme = ["auto", "ecrin", "dark", "light"].includes(st.theme) ? st.theme : "ecrin"; // Ecrin is the default look
   S.autolock = st.autolock ?? 15;
+  S.card = cardId(st.card); setTimeout(() => warmCard(S.card), 1500);
   try { chrome.runtime.connect?.({ name: "popup" }); } catch (_) {}
   if (!AP.id && !globalThis.ECRIN_DEMO) { try { if (await chrome.runtime.sendMessage({ type: "approval-waiting" })) return window.close(); } catch (_) {} }
   S.hide = !!st.hide;
@@ -932,7 +934,7 @@ addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && S.scre
 // After protecting or withdrawing, a small diamond travels between the Wallet side and the Safe ring, and the ring beats.
 function flyFx(kind) {
   if (document.documentElement.dataset.rot) return; // sideways: skip the flourish
-  const w = document.querySelector(".wsplit .sp-w b"), z = document.querySelector(".wsplit .sp-s b"); if (!w || !z) return;
+  const w = document.querySelector(".home .nw .big"), z = document.querySelector(".home .hs b"); if (!w || !z) return;
   const a = w.getBoundingClientRect(), b = z.getBoundingClientRect();
   const from = { x: a.left + a.width / 2, y: a.top + a.height / 2 }, to = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   const [p0, p1] = kind === "protect" ? [from, to] : [to, from], mid = { x: (p0.x + p1.x) / 2 + 40, y: Math.min(p0.y, p1.y) - 30 };
@@ -1024,7 +1026,7 @@ function applyTheme() {
 SYS_LIGHT?.addEventListener?.("change", () => { if (S.theme === "auto") applyTheme(); });
 function syncChrome() {
   // keep the iPhone status-bar area and browser tint in step with the theme
-  const c = { light: "#f3f2ee", ecrin: "#1e3aa8", dark: "#000000" }[look()] || "#1e3aa8";
+  const c = { light: "#e4eaf6", ecrin: "#152c86", dark: "#12141a" }[look()] || "#152c86";
   const bb = document.getElementById("boot-bg"); if (bb) bb.textContent = `html,body{background:${c};height:100%}`;
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", c));
   try { const raw = localStorage.getItem("ecrin-theme"); if (raw !== S.theme) localStorage.setItem("ecrin-theme", S.theme); } catch (_) {}
@@ -1396,7 +1398,7 @@ function rollTick() {
   };
   S.rollRaf = requestAnimationFrame(step);
 }
-const ROLL_SEL = { total: ".home .big:not(.sk)", chq: ".home .wsplit .sp-w b", sav: ".home .wsplit .sp-s b" };
+const ROLL_SEL = { total: ".home .big:not(.sk)", sav: ".home .hs b" };
 function countUp(el, from = 0) {
   const to = Number(el.textContent.replace(/[^\d.]/g, "")); if (!to && !from) return;
   const t0 = performance.now();
@@ -1748,7 +1750,6 @@ async function recordTotal() {
 function homeView() {
   queueMicrotask(() => recordTotal().catch(() => {}));
   const N = NETS[S.net], e = ENG, w = worth(), loading = !w.ready;
-  const pct = w.total ? Math.round((w.sav / w.total) * 100) : 0;
   const addr = e?.address || "";
   const acIn = S.acctIn ? ` acct-in${S.acctIn > 0 ? " from-r" : " from-l"}` : ""; S.acctIn = 0;
   // The balance is never guessed: while a read fails it says so. A short failure shows "Updating…"; a long one (15 s)
@@ -1765,6 +1766,7 @@ function homeView() {
     <header class="top">
       <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(curAcct().name)}</span><span class="top-total">${loading ? "" : mask(money(w.total))}</span>${I.chev}</button>
       <div class="top-r">
+        ${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
         <button class="ib" data-act="panel" data-p="nets" aria-label="Networks" title="Networks">${I.globe}</button>
         <button class="ib" data-act="settings" aria-label="Settings">${I.gear}</button>
       </div>
@@ -1772,7 +1774,6 @@ function homeView() {
     ${S.err && conn !== "none" && conn !== "saved" ? `<div class="banner">${esc(S.err)}</div>` : ""}${"" /* once the balance itself says unavailable or shows the saved one, the banner would only repeat it */}
     ${loading ? "" : leaveBanner()}
     ${updateBanner()}
-    ${isMain() ? "" : `<div class="brand-sig" title="Test networks: these coins have no value"><i>Testnet</i></div>`}
     <section class="hero"><svg class="hero-g" viewBox="0 0 360 230" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<ellipse cx="${180 + Math.sin(i / 2.6) * 6}" cy="${-10 + Math.cos(i / 2.6) * 4}" rx="${40 + i * 9}" ry="${22 + i * 6.2}"/>`).join("")}</svg>
       ${heroIn || `<div class="nw">
         <div class="nw-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
@@ -1784,15 +1785,10 @@ function homeView() {
       ${chipEl}
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
-    ${isEmpty(w) ? "" : `<section class="wsplit" style="--s:${pct}%">
-      <button class="sp-w" data-act="panel" data-p="assets"><span>Wallet</span><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.chq)))}</b></button>
-      <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe</span><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
-      <i class="sp-bar"><i></i></i>
-    </section>`}
     <nav class="acts">
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
-    ${isEmpty(w) ? addMoney() : ""}
+    ${isEmpty(w) ? addMoney() : homeSafe(w, loading, conn)}
     ${backupCard()}${homeFlight()}
     ${stakedCard()}
     ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
@@ -1815,6 +1811,12 @@ function lozShares(w) {
   const tot = Object.values(by).reduce((a, b) => a + b, 0);
   return tot ? Object.entries(by).sort((a, b) => b[1] - a[1]).map(([u, v]) => ({ u, f: v / tot })) : [];
 }
+/** Your Safe card on Home, cut to a strip: what it holds, one tap from the Safe. */
+function homeSafe(w, loading, conn) {
+  const out = (S.all || []).filter((x) => x.ok).flatMap((x) => { const v = x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv; return v?.main ? pendIn(v, x) : []; }).filter((p) => p.readyAt != null), t = now() + (S.clockOff || 0), rd = out.filter((p) => p.readyAt <= t).length;
+  const note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
+  return `<button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}<span class="hs-t"><small><span>Safe</span>${note ? ` · <em>${note}</em>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>`;
+}
 /** What your money is made of: one fine line under the total, each coin's share in its colour. Flat when balances are
  *  hidden (the split would say too much) or there's nothing yet. Drawn once when the wallet opens. */
 function worthLine(w, loading) {
@@ -1830,7 +1832,7 @@ function fitWorth(root) {
   const len = big.textContent.replace(/\d/g, "0"), key = `${len}|${(nwW ||= innerWidth)}|${document.documentElement.dataset.numFace || ""}`;
   let f = nwFit.get(key);
   if (!f) {
-    const base = nwW < 380 ? 54 : 60;
+    const base = nwW < 380 ? 50 : 56;
     // Most amounts plainly fit (a digit is .6 of the type size, the cents are smaller): only a long one is worth measuring,
     // because measuring makes the browser lay the whole page out in the middle of a tab change.
     const room = Math.min(nwW, 430) - 48;
@@ -1987,6 +1989,7 @@ const SRCH_SETS = () => [
   ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="phrase"'],
   ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'], ["Safe alerts", "alerts safe withdrawal notifications telegram email", I.shield, 'data-act="srch-go" data-x="panel" data-p="salerts"'],
   ["Currency", "currency dollar euro cad pound yen fiat", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
+  ["Safe card", "card safe color colour design art mona lisa wave van gogh pearl carte couleur", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="card"'],
   ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="setLook"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="panel" data-p="setLock"'],
   ["Haptics and sounds", "haptics vibration sounds", I.sound, 'data-act="srch-go" data-x="panel" data-p="setPref"'], ["Token permissions", "token permissions approvals revoke allowance", I.ban, 'data-act="srch-go" data-x="perms"'],
   ["Add a token", "add custom token contract", I.plus, 'data-act="srch-go" data-x="panel" data-p="addTok"'], ["Help", "help support questions faq", I.help, 'data-act="srch-go" data-x="panel" data-p="help"'],
@@ -2906,7 +2909,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel; guardScreen();
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
@@ -2923,7 +2926,7 @@ function renderPanel(enter = false) {
   P.fresh = false;
   if (enter) S.slideT = performance.now();
   if (enter) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
-  globalThis.__pm?.("p:pre");bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el); globalThis.__pm?.("p:hooks");
+  globalThis.__pm?.("p:pre");keepCard(el);bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el); globalThis.__pm?.("p:hooks");
   if (P.seal && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
   const pane = el.querySelector(".pane"); stepIn(pane, P, enter); if (pane) { const sync = () => { const y = pane.scrollTop; pane.classList.toggle("scrolled", y > 6); if (P.p === "vault") vtSync(pane, y); }; if (P.p === "vault" && was) vtSync(pane, was); pane.addEventListener("scroll", sync, { passive: true }); } // (a page just built is at the top: reading its scroll here forced a full layout mid-tap)
@@ -3869,14 +3872,13 @@ const VT_PATH = {
   contacts: "M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-2q0-4 6-4t6 4v2M16 5q6 3 0 6M17 14q5 0 5 5",
 };
 const vtI = (k, w = 20) => `<svg class="vt-i" width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true"><path d="${VT_PATH[k]}"/></svg>`;
-const vtHead = (total) => `<header class="vt-hd"><i class="vt-hbg"></i><button data-act="close" aria-label="Back">${vtI("back", 23)}</button><h1>Safe</h1><div class="vt-cmp" aria-hidden="true">${total ? `${vtI("diamond", 19)}<span data-notr>${total}</span>` : ""}</div><button data-act="hide" aria-label="${S.hide ? "Show balances" : "Hide balances"}">${vtI(S.hide ? "closed" : "eye")}</button></header>`;
-// The light that passes once along the edge starts after the page has slid in, and picks up where it was if the page is
-// redrawn meanwhile (--vt = how long ago it started).
-const vtGem = `<svg class="vt-gem" viewBox="0 0 390 270" fill="none" aria-hidden="true"><defs><radialGradient id="vtBloom"><stop class="b0" stop-opacity=".21"/><stop class="b0" offset="1" stop-opacity="0"/></radialGradient><linearGradient id="vtEdge" x2=".9" y2=".7"><stop class="e0"/><stop class="e1" offset=".44"/><stop class="e0" offset=".8"/><stop class="e2" offset="1"/></linearGradient><path id="vtD" pathLength="100" d="M195 12Q202 12 210 21L302 120Q315 135 302 150L210 249Q195 267 180 249L88 150Q75 135 88 120L180 21Q188 12 195 12Z"/></defs><ellipse cx="195" cy="135" rx="180" ry="135" fill="url(#vtBloom)"/><g stroke="url(#vtEdge)"><use href="#vtD" opacity=".11" transform="translate(-15.6 -10.8) scale(1.08)"/><use href="#vtD" opacity=".22" transform="translate(-7.8 -5.4) scale(1.04)"/><use class="vt-face" href="#vtD" opacity=".09" stroke-width="4"/><use href="#vtD" stroke-width="1.15"/><use href="#vtD" opacity=".21" transform="translate(11.7 8.1) scale(.94)"/></g><use class="vt-tint" href="#vtD" stroke-width="1.15" stroke-dasharray="12 88" stroke-dashoffset="-43" opacity=".9"/><use class="vt-sp halo" href="#vtD"/><use class="vt-sp" href="#vtD"/><use class="vt-sp glint" href="#vtD"/></svg>`;
+const vtHead = (total) => `<header class="vt-hd"><i class="vt-hbg"></i><button data-act="close" aria-label="Back">${vtI("back", 23)}</button><h1>Safe</h1><div class="vt-cmp" aria-hidden="true">${total ? `<span data-notr>${total}</span>` : ""}</div><button data-act="hide" aria-label="${S.hide ? "Show balances" : "Hide balances"}">${vtI(S.hide ? "closed" : "eye")}</button></header>`;
+/** The Safe's card (card.js draws its face). A light passes over it once when the page opens; --vt = how long ago that started, so a redraw picks up where it was. */
+const vtCard = (inner, { tone = "", cls = "", since = 9999, tag = "div", act = "" } = {}) => `<${tag} class="vt-stage crd crd-live${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${cls}" ${act} style="${cardVars(S.card)};--vt:${-since}ms">${cardFace(S.card, "s", { tone })}<i class="crd-sheen" aria-hidden="true"></i><span class="vt-in">${inner}</span></${tag}>`;
 const vtBtn = (label, act, { ic = "", pri = false, off = false } = {}) => `<button class="vt-b${pri ? " pri" : ""}" ${act}${off ? ` disabled aria-disabled="true"` : ""}>${ic ? vtI(ic, 17) : ""}<span>${label}</span></button>`;
 const vtActs = (h) => `<div class="vt-acts">${h}</div>`;
 /** A card that needs attention: title, what's going on, how long is left, and what can be done about it. */
-const vtNote = (title, body, btn = "", info = "", tone = "wait") => `<article class="vt-card vt-note"><div class="vt-ln"><b>${title}</b>${info ? `<span class="vt-t ${tone}">${info}</span>` : ""}</div><p>${body}</p>${btn ? vtActs(btn) : ""}</article>`;
+const vtNote = (title, body, btn = "", info = "", tone = "wait") => `<article class="vt-card vt-note ${tone}"><div class="vt-ln"><b>${title}</b>${info ? `<span class="vt-t ${tone}">${info}</span>` : ""}</div><p>${body}</p>${btn ? vtActs(btn) : ""}</article>`;
 const vtLeft = (at, t) => at <= t ? "Ready" : `<span data-until="${at}" data-fmt="until">${untilTxt(at - t)}</span>`;
 const vtSec = (title, side, body, cls = "") => `<section class="vt-sec ${cls}"><div class="vt-ln vt-sh"><h2>${title}</h2>${side}</div>${body}</section>`;
 const vtRow = (icon, title, sub, act) => `<button class="vt-row" ${act}><span class="vt-bdg">${vtI(icon, 19)}</span><span class="vt-st"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="vt-ch">${vtI("go", 16)}</span></button>`;
@@ -3890,11 +3892,11 @@ function vtAsked(x) {
   const hit = (S.activity || []).filter((e) => e.t === "withdraw" && e.k === x.r.k && (e.a || "native") === x.a && Number(e.n) === Number(x.amount) && Math.abs(e.at / 1000 + dl - x.readyAt) < 900);
   return hit.length === 1 ? hit[0].at : null;
 }
-/** The header follows the scroll: the diamond steps back while its total settles in the title bar. */
+/** The header follows the scroll: the card fades back while its total settles in the title bar. */
 function vtSync(pane, y = pane.scrollTop) {
   const root = pane.querySelector(":scope > .vt"); if (!root) return;
-  const st = root.querySelector(".vt-stage"), c = (v) => Math.min(1, Math.max(0, v)), fold = st ? c((y - 75) / 85) : c(y / 24);
-  if (st) { const q = c(y / Math.max(155, (S.vtH ||= st.offsetHeight || 256) * 0.78)); st.style.opacity = 1 - q; st.style.transform = q && !pressReduced.matches ? `translate3d(0, ${(62 * q).toFixed(1)}px, 0) scale(${(1 - 0.47 * q).toFixed(3)})` : ""; }
+  const st = root.querySelector(".vt-stage"), c = (v) => Math.min(1, Math.max(0, v)), fold = st ? c((y - 84) / 70) : c(y / 24);
+  if (st) { const q = c((y - 20) / Math.max(120, (S.vtH ||= st.offsetHeight || 212) - 30)); st.style.opacity = 1 - q * 0.9; st.style.transform = q && !pressReduced.matches ? `translate3d(0, ${(26 * q).toFixed(1)}px, 0) scale(${(1 - 0.06 * q).toFixed(3)})` : ""; }
   const cmp = root.querySelector(".vt-cmp"), h1 = root.querySelector(".vt-hd h1"), has = !!cmp?.firstChild;
   root.querySelector(".vt-hbg").style.opacity = fold;
   if (has) { cmp.style.opacity = fold; cmp.style.transform = `translate(-50%, ${(9 - 9 * fold).toFixed(1)}px)`; h1.style.opacity = 1 - fold; h1.style.transform = `translateY(${(-8 * fold).toFixed(1)}px)`; }
@@ -3908,7 +3910,7 @@ function vaultView() {
   // Every network answered and none could be read, or they're all slow: say so, never a $0 or a page that shimmers forever
   const allDone = rows && !(S.allWait || new Set()).size, allSlow = !rows?.some((r) => r.ok) && S.allSlow?.size && [...(S.allWait || [])].every((k) => S.allSlow.has(k));
   if (!rows?.some((r) => r.ok) && (allDone || allSlow)) return `<div class="vt">${vtHead("")}${vtNote("Safe balance unavailable", "Ecrin couldn't reach the networks just now. Nothing in your Safe has changed.", vtBtn("Retry", `data-act="bal-retry"`, { pri: true }))}</div>`;
-  if (!rows || !rows.some((r) => r.ok)) return `<div class="vt load">${vtHead("")}<div class="vt-stage">${vtGem}<div class="vt-in"><span class="vt-lbl">${vtI("lock", 14)}<span>In your Safe</span></span><b class="vt-sum sk">&nbsp;</b></div></div>
+  if (!rows || !rows.some((r) => r.ok)) return `<div class="vt load">${vtHead("")}${vtCard(`<span class="vt-lbl">In your Safe</span><b class="vt-sum sk">&nbsp;</b><span class="vt-status">&nbsp;</span>`)}
     <div class="sk-list">${[0, 1, 2].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div></div>`;
   const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
   const isMine = (d) => mine.includes(String(d)) || mine.includes(String(d).toLowerCase());
@@ -3947,51 +3949,55 @@ function vaultView() {
   const frozen = safes.filter((r) => r.v.main.lockedUntil && r.v.main.lockedUntil > t), allFrozen = safes.length && frozen.length === safes.length;
   const noSafe = !safes.length, empty = !noSafe && !pend.length && total < 0.005 && !coins.length, intro = (noSafe || empty) && !done.length;
   const delays = uniq(safes.map((r) => r.v.main.withdrawDelay).filter((d) => d != null));
-  const status = frozen.length ? (allFrozen && names.length > 1 ? "Every network frozen" : `${andList(uniq(frozen.map((r) => NETS[r.k].name)))} frozen`) : delays.length > 1 ? "Delays vary by network" : delays.length ? `${vtDelay(delays[0])} withdrawal delay` : "";
-  const tint = frozen.length ? "ice" : pend.some((x) => x.readyAt > t) ? "amber" : done.length || prot ? "mint" : "";
+  const coming = pend.filter((x) => x.readyAt > t), ready = pend.filter((x) => x.readyAt <= t && !isCo(x.r.k)), one = ready.length ? ready : coming, amtOf = (x) => `<span data-notr>${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}</span>`;
+  // one line on the card: a freeze first, then money ready to release, then money on its way, otherwise how long withdrawals wait
+  const status = frozen.length ? `<span>${allFrozen && names.length > 1 ? "Every network frozen" : `${andList(uniq(frozen.map((r) => NETS[r.k].name)))} frozen`}</span>`
+    : ready.length ? (ready.length > 1 ? `<span>${ready.length} withdrawals ready</span>` : `${amtOf(one[0])} <span>ready to release</span>`)
+    : coming.length ? (coming.length > 1 ? `<span>${coming.length} withdrawals waiting</span>` : `${amtOf(one[0])} <span>${isCo(one[0].r.k) ? "leaves in" : "ready in"}</span> <span data-until="${one[0].readyAt}" data-fmt="until">${untilTxt(one[0].readyAt - t)}</span>`)
+    : total < 0.005 && !coins.length ? "<span>Nothing protected yet</span>" : delays.length > 1 ? "<span>Protected</span> · <span>delays vary by network</span>" : delays.length ? `<span>Protected</span> · <span>${vtDelay(delays[0])} delay</span>` : "<span>Protected</span>";
+  const tone = frozen.length ? "ice" : ready.length ? "go" : coming.length ? "wait" : "";
   const totTxt = money(total), len = String(totTxt).length, totCls = S.hide ? " hid" : len > 15 ? " xxs" : len > 12 ? " xs" : len > 9 ? " sm" : "";
-  // the light passes along the edge once: when the page opens, when a withdrawal becomes releasable, after a confirmed move
-  if (S.sxOpen !== S.panel) { S.sxOpen = S.panel; S.panel.vtT0 = Date.now() + 380; setTimeout(() => haptic("light"), 120); }
-  const t0 = Math.max(S.panel.vtT0 || 0, S.eligAt || 0), since = Date.now() - t0, pass = since < 1700;
-  const stage = (inner) => `<div class="vt-stage${pass ? " pass" : ""}" style="--vt:${-since}ms">${vtGem}<div class="vt-in">${inner}</div></div>`;
+  // the light passes over the card once: when the page opens, when a withdrawal becomes releasable, after a confirmed move
+  if (S.sxOpen !== S.panel) { S.sxOpen = S.panel; S.panel.vtT0 = Date.now() + 380; setTimeout(() => haptic("light"), 120); const P = S.panel; queueMicrotask(() => { if (S.panel === P) playCard($("#panel"), S.card, 340); }); }
+  const t0 = Math.max(S.panel.vtT0 || 0, S.eligAt || 0), since = Date.now() - t0;
+  const stage = (inner) => vtCard(inner, { tone, since, cls: `${since < 1700 && !CARDS[S.card].live ? " pass" : ""}${tone ? ` ${tone}` : ""}${len > 9 && !S.hide ? " long" : ""}`, tag: "button", act: `data-act="panel" data-p="card"` });
 
   // ---- what needs you first
   const fzDate = (s2) => new Date(s2 * 1000).toLocaleString(numLoc(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const same = frozen.length && frozen.every((r) => Math.abs(r.v.main.lockedUntil - frozen[0].v.main.lockedUntil) < 60);
-  const fzNote = frozen.length ? vtNote("Funds can't leave", `${same ? `Frozen until <span data-notr>${fzDate(frozen[0].v.main.lockedUntil)}</span>.` : frozen.map((r) => `<span>${netOf(r.k)}</span> · <span data-notr>${fzDate(r.v.main.lockedUntil)}</span>`).join("<br>")}${same ? " " : "<br>"}<span>Check the freeze in Rules.</span>`, vtBtn("View rules", `data-act="panel" data-p="rules"`, { pri: true })) : "";
+  const fzNote = frozen.length ? vtNote("Funds can't leave", `${same ? `Frozen until <span data-notr>${fzDate(frozen[0].v.main.lockedUntil)}</span>.` : frozen.map((r) => `<span>${netOf(r.k)}</span> · <span data-notr>${fzDate(r.v.main.lockedUntil)}</span>`).join("<br>")}${same ? " " : "<br>"}<span>Check the freeze in Rules.</span>`, vtBtn("View rules", `data-act="panel" data-p="rules"`)) : "";
   const urgent = `${fzNote}${ownerCards()}${rescueCards()}${upgradeCard("running")}`;
-  const acts = vtActs(vtBtn("Protect more", `data-act="safe-pick" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) + vtBtn("Withdraw", `data-act="safe-pick" data-p="withdraw"`, { ic: "down", off: stale }));
+  const acts = vtActs(vtBtn("Protect", `data-act="safe-pick" data-n="${S.net}" data-p="protect"`, { pri: !ready.length }) + vtBtn("Withdraw", `data-act="safe-pick" data-p="withdraw"`, { off: stale }));
 
   // ---- withdrawals: one card each. Cancel is always there; Release only once it's ready.
-  const only1 = pend.length + done.length === 1, open = (key) => S.vtOpen?.[key] ?? only1;
+  const only1 = pend.length + done.length === 1, open = (key) => S.vtOpen?.[key] ?? false;
   const line = (l, v) => `<div class="vt-ln"><span>${l}</span><b data-notr>${v}</b></div>`;
-  const record = ({ key, ic, amount, label, tone, dest, track = "", lines, btns = "" }) => `<article class="vt-card vt-rec${open(key) ? " open" : ""}"><button class="vt-sm" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${open(key)}">${ic}<span class="vt-st"><span class="vt-ln"><b>${amount}</b><span class="vt-t ${tone}">${label}</span></span><small>${dest}</small></span><span class="vt-ch">${vtI("go", 14)}</span></button>${track}<div class="vt-det" ${open(key) ? "" : "inert"}><div>${lines}</div></div>${btns}</article>`;
+  const record = ({ key, title, sub, tone = "", lines, side = "", btns = "" }) => `<article class="vt-rec${open(key) ? " open" : ""}"><div class="vt-ln"><button class="vt-sm" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${open(key)}"><b>${title}<i class="vt-ch">${vtI("go", 13)}</i></b><small class="${tone}">${sub}</small></button>${side}</div><div class="vt-det" ${open(key) ? "" : "inert"}><div>${lines}</div></div>${btns}</article>`;
   const recs = pend.map((x) => {
-    const left = x.readyAt - t, ready = left <= 0, co = isCo(x.r.k), dl = x.r.v.main.withdrawDelay || 86400, asked = vtAsked(x), off = !!x.r.stale;
+    const left = x.readyAt - t, ready = left <= 0, co = isCo(x.r.k), asked = vtAsked(x), off = !!x.r.stale;
     const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
-    const to = own ? "<span>Your Wallet</span>" : `<span data-notr>${esc(nm || (x.dest === undefined ? x.ds || "" : short(String(x.dest))))}</span>`;
+    const to = own ? "<span>to your Wallet</span>" : `<span data-notr>${S.lang === "fr" ? "vers" : "to"} ${esc(nm || (x.dest === undefined ? x.ds || "" : short(String(x.dest))))}</span>`;
     const at = `data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"`;
-    return record({ key: pendKey(x), ic: assetCoinOn(x), amount: `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}`, tone: ready ? "go" : "wait",
-      label: ready ? (co ? "Ready to leave" : "Ready to release") : `<span>${co ? "Leaves in" : "Ready in"}</span> <span data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`,
-      dest: `${to} · <span>${netOf(x.r.k)}</span>`,
-      track: ready ? "" : `<div class="vt-tr"><i data-tu="${x.readyAt}" data-td="${dl}" style="transform:translateX(${(-100 * Math.max(0, Math.min(1, left / dl))).toFixed(2)}%)"></i></div>`,
-      lines: `${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}`,
-      btns: vtActs(vtBtn("Cancel", `data-act="cancel-w" ${at}`, { off }) + (ready && !co ? vtBtn("Release", `data-act="execute" ${at} data-d="${esc(String(x.dest))}"`, { pri: true, off }) : "")) });
+    const cancel = vtBtn("Cancel", `data-act="cancel-w" ${at}`, { off }), rel = ready && !co;
+    return record({ key: pendKey(x), title: `<span data-notr>${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}</span> ${to}`, tone: only1 && !co ? "" : ready ? "go" : "wait",
+      sub: only1 && !co ? "Still in your Safe until you release it" : `${ready ? `<span>${co ? "Ready to leave" : "Ready to release"}</span>` : `<span>${co ? "Leaves in" : "Ready in"}</span> <span data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`} · <span>${netOf(x.r.k)}</span>`,
+      lines: `${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}`,
+      side: rel ? "" : cancel, btns: rel ? vtActs(cancel + vtBtn("Release", `data-act="execute" ${at} data-d="${esc(String(x.dest))}"`, { pri: true, off })) : "" });
   }).join("");
   const recsDone = done.map((e) => {
-    const c = e.t === "cancel", a = e.a || "native", x = { r: { k: e.k }, a }, own = isMine(e.w.dest);
-    return record({ key: `done:${e.k}:${a}:${e.w.id}`, ic: assetCoinOn(x), amount: `${mask(amtE({ ...e, n: e.n ?? e.w.n }))} ${esc(e.sym || unitOfA(a, e.k))}`, tone: "ok", label: c ? "Cancelled" : "Released",
-      dest: `${c ? "<span>Kept in your Safe</span>" : own ? "<span>Your Wallet</span>" : `<span data-notr>${esc(short(String(e.w.dest || "")))}</span>`} · <span>${netOf(e.k)}</span>`,
-      lines: `${e.w.at ? line(c ? "Original ready time" : "Eligible for release", vtAt(e.w.at * 1000)) : ""}${line(c ? "Cancelled" : "Released", vtAt(e.at))}` });
+    const c = e.t === "cancel", a = e.a || "native", own = isMine(e.w.dest);
+    return record({ key: `done:${e.k}:${a}:${e.w.id}`, title: `<span data-notr>${mask(amtE({ ...e, n: e.n ?? e.w.n }))} ${esc(e.sym || unitOfA(a, e.k))}</span> <span>${c ? "kept in your Safe" : "released"}</span>`, tone: "ok",
+      sub: `<span>${c ? "Cancelled" : own ? "Now in your Wallet" : "Released"}</span> · <span>${netOf(e.k)}</span>`,
+      lines: `${!c && !own ? line("To", esc(short(String(e.w.dest || "")))) : ""}${e.w.at ? line(c ? "Original ready time" : "Eligible for release", vtAt(e.w.at * 1000)) : ""}${line(c ? "Cancelled" : "Released", vtAt(e.at))}` });
   }).join("");
-  const stays = pend.some((x) => !isCo(x.r.k)) ? `<p class="vt-hint">Funds stay in your Safe until you release them.</p>` : "";
+  const stays = !only1 && pend.some((x) => !isCo(x.r.k)) ? `<p class="vt-hint">Funds stay in your Safe until you release them.</p>` : "";
   const protNote = prot ? vtNote("Funds protected", `<span data-notr>${mask(amtE(prot))} ${esc(prot.sym || (prot.a === "usdc" ? "USDC" : NETS[prot.k]?.unit || ""))}</span> <span>added to your Safe on ${netOf(prot.k)}.</span>`, "", vtI("check", 18), "ok") : "";
 
   // ---- the rules in force. One value when every network has the same; otherwise "Varies", with each network inside.
-  const rule = (id, icon, title, vals, info) => { const u = uniq(vals.map((v) => v[1])), on = !!S.vtTip?.[id];
-    return `<div class="vt-rule"><button class="vt-row" data-act="vt-tip" data-k="${id}" aria-expanded="${on}"><span class="vt-bdg">${vtI(icon, 19)}</span><span class="vt-st"><b>${title}</b></span><span class="vt-v">${u.length > 1 ? "Varies" : u[0]}</span><span class="vt-ch">${vtI("go", 15)}</span></button><div class="vt-tip"${on ? "" : " hidden"}><p>${info}</p>${u.length > 1 ? vals.map(([k, v]) => `<div class="vt-ln"><span>${netOf(k)}</span><b>${v}</b></div>`).join("") : ""}<button class="vt-lk" data-act="panel" data-p="rules">Change in Rules</button></div></div>`; };
+  const rule = (id, title, vals, info) => { const u = uniq(vals.map((v) => v[1])), on = !!S.vtTip?.[id];
+    return `<div class="vt-rule"><button class="vt-row" data-act="vt-tip" data-k="${id}" aria-expanded="${on}"><span class="vt-st"><b>${title}</b></span><span class="vt-v">${u.length > 1 ? "Varies" : u[0]}</span><span class="vt-ch">${vtI("go", 15)}</span></button><div class="vt-tip"${on ? "" : " hidden"}><p>${info}</p>${u.length > 1 ? vals.map(([k, v]) => `<div class="vt-ln"><span>${netOf(k)}</span><b>${v}</b></div>`).join("") : ""}<button class="vt-lk" data-act="panel" data-p="rules">Change in Rules</button></div></div>`; };
   const v2s = safes.filter((r) => r.v.v2 && r.v.roles), known = safes.filter((r) => r.v.main.withdrawDelay != null), each = (l, f) => l.map((r) => [r.k, f(r)]);
-  const rules = known.length ? `<div class="vt-card vt-rules">${rule("delay", "clock", "Withdrawal delay", each(known, (r) => vtDelay(r.v.main.withdrawDelay)), "Every withdrawal waits this long before you can release it. You can cancel until then.")}${rule("limit", "limit", "Daily limit", each(known, (r) => (r.v.main.dailyLimit ? `${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}` : "No limit")), "The most that can leave your Safe in one day.")}${rule("trust", "contacts", "Trusted addresses", each(known, (r) => String(r.v.main.trusted?.length ?? r.v.main.tn ?? 0)), "Addresses you approved in your Safe rules.")}${v2s.length ? rule("rescue", "key", "Rescue key", each(v2s, (r) => (r.v.roles.rescueKey ? "On" : "Not set")), "12 words on paper that can move your Safe to a new wallet. Never share them.") + rule("watch", "eye", "Watcher", each(v2s, (r) => (r.v.roles.watcher ? "On" : "Not set")), "Your watcher can stop withdrawals. They can never move your funds.") : ""}</div>` : "";
+  const rules = known.length ? `<div class="vt-rules">${rule("delay", "Withdrawal delay", each(known, (r) => vtDelay(r.v.main.withdrawDelay)), "Every withdrawal waits this long before you can release it. You can cancel until then.")}${rule("limit", "Daily limit", each(known, (r) => (r.v.main.dailyLimit ? `${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}` : "No limit")), "The most that can leave your Safe in one day.")}${rule("trust", "Trusted addresses", each(known, (r) => String(r.v.main.trusted?.length ?? r.v.main.tn ?? 0)), "Addresses you approved in your Safe rules.")}${v2s.length ? rule("rescue", "Rescue key", each(v2s, (r) => (r.v.roles.rescueKey ? "On" : "Not set")), "12 words on paper that can move your Safe to a new wallet. Never share them.") + rule("watch", "Watcher", each(v2s, (r) => (r.v.roles.watcher ? "On" : "Not set")), "Your watcher can stop withdrawals. They can never move your funds.") : ""}</div>` : "";
   const rescue = rescueNets().length ? vtRow("key", "Rescue a Safe", "Move a Safe here with your rescue key", `data-act="panel" data-p="rescue"`) : "";
   const protection = rules ? vtSec("Protection", `<button class="vt-lk" data-act="panel" data-p="rules">Rules</button>`, rules + rescue) : rescue ? `<section class="vt-sec">${rescue}</section>` : "";
 
@@ -4004,13 +4010,12 @@ function vaultView() {
   const kept = cut.length ? `<div class="vt-kept">${vtI("shield", 18)}<span>Kept after cancellations</span><b>${saved >= 1 && saved <= total && cut.every((e) => e.n) ? mask(money(saved)) : cut.length === 1 ? "1 withdrawal" : `${cut.length} withdrawals`}</b></div>` : "";
 
   const people = peopleCards(), foot = `<p class="vt-foot">On-chain · Code not audited</p>`;
-  if (intro) return `<div class="vt intro ${tint}">${vtHead("")}${stage(vtI("shield", 52))}
+  if (intro) return `<div class="vt intro">${vtHead("")}${stage(`<span class="vt-lbl">Your Safe</span><b class="vt-sum">${noSafe ? "Not open yet" : "Ready"}</b><span class="vt-status"><span>${noSafe ? "It takes a minute" : "Nothing protected yet"}</span></span>`)}
     <div class="vt-hero"><h2>Give yourself time to reconsider.</h2><p>${noSafe ? "Choose a withdrawal delay. Cancel any time before release." : delays.length === 1 ? `Your Safe is open. Move funds here to protect them with a ${vtDelay(delays[0])} delay.` : "Your Safe is open. Move funds here to protect them."}</p>
     ${vtActs(noSafe ? vtBtn("Open my Safe", `data-act="safe-go" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) : vtBtn("Protect funds", `data-act="safe-pick" data-p="protect"`, { ic: "shield", pri: true }))}</div>
     ${urgent}${protection}${people}${foot}</div>`;
-  return `<div class="vt ${tint}">${vtHead(mask(totTxt))}
-    ${stage(`<span class="vt-lbl">${vtI("lock", 14)}<span>In your Safe</span></span><b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>`)}
-    <p class="vt-status">${vtI(frozen.length ? "lock" : "clock", 15)}<span>${status}</span></p>
+  return `<div class="vt">${vtHead(mask(totTxt))}
+    ${stage(`<span class="vt-lbl">In your Safe</span><b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b><span class="vt-status">${status}</span>`)}
     ${urgent ? `${urgent}<div class="vt-late">${acts}</div>` : acts}
     ${protNote}${recs}${recsDone}${stays}
     ${vtSec("Assets", `<span class="vt-dim">All networks</span>`, `${assets || `<p class="vt-hint">No assets yet</p>`}<button class="vt-row add" data-act="safe-pick" data-p="protect"><span class="vt-bdg">${vtI("plus", 19)}</span><span class="vt-st"><b>Protect on another network</b></span><span class="vt-ch">${vtI("go", 16)}</span></button>`)}
@@ -4168,7 +4173,14 @@ function setNetView() {
 const setPick = (act, opts, cur) => `<div class="sets s2" role="radiogroup">${opts.map(([v, l, sub]) => `<button class="srow set-o" role="radio" aria-checked="${String(v) === String(cur)}" data-act="${act}" data-v="${v}"><span>${sub ? `<span class="set-2"><b>${l}</b><small>${sub}</small></span>` : l}</span><span class="sv">${String(v) === String(cur) ? I.check : ""}</span></button>`).join("")}</div>`;
 const setLockView = () => `${phead("Auto-lock")}<div class="set2"><p class="set-note">Ecrin locks itself after this long without being used.</p>${setPick("autolock", LOCK_T, S.autolock)}</div>`;
 const setLangView = () => `${phead("Language")}<div class="set2">${setPick("lang", LANGS.map(([k]) => [k, k === "fr" ? "Français" : "English"]), S.lang)}</div>`;
-const setLookView = () => `${phead("Appearance")}<div class="set2"><div class="sets s2 th-card"><div class="th-pick" role="radiogroup" aria-label="Appearance">${LOOKS.map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div></div></div>`;
+/** Your card: the Safe's look. The one you pick is saved at once and plays in the big card on top. */
+function cardView() {
+  const c = CARDS[S.card], tile = (id) => `<button class="cd-o" role="radio" aria-checked="${id === S.card}" data-act="card" data-v="${id}"><span class="crd">${cardFace(id, `t-${id}`, { tile: true })}<i class="cd-ck">${I.check}</i></span><b>${CARDS[id].name}</b></button>`;
+  return `${phead("Your card")}<div class="cd-view"><div class="cd-top">${vtCard(`<span class="vt-lbl">In your Safe</span><b class="vt-sum" data-notr>${S.hide ? mask("") : fig(money(worth().sav || 0))}</b><span class="vt-status"><span>${(worth().sav || 0) < 0.005 ? "Nothing protected yet" : "Protected"}</span></span>`, { cls: String(money(worth().sav || 0)).length > 9 && !S.hide ? " long sm" : "" })}
+    <div class="cd-cap"><b>${c.name}</b><small>${c.by || "Ecrin engraving"}</small></div></div>
+    ${CARD_SETS.map(([k, n]) => `<section class="cd-set"><h2>${n}</h2><div class="cd-grid" role="radiogroup" aria-label="${n}">${Object.keys(CARDS).filter((id) => CARDS[id].set === k).map(tile).join("")}</div></section>`).join("")}</div>`;
+}
+const setLookView = () => `${phead("Appearance")}<div class="set2"><div class="sets s2 th-card"><div class="th-pick" role="radiogroup" aria-label="Appearance">${LOOKS.map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div></div>${setGrp(setTo("card", "", "Safe card", CARDS[S.card].name))}</div>`;
 function setPrefView() {
   if (sideOk() && S.sideOn === undefined) { S.sideOn = false; sideOn().then((v) => { S.sideOn = v; if (S.panel?.p === "setPref") renderPanel(); }); }
   const al = Object.values(S.palerts || {}).filter(Boolean).length;
@@ -5632,6 +5644,7 @@ const actions = {
   range: async (el) => { S.range = el.dataset.d; await local.set({ range: S.range }); S.drawChart = true; render(); if (S.panel?.p === "tok") { renderPanel(); loadSeriesFor(S.panel.cg).then(() => S.panel?.p === "tok" && renderPanel()); } else if (S.panel?.p === "worth") { renderPanel(); loadSeries().then(() => S.panel?.p === "worth" && (S.drawChart = true, renderPanel())); } else loadSeries(); },
   num: async (el) => { S.nums[el.dataset.k] = el.dataset.v; applyNums(); await local.set({ nums: S.nums }); renderPanel(); render(); },
   autolock: async (el) => { S.autolock = Number(el.dataset.v); await local.set({ autolock: S.autolock }); await touch(); renderPanel(); },
+  card: async (el) => { const id = cardId(el.dataset.v); if (id === S.card && !CARDS[id].live) return; S.card = id; haptic("select"); if (!CARDS[id].live) warmCard(id); local.set({ card: id }); renderPanel(); if (CARDS[id].live) playCard($("#panel"), id, 0); if (S.screen === "home") bgDraw("root", render); },
   theme: async (el) => { S.theme = el.dataset.v; applyTheme(); await local.set({ theme: S.theme }); render(); renderPanel(); },
   lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = null; guardScreen(); S.counted = false; S.entered = false; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
@@ -6064,7 +6077,6 @@ setInterval(() => {
   document.querySelectorAll("[data-hu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.hu) - t - 1) / Number(c.dataset.hd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
   if (S.panel?.p !== "vault") return;
   // the ring drains a little each second; a one-second linear transition joins the steps into one smooth motion
-  document.querySelectorAll("[data-tu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.tu) - t) / Number(c.dataset.td))); c.style.transform = `translateX(${(-100 * f).toFixed(2)}%)`; });
   document.querySelectorAll("[data-ru]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.ru) - t - 1) / Number(c.dataset.rd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
 }, 1000);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.panel) closePanel(); });

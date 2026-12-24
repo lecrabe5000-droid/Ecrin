@@ -1045,3 +1045,13 @@ FR_RE.unshift([/^Swapped and moved to (.+) in one step$/, "Échangé et envoyé 
   [/^It arrives at your own address on (.+)\. Ecrin checks the transaction before you sign: only the (.+) you chose can leave\.$/, "Ça arrive à votre propre adresse sur $1. Ecrin vérifie la transaction avant que vous signiez : seuls les $2 choisis peuvent partir."],
   [/^Ecrin checks the transaction before you sign: only the (.+) you chose can leave\.$/, "Ecrin vérifie la transaction avant que vous signiez : seuls les $1 choisis peuvent partir."]);
 Object.assign(FR, { "The network fee went up, so nothing was swapped.": "Les frais de réseau ont augmenté : rien n'a été échangé." });
+// The Safe card (0.30.182): what the card says, and the page where you choose it.
+Object.assign(FR, { "Your card": "Votre carte", "Safe card": "Carte du Safe", "Your Safe": "Votre Safe", "Not open yet": "Pas encore ouvert", "It takes a minute": "Cela prend une minute", "Ready": "Prêt", "Nothing protected yet": "Rien de protégé pour l'instant",
+  "Protected": "Protégé", "ready to release": "à libérer", "ready in": "à libérer dans", "leaves in": "part dans", "Leaves in": "Part dans", "Ready in": "À libérer dans", "delays vary by network": "délais selon le réseau",
+  "to your Wallet": "vers votre Wallet", "Still in your Safe until you release it": "Reste dans votre Safe jusqu'à ce que vous le libériez", "Withdrawal waiting": "Retrait en attente", "Now in your Wallet": "Maintenant dans votre Wallet",
+  "kept in your Safe": "gardé dans votre Safe", "released": "libéré", "Your card, saved on this device": "Votre carte, enregistrée sur cet appareil",
+  "Colours": "Couleurs", "Designs": "Motifs", "Art": "Art", "Ecrin engraving": "Gravure Ecrin", "Navy": "Marine", "Black": "Noir", "Silver": "Argent", "Champagne": "Champagne", "Emerald": "Émeraude", "Burgundy": "Bordeaux",
+  "Summit": "Sommet", "Silk": "Soie", "Mountain map lines": "Lignes de carte de montagne", "Flowing thread": "Fil en mouvement", "Stars over one long night": "Les étoiles au fil d'une longue nuit",
+  "Mona Lisa": "La Joconde", "The Pearl Earring": "La Perle", "The Great Wave": "La Grande Vague", "The Rhinoceros": "Le Rhinocéros", "Self-portrait, 1887": "Autoportrait, 1887",
+  "Leonardo da Vinci, about 1503": "Léonard de Vinci, vers 1503", "Johannes Vermeer, about 1665": "Johannes Vermeer, vers 1665", "Katsushika Hokusai, about 1831": "Katsushika Hokusai, vers 1831" });
+FR_RE.unshift([/^(\d+) withdrawals ready$/, "$1 retraits à libérer"], [/^(\d+) withdrawals waiting$/, "$1 retraits en attente"], [/^(\d+) (h|days?) delay$/, (_, n, u) => `délai de ${n} ${u === "h" ? "h" : n > 1 ? "jours" : "jour"}`]);

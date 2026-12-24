@@ -12,7 +12,7 @@ for (const f of ["manifest.json", "popup.html"]) fs.copyFileSync(f, `${out}/${f}
 const scaleType = (css, map) => css.replace(/(font-size:\s*|font:[^;{}]*?\s)(\d+(?:\.\d+)?)px/g, (m, pre, n) => (map[+n] ? `${pre}${map[+n]}px` : m));
 const EXT_TYPE = { 9: 9.5, 9.5: 10, 10: 10.5, 10.5: 11, 11: 11.5, 11.5: 12, 12: 13, 12.5: 13.5, 13: 14, 13.5: 14.5, 14: 15, 14.5: 15.5, 15: 16, 16: 16.5 };
 fs.writeFileSync(`${out}/popup.css`, scaleType(fs.readFileSync("popup.css", "utf8"), EXT_TYPE));
-for (const d of ["icons", "fonts"]) fs.cpSync(d, `${out}/${d}`, { recursive: true });
+for (const d of ["icons", "fonts", "cards"]) fs.cpSync(d, `${out}/${d}`, { recursive: true });
 
 // The build stamp shown in Settings, kept in build-stamp.txt: GitHub rebuilds the very same files from it to send their
 // source maps to Sentry (readable crash reports), so the maps never need to be published (SOURCEMAPS=1 makes them).
@@ -100,7 +100,7 @@ html:root[data-theme], html:root[data-theme] body { background: var(--bg-paint, 
 #tabbar { bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) - 8px)) !important; }
 /* The see-through status bar: the app draws behind the clock. Where iPhone stops drawing the app near the bottom,
    it still paints the page's base colour, so the lowest part of every screen fades into that same colour. */
-html { background: #0c0d0f !important; } html[data-theme="light"] { background: #f3f2ee !important; } html[data-skin="ecrin"] { background: #071038 !important; }
+html { background: #0c0d0f !important; } html[data-theme="light"] { background: #f4f6fa !important; } html[data-skin="ecrin"] { background: #071038 !important; }
 /* Dark is true black */
 html[data-theme="dark"]:not([data-skin]) { background: #000 !important; } html:root[data-theme="dark"]:not([data-skin]) :is(body, .device, #root, #panel .pane) { background: #000 !important; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .device, :root[data-theme="dark"] #root, :root[data-theme="dark"] #panel .pane { background: #0c0d0f !important; }
@@ -138,7 +138,7 @@ html[data-rot="-90"] .device { transform: translate(-50%, -50%) rotate(90deg); }
 .lz-wrap { width: min(300px, 80vw) !important; height: min(300px, 80vw) !important; margin: -14px auto -16px !important; }
 .lz-in { max-width: 200px !important; }
 `;
-  fs.writeFileSync(`${D}/wallet.css`, css);
+  fs.writeFileSync(`${D}/wallet.css`, css); fs.cpSync("cards", `${D}/cards`, { recursive: true });
   console.log("phone wallet → app/wallet/");
 }
 
@@ -152,7 +152,7 @@ if (!process.argv.includes("--watch")) {
   // The popup's stylesheet, scoped to a 360 × 600 device on the page, fonts from the site.
   let css = scaleType(fs.readFileSync("popup.css", "utf8"), EXT_TYPE).replace(/url\("fonts\//g, 'url("/fonts/');
   css = css.replace("html, body { width: 360px; height: 600px; overflow: hidden; }", ".device { position: relative; width: 360px; height: 600px; overflow: hidden; transform: translateZ(0); border-radius: 30px; background: var(--bg); color: var(--ink); font: 500 14px/1.45 var(--font); }");
-  fs.writeFileSync(`${D}/wallet.css`, css);
+  fs.writeFileSync(`${D}/wallet.css`, css); fs.cpSync("cards", `${D}/cards`, { recursive: true });
   console.log("demo → app/wallet-demo/");
 }
 // Source maps are only for Sentry (GitHub sends them); never published with the wallet.

@@ -68,7 +68,7 @@ class EcrinViewController: CAPBridgeViewController {
     /// Behind the page (what shows if the keyboard leaves a gap) is the wallet's own background, not black.
     static func lookHex() -> String {
         let look = UserDefaults.standard.string(forKey: "ecrinLook") ?? "ecrin"
-        return look == "light" ? "#f2f1ed" : look == "dark" ? "#000000" : "#08134a"
+        return look == "light" ? "#f4f6fa" : look == "dark" ? "#08090c" : "#08134a"
     }
     func paintBehind() {
         let h = EcrinViewController.lookHex().dropFirst(), v = UInt32(h, radix: 16) ?? 0x08134a

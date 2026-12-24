@@ -189,3 +189,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Ask before anything on mainnet.
 - Keep "not audited" visible in the app and on the site; never claim an audit.
 - Push notification when a build is ready to test.
+
+## 0.30.182 (Dec 24, 2026): the Safe card
+- The Safe's balance is on an engraved card, with a matching strip on Home. Six colours, three designs, five art cards (four of them move once when the Safe opens). Chosen by tapping the card or in Appearance; saved on the device. Details: design/safe-card/README.md.
+- Dark and Light redone: one background on every page, one main button colour, fine print readable (it was under 3:1).
+- To check on real phones: how smooth the moving art is (it falls back to the still picture when slow).
+- Later: art that follows the phone's tilt, limited cards.
