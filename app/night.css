@@ -209,7 +209,7 @@ td:first-child { color: var(--ink); }
 
 /* the landing hero's top bar, colours and night (the film's last scene), so every page feels like one place */
 .nav { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .3s, border-color .3s; }
-.nav.solid { background: rgba(11, 13, 20, .72); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border-bottom-color: var(--line); }
+.nav.solid { background: rgba(11, 13, 20, .96); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border-bottom-color: var(--line); }
 .nav-in { max-width: none; padding: 22px clamp(18px, 4vw, 48px); gap: clamp(14px, 2.4vw, 30px); }
 .logo svg { width: 26px; height: 26px; }
 .nav-pill { margin: 0 0 0 auto; gap: clamp(14px, 2.4vw, 30px); font-size: 15px; }
@@ -226,3 +226,23 @@ td:first-child { color: var(--ink); }
 @media (max-width: 860px) { .nav-in { padding: 14px 18px 12px; } .nav .btn { padding: 9px 15px; font-size: 14px; } }
 /* A table right after a paragraph gets the same air as after a table */
 .doc-sec :is(p, ul) + .table-card { margin-top: 22px; }
+
+/* phones: every link is a full finger wide to tap (the look stays the same), the section tabs start under the logo */
+.lang, .foot-links a, .logo, code a, a:has(> code) { position: relative; }
+.lang::after, .foot-links a::after, .logo::after, code a::after, a:has(> code)::after { content: ""; position: absolute; inset: -4px -11px; }
+.lang::after { inset: -15px -12px; }
+.logo::after { inset: -8px 0; } code a::after, a:has(> code)::after { inset: -11px 0; }
+@media (max-width: 860px) {
+  .nav-in { row-gap: 4px; padding-bottom: 6px; }
+  .nav-pill { flex: 1 0 100%; margin: 0; padding: 7px 0; gap: 8px;
+    -webkit-mask: linear-gradient(90deg, #000, #000 calc(100% - 28px), transparent); mask: linear-gradient(90deg, #000, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+  .nav-pill a { position: relative; flex: none; }
+  .nav-pill a::after { content: ""; position: absolute; inset: -7px -4px; }
+  .foot-links { gap: 20px 22px; }
+  .foot-links a::after { inset: -11px -11px; }
+}
+@media (max-width: 640px) {
+  .who td[data-label]::before { flex: 1 0 auto; }
+  .who tr.hl td { background: none; } .who tr.hl { background: rgba(91, 124, 255, .08); }
+}
+.sup-err { margin-top: 14px; color: var(--warn); font-size: 15px; line-height: 1.5; }

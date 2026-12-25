@@ -582,3 +582,11 @@ main>section:focus{outline:none}
  .tale .tale-in{font-size:min(3.1cqw,5.3cqh);transform:none!important}
  .tale .slip{display:none}
 }
+
+/* phones: every link is a full finger wide to tap; the look stays the same */
+@media(max-width:810px){
+#lang,#lang2,#menu,footer a,.link,.logo{position:relative}
+#lang::after,#lang2::after,#menu::after,footer a::after,.link::after,.logo::after{content:"";position:absolute;inset:-12px -6px}
+#lang::after{inset:-13px -8px -13px -14px}#menu::after{inset:0 -11px 0 -7px}
+footer>div:last-child{row-gap:24px}.link::after{inset:-9px 0}.logo::after,footer .logo::after{inset:-7px 0}
+}
