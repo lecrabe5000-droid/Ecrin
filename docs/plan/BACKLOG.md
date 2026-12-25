@@ -23,8 +23,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Dated
 - **Fri Dec 25, checked 12:50 UTC:** Google Play public is now 0.30.187. 0.30.189 (freezing the Safe also cancels waiting rule changes) is on the
   website, TestFlight and Android internal. Alerts: every main network up to date. No new pull request.
-  1. **[P0] 0.30.189 to Google Play production.** Needs the owner's go.
-  2. **[P0] Contract update in preparation.** Test networks first; anything on mainnet needs the owner's go.
+  1. **[P0] 0.30.189 to Google Play production.** SENT Dec 25 (17:39 UTC), in Google's review.
+  2. **[P0] Updated Safe contracts** (a lock also holds rule changes queued before it). Test networks: v1 on Sepolia, Hoodi, Base, Arbitrum,
+     Optimism; v2 on the same five; all verified on the explorers. Left: Polygon Amoy (deployer needs test POL), Sui testnet (deployer needs
+     about 0.3 test SUI). Then mainnet, only with the owner's explicit go.
   3. **[P0] Owner's inbox:** answer the open security report, sort the other emails, check the Reown dashboard (team and allowed domains).
 - **Thu Dec 24, checked 12:50 UTC:** Google Play public is now 0.30.177. App Store 0.30.110 still waiting for review (day 10). Chrome 0.30.172 in
   review, public version not readable from here. Alerts: every main network up to date, 5 pushes sent, 0 failed. 0.30.183 on TestFlight and
