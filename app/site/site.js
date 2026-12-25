@@ -530,7 +530,7 @@ function showRule(){
  selectButtons('choice',rule)
  card.dataset.tone=tone||'active'
  const context=[
-  [T('150 USDC withdrawn today','150 USDC retirés aujourd’hui'),T('Remaining today','Disponible aujourd’hui')+' · '+[350,100,350][rule]+' USDC'],
+  [T('150 USDC withdrawn today','150 USDC retirés aujourd’hui'),T('Remaining today','Disponible aujourd’hui')+' · '+[350,100,350][rule]+'\u00a0USDC'],
   [T('Request on Monday at 9 am','Demande lundi à 9 h'),T('With a 3-day delay · Thursday at 9 am','Délai de 3 jours · jeudi à 9 h')],
   [T('My wallet · Ethereum','Mon portefeuille · Ethereum'),rule?T('Instant within your limit','Immédiat dans votre limite'):T('Current delay · 24 hours','Délai actuel · 24 h')],
   ['Ethereum · 0x4D18…31B9',rule?T('200 USDC held in your Safe','200 USDC dans votre Safe'):T('You don’t recognize this request','Vous ne reconnaissez pas cette demande')],

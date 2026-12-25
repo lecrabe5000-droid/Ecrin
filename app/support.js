@@ -12,12 +12,17 @@
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const b = f.querySelector("button"), text = f.text.value.trim(); if (text.length < 5) return f.text.focus();
-    b.disabled = true; b.textContent = fr ? "Envoi…" : "Sending…";
+    b.disabled = true; b.textContent = fr ? "Envoi…" : "Sending…"; f.querySelector(".sup-err")?.remove();
     try {
       const r = await fetch("/api/report", { signal: AbortSignal.timeout?.(20000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "support", text, contact: f.contact.value.trim(), info: { platform: "website", lang: fr ? "fr" : "en", size: innerWidth + "x" + innerHeight, agent: navigator.userAgent } }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "");
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error("report"), { server: j.error });
       f.querySelectorAll("label, button, .muted-s").forEach((x) => { x.hidden = true; x.style.display = "none"; }); // styles can override [hidden]
       f.querySelector("[data-sup-done]").hidden = false;
-    } catch (err) { b.disabled = false; b.textContent = fr ? "Envoyer" : "Send"; alert((err.name !== "TimeoutError" && err.message) || (fr ? "Envoi impossible. Réessayez dans une minute." : "Couldn't send it. Try again in a minute.")); }
+    } catch (err) {
+      b.disabled = false; b.textContent = fr ? "Envoyer" : "Send";
+      // Said on the page, in the reader's language. Only our own server's reason is shown as is (English page only: it answers in English).
+      let e = f.querySelector(".sup-err"); if (!e) { e = document.createElement("p"); e.className = "sup-err"; e.setAttribute("role", "alert"); b.after(e); }
+      e.textContent = (!fr && err.server) || (fr ? "Envoi impossible. Votre message est toujours là : réessayez dans une minute." : "Couldn't send it. Your message is still here: try again in a minute.");
+    }
   });
 })();
