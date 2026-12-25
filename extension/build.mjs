@@ -126,7 +126,10 @@ html[data-rot="-90"] .device { transform: translate(-50%, -50%) rotate(90deg); }
   html, body { background: #050608 !important; } html[data-theme="light"], html[data-theme="light"] body { background: #e4e3de !important; }
   html:not([data-rot]) .device { left: calc(50% - 215px) !important; right: auto !important; width: 430px !important; top: 24px !important; bottom: 24px !important; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 40px 90px -30px rgba(0,0,0,.6); }
 }
-@media (min-width: 640px) and (pointer: fine) and (max-height: 740px) { html:not([data-rot]) .device { top: 0 !important; bottom: 0 !important; border-radius: 0; } }
+@media (min-width: 640px) and (pointer: fine) { html:root:root .t3, html:root:root .tour2 { min-height: calc(100dvh - 48px); } } /* the frame leaves 24px above and below: the last button stays inside it */
+@media (min-width: 640px) and (pointer: fine) and (max-height: 740px) { html:not([data-rot]) .device { top: 0 !important; bottom: 0 !important; border-radius: 0; } html:root:root .t3, html:root:root .tour2 { min-height: 100dvh; } }
+/* Tablets: one comfortable column in the middle, never buttons as wide as the screen. */
+@media (min-width: 640px) and (pointer: coarse) { html:not([data-rot]) .device { left: calc(50% - 240px) !important; right: auto !important; width: 480px !important; } }
 .rotate-note { display: none !important; }
 .fld input, .fld textarea, [data-to] { font-size: 16px !important; }
 /* Phone sizes for the pieces you touch most: screen titles, buttons and tabs. */

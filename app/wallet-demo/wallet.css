@@ -6899,9 +6899,9 @@ html:root[data-theme]:not([data-skin="ecrin"]) #panel .pane.scrolled .tk-page > 
 /* one activity line on a coin's page: the time and network wrap under it rather than being cut */
 #panel .tk-page .arow .ar-t small { white-space: normal; }
 /* The welcome screens are always deep blue, so their buttons keep the same two looks in the light and dark themes. */
-html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .btn.primary:not(:disabled):not(.danger):not(#z):not(#y) { background: #fff !important; color: #0b1030 !important; border: 0 !important; }
-html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .btn.ghost:not(#z):not(#y) { background: rgba(255, 255, 255, .1) !important; color: #fff !important; border: 0 !important; box-shadow: none !important; }
-html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .link:not(#z):not(#y) { color: rgba(222, 229, 255, .7) !important; }
+html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .btn.primary:not(:disabled):not(.danger):not(#z):not(#y):not(#x):not(#w):not(#v) { background: #fff !important; color: #0b1030 !important; border: 0 !important; }
+html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .btn.ghost:not(#z):not(#y):not(#x):not(#w):not(#v) { background: rgba(255, 255, 255, .1) !important; color: #fff !important; border: 0 !important; box-shadow: none !important; }
+html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .link:not(#z):not(#y):not(#x):not(#w):not(#v) { color: rgba(222, 229, 255, .7) !important; }
 /* Text links are 20 px tall: an invisible frame makes them as easy to tap as a button. */
 .link:not(.btn) { position: relative; } .link:not(.btn)::before { content: ""; position: absolute; inset: -12px -8px; }
 /* Light theme: the choice in use was white on white; it gets the same blue outline as the other themes. */
@@ -6924,3 +6924,5 @@ html[data-full]:not([data-fp-dash="1"]) .home .acts:not(#z) { grid-template-colu
 /* Light theme: the option in use inside a row of choices is white on cool grey, no longer beige. */
 html:root:root[data-theme="light"] #panel :is(.seg, .seg2):not(#z) { background: #e6eaf2 !important; }
 html:root:root[data-theme="light"] #panel :is(.seg, .seg2) :is(.on, [aria-pressed="true"]):not(#z) { background: #fff !important; box-shadow: 0 1px 3px rgba(16, 24, 56, .14) !important; }
+/* The two buttons of the empty Home card are the same height. */
+html:root .am-b > .btn:not(#z) { height: auto !important; min-height: 48px !important; align-self: stretch; }
