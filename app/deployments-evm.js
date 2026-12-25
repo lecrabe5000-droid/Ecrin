@@ -1,9 +1,17 @@
 // Written by the deploy-evm workflow after each deploy (evm/scripts/deploy.js). v 2 = holds tokens too; v 3 = has the deposit brake; v 4 = staking (on where staking: true).
 export const DEPLOYED = {
   "sepolia": {
-    "address": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254",
-    "fromBlock": 12151100,
-    "v": 3
+    "address": "0x53B28aEB33902578fbC5d9378C85F8BAFbD9dACf",
+    "fromBlock": 12411193,
+    "v": 5,
+    "staking": false,
+    "args": [
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      0
+    ],
+    "feeBps": 0
   },
   "baseSepolia": {
     "address": "0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
