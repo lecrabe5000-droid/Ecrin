@@ -58,8 +58,8 @@ export const DEPLOYED = {
     "v": 3
   },
   "hoodi": {
-    "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-    "fromBlock": 4123067,
+    "address": "0x47B2482A841D6360F207Cf21728936E37d07Bf4A",
+    "fromBlock": 4286001,
     "v": 5,
     "staking": true,
     "args": [
