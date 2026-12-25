@@ -32,9 +32,17 @@ export const DEPLOYED = {
     "v": 3
   },
   "arbitrumSepolia": {
-    "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-    "fromBlock": 329941635,
-    "v": 3
+    "address": "0xFBDFA5B6D885803c9b16Ee9Eb4070e1b60a26B97",
+    "fromBlock": 340969906,
+    "v": 5,
+    "staking": false,
+    "args": [
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      0
+    ],
+    "feeBps": 0
   },
   "polygonAmoy": {
     "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
