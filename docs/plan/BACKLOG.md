@@ -34,8 +34,12 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      (testnet) to 0x7f8c3d23e7849c4a154f4d5ca68011e5ca5259cb85338acdeeadf9feb7a3ca1f at faucet.sui.io. Claude then publishes both test contracts.
   7. **[P1] Multisig, 25 min:** about 0.00002 ETH on Base to signer 1 (0x04Fc96375e8F5bE9DBad55C2e16d3A4ACc52C49F), then the two empty tests on
      ecrinprotocol.app/approve/ (signers 2 + 1, then 3 + 1). All three signers must have worked before the deposit brake moves there.
-  8. **[P1] Audit quotes, 15 min:** read Claude's draft and send it to 2 or 3 firms. SYVORN Security only once Claude has checked them.
+  8. **[P1] Audit quotes, 15 min:** the email is written and was sent to the owner as a file on Dec 25, with 3 firms and a polite answer for SYVORN
+     (no named team or published report found). Send it to 2 or 3 firms.
   9. **[P1] Money alert by email, 10 min:** turn it on, confirm the address, send over 10 cents, screenshot in the real inbox.
+  - **[P1] Two yes or no, 5 min, both ready on branches with pictures sent Dec 25:** (a) phone and computer website fixes go live (branch
+    site-mobile-check); (b) the wallet bug hunt ships as 0.30.191 (branch bug-hunt: French everywhere, amounts typed with a comma or a point,
+    welcome screen on computers, tablets and in light mode, small phones, Chrome full tab).
   10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
