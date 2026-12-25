@@ -6908,3 +6908,19 @@ html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .link:not(#z):not(#y) { colo
 html:root:root[data-theme="light"] .preset.on:not(#z) { box-shadow: inset 0 0 0 1.5px #2f5bff, 0 1px 3px rgba(16, 17, 20, .1) !important; }
 /* "More than you have" on the swap reads as a warning in every theme, not as a plain note. */
 html:root:root[data-theme="light"] .sxb-sub .bad:not(#z) { color: #c0392b !important; }
+/* A pinned footer with one button gives it the whole width. */
+.snd-foot > .btn:only-child { grid-column: 1 / -1; }
+/* Long labels wrap instead of being cut: the monthly report, and the narrowest phones. */
+.rp-m .ar-t b { white-space: normal !important; overflow: visible !important; line-height: 1.25; }
+@media (max-width: 340px) {
+  #panel .nets .arow { column-gap: 8px; } #panel .nets .arow .ar-t b { flex-wrap: wrap; white-space: normal !important; overflow: visible !important; }
+  #panel .arow .ar-t small:has(.sv) { white-space: normal !important; overflow: visible !important; }
+  .nr-safe { font-size: 0 !important; gap: 0 !important; } .acc-row .acc-v { font-size: 14px !important; } .acc-row .acc-main { gap: 8px !important; }
+  .wc-paste input { font-size: 14px !important; letter-spacing: -.02em; }
+}
+/* Full tab in a narrow window: the bottom bar already has Swap, so the row keeps three buttons that fit. */
+html[data-full]:not([data-fp-dash="1"]) .home .acts [data-p="swap"] { display: none; }
+html[data-full]:not([data-fp-dash="1"]) .home .acts:not(#z) { grid-template-columns: repeat(3, 1fr) !important; }
+/* Light theme: the option in use inside a row of choices is white on cool grey, no longer beige. */
+html:root:root[data-theme="light"] #panel :is(.seg, .seg2):not(#z) { background: #e6eaf2 !important; }
+html:root:root[data-theme="light"] #panel :is(.seg, .seg2) :is(.on, [aria-pressed="true"]):not(#z) { background: #fff !important; box-shadow: 0 1px 3px rgba(16, 24, 56, .14) !important; }

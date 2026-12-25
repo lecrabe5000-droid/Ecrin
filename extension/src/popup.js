@@ -6239,6 +6239,10 @@ for (const ev of ["keydown", "keyup"]) document.addEventListener(ev, (e) => {
   if (ev === "keydown" && e.key !== "Enter") $("#root .lk2")?.classList.remove("lk-bad");
 });
 
+// Coin logos share their gradients and cut-outs by name. When the first copy on the page sits in a hidden part, Chrome
+// paints nothing for the others (a blank Solana logo), so one always-present copy is kept at the top of the page.
+{ const d = Object.values(LOGOS).flatMap((v) => String(v).match(/<defs>[\s\S]*?<\/defs>/g) || []).join("");
+  document.body.insertAdjacentHTML("beforebegin", `<svg aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">${d}</svg>`); }
 boot();
 
 /* ------------------------------------------------------------------ what a scanned or pasted code is */
