@@ -95,9 +95,9 @@ export const CHANGES = [
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
   "v": 7,
-  "address": "0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
-  "url": "https://sepolia.arbiscan.io/address/0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
-  "date": "2026-12-22"
+  "address": "0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
+  "url": "https://sepolia.arbiscan.io/address/0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
+  "date": "2026-12-25"
  },
  {
   "chain": "baseSepolia:v2",
@@ -105,9 +105,9 @@ export const CHANGES = [
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
   "v": 7,
-  "address": "0x81eA8DA40600a095a5C6262b08F44686229736e4",
-  "url": "https://sepolia.basescan.org/address/0x81eA8DA40600a095a5C6262b08F44686229736e4",
-  "date": "2026-12-22"
+  "address": "0xE28EDCfC28778f69CB9eddA48d59e7506Ac496ed",
+  "url": "https://sepolia.basescan.org/address/0xE28EDCfC28778f69CB9eddA48d59e7506Ac496ed",
+  "date": "2026-12-25"
  },
  {
   "chain": "hoodi:v2",
@@ -115,9 +115,9 @@ export const CHANGES = [
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
   "v": 7,
-  "address": "0xB6d96D8713f6bB57F5ecB647995E689512C00Cbc",
-  "url": "https://hoodi.etherscan.io/address/0xB6d96D8713f6bB57F5ecB647995E689512C00Cbc",
-  "date": "2026-12-22"
+  "address": "0xe54E419470B0a475C2ed59cDcaFC05f42b3e46e5",
+  "url": "https://hoodi.etherscan.io/address/0xe54E419470B0a475C2ed59cDcaFC05f42b3e46e5",
+  "date": "2026-12-25"
  },
  {
   "chain": "sepolia:v2",
@@ -125,9 +125,9 @@ export const CHANGES = [
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
   "v": 7,
-  "address": "0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
-  "url": "https://sepolia.etherscan.io/address/0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
-  "date": "2026-12-22"
+  "address": "0x365adDFDc2F3437291d2eeDa10709DbADbEf5123",
+  "url": "https://sepolia.etherscan.io/address/0x365adDFDc2F3437291d2eeDa10709DbADbEf5123",
+  "date": "2026-12-25"
  },
  {
   "chain": "optimismSepolia:v2",
@@ -135,9 +135,9 @@ export const CHANGES = [
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
   "v": 7,
-  "address": "0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
-  "url": "https://sepolia-optimism.etherscan.io/address/0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
-  "date": "2026-12-22"
+  "address": "0x47B2482A841D6360F207Cf21728936E37d07Bf4A",
+  "url": "https://sepolia-optimism.etherscan.io/address/0x47B2482A841D6360F207Cf21728936E37d07Bf4A",
+  "date": "2026-12-25"
  },
  {
   "chain": "tron:nile",
