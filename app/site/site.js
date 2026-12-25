@@ -454,10 +454,13 @@ function showTime(){
  if(!clock.firstElementChild){
   clock.innerHTML=`<div class="journal">
    <div class="dateline"><span>${T('Example','Exemple')}</span><span>${T('Monday · 9 am','Lundi · 9 h')}</span></div>
-   <div class="interval"><span></span><span></span></div>
-   <div class="windowLabel"></div>
-   <div class="ruler" aria-hidden="true"><div></div><i>${mark}</i></div>
-   <div class="ends"><div>${T('Requested','Demande')}<b>${T('Monday · 3 am','Lundi · 3 h')}</b></div><div>${T('Earliest release','Retrait possible dès')}<b></b></div></div>
+   <div class="waitCard"><img src="/site/card-orbit.webp" alt="" decoding="async">
+    <svg class="edge" aria-hidden="true"><rect pathLength="100"/></svg>
+    <span class="brand">${mark}Safe</span>
+    <div class="interval"><span></span><span></span></div>
+    <div class="windowLabel"></div>
+    <div class="ends"><div>${T('Requested','Demande')}<b>${T('Monday · 3 am','Lundi · 3 h')}</b></div><div><span></span><b></b></div></div>
+   </div>
    <div class="decision"><span>${coin('usdc')}${T('120 USDC withdrawal','Retrait de 120 USDC')}</span><button></button></div>
   </div>`
  }
@@ -465,14 +468,16 @@ function showTime(){
  const [number,unit]=journal.querySelector('.interval').children
  const label=journal.querySelector('.windowLabel')
  const button=journal.querySelector('button')
- const finish=journal.querySelector('.ends div:last-child b')
- finish.textContent=[T('Tuesday','Mardi'),T('Thursday','Jeudi'),T('Next Monday','Lundi suivant')][active]+T(' · 3 am',' · 3 h')
- journal.style.setProperty('--elapsed',6/hours)
+ const [finishLabel,finish]=journal.querySelector('.ends div:last-child').children
+ const release=[T('Tuesday','Mardi'),T('Thursday','Jeudi'),T('Next Monday','Lundi suivant')][active]+T(' · 3 am',' · 3 h')
+ journal.style.setProperty('--elapsed',600/hours)
  function display(stopped){
   journal.classList.toggle('stopped',stopped)
   number.textContent=stopped?T('Cancelled','Annulé'):hours-6
   unit.textContent=stopped?'':T('hours','heures')
   label.textContent=stopped?T('The money stays in your Safe.','Les fonds restent dans votre Safe.'):T('left to cancel','pour annuler le retrait')
+  finishLabel.textContent=stopped?T('Cancelled','Annulé'):T('Earliest release','Retrait possible dès')
+  finish.textContent=stopped?T('Monday · 9 am','Lundi · 9 h'):release
   button.textContent=stopped?T('Replay','Rejouer'):T('Cancel','Annuler')
   if(!still.matches){
    for(const el of [number.parentElement,finish]){
