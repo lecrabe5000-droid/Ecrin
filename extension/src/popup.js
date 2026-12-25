@@ -6042,28 +6042,68 @@ document.addEventListener("input", (e) => {
 })();
 
 // ------------------------------------------------------------------ the press: one feel for everything you can touch
-// Like iOS: whatever you press sinks in a little at once and springs back when you let go (a touch past, then settles).
-// Big rows move less than small buttons, so a full-width row never looks like it jumps. Uses the separate "scale"
-// property, so it never fights an element's own transform (the swap arrow's turn, a sliding pill).
+// It dips at once, by its size (a small button moves more than a wide one), with a soft light, then eases back. Rows and
+// keypad keys stay still and only light up. A quick tap is always seen (at least 100 ms); a touch that turns into a
+// scroll shows nothing on a row. Uses the separate "scale" property, so it never fights an element's own transform.
 const PRESS_SEL = "button, a[href], [data-act], summary, label.chip, .arow";
+const PRESS_OFF = ".slide, .hold, [data-nopress], input, textarea, .tk-chart, svg.lk-lz";
 const pressReduced = matchMedia("(prefers-reduced-motion: reduce)");
-function pressOf(el) {
-  const w = el.getBoundingClientRect().width;
-  return w > 280 ? 0.985 : w > 160 ? 0.975 : w > 70 ? 0.955 : 0.92;
+const PRESS_UP = ["pointerup", "pointercancel", "pointerleave"];
+function pressOf(w) { return w > 280 ? 0.98 : w > 160 ? 0.97 : w > 70 ? 0.94 : 0.9; }
+/** Where a row's light goes: to the edges of the card it sits in, following its round corners, or a soft rounded shape
+ *  a little wider than the row when it isn't in a card. */
+function pressShape(el, r) {
+  const own = getComputedStyle(el), px = (v) => parseFloat(v) || 0; let o = [0, 0, 0, 0], c = [0, 0, 0, 0];
+  if (px(own.borderTopLeftRadius) > 0) c = c.map(() => px(own.borderTopLeftRadius));
+  else {
+    let card = null;
+    for (let a = el.parentElement, i = 0; a && i < 5 && !a.matches(".pane, #root, body"); a = a.parentElement, i++) {
+      const s = getComputedStyle(a); if (px(s.borderTopLeftRadius) >= 8 && (s.backgroundImage !== "none" || !/, 0\)$|^transparent$/.test(s.backgroundColor) || s.boxShadow !== "none" || px(s.borderTopWidth))) { card = [a.getBoundingClientRect(), s]; break; }
+    }
+    if (card) {
+      const [k, s] = card, R = px(s.borderTopLeftRadius) - px(s.borderTopWidth), gap = [r.top - k.top - px(s.borderTopWidth), k.right - r.right - px(s.borderRightWidth), k.bottom - r.bottom - px(s.borderBottomWidth), r.left - k.left - px(s.borderLeftWidth)];
+      const T = gap[0] < 10, B = gap[2] < 10; o = [T ? gap[0] : 0, gap[1], B ? gap[2] : 0, gap[3]].map((v) => Math.max(0, Math.min(28, v)));
+      c = [T ? R : 0, T ? R : 0, B ? R : 0, B ? R : 0];
+    } else { const g = Math.max(0, Math.min(10, r.left, innerWidth - r.right)); o = [0, g, 0, g]; c = [14, 14, 14, 14]; }
+  }
+  const j = (l, m = "") => l.map((v) => `${m}${v.toFixed(1)}px`).join(" ");
+  el.style.setProperty("--pr-out", j(o)); el.style.setProperty("--pr-clip", `inset(${j(o, "-").replace(/--/g, "")} round ${j(c)})`);
 }
 document.addEventListener("pointerdown", (e) => {
-  if (pressReduced.matches || e.button > 0) return;
-  const el = e.target.closest(PRESS_SEL); if (!el || el.disabled || el.closest(".slide, .hold, [data-nopress], input, textarea, .tk-chart, svg.lk-lz") || el.matches("input, textarea, select")) return;
-  const to = 0.975; el._press?.cancel?.();
-  el._press = el.animate([{ scale: 1, opacity: 1 }, { scale: to, opacity: 0.86 }], { duration: 90, easing: "cubic-bezier(.2, .75, .25, 1)", fill: "forwards" });
-  const release = () => {
-    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => el.removeEventListener(ev, release));
-    const cs = getComputedStyle(el), from = el._press ? cs.scale : to, op = el._press ? cs.opacity : 0.86; el._press?.cancel?.();
-    // back to rest from wherever it is (also when the press is cancelled), no overshoot
-    el._press = el.animate([{ scale: from === "none" ? to : from, opacity: op }, { scale: 1, opacity: 1 }], { duration: 160, easing: "cubic-bezier(.4, 0, .6, 1)" });
-    el._press.onfinish = () => { el._press = null; };
+  if (e.button > 0) return;
+  const hit = e.target.closest(PRESS_SEL); if (!hit || hit.disabled || hit.closest(PRESS_OFF) || hit.matches("select")) return;
+  // the round actions and the bottom bar press their icon, not the label under it
+  const el = (hit.matches("nav.acts button, #tb button") && hit.querySelector("span")) || hit;
+  const box = el.getBoundingClientRect(), cs = getComputedStyle(el); if (box.height > 420) return;
+  const bare = cs.backgroundImage === "none" && /^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor);
+  const row = hit.matches(".arow, .srow, .nr") || (box.width > 280 && box.height < 100 && bare), tint = row || hit.matches(".kp button");
+  const light = document.documentElement.dataset.theme === "light", peak = light ? 0.06 : 0.09;
+  const up = {}, rest = {};
+  if (!row && !pressReduced.matches) { up.scale = pressOf(box.width); rest.scale = 1; }
+  if (!tint && cs.filter === "none" && !el.querySelector("canvas")) { up.filter = `brightness(${light ? 0.95 : 1.14})`; rest.filter = "brightness(1)"; }
+  let shown = 0, done = false, timer = 0; const mine = el._pressId = {}; // a newer press on the same button takes over
+  const show = () => {
+    if (shown) return; shown = performance.now(); if (el._pressId !== mine) return;
+    const now = getComputedStyle(el), from = {}; for (const k in up) from[k] = now[k] === "none" ? rest[k] : now[k]; // from wherever the last one left it
+    el._press?.cancel(); el._tint?.cancel();
+    if (tint) { pressShape(el, box); el.classList.add("pr-t"); el._tint = el.animate({ "--pr": [peak, peak] }, { duration: 1, fill: "forwards" }); }
+    el._press = Object.keys(up).length ? el.animate([from, up], { duration: 70, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "forwards" }) : null;
   };
-  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => el.addEventListener(ev, release, { once: true }));
+  const back = () => {
+    if (el._pressId !== mine) return;
+    const from = {}, c = getComputedStyle(el), a = el._press, t = el._tint;
+    for (const k in up) from[k] = c[k] === "none" ? rest[k] : c[k];
+    if (a) { a.cancel(); const b = el._press = el.animate([from, rest], { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" }); b.onfinish = () => { if (el._press === b) el._press = null; }; }
+    if (t) { t.cancel(); const b = el._tint = el.animate({ "--pr": [peak, 0] }, { duration: 280, easing: "ease-out" }); b.onfinish = () => { if (el._tint === b) { el._tint = null; el.classList.remove("pr-t"); el.style.removeProperty("--pr-out"); el.style.removeProperty("--pr-clip"); } }; }
+  };
+  const release = (ev) => {
+    if (done) return; done = true; clearTimeout(timer); PRESS_UP.forEach((n) => hit.removeEventListener(n, release));
+    if (ev.type !== "pointerup") { if (shown) back(); return; }
+    show(); setTimeout(back, Math.max(0, 100 - (performance.now() - shown)));
+  };
+  PRESS_UP.forEach((n) => hit.addEventListener(n, release));
+  // on a phone a finger on a row is often the start of a scroll: wait a beat before lighting it
+  if (row && e.pointerType === "touch") timer = setTimeout(show, 70); else show();
 }, { passive: true });
 
 const sl_busy = (k) => !!k._sliding;
