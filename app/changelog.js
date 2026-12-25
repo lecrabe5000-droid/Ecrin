@@ -130,6 +130,16 @@ export const CHANGES = [
   "date": "2026-12-25"
  },
  {
+  "chain": "hoodi",
+  "network": "Ethereum Hoodi",
+  "mainnet": false,
+  "what": "Safe with staking",
+  "v": 5,
+  "address": "0x47B2482A841D6360F207Cf21728936E37d07Bf4A",
+  "url": "https://hoodi.etherscan.io/address/0x47B2482A841D6360F207Cf21728936E37d07Bf4A",
+  "date": "2026-12-25"
+ },
+ {
   "chain": "hoodi:v2",
   "network": "Ethereum Hoodi",
   "mainnet": false,
@@ -188,16 +198,6 @@ export const CHANGES = [
   "address": "TH2a6T2jsnWwp6iG5e8iNzev4odcwpH7QV",
   "url": "https://nile.tronscan.org/#/contract/TH2a6T2jsnWwp6iG5e8iNzev4odcwpH7QV",
   "date": "2026-12-06"
- },
- {
-  "chain": "hoodi",
-  "network": "Ethereum Hoodi",
-  "mainnet": false,
-  "what": "Safe with staking",
-  "v": 5,
-  "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "url": "https://hoodi.etherscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "date": "2026-12-01"
  },
  {
   "chain": "polygonAmoy",
