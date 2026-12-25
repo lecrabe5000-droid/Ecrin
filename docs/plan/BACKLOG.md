@@ -21,6 +21,28 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- **Sat Dec 26: everything waiting on the owner** (about 2 h 05; the morning plan starts from this list, and drops only what is confirmed done).
+  1. **[P0] Decision, 5 min:** pause new deposits on the 8 current mainnet contracts, yes or no. Nobody's money moves, withdrawals keep working.
+     Claude writes and tests the action first, runs it only after a yes.
+  2. **[P0] Security report, 5 min:** send the reply prepared on Dec 25, if not sent yet.
+  3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
+  4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
+  5. **[P1] 0.30.190 on a phone, 10 min:** bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
+     copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
+     Then yes or no for Google Play production.
+  6. **[P1] Free test coins, 10 min:** test POL (Polygon Amoy) to 0xC0251A58e7542F1aCd9c60E870bA34e882f4f463 at faucet.polygon.technology; test SUI
+     (testnet) to 0x7f8c3d23e7849c4a154f4d5ca68011e5ca5259cb85338acdeeadf9feb7a3ca1f at faucet.sui.io. Claude then publishes both test contracts.
+  7. **[P1] Multisig, 25 min:** about 0.00002 ETH on Base to signer 1 (0x04Fc96375e8F5bE9DBad55C2e16d3A4ACc52C49F), then the two empty tests on
+     ecrinprotocol.app/approve/ (signers 2 + 1, then 3 + 1). All three signers must have worked before the deposit brake moves there.
+  8. **[P1] Audit quotes, 15 min:** read Claude's draft and send it to 2 or 3 firms. SYVORN Security only once Claude has checked them.
+  9. **[P1] Money alert by email, 10 min:** turn it on, confirm the address, send over 10 cents, screenshot in the real inbox.
+  10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
+  11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
+  - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
+    Sepolia (30 min), the Chrome upload (after 0.30.172's review), the App Store update (after 0.30.110's review).
+  - Claude, no approval needed: search every Safe contract for the same kind of gap as the Dec 25 report; prepare and test the mainnet pause and
+    deploy scripts on a private copy, run nothing; audit draft and firm check; check the words on /how-it-works/ against the home page
+    ("Nothing is sent automatically" against "Anyone may trigger it"); refresh docs/security/admin-keys.md (Sui caps destroyed, HyperEVM missing).
 - **Fri Dec 25, checked 12:50 UTC:** Google Play public is now 0.30.187. 0.30.189 (freezing the Safe also cancels waiting rule changes) is on the
   website, TestFlight and Android internal. Alerts: every main network up to date. No new pull request.
   1. **[P0] 0.30.189 to Google Play production.** SENT Dec 25 (17:39 UTC), in Google's review.
