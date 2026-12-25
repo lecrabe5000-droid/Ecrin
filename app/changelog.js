@@ -100,6 +100,16 @@ export const CHANGES = [
   "date": "2026-12-25"
  },
  {
+  "chain": "baseSepolia",
+  "network": "Base Sepolia",
+  "mainnet": false,
+  "what": "Safe with staking",
+  "v": 5,
+  "address": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
+  "url": "https://sepolia.basescan.org/address/0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
+  "date": "2026-12-25"
+ },
+ {
   "chain": "baseSepolia:v2",
   "network": "Base Sepolia",
   "mainnet": false,
@@ -198,16 +208,6 @@ export const CHANGES = [
   "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "url": "https://amoy.polygonscan.com/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "date": "2026-11-17"
- },
- {
-  "chain": "baseSepolia",
-  "network": "Base Sepolia",
-  "mainnet": false,
-  "what": "Safe with the deposit brake",
-  "v": 3,
-  "address": "0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
-  "url": "https://sepolia.basescan.org/address/0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
-  "date": null
  },
  {
   "chain": "sui:testnet",
