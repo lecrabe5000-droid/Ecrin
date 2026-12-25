@@ -120,6 +120,16 @@ export const CHANGES = [
   "date": "2026-12-25"
  },
  {
+  "chain": "sepolia",
+  "network": "Ethereum Sepolia",
+  "mainnet": false,
+  "what": "Safe with staking",
+  "v": 5,
+  "address": "0x53B28aEB33902578fbC5d9378C85F8BAFbD9dACf",
+  "url": "https://sepolia.etherscan.io/address/0x53B28aEB33902578fbC5d9378C85F8BAFbD9dACf",
+  "date": "2026-12-25"
+ },
+ {
   "chain": "sepolia:v2",
   "network": "Ethereum Sepolia",
   "mainnet": false,
@@ -167,16 +177,6 @@ export const CHANGES = [
   "v": 3,
   "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "url": "https://sepolia.arbiscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "date": "2026-11-17"
- },
- {
-  "chain": "sepolia",
-  "network": "Ethereum Sepolia",
-  "mainnet": false,
-  "what": "Safe with the deposit brake",
-  "v": 3,
-  "address": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254",
-  "url": "https://sepolia.etherscan.io/address/0xADfA45D7Fbf0896345c77C79585A334f37bbC254",
   "date": "2026-11-17"
  },
  {
