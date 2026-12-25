@@ -4692,9 +4692,9 @@ const actions = {
   "freeze-now": async (el) => {
     const safes = (S.all || []).filter((r) => r.v);
     if (!safes.length) return toast("Set up your Safe first: there's nothing to freeze yet.", "err");
-    if (!(await ask("Nothing can leave your Safe on any network for 24 hours, including withdrawals already waiting. A freeze can't be ended early.", { title: "Freeze your Safe?", ok: "Freeze for 24 hours", danger: true }))) return;
+    if (!(await ask("Nothing can leave your Safe on any network for 24 hours, including withdrawals already waiting. Rule changes still waiting are cancelled. A freeze can't be ended early.", { title: "Freeze your Safe?", ok: "Freeze for 24 hours", danger: true }))) return;
     el.disabled = true; el.classList.add("busy");
-    try { await applyEverywhere([["all", { kind: "SetLockedUntil", value: now() + 86400 + 120 }]]); await logActivity({ t: "freeze" }); toast("Frozen for 24 hours on every network", "win"); loadAll(); }
+    try { const all = await applyEverywhere([["all", { kind: "SetLockedUntil", value: now() + 86400 + 120 }]]); if (all) { await logActivity({ t: "freeze" }); toast("Frozen for 24 hours on every network", "win"); } } // otherwise its own message says where
     catch (e) { toast(errText(e), "err"); }
     el.disabled = false; el.classList.remove("busy");
   },
@@ -8046,6 +8046,25 @@ async function rcRun(el, method, done) {
   toast(fails.length ? fails[0] : list.length > 1 ? `${done} on ${list.length} networks` : done, fails.length ? "err" : "win");
   await loadAll(); renderPanel();
 }
+/** After a freeze: cancels every rule change still waiting, on every Safe. A freeze stops them all: nothing
+ *  asked for before it should take effect during it.
+ *  Reads the chain again after the lock and once more at the end; anything still waiting is reported, never assumed gone. */
+async function dropWaitingChanges(dev, keys) {
+  const waiting = () => openVaults().flatMap((r) => (r.v.main.changes || []).map((c) => [r.k, c.id]));
+  if (allRun) await allRun.catch(() => {}); // a read already on its way may have started before the lock
+  await loadAll();
+  // every network at once (this is urgent), one change after another on each
+  const list = waiting();
+  await Promise.all([...new Set(list.map(([k]) => k))].map(async (k) => {
+    const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
+    for (const [n, id] of list) if (n === k) try { await e.cancelChange(Number(id)); } catch (_) { /* checked below */ }
+  }));
+  await loadAll();
+  const names = (l) => [...new Set(l)].map((k) => NETS[k]?.name || k).join(", ");
+  const left = waiting().map(([k]) => k), unread = keys.filter((k) => !openVaults().some((r) => r.k === k));
+  if (!left.length && unread.length) return [`Frozen, but Ecrin couldn't check for waiting rule changes on ${names(unread)}. Open Rules and look.`];
+  return left.length ? [`Frozen, but a rule change is still waiting on ${names(left)}. Open Rules and cancel it.`] : [];
+}
 async function applyEverywhere(jobs) {
   const P = S.panel; P.busy = true; renderPanel();
   const back = S.net, { dev } = await local.get("dev"); let done = 0; const fails = [];
@@ -8056,12 +8075,18 @@ async function applyEverywhere(jobs) {
   for (const [f, change] of jobs) for (const r of targets.filter((r) => f === "all" || (f === "strict" ? !!r.v?.main?.strict : f === "v2" ? !!r.v?.v2 : famOf(r.k) === f))) {
     // each network through its own connection: never by switching the wallet's network, so leaving this screen (or
     // anything else switching networks meanwhile) can't send a change to the wrong network or stop it halfway
-    try { const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }); await e.propose(typeof change === "function" ? await change(e) : change); done++; } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
+    try {
+      // already locked for longer: a shorter date would be a loosening, so it isn't sent
+      if (change.kind === "SetLockedUntil" && (r.v?.main?.lockedUntil || 0) >= change.value) { done++; continue; }
+      const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }); await e.propose(typeof change === "function" ? await change(e) : change); done++;
+    } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
   }
+  if (jobs.some(([, c]) => c.kind === "SetLockedUntil")) fails.push(...await dropWaitingChanges(dev, targets.map((r) => r.k)));
   void back; P.busy = false; P.edit = null;
   if (fails.length) toast(fails[0], "err"); else toast(done ? `Done on ${done} network${done > 1 ? "s" : ""}. Stricter rules apply now; looser ones wait.` : "Open your Safe first.", done ? "win" : "err");
   // the network you're on too: its Safe is read again, so a freeze or a stricter rule shows at once on its screens
   await refresh(); await loadAll(); renderPanel();
+  return !fails.length;
 }
 
 async function alertCall(path, extra) {
@@ -8304,7 +8329,7 @@ function rulesView() {
         ${COMMIT_LIST.map(([b, t, d]) => { const on = committed(b), noG = b === COMMIT.guardian && !v2s.some((r) => r.v.main?.guardian);
           return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p>${on ? `<p class="cm-on">${I.lock}<span>On for good</span></p>` : noG ? `<p class="fine">Add a guardian first.</p>` : `<button class="btn primary" data-act="rule-set" data-k="commit" data-v="${b}">Turn on for good</button>`}</div>`; }).join("")}
         <p class="fine">On ${v2s.map((r) => NETS[r.k].name).join(", ")}. If your heir ever takes over your Safe, it starts without them.</p>`],
-      freeze: ["Freeze your Safe", `${intro("For when something feels wrong: until the date you pick, nothing leaves your Safe on any network, including withdrawals already waiting. You can still cancel, and your guardian can still release an emergency. A freeze can't be ended early.")}
+      freeze: ["Freeze your Safe", `${intro("For when something feels wrong: until the date you pick, nothing leaves your Safe on any network, including withdrawals already waiting. Rule changes still waiting are cancelled. You can still cancel a withdrawal, and your guardian can still release an emergency. A freeze can't be ended early.")}
         <div class="presets p3">${[[1, "24 hours"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => `<button class="preset" data-act="rule-set" data-k="freeze" data-v="${d}"><b>${l}</b><small>until ${new Date((now() + d * 86400) * 1000).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { day: "numeric", month: "short" })}</small></button>`).join("")}</div>`],
     }[P.edit];
     return `${phead(E[0])}${busy}<div class="pad-x">${E[1]}</div>`;

@@ -155,6 +155,7 @@ export class Vault {
     if (i < 0) fail("NotFound");
     const c = this.changes[i];
     if (now < c.readyAt) fail("TooEarly");
+    if (this.isLocked(now)) fail("Locked"); // a lock extended after the change was queued still holds it back
     this.apply(c.change);
     this.changes.splice(i, 1);
     return { type: "ChangeApplied" };

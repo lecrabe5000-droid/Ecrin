@@ -1264,13 +1264,19 @@ function freezeSheet() {
     return `<label class="opt${ok ? "" : " is-cur"}"><input type="radio" name="d" value="${d}" ${ok ? "" : "disabled"} ${d === 7 && ok ? "checked" : ""}/><span class="o-l">${label}</span><span class="o-b ${ok ? "now" : "cur"}">${ok ? "Until " + dateShort(until) : "Already locked longer"}</span></label>`;
   }).join("");
   sheet(`<div class="rule-h"><span class="pol-ico freeze-ico">${I.snow}</span><div><h3>Freeze your Safe</h3><span class="muted small">${cur ? `Locked until ${dateShort(cur)} already` : "Applies the moment you confirm"}</span></div></div>
-    <p class="note">For when something feels wrong: a withdrawal you didn't make, a signature you regret, a stolen phone. Until the date you pick, <b>nothing leaves</b>${waiting ? `, including the ${waiting} withdrawal${waiting === 1 ? "" : "s"} already waiting` : ""}, and sends to trusted addresses stop too.</p>
+    <p class="note">For when something feels wrong: a withdrawal you didn't make, a signature you regret, a stolen phone. Until the date you pick, <b>nothing leaves</b>${waiting ? `, including the ${waiting} withdrawal${waiting === 1 ? "" : "s"} already waiting` : ""}, and sends to trusted addresses stop too. <span>Rule changes still waiting are cancelled, one confirmation each.</span></p>
     <div class="opts">${opts}</div>
     <p class="note">You can still cancel anything, and your guardian can still release a real emergency. A freeze can't be ended early, so pick the shortest time that gives you room to think.</p>`, (fd) => {
     const d = Number(fd.get("d"));
     if (!d) { toast("Pick how long", "err"); return false; }
     const until = now() + d * DAY + 120;
-    return send(`Froze the Safe until ${dateShort(until)}`, () => C.x.ops.proposeChange({ kind: "SetLockedUntil", value: until }));
+    return send(`Froze the Safe until ${dateShort(until)}`, () => C.x.ops.proposeChange({ kind: "SetLockedUntil", value: until })).then(async (sig) => {
+      if (!sig) return sig;
+      // A freeze also cancels every rule change still waiting.
+      for (const c of [...(S.vault?.changes || [])]) if (!(await send("Cancelled a rule change", () => C.x.ops.cancelChange(Number(c.id))))) break;
+      if (S.vault?.changes?.length) toast("Frozen, but a rule change is still waiting. Cancel it in Rules.", "err");
+      return sig;
+    });
   });
   const ok = $("#sheet-form").querySelector('button[value="ok"]');
   ok.textContent = "Freeze now"; ok.classList.add("danger-btn");

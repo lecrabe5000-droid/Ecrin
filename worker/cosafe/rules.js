@@ -139,6 +139,8 @@ export function cancelChange(s, id) { s.changes.splice(findC(s, id), 1); }
 export function applyChange(s, id, { now }) {
   const i = findC(s, id), c = s.changes[i];
   if (now < c.readyAt) no("TooEarly", "Its waiting time isn't over yet.");
+  // A lock added or extended after the change was queued still holds it back, as it does withdrawals.
+  if (isLocked(s, now)) no("Locked", "Your Safe is locked until then.");
   s.changes.splice(i, 1); apply(s, c.change);
 }
 /** The guardian may approve one kind of change early: adding a trusted address. */
