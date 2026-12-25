@@ -160,6 +160,16 @@ export const CHANGES = [
   "date": "2026-12-25"
  },
  {
+  "chain": "optimismSepolia",
+  "network": "Optimism Sepolia",
+  "mainnet": false,
+  "what": "Safe with staking",
+  "v": 5,
+  "address": "0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
+  "url": "https://sepolia-optimism.etherscan.io/address/0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
+  "date": "2026-12-25"
+ },
+ {
   "chain": "optimismSepolia:v2",
   "network": "Optimism Sepolia",
   "mainnet": false,
@@ -188,16 +198,6 @@ export const CHANGES = [
   "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "url": "https://hoodi.etherscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "date": "2026-12-01"
- },
- {
-  "chain": "optimismSepolia",
-  "network": "Optimism Sepolia",
-  "mainnet": false,
-  "what": "Safe with the deposit brake",
-  "v": 3,
-  "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "url": "https://sepolia-optimism.etherscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "date": "2026-11-17"
  },
  {
   "chain": "polygonAmoy",
