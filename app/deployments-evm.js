@@ -27,9 +27,17 @@ export const DEPLOYED = {
     "feeBps": 0
   },
   "optimismSepolia": {
-    "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-    "fromBlock": 51537529,
-    "v": 3
+    "address": "0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
+    "fromBlock": 53209714,
+    "v": 5,
+    "staking": false,
+    "args": [
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      0
+    ],
+    "feeBps": 0
   },
   "arbitrumSepolia": {
     "address": "0xFBDFA5B6D885803c9b16Ee9Eb4070e1b60a26B97",
