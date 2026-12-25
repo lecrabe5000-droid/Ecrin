@@ -90,6 +90,16 @@ export const CHANGES = [
   "date": null
  },
  {
+  "chain": "arbitrumSepolia",
+  "network": "Arbitrum Sepolia",
+  "mainnet": false,
+  "what": "Safe with staking",
+  "v": 5,
+  "address": "0xFBDFA5B6D885803c9b16Ee9Eb4070e1b60a26B97",
+  "url": "https://sepolia.arbiscan.io/address/0xFBDFA5B6D885803c9b16Ee9Eb4070e1b60a26B97",
+  "date": "2026-12-25"
+ },
+ {
   "chain": "arbitrumSepolia:v2",
   "network": "Arbitrum Sepolia",
   "mainnet": false,
@@ -178,16 +188,6 @@ export const CHANGES = [
   "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "url": "https://hoodi.etherscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "date": "2026-12-01"
- },
- {
-  "chain": "arbitrumSepolia",
-  "network": "Arbitrum Sepolia",
-  "mainnet": false,
-  "what": "Safe with the deposit brake",
-  "v": 3,
-  "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "url": "https://sepolia.arbiscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "date": "2026-11-17"
  },
  {
   "chain": "optimismSepolia",
