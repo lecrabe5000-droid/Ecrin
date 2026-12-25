@@ -305,6 +305,8 @@ impl Vault {
         let i = self.changes.iter().position(|c| c.id == id).ok_or(VaultError::NotFound)?;
         let c = self.changes[i];
         if now < c.ready_at { return Err(VaultError::TooEarly); }
+        // A lock added or extended after the change was queued still holds it back, as it does withdrawals.
+        if self.is_locked(now) { return Err(VaultError::Locked); }
         self.apply(c.change)?;
         self.changes.remove(i);
         Ok(Outcome::ChangeApplied)

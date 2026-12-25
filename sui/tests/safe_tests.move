@@ -804,3 +804,32 @@ fun a_stranger_cant_take_the_fee_role() {
     safe::accept_fee_to(&mut fees, sc.ctx());
     abort 0
 }
+
+// ---- A lock extended after a change was queued holds the change back too
+
+#[test, expected_failure(abort_code = 6, location = ecrin_safe::safe)]
+fun a_lock_added_after_a_change_still_holds_it() {
+    let (mut sc, mut c) = start(option::some(GUARD), option::none());
+    sc.next_tx(OWNER);
+    let mut s = sc.take_shared<Safe<SUI>>();
+    s.set_guardian(option::some(STRANGER), &c, sc.ctx());
+    s.set_locked_until(option::some(T0 + 300 * DAY), &c, sc.ctx());
+    later(&mut c, 7 * DAY);
+    s.apply_change(1, &c);
+    ts::return_shared(s);
+    done(sc, c);
+}
+
+#[test, expected_failure(abort_code = 6, location = ecrin_safe::safe)]
+fun a_lock_extended_after_a_strict_change_still_holds_it() {
+    let (mut sc, mut c) = start(option::some(GUARD), option::none());
+    sc.next_tx(OWNER);
+    let mut s = sc.take_shared<Safe<SUI>>();
+    s.set_no_exit(true, &c, sc.ctx());
+    s.set_no_exit(false, &c, sc.ctx());
+    s.set_locked_until(option::some(T0 + 300 * DAY), &c, sc.ctx());
+    later(&mut c, 7 * DAY);
+    s.apply_strict_change(1, &c);
+    ts::return_shared(s);
+    done(sc, c);
+}

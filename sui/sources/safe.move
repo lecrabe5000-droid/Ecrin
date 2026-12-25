@@ -372,7 +372,10 @@ public fun cancel_change<T>(safe: &mut Safe<T>, id: u64, ctx: &TxContext) {
 public fun apply_change<T>(safe: &mut Safe<T>, id: u64, clock: &Clock) {
     let i = find_change(safe, id);
     let c = safe.changes[i];
-    assert!(now(clock) >= c.ready_at, ETooEarly);
+    let now = now(clock);
+    assert!(now >= c.ready_at, ETooEarly);
+    // A lock added or extended after the change was queued still holds it back, as it does withdrawals.
+    assert!(!is_locked(safe, now), ELocked);
     apply(safe, c.change);
     safe.changes.remove(i);
     event::emit(ChangeApplied { safe: object::id(safe), id, change: c.change });
@@ -421,10 +424,13 @@ fun propose_strict<T>(safe: &mut Safe<T>, which: u8, on: bool, clock: &Clock, ct
 /// Applies a queued strict-option change once its time has come. Anyone may call it. The guardian can't hurry it.
 public fun apply_strict_change<T>(safe: &mut Safe<T>, id: u64, clock: &Clock) {
     let sid = object::id(safe);
+    let now = now(clock);
+    let locked = is_locked(safe, now);
     let s = strict_mut(safe);
     let i = find_strict(s, id);
     let c = s.pending[i];
-    assert!(now(clock) >= c.ready_at, ETooEarly);
+    assert!(now >= c.ready_at, ETooEarly);
+    assert!(!locked, ELocked);
     s.pending.remove(i);
     set_flag(s, c.which, c.on);
     event::emit(StrictApplied { safe: sid, id, which: c.which, on: c.on });

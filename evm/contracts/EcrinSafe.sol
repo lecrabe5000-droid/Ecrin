@@ -393,6 +393,8 @@ contract EcrinSafe {
         PendingChange memory c = v.changes[i];
         _live(id, cid);
         if (block.timestamp < c.readyAt) revert TooEarly();
+        // A lock added or extended after the change was queued still holds it back, as it does withdrawals.
+        if (_isLocked(v)) revert Locked();
         // Committed to "the guardian approves any loosening": everything that waits needs them, but naming a first watcher.
         // Replacing or removing a protection is looser, and a new heir or rescue key is a new way in.
         if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && !loosenOk[id][cid]
@@ -546,6 +548,7 @@ contract EcrinSafe {
         PendingChange memory c = t.changes[i];
         _live(id, cid);
         if (block.timestamp < c.readyAt) revert TooEarly();
+        if (_isLocked(v)) revert Locked();
         if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && !loosenOk[id][cid]) revert NeedsGuardian();
         if (v.commits & COMMIT_NO_HIGHER_LIMIT != 0 && !_limitStricter(t.dailyLimit, c.change.value)) revert Committed();
         _removeC(t.changes, i);

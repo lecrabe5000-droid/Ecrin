@@ -280,3 +280,24 @@ fn strict_options_already_off_or_on_are_no_ops_that_apply_at_once() {
     assert!(is_stricter(&Policy { no_exit: true, ..Policy::gentle() }, &Change::SetNoExit(true)));
     assert!(!is_stricter(&Policy { no_exit: true, ..Policy::gentle() }, &Change::SetNoExit(false)));
 }
+
+#[test]
+fn a_lock_extended_after_a_change_was_queued_holds_it_back() {
+    let mut v = vault(Policy::strong(Some(GUARDIAN)));
+    let until = T0 + 300 * DAY;
+    for change in [Change::SetGuardian(Some(CASINO)), Change::AddTrusted(CASINO)] {
+        let mut v = v.clone();
+        let Outcome::ChangeQueued { id, ready_at } = v.propose_change(&OWNER, change, T0).unwrap() else { panic!() };
+        v.propose_change(&OWNER, Change::SetLockedUntil(Some(until)), T0).unwrap();
+        assert_eq!(v.apply_change(id, ready_at), Err(VaultError::Locked));
+        assert_eq!(v.apply_change(id, until - 1), Err(VaultError::Locked));
+        assert_eq!(v.changes.len(), 1);
+        v.apply_change(id, until).unwrap();
+    }
+    // removing the lock itself, queued under a shorter one
+    v.propose_change(&OWNER, Change::SetLockedUntil(Some(T0 + DAY)), T0).unwrap();
+    let Outcome::ChangeQueued { id, ready_at } = v.propose_change(&OWNER, Change::SetLockedUntil(None), T0).unwrap() else { panic!() };
+    v.propose_change(&OWNER, Change::SetLockedUntil(Some(until)), T0).unwrap();
+    assert_eq!(v.apply_change(id, ready_at), Err(VaultError::Locked));
+    assert_eq!(v.policy.locked_until, Some(until));
+}

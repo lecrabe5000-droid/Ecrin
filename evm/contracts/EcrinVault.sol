@@ -340,6 +340,8 @@ contract EcrinVault {
         uint256 i = _findC(v.changes, id);
         PendingChange memory c = v.changes[i];
         if (block.timestamp < c.readyAt) revert TooEarly();
+        // A lock added or extended after the change was queued still holds it back, as it does withdrawals.
+        if (_isLocked(v)) revert Locked();
         _removeC(v.changes, i);
         _apply(v, owner, c.change);
     }
@@ -471,11 +473,12 @@ contract EcrinVault {
     }
 
     function applyTokenChange(address owner, address token, uint32 id) external {
-        _vault(owner);
+        Vault storage v = _vault(owner);
         TokenVault storage t = tokenVaults[owner][token];
         uint256 i = _findC(t.changes, id);
         PendingChange memory c = t.changes[i];
         if (block.timestamp < c.readyAt) revert TooEarly();
+        if (_isLocked(v)) revert Locked();
         _removeC(t.changes, i);
         t.dailyLimit = c.change.value;
         emit TokenLimitApplied(owner, token, c.change.value);

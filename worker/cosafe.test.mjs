@@ -103,6 +103,12 @@ chain.bal[d4.address] = 50_000; const S4 = { net: "btc", safe: d4.address };
 r = await ask(me4, { op: "request", ...S4, dest: DEST, amount: "1000" }); assert.equal(r.readyAt, lockAt);
 await refused(ask(rec, { op: "release", ...S4, id: r.id, psbt: "" }), "NoExit");
 
+// a lock extended after a rule change was queued holds the change back too
+{ const me5 = rnd(), d5 = await ask(me5, { op: "open", net: "btc", owner: pubOf(me5), recovery: REC }), S5 = { net: "btc", safe: d5.address };
+  const q = await ask(me5, { op: "propose", ...S5, change: { kind: "AddTrusted", addr: DEST } }); assert.ok(q.id > 0);
+  await ask(me5, { op: "propose", ...S5, change: { kind: "SetLockedUntil", value: Math.floor(clock / 1000) + 300 * 86400 } });
+  later(8 * 86400); await refused(ask(me5, { op: "applyChange", ...S5, id: q.id }), "Locked"); }
+
 // ---------------- XRP
 const xme = rnd(), xrec = rnd(), ACC = X.addressOf(secp256k1.getPublicKey(rnd(), true)), XD = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh";
 const xd = await ask(xme, { op: "open", net: "xrp", owner: pubOf(xme), recovery: pubOf(xrec), account: ACC });

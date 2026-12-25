@@ -125,6 +125,14 @@ test("a lock added later still holds back a queued withdrawal", () => {
   v.executeWithdrawal(id, T0 + 10 * DAY);
 });
 
+test("a lock added later still holds back a queued rule change", () => {
+  const v = vault(Policy.strong(GUARDIAN));
+  const { id, readyAt } = v.proposeChange(OWNER, { kind: "SetGuardian", value: CASINO }, T0);
+  v.proposeChange(OWNER, { kind: "SetLockedUntil", value: T0 + 100 * DAY }, T0);
+  err(() => v.applyChange(id, readyAt), "Locked");
+  v.applyChange(id, T0 + 100 * DAY);
+});
+
 test("state survives a save and load", () => {
   const v = vault(Policy.strong(GUARDIAN));
   v.requestWithdrawal(OWNER, CASINO, 100, T0);
