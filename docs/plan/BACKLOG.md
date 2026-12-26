@@ -28,8 +28,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   0. **[P0] Ship 0.30.194, yes or no, 2 min.** In 0.30.192 (public on Google Play) and 0.30.193, a token's price that comes late leaves it at "—" and out
      of the total until it arrives: a wrong total on screen, no money at risk. Built and tested, branch token-price-first. Also: coin logos at once,
      never a letter while one loads. Needs: go for TestFlight, Android testers, then Google Play after the phone test.
-  1. **[P0] Decision, 5 min:** pause new deposits on the 8 current mainnet contracts, yes or no. Nobody's money moves, withdrawals keep working.
-     Claude writes and tests the action first, runs it only after a yes.
+  1. **[P0] New deposits paused on the 8 mainnet contracts, on the owner's yes (Dec 26).** Done on Base, Arbitrum, Optimism, BNB, HyperEVM, Polygon and
+     Avalanche. Left: Ethereum, whose fee account needs about 0.0003 ETH (0x72db100D7B49dD0c331799FBcAf16C0Fa2f418Bd); then run evm-pauser, pause, ethereum.
+     Withdrawals, cancels and rules work as before. The Sui contract has no such brake: decide whether the wallet stops offering new Sui deposits.
+     0.30.195 (branch paused-words, needs a yes to ship) says it in plain words before anything is signed.
   2. **[P0] Security report, 5 min:** send the reply prepared on Dec 25, if not sent yet.
   3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
