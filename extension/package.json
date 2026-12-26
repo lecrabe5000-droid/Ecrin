@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "test": "node test/shadow.test.mjs && node test/tokenscan.test.mjs && node test/btcxrp.test.mjs && node test/bridgesign.test.mjs && node test/keyring.test.mjs && node test/sui.test.mjs && node test/swapguard.test.mjs && node test/swapfee-check.test.mjs && node test/polyfee.test.mjs && node ../worker/sw.test.mjs && node ../worker/rpcempty.test.mjs && node ../worker/bridge.test.mjs && node ../worker/swapfee.test.mjs && node ../worker/swapwhy.test.mjs && node ../worker/tokens.test.mjs && node ../worker/btcxrp.test.mjs && node test/discover.test.mjs && node test/sitecheck.test.mjs"
+    "test": "node test/shadow.test.mjs && node test/tokenscan.test.mjs && node test/btcxrp.test.mjs && node test/bridgesign.test.mjs && node test/keyring.test.mjs && node test/sui.test.mjs && node test/swapguard.test.mjs && node test/swapfee-check.test.mjs && node test/polyfee.test.mjs && node ../worker/sw.test.mjs && node ../worker/rpcempty.test.mjs && node ../worker/bridge.test.mjs && node ../worker/swapfee.test.mjs && node ../worker/swapwhy.test.mjs && node ../worker/tokens.test.mjs && node ../worker/tokenlogo.test.mjs && node ../worker/btcxrp.test.mjs && node test/discover.test.mjs && node test/sitecheck.test.mjs"
   },
   "dependencies": {
     "@noble/curves": "1.9.7",

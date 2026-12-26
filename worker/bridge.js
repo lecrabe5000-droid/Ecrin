@@ -85,16 +85,18 @@ export async function handleBridge(request, env) {
   if (url.pathname === "/api/bridge/status") return json({ on: bridgeOn(env), fee: bridgeFee(env), nets: Object.keys(BRIDGE_NETS) });
   // Live prices for tokens Ecrin doesn't price itself: GET /api/bridge/price?ids=arbm:0x…,solm:Mint… (at most 30)
   if (url.pathname === "/api/bridge/price") {
-    const ids = [...new Set((url.searchParams.get("ids") || "").split(",").filter(Boolean))].slice(0, 30), prices = {};
+    const ids = [...new Set((url.searchParams.get("ids") || "").split(",").filter(Boolean))].slice(0, 30), prices = {}; let missed = false;
     await Promise.all(ids.map(async (id) => {
       const i = id.indexOf(":"), N = BRIDGE_NETS[id.slice(0, i)], c = id.slice(i + 1);
       if (!N || !TOKEN[N.fam]?.test(c)) return;
       const ck = new Request(`https://cache.ecrin/price/${id}`), cache = typeof caches !== "undefined" ? caches.default : null;
       const hit = cache && (await cache.match(ck)); if (hit) { const v = Number(await hit.text()); if (v > 0) prices[id] = v; return; }
-      const [t] = await lifi(env, `/token?chain=${N.chain}&token=${c}`); const v = Number(t?.priceUSD) || 0;
-      if (v > 0) { prices[id] = v; if (cache) await cache.put(ck, new Response(String(v), { headers: { "cache-control": "public, max-age=120" } })); }
+      const [t, err] = await lifi(env, `/token?chain=${N.chain}&token=${c}`); const v = Number(t?.priceUSD) || 0, lk = new Request(`https://cache.ecrin/price-last/${id}`);
+      if (v > 0) { prices[id] = v; if (cache) { await cache.put(ck, new Response(String(v), { headers: { "cache-control": "public, max-age=120" } })); await cache.put(lk, new Response(String(v), { headers: { "cache-control": "public, max-age=21600" } })); } return; }
+      // LI.FI busy or out of reach: its last price (6 hours at most) beats no price at all
+      if (err) { const was = cache && (await cache.match(lk)), n = was ? Number(await was.text()) : 0; if (n > 0) prices[id] = n; else missed = true; }
     }));
-    return Response.json({ prices }, { headers: { "Cache-Control": "public, max-age=60", ...CORS } });
+    return Response.json({ prices, ...(missed ? { missed } : {}) }, { headers: { "Cache-Control": missed ? "no-store" : "public, max-age=60", ...CORS } }); // a missing price is never remembered
   }
   if (!bridgeOn(env)) return json({ error: "Bridges are coming soon.", code: "BRIDGE_SOON" }, 503);
   const q = url.searchParams;

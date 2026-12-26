@@ -178,11 +178,27 @@ function tokMeta(k, ad) {
   const name = String(c?.n || x?.name || sym).replace(/[<>&"'`]/g, "").slice(0, 40).trim() || sym;
   return { sym, dec: Number(dec0 ?? 18), name, logo: safeImg(c?.l || S.tokLogos?.[`${k}:${ad}`] || S.nftMeta?.[x?.mint]?.img || ""), x, sv };
 }
-function tokCoinFace(k, cls = "") {
-  const [, n, ad] = k.split(":"), m = tokMeta(n, ad), ch = esc((m.sym.replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?").toUpperCase());
-  return m.logo ? `<span class="coin img ${cls}" aria-hidden="true"><img src="${esc(m.logo)}" alt="" data-l="${ch}" decoding="sync" referrerpolicy="no-referrer"/></span>`
-    : `<span class="coin letter ${cls}" style="--h:${[...ad].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}" aria-hidden="true">${ch}</span>`;
+/** Tokens whose logo the app already carries, by their real contract (never by name). */
+const OWN_LOGO = {
+  "arbm:0x912ce59144191c1204e64559fe8253a0e49e6548": "arb", "ethm:0xb50721bcf8d664c30412cfbc6cf7a15145234ad1": "arb", "bnbm:0x0acdb582c1d5512ea31fd64b9c07882cb31e494d": "arb",
+  "opm:0x4200000000000000000000000000000000000042": "op", "arbm:0xac800fd6159c2a2cb8fc31ef74621eb430287a5a": "op", "ethm:0x455e53cbb86018ac2b8092fdcd39d8444affc3f6": "pol",
+  "ethm:0xdac17f958d2ee523a2206206994597c13d831ec7": "usdt", "basem:0xfde4c96c8593536e31f229ea8f37b2ada2699bb2": "usdt", "arbm:0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9": "usdt", "opm:0x94b008aa00579c1307b0ef2c499ad98a8ce58e58": "usdt",
+  "polm:0xc2132d05d31c914a87c6611c10748aeb04b58e8f": "usdt", "bnbm:0x55d398326f99059ff775485246999027b3197955": "usdt", "avaxm:0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7": "usdt", "solm:es9vmfrzacermjfrf4h2fyd4kconky11mcce8benwnyb": "usdt",
+};
+const LOGO_API = "https://ecrinprotocol.app/api/token-logo", LOGO_BAD = new Set(), LOGO_OK = new Set(); // pictures that didn't load this time (never tried on every redraw)
+const logoKeyOf = (k, ad) => `${k}:${String(ad).toLowerCase()}`;
+/** A token's face: the logo the app carries, then the one kept on this device (both there at once), then the web, over
+ *  a calm shimmer while it arrives. Its first letter only when it turns out to have no logo anywhere. */
+function tokPic(k, ad, sym, img = "", cls = "", web = false) {
+  const key = logoKeyOf(k, ad), own = OWN_LOGO[key]; if (own) return coin(own, cls);
+  const kept = S.tokPics?.[key]?.d, api = NETS[k]?.real && BR_TOKNETS.includes(k) ? `${LOGO_API}?net=${k}&addr=${encodeURIComponent(ad)}` : "";
+  const ch = esc((String(sym || "").replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?").toUpperCase());
+  const src = S.tokPics?.[key]?.d === "" && !safeImg(img) ? [] : kept ? [kept] : (web === "list" ? [safeImg(img)] : web ? [safeImg(img), api] : [api, safeImg(img)]).filter((u) => u && !LOGO_BAD.has(u));
+  const now = kept || LOGO_OK.has(src[0]); // (seen already: no shimmer on a redraw)
+  return src.length ? `<span class="coin img${now ? "" : " ld"} ${cls}" aria-hidden="true"><img src="${esc(src[0])}" alt="" data-l="${ch}"${src[1] ? ` data-u2="${esc(src[1])}"` : ""} decoding="${now ? "sync" : "async"}" referrerpolicy="no-referrer"/></span>`
+    : `<span class="coin letter ${cls}" style="--h:${[...String(ad)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}" aria-hidden="true">${ch}</span>`;
 }
+function tokCoinFace(k, cls = "") { const [, n, ad] = k.split(":"), m = tokMeta(n, ad); return tokPic(n, m.x?.mint || ad, m.sym, m.logo, cls); }
 const assetCoin = (a) => (a === "usdc" ? coin("usdc") : isTokA(a) ? coin(tokKey(S.net, a)) : netCoin());
 /** The coin itself (USDC, or ETH on every Ethereum network), with the network as a small badge when they differ. */
 const coinOn = (a, n = S.net) => { const m = a === "usdc" ? "usdc" : isTokA(a) ? tokKey(n, a) : NETS[n].unit === "ETH" ? "eth" : n; return m === n ? coin(n) : `<span class="cstack">${coin(m)}<span class="cmini">${coin(n)}</span></span>`; };
@@ -342,7 +358,7 @@ async function useAccount(phrase) {
 async function switchAccount(id) {
   S.sel = id; await local.set({ acctSel: id });
   await useAccount(PHRASE);
-  Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, extraSnap: false, delegs: [], series: {}, drawChart: true }); // (one account's tokens never count in another's total)
+  Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, extraSnap: false, extraPart: false, delegs: [], series: {}, drawChart: true }); // (one account's tokens never count in another's total)
   closePanel(); await home();
 }
 async function eng() {
@@ -411,7 +427,7 @@ function readyView() {
 async function home() {
   if (FULL && S.setupFlow) { S.setupFlow = false; S.screen = "ready"; render(); return; }
   checkUpdate(); loadBackup(); applyPendingLimit(); loadFx(); local.get(["safeToks", "safeScan"]).then((o) => { S.safeToks = o.safeToks || {}; S.safeScan = o.safeScan || {}; syncSafeToks(); }).catch(() => {});
-  globalThis.__pm?.("home0"); S.screen = "home"; await restoreSnap(); globalThis.__pm?.("home:snap"); await eng(); globalThis.__pm?.("home:eng"); S.histAt = 0; S.hist = []; render(); loadActivity();
+  globalThis.__pm?.("home0"); S.screen = "home"; tokWait(); await restoreSnap(); heldSoon(); globalThis.__pm?.("home:snap"); await eng(); globalThis.__pm?.("home:eng"); S.histAt = 0; S.hist = []; render(); loadActivity();
   loadAll();
   refresh();
   rampWatch();
@@ -1831,14 +1847,17 @@ function dashSide(w, loading) {
 const totKey = () => `tot:${S.mode || DEFAULT_MODE}`;
 async function loadTots() { const k = totKey(); if (S.totsK === k) return S.tots; S.tots = (await local.get(k))[k] || {}; S.totsK = k; return S.tots; }
 async function recordTotal() {
-  const w = worth(), id = curAcct()?.id; if (!w.ready || !w.all || !S.extra || !id || !Object.keys(S.prices || {}).length) return;
+  const w = worth(), id = curAcct()?.id; if (!w.ready || !w.all || !S.extra || S.extraPart || pxPending(w).length || !id || !Object.keys(S.prices || {}).length) return;
   await loadTots(); const prev = S.tots[id];
   if (prev && Math.abs(prev.usd - w.total) < 0.005 && Date.now() - prev.at < 600_000) return;
   S.tots[id] = { usd: w.total, at: Date.now() }; local.set({ [totKey()]: S.tots });
 }
 /** No price known yet (none saved from the last day, the first answer still on its way): a total now would count only the
  *  dollars and leave out every other coin, so it waits. Never longer than the first answer, or 6 seconds. */
-const pricesWait = (w) => !S.pxDone && w.items.some((i) => i.usd == null && i.cg) && !Object.values(S.prices || {}).some((p) => p?.usd);
+const pricesWait = (w) => (!S.pxDone && w.items.some((i) => i.usd == null && i.cg) && !Object.values(S.prices || {}).some((p) => p?.usd)) || (Date.now() < (S.tokTill || 0) && ((isMain() && !globalThis.ECRIN_DEMO && (!S.extra || S.extraPart)) || pxPending(w).length > 0));
+/** Opening an account: its total waits for its tokens and their prices (kept from the last visit, so usually at once),
+ *  6 seconds at most. */
+function tokWait() { S.tokTill = Date.now() + 6000; setTimeout(() => { if (S.screen === "home" && Date.now() >= S.tokTill) bgDraw("root", () => S.screen === "home" && render()); }, 6050); }
 const pricesDone = () => { if (S.pxDone) return; S.pxDone = true; if (S.screen === "home") bgDraw("root", () => S.screen === "home" && render()); };
 function homeView() {
   queueMicrotask(() => recordTotal().catch(() => {}));
@@ -1985,7 +2004,7 @@ function tokenList(w) {
   const small = (i) => i.usd != null && i.usd <= 1 && !i.sav, off = S.hideSmall && !S.peekSmall, xs = w.toks.filter((x) => !off || !small(x));
   let items = S.hideSmall && !S.peekSmall ? w.items.filter((i) => !small(i)) : w.items;
   if (S.order === "name") items = [...items].sort((x, y) => x.name.localeCompare(y.name));
-  const hidden = w.items.length - items.length + w.toks.length - xs.length, peeking = S.hideSmall && S.peekSmall ? [...w.items, ...w.toks].filter(small).length : 0;
+  const hidden = w.items.length - items.length + w.toks.length - xs.length, late = pricesWait(w) ? [] : pxPending(w), peeking = S.hideSmall && S.peekSmall ? [...w.items, ...w.toks].filter(small).length : 0;
   // Real money never merges with test coins of the same name: it gets its own row.
   const groups = {}; for (const i of items) (groups[i.unit + (i.real ? ":real" : "")] ||= []).push(i);
   const row = (i, sub) => {
@@ -2005,7 +2024,7 @@ function tokenList(w) {
       <span class="ar-t"><b>${f.name}</b><small>${g.length} networks ${I.chev}</small></span>${spark(f.cg)}
       <span class="ar-r"><b>${mask(money(t.usd))}</b><small>${mask(n(t.amt, f.dec))} ${f.unit}${t.sav ? ` <span class="sv">${I.lock}${mask(n(t.sav, f.dec))}</span>` : ""}</small></span></button>${open ? g.map((i) => `<button class="arow sub" data-act="row-send" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="ar-t"><b>${NETS[i.k].name}</b><small>${NETS[i.k].net}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></button>`).join("") : ""}`;
   }
-  return `<section class="list">${hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : ""}${out.map((x) => x.html).join("")}${hiddenRows()}</section>
+  return `<section class="list">${(hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : "") + (late.length ? `<p class="hid-note">${late.length === 1 ? `<span data-notr>${esc(late[0].sym)}</span>&nbsp;<span>isn't in the total yet: its price is on the way</span>` : `<span>${late.length} coins aren't in the total yet: their prices are on the way</span>`}</p>` : "") + (hidden ? "" : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : "")}${out.map((x) => x.html).join("")}${hiddenRows()}</section>
     ${netKeys().some((k) => NETS[k].fam === "evm") ? `<button class="add-tok" data-act="panel" data-p="addTok">${I.plus}Add a token</button>` : ""}
 `;
 }
@@ -2218,11 +2237,12 @@ function saveSnapX() {
   try { if (!S.extra || S.extraSnap) return; const l = S.extra.filter((t) => !t.nft && !tokHidden(t)).slice(0, 60).map((t) => ({ ...t, ok: tokCounts(t) })), px = {};
     for (const t of l) { const p = tokPxOf(t); if (p != null) px[brTokId(t.k, t.mint)] = p; }
     for (const r of S.all || []) for (const [ad, t] of Object.entries(r.v?.toks || {})) { const p = tokUsd(`tok:${ad}`, r.k); if (p != null) px[brTokId(r.k, t.addr)] = p; }
-    local.set({ [`x${snapKey()}`]: JSON.parse(JSON.stringify({ l, px }, (_, x) => (typeof x === "bigint" ? String(x) : x))) }); } catch (_) {}
+    const na = [...heldToks().keys()].filter((id) => PX_ANS.has(id) && !Object.keys(px).some((x) => x.toLowerCase() === id));
+    local.set({ [`x${snapKey()}`]: JSON.parse(JSON.stringify({ l, px, na }, (_, x) => (typeof x === "bigint" ? String(x) : x))) }); } catch (_) {}
 }
 async function restoreSnap() {
-  if (!S.extra) try { const k = `x${snapKey()}`, o = await local.get([k, "tokPref", "tokCg"]), x = o[k]; S.tokPref ||= o.tokPref || {}; S.tokCg ||= o.tokCg || {};
-    if (x?.l && !S.extra && k === `x${snapKey()}`) { S.extra = x.l; S.extraSnap = true; S.tokPx = { ...x.px, ...(S.tokPx || {}) }; } } catch (_) {}
+  if (!S.extra) try { const k = `x${snapKey()}`, o = await local.get([k, "tokPref", "tokCg", "tokPics"]), x = o[k]; S.tokPref ||= o.tokPref || {}; S.tokCg ||= o.tokCg || {}; S.tokPics ||= o.tokPics || {};
+    if (x?.l && !S.extra && k === `x${snapKey()}`) { S.extra = x.l; S.extraSnap = true; S.tokPx = { ...x.px, ...(S.tokPx || {}) }; for (const id of x.na || []) PX_ANS.add(id); } } catch (_) {}
   if (S.all) return; try { const k = snapKey(), o = await local.get(k), sn = o[k]; if (sn?.rows?.length && !S.all) { S.all = sn.rows; S.snapAt = sn.at; } } catch (_) {}
 }
 // One sweep at a time: asking again while one runs joins it (on a slow connection they used to pile up).
@@ -2236,12 +2256,13 @@ async function loadAllNow() {
   const { dev } = await local.get("dev"), acct = ACCT, mode = S.mode, keys = netKeys(), same = () => ACCT === acct && S.mode === mode;
   // Each network shows on the Safe screen the moment it answers; one that takes long is named as slow, never waited on.
   S.allWait = new Set(keys); S.allSlow = new Set();
+  if (!S.extra && isMain()) loadExtras(dev, true).catch(() => {}); // (nothing kept from a last visit: the Wallet's tokens are read now, not after the slowest network)
   let painting = 0; const repaint = () => { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; if (same() && S.panel?.p === "vault") bgDraw("panel", () => S.panel?.p === "vault" && renderPanel()); }); };
   const slowT = setTimeout(() => { if (!same()) return; for (const k of S.allWait) S.allSlow.add(k); if (S.allSlow.size) { repaint(); if (S.screen === "home" && !S.lnOk) bgDraw("root", () => S.screen === "home" && render()); } }, SLOW_MS);
   const arrive = (row) => { if (!same()) return; S.allWait.delete(row.k); S.allSlow.delete(row.k);
     if (!row.ok) { const was = (S.all || []).find((r) => r.k === row.k), l = was?.ok ? was : was?.last; if (l) row.last = l; } // (for the total only: nothing acts on it)
     if (!row.ok && (S.all || []).some((r) => r.k === row.k && r.ok)) { repaint(); return; } // keep what we had until the final sweep result
-    const cur = (S.all || []).slice(), i = cur.findIndex((r) => r.k === row.k); if (i >= 0) cur[i] = row; else cur.push(row); S.all = cur; repaint(); };
+    const cur = (S.all || []).slice(), i = cur.findIndex((r) => r.k === row.k); if (i >= 0) cur[i] = row; else cur.push(row); S.all = cur; if (row.v?.toks) heldSoon(); repaint(); };
   const rows = await Promise.all(keys.map(async (k) => {
     const row = await Promise.race([readNet(k, dev), new Promise((r) => setTimeout(() => r({ k, ok: false, slow: true }), GIVE_UP_MS))]);
     arrive(row); return row;
@@ -2262,7 +2283,7 @@ async function readNet(k, dev) {
 }
 function finishAll(rows, acct, mode, dev) {
   if (ACCT !== acct || S.mode !== mode) return; // switched account or networks while this was loading
-  S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows); liveSync();
+  S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows); liveSync(); heldPrices(true); // (the Safe's tokens at once: the Wallet's list can take long)
   loadExtras(dev).then(() => { findTokens(dev).catch((e) => console.warn("find tokens", e)); return scanSafeToks(rows, dev); });
   if (S.panel?.p === "all") { S.panel.rows = rows; bgDraw("panel", () => S.panel?.p === "all" && renderPanel()); }
   if (S.panel?.p === "vault" || S.panel?.p === "rules" || S.panel?.p === "nets") bgDraw("panel", () => ["vault", "rules", "nets"].includes(S.panel?.p) && renderPanel());
@@ -2314,24 +2335,39 @@ async function findTokens(dev, force) {
   for (const [k, l] of found) if (l.length) { const have = new Set((cur[k] || []).map((t) => String(t.mint).toLowerCase())); cur[k] = [...(cur[k] || []), ...l.filter((t) => !have.has(t.mint.toLowerCase()))]; }
   S.tokList = cur; await local.set({ tokList: cur }); if (same()) await loadExtras(dev);
 }
-const TOK_LAST = new Map();
-async function loadExtras(dev) {
+const TOK_LAST = new Map(); let extraTry = 0;
+/** early: a first reading, each network's tokens shown as they arrive; the full one follows. */
+async function loadExtras(dev, early) {
   const acct = ACCT, mode = S.mode, pr = await local.get(["tokPref", "tokList", "nftMeta", "brTok"]); S.tokPref = pr.tokPref || {}; S.tokList = pr.tokList || {}; S.brTok = { ...(pr.brTok || {}), ...(S.brTok || {}) };
   const meta = pr.nftMeta || {};
-  const held = S.extra || [], who = curAcct()?.id || "hd0", lists = await Promise.all(netKeys().map(async (k) => {
+  let lost = false; const held = S.extra || [], who = curAcct()?.id || "hd0", lists = await Promise.all(netKeys().map(async (k) => {
     const lk = `${mode || DEFAULT_MODE}:${who}:${k}`;
     try {
       const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
       if (!e.listTokens) return [];
-      const was = TOK_LAST.get(lk) || held.filter((t) => t.k === k), l = (await e.listTokens(NETS[k].fam === "evm" ? S.tokList[k] || [] : undefined)).map((t) => (t.err ? was.find((x) => x.mint === t.mint) : null) || { ...t, k });
-      TOK_LAST.set(lk, l); return l;
-    } catch (_) { return TOK_LAST.get(lk) || held.filter((t) => t.k === k); } // couldn't read it now: what it said last, never "nothing"
+      const was = TOK_LAST.get(lk) || held.filter((t) => t.k === k), l = (await Promise.race([e.listTokens(NETS[k].fam === "evm" ? S.tokList[k] || [] : undefined), new Promise((_, no) => setTimeout(no, 10_000, new Error("slow")))])).map((t) => (t.err ? was.find((x) => x.mint === t.mint) : null) || { ...t, k });
+      TOK_LAST.set(lk, l);
+      if (early && S.mode === mode && ACCT === acct && (!S.extra || S.extraPart)) { S.extraPart = S.extraSnap = true; S.extra = [...(S.extra || []).filter((t) => t.k !== k), ...l.filter((t) => !t.usdc && BigInt(t.raw || 0) > 0n)]; if (l.length) { heldSoon(); bgDraw("root", () => S.screen === "home" && !S.scrubbing && render()); } }
+      return l;
+    } catch (_) { const l = TOK_LAST.get(lk) || held.filter((t) => t.k === k); if (!l.length && NETS[k].real) lost = true; return l; } // couldn't read it now: what it said last, never "nothing"
   }));
-  if (S.mode !== mode || ACCT !== acct) return;
+  if (S.mode !== mode || ACCT !== acct || (early && S.extra && !S.extraPart)) return; S.extraPart = false;
+  // A token that couldn't be read, and that no earlier reading covers, would be missing from the total: read it again soon.
+  lost ||= lists.flat().some((t) => t.err && !BigInt(t.raw || 0)); if (!lost) extraTry = 0; else if (!early && extraTry < 4) setTimeout(() => { if (S.mode === mode && ACCT === acct) loadExtras(dev); }, [2500, 6000, 15_000, 40_000][extraTry++]);
   S.extraSnap = false;
   S.delegs = lists.flat().filter((t) => t.delegate);
   S.extra = lists.flat().filter((t) => !t.usdc && BigInt(t.raw || 0) > 0n);
-  // Pictures for collectibles (and token logos): read each item's public metadata file once, never for hidden spam.
+  S.nftMeta = { ...(S.nftMeta || {}), ...meta };
+  if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
+  // What each token is worth (Mainnet), so its row shows a value like your other coins.
+  heldPrices();
+  saveSnapX();
+  if (S.panel?.p === "xtok" || S.panel?.p === "nft") bgDraw("panel", () => (S.panel?.p === "xtok" || S.panel?.p === "nft") && renderPanel());
+  tokLogos();
+  // tokens the Wallet holds are read in the Safe too: if the list grew, read the Safes again (once per change)
+  if (early) return;
+  const key = syncSafeToks(); if (S.mode === mode && key !== S.toksKey) { S.toksKey = key; refresh(); loadAll(); }
+  // (last, so a slow picture never holds back a balance or a price) Pictures for collectibles (and token logos): read each item's public metadata file once, never for hidden spam.
   const need = S.extra.filter((t) => t.uri && !meta[t.mint] && !tokHidden(t)).slice(0, 24);
   await Promise.all(need.map(async (t) => {
     try {
@@ -2340,19 +2376,9 @@ async function loadExtras(dev) {
       meta[t.mint] = { img: safeImg(ipfs(j.image)), desc: String(j.description || "").slice(0, 400), col: String(j.collection?.name || j.symbol || "").slice(0, 40) };
     } catch (_) { meta[t.mint] = { img: "" }; }
   }));
-  if (need.length) await local.set({ nftMeta: meta });
-  S.nftMeta = meta;
-  if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
-  // What each token is worth (Mainnet), so its row shows a value like your other coins.
-  // (your Safe's tokens first, then the ones that count; the server answers 30 at a time)
-  const ids = [...new Set([...(S.all || []).flatMap((r) => Object.values(r.v?.toks || {}).filter(() => BR_TOKNETS.includes(r.k)).map((t) => brTokId(r.k, t.addr))),
-    ...S.extra.filter((t) => !t.nft && !tokHidden(t) && BR_TOKNETS.includes(t.k)).sort((x, y) => tokCounts(y) - tokCounts(x)).map((t) => brTokId(t.k, t.mint))])];
-  Promise.all([0, 30, 60].map((i) => bxPrices(ids.slice(i, i + 30)))).then(() => { if (S.mode === mode && ACCT === acct) { saveSnapX(); loadTokCg().catch(() => {}); } });
-  saveSnapX();
+  if (!need.length || S.mode !== mode || ACCT !== acct) return; await local.set({ nftMeta: meta }); S.nftMeta = meta;
   if (S.panel?.p === "xtok" || S.panel?.p === "nft") bgDraw("panel", () => (S.panel?.p === "xtok" || S.panel?.p === "nft") && renderPanel());
-  tokLogos();
-  // tokens the Wallet holds are read in the Safe too: if the list grew, read the Safes again (once per change)
-  const key = syncSafeToks(); if (S.mode === mode && key !== S.toksKey) { S.toksKey = key; refresh(); loadAll(); }
+  else if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
 }
 /** Calm line drawings for empty screens, in the same thin-laser style as the Safe. */
 function emptyArt(kind) {
@@ -2363,7 +2389,8 @@ function letterIc(t) {
   // on test networks, test USDT/USDC show the real marks; on main networks a token's logo comes from Ecrin's coin list by
   // its contract (never by its name: a fake "USDT" gets its letter, not Tether's logo)
   const known = !NETS[t.k]?.real && { USDT: "usdt", USDC: "usdc" }[String(t.symbol || "").toUpperCase()]; if (known) return coin(known);
-  const m = (t.k && t.mint && tokMeta(t.k, t.mint).logo) || S.nftMeta?.[t.mint]?.img, ch = esc((t.symbol || t.name || "?").replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?");
+  const m = (t.k && t.mint && tokMeta(t.k, t.mint).logo) || S.nftMeta?.[t.mint]?.img; if (NETS[t.k]?.real && !t.nft) return tokPic(t.k, t.mint, t.symbol || t.name, m || "");
+  const ch = esc((t.symbol || t.name || "?").replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?");
   const hue = [...t.mint].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return m ? `<span class="coin img"><img src="${esc(m)}" alt="" data-l="${ch}" decoding="sync" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${hue}">${ch}</span>`;
 }
@@ -5831,7 +5858,7 @@ const actions = {
     // talking to the wrong one. They reconnect with a fresh code.
     local.get("wcOn").then(({ wcOn }) => (WC || wcOn) && wcClient().then(async (c) => { const list = c.sessions(); for (const x of list) await c.disconnect(x.topic).catch(() => {}); if (list.length) toast(`Disconnected ${list.length} app${list.length > 1 ? "s" : ""}. Reconnect them on ${m === "main" ? "Mainnet" : "Testnet"}.`); })).catch(() => {});
     const keys = netKeys(); S.net = keys.find((k) => NETS[k].name === was?.name) || keys[0]; await local.set({ net: S.net });
-    Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, hist: null, histAt: 0, activity: null, series: {}, drawChart: true, lnOk: false, lnSh: null, allWait: null }); ENG = null;
+    Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, extraSnap: false, extraPart: false, hist: null, histAt: 0, activity: null, series: {}, drawChart: true, lnOk: false, lnSh: null, allWait: null }); ENG = null; tokWait();
     toast(m === "main" ? "Mainnet" : "Testnet: test coins with no value", m === "main" ? "" : "win");
     // From the Swap screen's "Switch to Mainnet": open the real Swap (any coin, any network), not the Solana-only one.
     if (m === "main" && S.panel?.p === "swap" && !S.panel.jup) { S.panel = null; $("#panel").innerHTML = ""; await restoreSnap(); openPanel("swap"); }
@@ -7084,21 +7111,39 @@ function updateBanner() {
 }
 
 const BK_DAYS = 3;
-/** Logos for the tokens the Wallet holds on main networks: Ecrin's coin list first, then (for tokens it doesn't have)
- *  the coin's page by contract, a few at a time, kept on this device. */
+/** Logos of the tokens you hold (Wallet and Safe) on main networks, kept on this device as small pictures: from then on
+ *  they are there the moment the wallet opens, even offline. Looked up by contract, never by name. */
+const PIC_DAYS = 30, PIC_MAX = 60;
 async function tokLogos() {
-  if (S.tokLogoBusy || !isMain()) return; S.tokLogoBusy = true;
+  if (S.tokLogoBusy || !isMain() || globalThis.ECRIN_DEMO) return; S.tokLogoBusy = true;
   try {
-    if (!S.tokLogos) S.tokLogos = (await local.get("tokLogos")).tokLogos || {};
-    if (!S.coinIx) { await coinIndex().catch(() => []); S.tokLogoIx = null; }
-    const need = (S.extra || []).filter((t) => !t.nft && NETS[t.k]?.real && !tokHidden(t) && !tokMeta(t.k, t.mint).logo && !(`${t.k}:${String(t.mint).toLowerCase()}` in S.tokLogos)).slice(0, 8);
-    for (const t of need) {
-      const key = `${t.k}:${String(t.mint).toLowerCase()}`;
-      try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-by-contract?net=${t.k}&addr=${encodeURIComponent(t.mint)}`); S.tokLogos[key] = j?.found ? safeImg(j.image || "") : ""; } catch (_) {}
+    if (!S.tokPics) S.tokPics = (await local.get("tokPics")).tokPics || {};
+    const ix = S.coinIx ? null : coinIndex().then(() => { S.tokLogoIx = null; }).catch(() => {}), now = Date.now(), held = [...heldToks()].filter(([k]) => !OWN_LOGO[k]), need = held.filter(([k]) => !(S.tokPics[k] && now - S.tokPics[k].at < (S.tokPics[k].d ? PIC_DAYS : 2) * 864e5)).slice(0, 24); let got = false;
+    await Promise.all(need.map(async ([key, { k, ad }]) => {
+      const d = await smallPic(`${LOGO_API}?net=${k}&addr=${encodeURIComponent(ad)}`).catch(() => null); if (d != null) { S.tokPics[key] = { d, at: now }; got = true; } })); // ("": no logo anywhere, its letter shows)
+    if (got) {
+      const mine = new Set(held.map(([k]) => k)), l = Object.entries(S.tokPics).sort((a, b) => mine.has(b[0]) - mine.has(a[0]) || b[1].at - a[1].at).slice(0, PIC_MAX);
+      S.tokPics = Object.fromEntries(l); await local.set({ tokPics: S.tokPics });
     }
-    if (need.length) await local.set({ tokLogos: S.tokLogos });
-    if (S.screen === "home" && !S.scrubbing && !S.panel) render();
-  } finally { S.tokLogoBusy = false; }
+    await ix; if (S.screen === "home" && !S.scrubbing && !S.panel) bgDraw("root", () => S.screen === "home" && !S.scrubbing && !S.panel && render());
+  } catch (e) { console.warn("logos", e); } finally { S.tokLogoBusy = false; }
+}
+/** Every token held in the Wallet or a Safe on main networks: "net:address" → where it is. */
+function heldToks() {
+  const m = new Map(), add = (k, ad) => { if (ad && NETS[k]?.real && BR_TOKNETS.includes(k)) m.set(logoKeyOf(k, ad), { k, ad: String(ad) }); };
+  for (const r of S.all || []) for (const [ad, t] of Object.entries((r.v || r.sv || r.last?.v || r.last?.sv)?.toks || {})) add(r.k, t.addr || ad);
+  for (const [ad, t] of Object.entries(S.vault?.toks || {})) add(S.net, t.addr || ad);
+  for (const t of S.extra || []) if (!t.nft && !tokHidden(t)) add(t.k, t.mint);
+  return m;
+}
+/** A picture drawn small (96 px) as text that fits this device's storage. */
+async function smallPic(url) {
+  const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout?.(10_000) }); if (r.status === 404) return ""; if (!r.ok) return null;
+  const pic = await r.blob(), im = new Image(); // (read as text: iPhone's engine can refuse a blob address here)
+  const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(pic); });
+  await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = data; }); const W = 96, c = document.createElement("canvas"); c.width = c.height = W;
+  const w = im.naturalWidth || W, h = im.naturalHeight || W, f = W / Math.min(w, h), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, (W - w * f) / 2, (W - h * f) / 2, w * f, h * f);
+  const d = c.toDataURL("image/webp", 0.9); return d.length < 40_000 ? d : null;
 }
 // ---- any token in the Safe: which tokens each network's Safe is read for
 /** Tells the engines which tokens to read in each network's Safe: tokens put in from this device (remembered), tokens
@@ -7412,8 +7457,7 @@ const brGasShort = (id, amt = 0) => {
 /** The coin's logo, with its network's logo in the corner when they differ (USDC on Base, ETH on Arbitrum). */
 const brLogo = (id) => { const k = brK(id), c = brC(id); return c === "usdc" ? "usdc" : c === "usdt" ? "usdt" : NETS[k].unit === "ETH" ? "eth" : k; };
 /** A token's logo (from its list or market), or its first letter. */
-const tokIc = (id) => { const m = brT(id) || {}, img = safeImg(m.logo || ""); if (img) return `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc((m.sym || "?").charAt(0).toUpperCase())}" loading="lazy" referrerpolicy="no-referrer"/></span>`;
-  const hue = [...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7); return `<span class="coin letter" style="--h:${hue}">${esc((m.sym || "?").replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?")}</span>`; };
+const tokIc = (id) => { const m = brT(id) || {}; return tokPic(brK(id), brC(id), m.sym, m.logo || "", "", true); };
 const brIcon = (id) => { if (brIsTok(id)) return `<span class="cstack">${tokIc(id)}<span class="cmini">${coin(brK(id))}</span></span>`; const l = brLogo(id), k = brK(id), same = l === k || (l === "eth" && k === "ethm"); return `<span class="cstack">${coin(l)}${same ? "" : `<span class="cmini">${coin(k)}</span>`}</span>`; };
 const brName = (id) => `${brSym(id)} on ${NETS[brK(id)].name}`;
 /** "You get" typed in: what to pay for it, from the last quote's rate (or the two coins' prices before any quote),
@@ -7616,8 +7660,12 @@ const brGrp = (id) => (brIsTok(id) ? String(brT(id)?.ck || brSym(id)).toUpperCas
 const BR_ORDER = Object.keys(BR_COINS);
 const bxCoins = (all) => { const m = new Map(); for (const id of all) { const k = brGrp(id); if (!m.has(k)) m.set(k, []); m.get(k).push(id); } for (const v of m.values()) v.sort((a, b) => BR_ORDER.indexOf(brK(a)) - BR_ORDER.indexOf(brK(b))); return m; };
 // A coin logo that doesn't load (blocked, moved) turns into the coin's first letter instead of a broken picture.
+// (a token's logo first tries its second address; a letter comes only when neither has a picture)
 document.addEventListener("error", (e) => { const im = e.target; if (im?.tagName !== "IMG") return; const c = im.closest(".coin.img"); if (!c) return;
+  LOGO_BAD.add(im.getAttribute("src")); const u2 = im.dataset.u2; if (u2 && !LOGO_BAD.has(u2)) { delete im.dataset.u2; im.src = u2; return; }
   c.className = "coin letter"; c.style.setProperty("--h", String((String(im.dataset.l || "?").charCodeAt(0) * 47) % 360)); c.textContent = im.dataset.l || "?"; }, true);
+document.addEventListener("load", (e) => { const c = e.target?.tagName === "IMG" && e.target.closest(".coin.img.ld"); if (c) { c.classList.remove("ld"); LOGO_OK.add(e.target.getAttribute("src")); } }, true);
+addEventListener("online", () => LOGO_BAD.clear());
 /** The coin's own logo, without a network badge (the network is chosen with the toggles). */
 const bxLogo = (id) => (brIsTok(id) ? tokIc(id) : coin(brLogo(id)));
 /** The networks a coin is on, as toggles; just a label when it's on one network only. */
@@ -7737,15 +7785,32 @@ function bxSearch(P) {
   }, 350);
 }
 const bxRedraw = (P) => { const el = $("#brlist"); if (el) { el.innerHTML = bxList(P, brAssets()); translate(el, S.lang); } };
-/** Live prices for tokens (LI.FI), so amounts show their value. */
+/** Live prices for tokens (LI.FI), so amounts show their value. PX_ANS: tokens the price service has answered for (a price,
+ *  or none known); the others are asked again, and until then the last price seen stays. */
+const PX_ANS = new Set();
 async function bxPrices(ids) {
   const want = [...new Set(ids)].filter((id) => brIsTok(id)).slice(0, 30); if (!want.length || globalThis.ECRIN_DEMO || !isMain()) return;
   try {
-    const d = await (await fetch(`${BRIDGE.api}/price?ids=${encodeURIComponent(want.join(","))}`)).json();
-    S.tokPx = { ...(S.tokPx || {}), ...(d.prices || {}) };
+    const r = await fetch(`${BRIDGE.api}/price?ids=${encodeURIComponent(want.join(","))}`, { signal: AbortSignal.timeout?.(12_000) }); if (!r.ok) return; const d = await r.json(); if (!d.prices) return;
+    for (const id of want) if (d.prices[id] != null || !d.missed) PX_ANS.add(id.toLowerCase());
+    S.tokPx = { ...(S.tokPx || {}), ...d.prices };
     if (S.panel?.p === "bridge" && !S.panel.pick && S.panel.step === "form") patchPanel(); else if (S.screen === "home" && !S.panel && !S.scrubbing) render();
   } catch (_) {}
 }
+let pxSoon = null; const heldSoon = () => { clearTimeout(pxSoon); pxSoon = setTimeout(() => heldPrices(true), 120); };
+/** The prices of every token you hold, in the Wallet and in your Safes. One that didn't come is asked for again. */
+let pxAgain = null;
+async function heldPrices(only, tries = 0) {
+  if (!isMain() || globalThis.ECRIN_DEMO) return; const acct = ACCT, mode = S.mode;
+  const inSafe = new Set((S.all || []).flatMap((r) => Object.keys((r.v || r.sv)?.toks || {}).map((ad) => logoKeyOf(r.k, ad))));
+  const ids = [...heldToks()].filter(([key]) => !only || !PX_ANS.has(key)).sort((a, b) => inSafe.has(b[0]) - inSafe.has(a[0])).map(([, x]) => brTokId(x.k, x.ad)).filter((id) => brIsTok(id)); if (!ids.length) return;
+  await Promise.all([0, 30, 60].map((i) => bxPrices(ids.slice(i, i + 30)))); if (S.mode !== mode || ACCT !== acct) return;
+  saveSnapX(); loadTokCg().catch(() => {});
+  if (tries < 4 && ids.some((id) => !PX_ANS.has(id.toLowerCase()))) { clearTimeout(pxAgain); pxAgain = setTimeout(() => { if (S.mode === mode && ACCT === acct) heldPrices(true, tries + 1); }, [2000, 5000, 15_000, 45_000][tries]); }
+}
+/** Tokens in your total whose price hasn't come yet (not the ones known to have none). */
+const pxPending = (w) => (isMain() && !globalThis.ECRIN_DEMO ? [...w.items.filter((i) => i.tok && i.usd == null).map((i) => ({ sym: i.unit, id: logoKeyOf(i.k, tokAddrOf(i.a)) })),
+  ...w.toks.filter((x) => x.usd == null && tokCounts(x.t)).map((x) => ({ sym: x.unit, id: logoKeyOf(x.k, x.t.mint) }))].filter((x) => BR_TOKNETS.includes(brK(x.id)) && brIsTok(brTokId(brK(x.id), brC(x.id))) && !PX_ANS.has(x.id)) : []);
 /** A token's decimals, read from its network when the search didn't say. */
 async function tokDec(k, addr) {
   const { dev } = await local.get("dev"), e = engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
@@ -7803,7 +7868,7 @@ function bxList(P, all) {
   const live = side !== "from" && q.length >= 2 && P.dxQ === String(P.q || "").trim() ? (P.dx || []).filter((c) => !taken.has(c.s.toUpperCase()) && !taken.has(c.n.toUpperCase()) && !Object.entries(c.on).some(([k, [a]]) => inList.has(`${k}:${String(a).toLowerCase()}`))).flatMap(split).slice(0, 20) : [];
   P.found = [...listed, ...live];
   const frow = ({ c, k, n }, i) => { const img = safeImg(c.l || ""), id = brTokId(k, c.on[k][0]), on = id.toLowerCase() === String(cur).toLowerCase();
-    const face = img ? `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc(c.s.charAt(0).toUpperCase())}" decoding="sync" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${(c.s.charCodeAt(0) * 47) % 360}">${esc(c.s.charAt(0).toUpperCase())}</span>`;
+    const face = tokPic(k, c.on[k][0], c.s, img, "", "list");
     return `<button class="arow${on ? " on" : ""}" data-act="br-find" data-i="${i}"><span class="cstack">${face}${n > 1 ? "" : `<span class="cmini">${coin(k)}</span>`}</span><span class="ar-t"><b>${esc(c.s)}</b><small>${n > 1 ? `${n} networks` : esc(NETS[k]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span>${check(on)}</button>`; };
   const H = (t) => `<div class="list-h"><b>${t}</b></div>`;
   const more = `${listed.length ? `${H(q ? "All coins" : f ? `Popular on ${esc(NF)}` : "Popular coins")}<section class="list">${listed.map((x, i) => frow(x, i)).join("")}</section>` : ""}${live.length ? `${H("More results")}<p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((x, i) => frow(x, listed.length + i)).join("")}</section>` : ""}`;

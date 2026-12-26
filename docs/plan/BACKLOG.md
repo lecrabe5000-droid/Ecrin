@@ -51,6 +51,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     tokens count only if they are on Ecrin's coin list or chosen by the user ("Not in your total" otherwise). A network or token that
     can't be read keeps its last amount; tokens and prices are saved for the next opening; switching accounts clears the token list.
     Token rows match the other coins, sorted by value. The page fades out under the phone's clock.
+  - DONE Dec 26, 0.30.194, on the owner's yes (TestFlight and Android testers; Google Play after the phone test): a token's price that came late left it at "—" and out of the total (one slow
+    network held every price back). Now each network's tokens and prices are used as they arrive, a price that didn't come is asked for again,
+    and the total waits up to 6 seconds, then says which coin is missing. Coin logos: ARB, OP, POL and USDT are built in, the others come from
+    /api/token-logo (by contract) and are kept on the device; a shimmer while one loads, a letter only for a coin with no logo.
   - DONE Dec 25 (late evening), 0.30.193, on the owner's yes (TestFlight and Android testers, not Google Play): Protect, Withdraw and Send
     confirmations glide (no empty screen after the slide, no receipt flash, the diamond moves instead of jumping); Max in Swap sends a
     token's exact balance, so nothing is left behind. The phone test in item 5 moved to 0.30.194.

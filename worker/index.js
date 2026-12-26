@@ -8,6 +8,7 @@ import { handleSwap } from "./swap.js";
 import { handleRpc } from "./rpc.js";
 import { handleRpc2 } from "./rpc2.js";
 import { handleTokens } from "./tokens.js";
+import { handleTokenLogo } from "./tokenlogo.js";
 import { handlePrices } from "./prices.js";
 import { handleBuy } from "./buy.js";
 import { handleBridge } from "./bridge.js";
@@ -64,6 +65,7 @@ const worker = {
       if (!r || !r.ok) return Response.json({ prices: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
       const j = await r.json(); const res = Response.json({ prices: j.prices || [] }, { headers: cors }); if ((j.prices || []).length > 2) await cache.put(key, res.clone()); return res;
     }
+    if (url.pathname === "/api/token-logo") return handleTokenLogo(request, env);
     if (url.pathname === "/api/coin-by-contract") {
       // Any token by its contract: CoinGecko's id (for the chart), logo, price and market data, cached 15 minutes.
       const PLAT = { ethm: "ethereum", basem: "base", arbm: "arbitrum-one", opm: "optimistic-ethereum", polm: "polygon-pos", bnbm: "binance-smart-chain", avaxm: "avalanche", hypem: "hyperevm", solm: "solana", tronm: "tron", suim: "sui" };

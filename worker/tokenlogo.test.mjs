@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { handleTokenLogo } from "./tokenlogo.js";
+const ARB = "0x912CE59144191C1204E64559FE8253a0e49E6548", NEW = "0x" + "7".repeat(40), PNG = new Uint8Array([137, 80, 78, 71]);
+const env = { ASSETS: { fetch: async () => Response.json({ coins: [{ s: "ARB", l: "https://pics.test/arb.png", on: { arbm: [ARB, 18] } }] }) } };
+const seen = []; const get = async (u) => { seen.push(String(u)); if (/pics\.test/.test(u)) return new Response(PNG, { headers: { "content-type": /evil/.test(u) ? "text/html" : "image/png" } });
+  if (/coingecko/.test(u)) return /7777/.test(u) ? Response.json({ image: { small: "https://pics.test/evil.html" } }) : new Response(null, { status: 404 }); return Response.json({}); };
+const ask = (net, addr) => handleTokenLogo(new Request(`https://x/api/token-logo?net=${net}&addr=${addr}`), env, get);
+let r = await ask("arbm", ARB.toLowerCase()); assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/png"); assert.equal(r.headers.get("access-control-allow-origin"), "*"); assert.match(r.headers.get("content-security-policy"), /sandbox/);
+assert.deepEqual(new Uint8Array(await r.arrayBuffer()), PNG); assert.deepEqual(seen, ["https://pics.test/arb.png"], "the coin list decides: nothing else is asked");
+assert.equal((await ask("arbm", NEW)).status, 502, "a page posing as a picture is never passed on");
+assert.equal((await ask("basem", ARB)).status, 404, "the same address on another network is another token");
+for (const [n, a] of [["arbm", "https://evil.test"], ["zzz", ARB], ["solm", ARB], ["tronm", ARB]]) assert.equal((await ask(n, a)).status, 400);
+console.log("token logo ok");
