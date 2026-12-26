@@ -28,9 +28,15 @@ async function main() {
     if (!me) throw new Error("No deployer key (MAINNET_DEPLOYER_KEY)");
     if (pauser.toLowerCase() !== me.address.toLowerCase()) throw new Error(`${me.address} doesn't hold the brake on ${net} (it's ${pauser}); nothing sent`);
     const [gas, f, bal] = await Promise.all([v.setDepositsPaused.estimateGas(want), hre.ethers.provider.getFeeData(), hre.ethers.provider.getBalance(me.address)]);
-    const need = (gas * (f.maxFeePerGas || f.gasPrice || 0n) * 12n) / 10n;
+    // Ethereum: the usual tip (1 gwei) can be ten times the network fee itself on a quiet day. A small one is mined within a few blocks.
+    const over = {};
+    if (net === "ethereum") {
+      const base = (await hre.ethers.provider.getBlock("latest")).baseFeePerGas, tip = 100000000n; // 0.1 gwei
+      over.maxFeePerGas = base * 2n + tip; over.maxPriorityFeePerGas = tip;
+    }
+    const need = (gas * (over.maxFeePerGas || f.maxFeePerGas || f.gasPrice || 0n) * 12n) / 10n;
     if (bal < need) throw new Error(`Not enough for the fee on ${net}: ${me.address} has ${hre.ethers.formatEther(bal)}, it needs about ${hre.ethers.formatEther(need)}; nothing sent`);
-    const tx = await v.setDepositsPaused(want); await tx.wait();
+    const tx = await v.setDepositsPaused(want, over); console.log(`${net}: sent ${tx.hash}`); await tx.wait(1, 600000);
     if ((await v.depositsPaused()) !== want) throw new Error(`${net}: sent (${tx.hash}), but the contract still says ${want ? "open" : "paused"}. Check it.`);
     console.log(`${net}: new deposits are now ${want ? "PAUSED" : "open"} (tx ${tx.hash}). Withdrawals, cancels and rules work as before.`);
     return;
