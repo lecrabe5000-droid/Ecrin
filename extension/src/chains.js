@@ -220,7 +220,7 @@ function solEngine({ web3, acct, N, dev }) {
     /** Every other token this address holds (both token programs), with on-chain names where they exist. */
     async listTokens() {
       const progs = [TOKEN, TOKEN22];
-      const lists = await Promise.all(progs.map((pid) => conn.getParsedTokenAccountsByOwner(me, { programId: pid }, "confirmed").then((r) => r.value.map((a) => ({ a, pid }))).catch(() => [])));
+      const lists = await Promise.all(progs.map((pid) => conn.getParsedTokenAccountsByOwner(me, { programId: pid }, "confirmed").then((r) => r.value.map((a) => ({ a, pid }))))); // (a failed read is an error, never "no tokens")
       const out = [];
       for (const { a, pid } of lists.flat()) {
         const i = a.account.data?.parsed?.info; if (!i) continue;
@@ -384,6 +384,7 @@ export const setPendingHook = (f) => { onPending = f; };
 /** Tokens (other than USDC) whose Safe side each EVM network reads with the Safe: tokens held in the wallet, tokens
  *  remembered from deposits, and tokens found in the contract's TokenDeposited events. Set by the app. */
 const SAFE_TOKS = {};
+const SAFE_LAST = {}; // each Safe token's last good reading, for when a network doesn't answer
 export const setSafeTokens = (net, addrs) => { SAFE_TOKS[net] = [...new Set((addrs || []).map((a) => String(a).toLowerCase()))]; };
 const TOK_INFO = {}; // address (lowercase) → { sym, dec }, read once from the token
 
@@ -438,9 +439,9 @@ function evmEngine({ ethers, acct, N, dev }) {
     await Promise.all(list.map(async (a) => {
       try {
         const addr = ethers.getAddress(a), t = await client.token(addr).fetch(wallet.address);
-        if (!t || (t.raw.balance === 0n && !t.withdrawals.length && !t.changes.length)) return;
-        out[a] = { ...t, addr, ...(await tokInfo(addr)) };
-      } catch (_) {}
+        if (!t || (t.raw.balance === 0n && !t.withdrawals.length && !t.changes.length)) { delete SAFE_LAST[`${N.key}:${wallet.address}:${a}`]; return; }
+        out[a] = SAFE_LAST[`${N.key}:${wallet.address}:${a}`] = { ...t, addr, ...(await tokInfo(addr)) };
+      } catch (_) { const l = SAFE_LAST[`${N.key}:${wallet.address}:${a}`]; if (l) out[a] = l; } // couldn't read it now: its last reading, never "gone"
     }));
     return out;
   }

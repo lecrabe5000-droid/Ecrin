@@ -167,7 +167,7 @@ const tokKey = (k, a) => `x:${k}:${tokAddrOf(a)}`;
 function tokMeta(k, ad) {
   ad = String(ad).toLowerCase();
   const x = (S.extra || []).find((t) => t.k === k && String(t.mint).toLowerCase() === ad);
-  const sv = (k === S.net && S.vault !== undefined ? S.vault : (S.all || []).find((r) => r.k === k)?.v)?.toks?.[ad];
+  const row = (S.all || []).find((r) => r.k === k), sv = (k === S.net && S.vault !== undefined ? S.vault : row?.v || row?.sv)?.toks?.[ad];
   if (!S.tokLogoIx && S.coinIx) { S.tokLogoIx = new Map(); for (const c of S.coinIx) for (const [n, v] of Object.entries(c.on || {})) S.tokLogoIx.set(`${n}:${String(v[0]).toLowerCase()}`, c); }
   const c = S.tokLogoIx?.get(`${k}:${ad}`);
   // names and symbols come from the token itself (anyone can write them): letters, digits and a few signs only
@@ -342,7 +342,7 @@ async function useAccount(phrase) {
 async function switchAccount(id) {
   S.sel = id; await local.set({ acctSel: id });
   await useAccount(PHRASE);
-  Object.assign(S, { bal: null, vault: undefined, all: null, series: {}, drawChart: true });
+  Object.assign(S, { bal: null, vault: undefined, all: null, extra: null, extraSnap: false, delegs: [], series: {}, drawChart: true }); // (one account's tokens never count in another's total)
   closePanel(); await home();
 }
 async function eng() {
@@ -736,9 +736,24 @@ async function fillChanges() {
  *  shows at once next time (even offline) while a fresh one loads. Every source is tried before giving up. */
 async function loadSeries() {
   if (!S.seriesLoaded) { S.seriesLoaded = true; try { const st = await local.get("series"); for (const [k, v] of Object.entries(st.series || {})) if (!S.series[k]) S.series[k] = v; } catch (_) {} }
-  const cgs = [...new Set([NETS[S.net].cg, ...Object.keys(worth().coins), ...MARKET.map(([cg]) => cg)])];
+  const w = worth(), cgs = [...new Set([NETS[S.net].cg, ...Object.keys(w.coins), ...w.hist.map((h) => S.tokCg?.[tokCgKey(h)]).filter(Boolean), ...MARKET.map(([cg]) => cg)])];
   const ok = await Promise.all(cgs.map(loadSeriesFor));
   if (ok.includes(false)) { clearTimeout(S.seriesRetry); S.seriesRetry = setTimeout(loadSeries, 20_000); }
+}
+/** Which price history a token has (its CoinGecko id), found once by its contract and kept: the biggest ten you hold. */
+const tokCgKey = (h) => `${h.k}:${String(h.ad).toLowerCase()}`;
+let tokCgBusy = false;
+async function loadTokCg() {
+  if (tokCgBusy || S.mock || globalThis.ECRIN_DEMO || !isMain()) return; tokCgBusy = true;
+  try {
+    S.tokCg ||= (await local.get("tokCg")).tokCg || {}; let got = false;
+    for (const h of worth().hist.filter((x) => NETS[x.k]?.real).sort((x, y) => y.n * y.px - x.n * x.px).slice(0, 10)) {
+      const key = tokCgKey(h); if (key in S.tokCg) continue;
+      try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-by-contract?net=${h.k}&addr=${encodeURIComponent(h.ad)}`); S.tokCg[key] = j?.found && /^[a-z0-9-]+$/.test(j.id || "") ? j.id : ""; got = true; } catch (_) {} // no answer: asked again at the next refresh
+    }
+    if (got) await local.set({ tokCg: S.tokCg });
+  } finally { tokCgBusy = false; }
+  loadSeries();
 }
 const RANGE = { 1: ["15m", 96, 900], 7: ["1h", 168, 3600], 30: ["6h", 120, 21600], 365: ["1d", 365, 86400] };
 async function historyFrom(cg, days) {
@@ -785,10 +800,11 @@ async function loadSeriesFor(cg) {
  *  reading is the freshest, so it wins over the background sweep. */
 function worth() {
   // Until the current network's live balance arrives, its row from the last visit stands in (no empty home on open).
-  const rows = (S.all || []).filter((r) => r.ok && (r.k !== S.net || (!S.bal && r.snap)));
+  // A network that can't be reached right now counts at its last reading (r.last), so the total never drops for it.
+  const rows = (S.all || []).map((r) => (r.ok ? r : r.last)).filter((r) => r && (r.k !== S.net || (!S.bal && (r.snap || S.err))));
   // the current network's Safe: its live reading, or (until that arrives) the sweep's
   if (S.bal) { const r = (S.all || []).find((x) => x.k === S.net && x.ok); rows.push({ k: S.net, b: S.bal, v: S.vault !== undefined ? S.vault : r?.v || r?.sv || null, ok: true }); }
-  const items = [], coins = {}; let usdc = 0, chq = 0, sav = 0, leaving = 0, vaults = 0; const leaveAmt = {};
+  const items = [], coins = {}, hist = []; let usdc = 0, chq = 0, sav = 0, leaving = 0, vaults = 0; const leaveAmt = {};
   for (const r of rows) {
     // Staked coins are still yours and still in your Safe: they count in the Safe's share and in every total.
     const stk = Math.max(0, S.stakes?.[r.k]?.staked || 0);
@@ -803,15 +819,14 @@ function worth() {
       const c = px != null ? (natC / BASE) * px : 0, v = px != null ? (natS / BASE) * px : 0; chq += c; sav += v;
       items.push({ k: r.k, a: "native", coin: N.unit === "ETH" ? "eth" : r.k === "solm" ? "sol" : r.k, cg: N.cg, unit: N.unit, name: COIN_NAME[N.unit] || N.unit, net: nname(N), real: !!N.real, chq: natC / BASE, sav: natS / BASE, stk: stk / BASE, usd: px != null ? c + v : null, dec: N.unit === "SOL" ? 4 : 5 });
     }
-    // Other tokens in this Safe (LINK, ARB…): one row each, with what the Wallet holds of it too. Their Safe part counts in
-    // the Safe and the totals; the Wallet part only shows on the row (like every other token the Wallet holds).
+    // Other tokens in this Safe (LINK, ARB…): one row each, with what the Wallet holds of it too. Both parts count.
     for (const [ad, t] of Object.entries(V?.toks || {})) {
       const a = `tok:${ad}`, m = tokMeta(r.k, ad), base = 10 ** m.dec, px = tokUsd(a, r.k);
       const inSafe = Number(t.raw?.balance ?? t.balance) / base, inWal = m.x ? Number(BigInt(m.x.raw || 0)) / base : 0;
       leaving += t.withdrawals?.length || 0;
       for (const x of t.withdrawals || []) leaveAmt[m.sym] = (leaveAmt[m.sym] || 0) + Number(x.raw ?? x.amount) / base;
       if (inSafe + inWal <= 0) continue;
-      if (px != null) sav += inSafe * px;
+      if (px != null) { sav += inSafe * px; chq += inWal * px; hist.push({ k: r.k, ad, n: inSafe + inWal, px }); }
       // a token named like a real coin (a fake "USDC" or "ETH") never merges with it: its unit carries its address
       const unit = MAIN_UNITS().has(m.sym.toUpperCase()) ? `${m.sym}·${ad.slice(2, 6)}` : m.sym;
       items.push({ k: r.k, a, coin: tokKey(r.k, a), cg: null, unit, name: m.name, net: nname(N), real: !!N.real, chq: inWal, sav: inSafe, usd: px != null ? (inSafe + inWal) * px : null, dec: 4, tok: true });
@@ -821,9 +836,17 @@ function worth() {
       items.push({ k: r.k, a: "usdc", coin: "usdc", cg: "usdc", unit: "USDC", name: "USD Coin", net: nname(N), real: !!N.real, chq: uC / USDC_BASE, sav: uS / USDC_BASE, usd: (uC + uS) / USDC_BASE, dec: 2 });
     }
   }
+  // Tokens only the Wallet holds (SHFL, a coin you swapped into…): counted too when they have a price and are known (tokCounts).
+  const inSafe = new Set(items.filter((i) => i.tok).map((i) => `${i.k}:${tokAddrOf(i.a)}`)), nets = new Set(netKeys()), toks = [];
+  if (rows.length) for (const t of S.extra || []) {
+    if (t.nft || !nets.has(t.k) || tokHidden(t) || inSafe.has(`${t.k}:${String(t.mint).toLowerCase()}`)) continue;
+    const m = tokFace1(t), n = tokAmt(t), px = tokPxOf(t), on = px != null && tokCounts(t);
+    toks.push({ k: t.k, t, unit: MAIN_UNITS().has(m.sym.toUpperCase()) ? `${m.sym}·${String(t.mint).slice(2, 6)}` : m.sym, name: m.name, amt: n, usd: px != null ? n * px : null, on });
+    if (on) { chq += n * px; hist.push({ k: t.k, ad: String(t.mint), n, px }); }
+  }
   items.sort((x, y) => (y.usd || 0) - (x.usd || 0));
   const lv = Object.entries(leaveAmt), leavingText = lv.length ? `${lv[0][1].toLocaleString(numLoc(), { maximumFractionDigits: lv[0][0] === "USDC" ? 2 : 4 })} ${lv[0][0]}${lv.length > 1 ? ` +${lv.length - 1} more` : ""}` : "";
-  return { items, coins, usdc, chq, sav, total: chq + sav, leaving, leavingText, vaults, ready: rows.length > 0, all: !!S.all };
+  return { items, toks, hist, coins, usdc, chq, sav, total: chq + sav, leaving, leavingText, vaults, ready: rows.length > 0, all: !!S.all };
 }
 
 // ------------------------------------------------------------------ screens
@@ -846,6 +869,8 @@ addEventListener("online", () => { S.offline = false; if (S.screen === "home") {
 const MINI_AT = 150;
 document.addEventListener("scroll", (ev) => { if (ev.target?.id === "root") syncMini(ev.target.scrollTop); }, { capture: true, passive: true });
 function syncMini(y = document.getElementById("root")?.scrollTop || 0) {
+  // under the phone's clock: the page fades out there as soon as it scrolls, so no words run into the clock
+  document.getElementById("stb")?.classList.toggle("on", y > 4 && S.screen === "home" && !S.panel);
   const m = document.getElementById("mini"); if (!m) return;
   const on = y > MINI_AT && S.screen === "home" && !S.panel; if (m.classList.contains("on") === on) return;
   m.classList.toggle("on", on); m.inert = !on;
@@ -1337,7 +1362,7 @@ function render() {
   stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") { fitWorth(root); lineMotion(root); } globalThis.__pm?.("r:fit"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
   // The bar and the slim total live outside #root, made once, so re-renders and pages never make them blink.
   let tb = document.getElementById("tb");
-  if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", `<div id="mini" class="mini" inert></div>${TABBAR}`); tb = document.getElementById("tb"); translate(tb, S.lang); tb.dataset.lang = S.lang; tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
+  if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", `<div id="stb" aria-hidden="true"></div><div id="mini" class="mini" inert></div>${TABBAR}`); tb = document.getElementById("tb"); translate(tb, S.lang); tb.dataset.lang = S.lang; tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
   if (tb && tb.dataset.lang !== S.lang) { translate(tb, S.lang); tb.dataset.lang = S.lang; }
   if (S.screen === "home") { const w = worth(), h = w.ready ? miniHTML(w) : "", m = document.getElementById("mini"); if (m._h !== h) { m.innerHTML = m._h = h; translate(m, S.lang); } }
   syncTabbar(); globalThis.__pm?.("r:after");
@@ -1806,7 +1831,7 @@ function dashSide(w, loading) {
 const totKey = () => `tot:${S.mode || DEFAULT_MODE}`;
 async function loadTots() { const k = totKey(); if (S.totsK === k) return S.tots; S.tots = (await local.get(k))[k] || {}; S.totsK = k; return S.tots; }
 async function recordTotal() {
-  const w = worth(), id = curAcct()?.id; if (!w.ready || !w.all || !id || !Object.keys(S.prices || {}).length) return;
+  const w = worth(), id = curAcct()?.id; if (!w.ready || !w.all || !S.extra || !id || !Object.keys(S.prices || {}).length) return;
   await loadTots(); const prev = S.tots[id];
   if (prev && Math.abs(prev.usd - w.total) < 0.005 && Date.now() - prev.at < 600_000) return;
   S.tots[id] = { usd: w.total, at: Date.now() }; local.set({ [totKey()]: S.tots });
@@ -1875,7 +1900,7 @@ function homeView() {
 const COIN_COL = { BTC: "#f7931a", ETH: "#8c8cff", SOL: "#c46bff", USDC: "#2f8bff", USDT: "#26b38a", POL: "#e07bff", BNB: "#f3c623", AVAX: "#ff6060", TRX: "#ff5c9a", HYPE: "#5fe0cc", SUI: "#4fc3ff", XRP: "#c3ccdb", LINK: "#5b7cff", UNI: "#ff4fa8", EURC: "#6aa5ff" };
 const cdot = (u) => `<i class="cdot" style="--cc:${COIN_COL[u] || "#9aa0b4"}"></i>`;
 function lozShares(w) {
-  const by = {}; for (const i of w.items) if (i.usd) by[i.unit] = (by[i.unit] || 0) + i.usd;
+  const by = {}; for (const i of [...w.items, ...w.toks.filter((x) => x.on)]) if (i.usd) by[i.unit] = (by[i.unit] || 0) + i.usd;
   const tot = Object.values(by).reduce((a, b) => a + b, 0);
   return tot ? Object.entries(by).sort((a, b) => b[1] - a[1]).map(([u, v]) => ({ u, f: v / tot })) : [];
 }
@@ -1957,10 +1982,10 @@ function tokenList(w) {
   if (!w.items.length && !(S.extra || []).length) return `<section class="list"><div class="empty art quiet">${emptyArt("coins")}<b>No coins yet</b><span>Your coins show up here as soon as they arrive.</span>${rescueNets().length && !rescuesHere().length ? `<button class="co-link rs-empty" data-act="panel" data-p="rescue">${I.key} Have a rescue key? Move your Safe here</button>` : ""}</div></section>${rescueCards()}`;
   const n = (v, d) => v.toLocaleString(numLoc(), { maximumFractionDigits: d });
   // "Hide balances of $1 or less": network by network (dust on one network goes, the real balance stays); tap the note to peek.
-  const small = (i) => i.usd != null && i.usd <= 1 && !i.sav;
+  const small = (i) => i.usd != null && i.usd <= 1 && !i.sav, off = S.hideSmall && !S.peekSmall, xs = w.toks.filter((x) => !off || !small(x));
   let items = S.hideSmall && !S.peekSmall ? w.items.filter((i) => !small(i)) : w.items;
   if (S.order === "name") items = [...items].sort((x, y) => x.name.localeCompare(y.name));
-  const hidden = w.items.length - items.length, peeking = S.hideSmall && S.peekSmall ? w.items.filter(small).length : 0;
+  const hidden = w.items.length - items.length + w.toks.length - xs.length, peeking = S.hideSmall && S.peekSmall ? [...w.items, ...w.toks].filter(small).length : 0;
   // Real money never merges with test coins of the same name: it gets its own row.
   const groups = {}; for (const i of items) (groups[i.unit + (i.real ? ":real" : "")] ||= []).push(i);
   const row = (i, sub) => {
@@ -1969,14 +1994,18 @@ function tokenList(w) {
       <span class="ar-t"><b>${i.name}</b><small>${i.a === "usdc" ? i.net : p?.usd != null ? `<span data-pk="p:${i.cg}" class="px${S.prevPx?.[i.cg] != null && S.prevPx[i.cg] !== p.usd ? (p.usd > S.prevPx[i.cg] ? " flash-up" : " flash-dn") : ""}">${money(p.usd)}</span>` : i.net}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}</small></span>
       ${spark(i.cg)}<span class="ar-r"><b data-pk="v:${i.unit}:${i.k}">${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${i.sav ? ` <span class="sv">${I.lock}${mask(n(i.sav, i.dec))}</span>` : ""}</small></span></button>`.replace('class="arow"', `class="arow${sub ? " sub" : ""}"`);
   };
-  const out = Object.values(groups).map((g) => {
+  const out = Object.values(groups).map((g) => ({ name: g[0].name, usd: g.some((i) => i.usd != null) ? g.reduce((x, i) => x + (i.usd || 0), 0) : null, html: grp(g) }));
+  for (const x of xs) out.push({ name: x.name, usd: x.on ? x.usd : null, html: tokRow(x) }); // (one that doesn't count goes last, whatever price it claims)
+  // biggest first, a coin and its networks as one; anything without a price after those that have one
+  out.sort(S.order === "name" ? (x, y) => x.name.localeCompare(y.name) : (x, y) => (y.usd ?? -1) - (x.usd ?? -1));
+  function grp(g) {
     if (g.length === 1) return row(g[0]);
     const t = g.reduce((s2, i) => ({ usd: s2.usd + (i.usd || 0), amt: s2.amt + i.chq + i.sav, sav: s2.sav + i.sav }), { usd: 0, amt: 0, sav: 0 }), f = g[0], open = S.open?.[f.unit];
     return `<button class="arow grp" data-act="tok" data-u="${f.unit}"><span class="cstack">${coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin)}</span>
       <span class="ar-t"><b>${f.name}</b><small>${g.length} networks ${I.chev}</small></span>${spark(f.cg)}
       <span class="ar-r"><b>${mask(money(t.usd))}</b><small>${mask(n(t.amt, f.dec))} ${f.unit}${t.sav ? ` <span class="sv">${I.lock}${mask(n(t.sav, f.dec))}</span>` : ""}</small></span></button>${open ? g.map((i) => `<button class="arow sub" data-act="row-send" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="ar-t"><b>${NETS[i.k].name}</b><small>${NETS[i.k].net}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></button>`).join("") : ""}`;
-  });
-  return `<section class="list">${hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : ""}${out.join("")}${extraRows()}</section>
+  }
+  return `<section class="list">${hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : ""}${out.map((x) => x.html).join("")}${hiddenRows()}</section>
     ${netKeys().some((k) => NETS[k].fam === "evm") ? `<button class="add-tok" data-act="panel" data-p="addTok">${I.plus}Add a token</button>` : ""}
 `;
 }
@@ -2018,21 +2047,22 @@ function deltaHTML(d, ch, label, pctOnly) {
 /** Net worth over the range: today's holdings on every network priced along each coin's history (USDC at $1).
  *  Holding nothing yet, it shows the current network's coin price. */
 function chartData() {
-  const w = worth(), cgs = Object.keys(w.coins), M = 80;
-  // A coin whose history hasn't arrived yet counts at today's price, so one slow server never blanks the chart.
-  const want = cgs.length ? cgs : [NETS[S.net].cg];
-  const have = want.filter((cg) => S.series[`${cg}:${S.range}`]);
-  if (!have.length) {
+  const w = worth(), M = 80, ser = (cg) => (cg ? S.series[`${cg}:${S.range}`]?.pts : null);
+  // Every coin and token you hold. One whose history hasn't arrived yet (or has none) counts at today's price, so one
+  // slow server never blanks the chart. A token's history is scaled to end at the price its row shows.
+  const parts = [...Object.keys(w.coins).map((cg) => ({ n: w.coins[cg], px: S.prices[cg]?.usd || 0, pts: ser(cg) })),
+    ...w.hist.map((h) => { const pts = ser(S.tokCg?.[tokCgKey(h)]), last = pts?.[pts.length - 1]?.[1]; return { n: h.n, px: h.px, pts: last > 0 ? pts : null, x: last > 0 ? h.px / last : 1 }; })];
+  const holds = parts.length > 0 || w.usdc > 0; if (!holds) { const cg = NETS[S.net].cg; parts.push({ n: 1, px: S.prices[cg]?.usd || 0, pts: ser(cg) }); }
+  const base = parts.find((p) => p.pts)?.pts;
+  if (!base) {
     if (!w.ready || w.total == null) return null;
     const now = Date.now(), span = Number(S.range) * 86400_000;
     return { times: Array.from({ length: M }, (_, i) => now - span + (span * i) / (M - 1)), vals: Array(M).fill(w.total), coinOnly: false, flat: true };
   }
-  const flatPts = (cg) => [[0, S.prices[cg]?.usd || 0]];
-  const list = [...have, ...want.filter((cg) => !have.includes(cg))].map((cg) => [cg, S.series[`${cg}:${S.range}`] || { pts: flatPts(cg) }]);
   const at = (pts, i) => pts[Math.min(pts.length - 1, Math.round((i / (M - 1)) * (pts.length - 1)))];
-  const base = list[0][1].pts, times = Array.from({ length: M }, (_, i) => at(base, i)[0]);
-  const vals = times.map((_, i) => (cgs.length ? w.usdc + list.reduce((s, [cg, h]) => s + w.coins[cg] * at(h.pts, i)[1], 0) : at(base, i)[1]));
-  return { times, vals, coinOnly: !cgs.length && !w.usdc };
+  const times = Array.from({ length: M }, (_, i) => at(base, i)[0]);
+  const vals = times.map((_, i) => (holds ? w.usdc : 0) + parts.reduce((s, p) => s + p.n * (p.pts ? at(p.pts, i)[1] * (p.x || 1) : p.px), 0));
+  return { times, vals, coinOnly: !holds };
 }
 
 function chartView(H = 78) {
@@ -2070,13 +2100,14 @@ function chartView(H = 78) {
 function worthView() {
   const w = worth(), sh = lozShares(w), safe = w.total ? Math.round((w.sav / w.total) * 100) : 0;
   const LK = { SOL: "sol", ETH: "eth", USDC: "usdc", USDT: "usdt", BNB: "bnb", AVAX: "avax", TRX: "tron", POL: "pol", HYPE: "hype", SUI: "sui", BTC: "btc", XRP: "xrp" };
-  const by = {}; for (const i of w.items) if (i.usd) by[i.unit] = (by[i.unit] || 0) + i.usd;
+  const by = {}, of = {}; for (const i of [...w.items, ...w.toks.filter((x) => x.on)]) if (i.usd) { by[i.unit] = (by[i.unit] || 0) + i.usd; of[i.unit] ||= i; }
+  const face = (u) => { const i = of[u]; return LK[u] && !i?.tok && !i?.t ? coin(LK[u]) : i?.t ? letterIc(i.t) : i?.tok ? coin(i.coin) : `<i class="lp-d"></i>`; };
   return `${phead("Net worth")}
     <div class="nw">
       <div class="nw-hero"><div class="big">${w.ready ? mask(fig(money(w.total))) : "&nbsp;"}</div>${chip()}</div>
       ${chartView(150)}
       <div class="nw-split" style="--s:${safe}%"><div><span>Wallet</span><b>${mask(money(w.chq))}</b></div><div><span>${I.lock}Safe</span><b>${mask(money(w.sav))}</b></div><i><i></i></i><small>${safe}% of your money is in your Safe</small></div>
-      ${sh.length ? `<p class="who-h">By coin</p><section class="list nw-coins">${sh.map(({ u, f }) => `<div class="arow"><span class="cstack">${LK[u] ? coin(LK[u]) : `<i class="lp-d"></i>`}</span><span class="ar-t"><b>${COIN_NAME[u] || u}</b><small><i class="nw-bar" style="--cc:${COIN_COL[u] || "#9aa0b4"};--f:${(f * 100).toFixed(1)}%"></i></small></span><span class="ar-r"><b>${mask(money(by[u] || 0))}</b><small>${f > 0 && f < 0.0005 ? "&lt;" + pctTxt(0.1, 1) : pctTxt(f * 100, f < 0.1 ? 1 : 0)}</small></span></div>`).join("")}</section>` : ""}
+      ${sh.length ? `<p class="who-h">By coin</p><section class="list nw-coins">${sh.map(({ u, f }) => `<div class="arow"><span class="cstack">${face(u)}</span><span class="ar-t"><b>${of[u]?.t || of[u]?.tok ? esc(of[u].name) : COIN_NAME[u] || u}</b><small><i class="nw-bar" style="--cc:${COIN_COL[u] || "#9aa0b4"};--f:${(f * 100).toFixed(1)}%"></i></small></span><span class="ar-r"><b>${mask(money(by[u] || 0))}</b><small>${f > 0 && f < 0.0005 ? "&lt;" + pctTxt(0.1, 1) : pctTxt(f * 100, f < 0.1 ? 1 : 0)}</small></span></div>`).join("")}</section>` : ""}
     </div>`;
 }
 
@@ -2176,12 +2207,22 @@ const snapKey = () => `snap:${S.mode || DEFAULT_MODE}:${curAcct()?.id || "hd0"}`
 const ownAddr = (d) => [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean).some((m) => m === String(d) || m === String(d).toLowerCase());
 const slimW = (x) => ({ amount: x.amount, readyAt: x.readyAt, own: ownAddr(x.dest), ds: short(String(x.dest || "")) });
 const slimS = (m) => (m ? { balance: m.balance, withdrawals: (m.withdrawals || []).map(slimW), withdrawDelay: m.withdrawDelay, dailyLimit: m.dailyLimit ?? null, tn: m.trusted?.length || 0 } : null);
-const slimV = (v) => (v ? { main: slimS(v.main), usdc: v.usdc ? slimS(v.usdc) : null } : null);
+const slimT = (t) => ({ ...slimS(t), withdrawals: (t.withdrawals || []).map((x) => ({ ...slimW(x), raw: String(x.raw ?? x.amount) })), addr: t.addr, sym: t.sym, dec: t.dec, raw: { balance: String(t.raw?.balance ?? t.balance) } });
+const slimV = (v) => (v ? { main: slimS(v.main), usdc: v.usdc ? slimS(v.usdc) : null, toks: Object.fromEntries(Object.entries(v.toks || {}).map(([ad, t]) => [ad, slimT(t)])) } : null);
 function saveSnap(rows) {
-  try { const keep = rows.filter((r) => r.ok && r.b).map((r) => ({ k: r.k, b: JSON.parse(JSON.stringify(r.b, (_, x) => (typeof x === "bigint" ? Number(x) : x))), sv: slimV(r.v), ok: true, snap: true }));
+  try { if (!rows.some((r) => r.ok)) return; const keep = rows.map((r) => (r.ok ? r : r.last)).filter((r) => r?.b).map((r) => ({ k: r.k, b: JSON.parse(JSON.stringify(r.b, (_, x) => (typeof x === "bigint" ? Number(x) : x))), sv: r.v ? slimV(r.v) : r.sv || null, ok: true, snap: true }));
     if (keep.length) local.set({ [snapKey()]: { at: Date.now(), rows: keep } }); } catch (_) {}
 }
+/** The tokens and their prices from the last visit too, so the total is right the moment the wallet opens. */
+function saveSnapX() {
+  try { if (!S.extra || S.extraSnap) return; const l = S.extra.filter((t) => !t.nft && !tokHidden(t)).slice(0, 60).map((t) => ({ ...t, ok: tokCounts(t) })), px = {};
+    for (const t of l) { const p = tokPxOf(t); if (p != null) px[brTokId(t.k, t.mint)] = p; }
+    for (const r of S.all || []) for (const [ad, t] of Object.entries(r.v?.toks || {})) { const p = tokUsd(`tok:${ad}`, r.k); if (p != null) px[brTokId(r.k, t.addr)] = p; }
+    local.set({ [`x${snapKey()}`]: JSON.parse(JSON.stringify({ l, px }, (_, x) => (typeof x === "bigint" ? String(x) : x))) }); } catch (_) {}
+}
 async function restoreSnap() {
+  if (!S.extra) try { const k = `x${snapKey()}`, o = await local.get([k, "tokPref", "tokCg"]), x = o[k]; S.tokPref ||= o.tokPref || {}; S.tokCg ||= o.tokCg || {};
+    if (x?.l && !S.extra && k === `x${snapKey()}`) { S.extra = x.l; S.extraSnap = true; S.tokPx = { ...x.px, ...(S.tokPx || {}) }; } } catch (_) {}
   if (S.all) return; try { const k = snapKey(), o = await local.get(k), sn = o[k]; if (sn?.rows?.length && !S.all) { S.all = sn.rows; S.snapAt = sn.at; } } catch (_) {}
 }
 // One sweep at a time: asking again while one runs joins it (on a slow connection they used to pile up).
@@ -2198,6 +2239,7 @@ async function loadAllNow() {
   let painting = 0; const repaint = () => { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; if (same() && S.panel?.p === "vault") bgDraw("panel", () => S.panel?.p === "vault" && renderPanel()); }); };
   const slowT = setTimeout(() => { if (!same()) return; for (const k of S.allWait) S.allSlow.add(k); if (S.allSlow.size) { repaint(); if (S.screen === "home" && !S.lnOk) bgDraw("root", () => S.screen === "home" && render()); } }, SLOW_MS);
   const arrive = (row) => { if (!same()) return; S.allWait.delete(row.k); S.allSlow.delete(row.k);
+    if (!row.ok) { const was = (S.all || []).find((r) => r.k === row.k), l = was?.ok ? was : was?.last; if (l) row.last = l; } // (for the total only: nothing acts on it)
     if (!row.ok && (S.all || []).some((r) => r.k === row.k && r.ok)) { repaint(); return; } // keep what we had until the final sweep result
     const cur = (S.all || []).slice(), i = cur.findIndex((r) => r.k === row.k); if (i >= 0) cur[i] = row; else cur.push(row); S.all = cur; repaint(); };
   const rows = await Promise.all(keys.map(async (k) => {
@@ -2235,6 +2277,21 @@ const SPAM_RE = /(https?:|www\.|\.(com|io|xyz|net|org|app|site|online|top|fun|vi
 const isSpam = (t) => SPAM_RE.test(`${t.name || ""} ${t.symbol || ""}`);
 const tokHidden = (t) => (S.tokPref?.[t.mint] === "hide") || (S.tokPref?.[t.mint] !== "show" && isSpam(t));
 const tokAmt = (t) => Number(BigInt(t.raw)) / 10 ** t.dec;
+/** A token's price in dollars, or null. USDT on Tron has no price feed: it counts at $1, like USDC. */
+const tokPxOf = (t) => { if (!NETS[t.k]?.real) return null;
+  if (NETS[t.k].fam === "tron") return t.mint === NETS[t.k].usdt ? 1 : null;
+  const id = brTokId(t.k, t.mint), p = brC(id) === "native" ? S.prices[NETS[t.k].cg]?.usd : S.tokPx?.[id] ?? S.tokPx?.[`${t.k}:${String(t.mint).toLowerCase()}`]; return p != null && isFinite(p) ? Number(p) : null; };
+/** Does this token count in your total? On Ethereum-style networks the list only holds tokens you added or swapped into,
+ *  and ones from Ecrin's coin list. Solana shows whatever anyone sent you, so there a token has to be on that list, or be
+ *  one you chose to show: a stranger's worthless coin with an invented price never inflates your total. */
+const tokCounts = (t) => { const N = NETS[t.k]; if (!N?.real || t.nft || tokHidden(t)) return false;
+  if (N.fam !== "sol") return true;
+  return S.tokPref?.[t.mint] === "show" || brC(brTokId(t.k, t.mint)) === "native" || (tokIx() ? S.tokLogoIx.has(`${t.k}:${String(t.mint).toLowerCase()}`) : !!t.ok); };
+/** Ecrin's coin list by network and contract, once it has loaded. */
+const tokIx = () => { if (!S.tokLogoIx && S.coinIx?.length) { S.tokLogoIx = new Map(); for (const c of S.coinIx) for (const [n, v] of Object.entries(c.on || {})) S.tokLogoIx.set(`${n}:${String(v[0]).toLowerCase()}`, c); } return S.tokLogoIx; };
+/** A held token's symbol and name, worked out once (worth() runs on every redraw). */
+const FACE1 = new WeakMap();
+const tokFace1 = (t) => { let f = FACE1.get(t); if (!f || f.ix !== S.tokLogoIx) { const m = tokMeta(t.k, t.mint); FACE1.set(t, f = { sym: m.sym, name: m.name, ix: S.tokLogoIx }); } return f; };
 const tokName = (t) => t.name || t.symbol || `Token ${short(t.mint)}`;
 const ipfs = (u) => String(u || "").replace(/^ipfs:\/\//, "https://ipfs.io/ipfs/").replace(/^ar:\/\//, "https://arweave.net/");
 const safeImg = (u) => (/^https:\/\/[^\s"'<>]+$/.test(u) ? u : "");
@@ -2257,17 +2314,21 @@ async function findTokens(dev, force) {
   for (const [k, l] of found) if (l.length) { const have = new Set((cur[k] || []).map((t) => String(t.mint).toLowerCase())); cur[k] = [...(cur[k] || []), ...l.filter((t) => !have.has(t.mint.toLowerCase()))]; }
   S.tokList = cur; await local.set({ tokList: cur }); if (same()) await loadExtras(dev);
 }
+const TOK_LAST = new Map();
 async function loadExtras(dev) {
   const acct = ACCT, mode = S.mode, pr = await local.get(["tokPref", "tokList", "nftMeta", "brTok"]); S.tokPref = pr.tokPref || {}; S.tokList = pr.tokList || {}; S.brTok = { ...(pr.brTok || {}), ...(S.brTok || {}) };
   const meta = pr.nftMeta || {};
-  const lists = await Promise.all(netKeys().map(async (k) => {
+  const held = S.extra || [], who = curAcct()?.id || "hd0", lists = await Promise.all(netKeys().map(async (k) => {
+    const lk = `${mode || DEFAULT_MODE}:${who}:${k}`;
     try {
       const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
       if (!e.listTokens) return [];
-      return (await e.listTokens(NETS[k].fam === "evm" ? S.tokList[k] || [] : undefined)).map((t) => ({ ...t, k }));
-    } catch (_) { return []; }
+      const was = TOK_LAST.get(lk) || held.filter((t) => t.k === k), l = (await e.listTokens(NETS[k].fam === "evm" ? S.tokList[k] || [] : undefined)).map((t) => (t.err ? was.find((x) => x.mint === t.mint) : null) || { ...t, k });
+      TOK_LAST.set(lk, l); return l;
+    } catch (_) { return TOK_LAST.get(lk) || held.filter((t) => t.k === k); } // couldn't read it now: what it said last, never "nothing"
   }));
   if (S.mode !== mode || ACCT !== acct) return;
+  S.extraSnap = false;
   S.delegs = lists.flat().filter((t) => t.delegate);
   S.extra = lists.flat().filter((t) => !t.usdc && BigInt(t.raw || 0) > 0n);
   // Pictures for collectibles (and token logos): read each item's public metadata file once, never for hidden spam.
@@ -2283,8 +2344,11 @@ async function loadExtras(dev) {
   S.nftMeta = meta;
   if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
   // What each token is worth (Mainnet), so its row shows a value like your other coins.
-  bxPrices([...S.extra.filter((t) => !t.nft && !tokHidden(t) && BR_TOKNETS.includes(t.k)).map((t) => brTokId(t.k, t.mint)),
-    ...(S.all || []).flatMap((r) => Object.values(r.v?.toks || {}).filter(() => BR_TOKNETS.includes(r.k)).map((t) => brTokId(r.k, t.addr)))]);
+  // (your Safe's tokens first, then the ones that count; the server answers 30 at a time)
+  const ids = [...new Set([...(S.all || []).flatMap((r) => Object.values(r.v?.toks || {}).filter(() => BR_TOKNETS.includes(r.k)).map((t) => brTokId(r.k, t.addr))),
+    ...S.extra.filter((t) => !t.nft && !tokHidden(t) && BR_TOKNETS.includes(t.k)).sort((x, y) => tokCounts(y) - tokCounts(x)).map((t) => brTokId(t.k, t.mint))])];
+  Promise.all([0, 30, 60].map((i) => bxPrices(ids.slice(i, i + 30)))).then(() => { if (S.mode === mode && ACCT === acct) { saveSnapX(); loadTokCg().catch(() => {}); } });
+  saveSnapX();
   if (S.panel?.p === "xtok" || S.panel?.p === "nft") bgDraw("panel", () => (S.panel?.p === "xtok" || S.panel?.p === "nft") && renderPanel());
   tokLogos();
   // tokens the Wallet holds are read in the Safe too: if the list grew, read the Safes again (once per change)
@@ -2303,19 +2367,21 @@ function letterIc(t) {
   const hue = [...t.mint].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return m ? `<span class="coin img"><img src="${esc(m)}" alt="" data-l="${ch}" decoding="sync" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${hue}">${ch}</span>`;
 }
-function extraRows() {
-  // a token that's also in the Safe has one row with both parts (with the coins above), not a second one here
-  const inSafe = new Set(worth().items.filter((i) => i.tok).map((i) => `${i.k}:${tokAddrOf(i.a)}`));
-  const list = (S.extra || []).filter((t) => !t.nft && !inSafe.has(`${t.k}:${String(t.mint).toLowerCase()}`)), shown = list.filter((t) => !tokHidden(t)), hid = list.length - shown.length;
-  const n = (v) => v.toLocaleString(numLoc(), { maximumFractionDigits: v < 1 ? 6 : 2 });
-  const row = (t) => `<button class="arow${tokHidden(t) ? " muted" : ""}" data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"><span class="cstack">${letterIc(t)}<span class="cmini">${coin(t.k)}</span></span>
-    <span class="ar-t"><b>${esc(tokName(t))}</b><small>${NETS[t.k].name}${isSpam(t) ? ` · <span class="dn">Likely spam</span>` : ""}</small></span>
-    <span class="ar-r"><b>${mask(n(tokAmt(t)))} <em class="tk-sym">${esc((t.symbol || "").slice(0, 10))}</em></b><small>${(() => { const px = S.tokPx?.[brTokId(t.k, t.mint)]; return px ? mask(money(tokAmt(t) * px)) : ""; })()}</small></span></button>`;
-  return shown.map(row).join("") + (hid ? `<button class="hid-note btnish" data-act="tog-hidden">${I.eyeOff}${hid} hidden token${hid > 1 ? "s" : ""} · ${S.showHid ? "Hide them" : "Show"}</button>${S.showHid ? list.filter(tokHidden).map(row).join("") : ""}` : "");
+/** One token the Wallet holds, laid out like every other coin: its value on top, how much of it below. */
+function tokRow({ t, usd, on, name }) {
+  const n = (v) => v.toLocaleString(numLoc(), { maximumFractionDigits: v < 1 ? 6 : 4 }), tag = isSpam(t) ? ` · <span class="dn">Likely spam</span>` : usd != null && !on ? ` · <span>Not in your total</span>` : "";
+  return `<button class="arow${tokHidden(t) ? " muted" : ""}" data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"><span class="cstack">${letterIc(t)}<span class="cmini">${coin(t.k)}</span></span>
+    <span class="ar-t"><b data-notr>${esc(name || tokName(t))}</b><small>${NETS[t.k].name}${tag}</small></span>${spark(null)}
+    <span class="ar-r"><b>${usd != null ? mask(money(usd)) : "—"}</b><small>${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}</small></span></button>`;
+}
+/** Tokens you hid, and likely spam: behind one line at the end of the list, never counted. */
+function hiddenRows() {
+  const list = (S.extra || []).filter((t) => !t.nft && tokHidden(t)), hid = list.length;
+  return hid ? `<button class="hid-note btnish" data-act="tog-hidden">${I.eyeOff}${hid} hidden token${hid > 1 ? "s" : ""} · ${S.showHid ? "Hide them" : "Show"}</button>${S.showHid ? list.map((t) => { const px = tokPxOf(t); return tokRow({ t, usd: px != null ? tokAmt(t) * px : null, on: false }); }).join("") : ""}` : "";
 }
 function nftGrid() {
   const all = (S.extra || []).filter((t) => t.nft), list = all.filter((t) => !tokHidden(t)), hid = all.length - list.length;
-  if (!S.extra) return `<section class="nfts">${[1, 2, 3, 4].map(() => `<div class="nft sk"></div>`).join("")}</section>`;
+  if (!S.extra || S.extraSnap) return `<section class="nfts">${[1, 2, 3, 4].map(() => `<div class="nft sk"></div>`).join("")}</section>`;
   if (!list.length) return `<section class="list"><div class="empty art">${emptyArt("nft")}<b>No collectibles yet</b><span>NFTs you own on Solana show up here.${hid ? ` ${hid} hidden as likely spam.` : ""}</span></div></section>`;
   return `<section class="nfts">${list.map((t) => { const m = S.nftMeta?.[t.mint] || {}; return `<button class="nft" data-act="nft" data-m="${esc(t.mint)}">${m.img ? `<img src="${esc(m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"/>` : `<span class="nft-ph">${I.img}</span>`}<span class="nft-n">${esc(tokName(t))}</span></button>`; }).join("")}</section>
     ${hid ? `<p class="fine pad">${hid} collectible${hid > 1 ? "s" : ""} hidden as likely spam.</p>` : ""}`;

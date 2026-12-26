@@ -262,7 +262,7 @@ const FR = {
   // permissions & tokens
   "Permissions": "Autorisations", "Token permissions": "Autorisations des jetons", "Revoke": "Révoquer", "Checking every network…": "Vérification de tous les réseaux…",
   "Nobody can move your tokens without asking you first.": "Personne ne peut déplacer vos jetons sans vous demander.",
-  "Collectible": "Objet de collection", "Token": "Jeton", "No market price on test networks": "Pas de prix sur les réseaux de test", "No price yet": "Pas encore de prix",
+  "Collectible": "Objet de collection", "Token": "Jeton", "No market price on test networks": "Pas de prix sur les réseaux de test", "No price yet": "Pas encore de prix", "Not in your total": "Hors de votre total",
   "Buy crypto with a card": "Acheter des cryptos par carte",
   "Safe → Staked": "Safe → Staké", "Ready to collect": "Prêt à récupérer", "Starting": "Démarrage", "Back in your Safe from staking": "Revenu du staking au Safe", "Staked → Safe": "Staké → Safe", "Staked → Safe → Wallet": "Staké → Safe → Wallet", "Unstaking": "Retrait en cours",
   "Earning now through Lido. It stays in your Safe.": "Rapporte dès maintenant via Lido. Il reste dans votre Safe.",

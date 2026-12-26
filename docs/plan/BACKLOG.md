@@ -40,6 +40,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   - DONE Dec 25, on the owner's yes: phone and computer website fixes live; the wallet bug hunt ships as 0.30.191 to TestFlight and Android
     internal (French everywhere, amounts typed with a comma or a point, welcome screen on computers, tablets and in light mode, small phones,
     Chrome full tab). The phone test and the Google Play yes or no in item 5 are now for 0.30.191.
+  - DONE Dec 25 (evening), 0.30.192, on the owner's yes, Google Play included: every token with a price now counts in the total, the colour
+    line, the Net worth page and the 1D change (before, tokens held only in the Wallet were left out; the owner's SHFL showed it). Solana
+    tokens count only if they are on Ecrin's coin list or chosen by the user ("Not in your total" otherwise). A network or token that
+    can't be read keeps its last amount; tokens and prices are saved for the next opening; switching accounts clears the token list.
+    Token rows match the other coins, sorted by value. The page fades out under the phone's clock. The phone test in item 5 is now for 0.30.192.
   10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on

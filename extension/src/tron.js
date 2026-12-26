@@ -162,7 +162,7 @@ export function tronEngine({ ethers, acct, dev = {}, N = TRON }) {
     },
     // USDT shows with the other tokens; sending it is a TRC-20 call that burns a little TRX for energy (capped at 30 TRX).
     async listTokens() {
-      const raw = await usdtBal().catch(() => 0n);
+      const raw = await usdtBal(); // (a failed read is an error, never "no USDT")
       return raw > 0n ? [{ mint: N.usdt, raw: String(raw), dec: 6, symbol: "USDT", name: N.real ? "Tether USD" : "Tether USD (test)", prog: "trc20" }] : [];
     },
     async sendToken(t, to, raw) {
