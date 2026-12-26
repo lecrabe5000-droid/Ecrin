@@ -1,6 +1,8 @@
 name: evm-pauser
 # Run by hand: Actions → evm-pauser → Run workflow.
 # - status: shows who holds the deposit brake (pauser) on every mainnet with an Ecrin Safe. Read only, no key used.
+# - pause / unpause: stops (or opens again) NEW deposits on ONE network, or "all". Withdrawals, cancels and rules keep
+#   working. To confirm, type the action and the network in capitals, e.g. PAUSE BASE or PAUSE ALL.
 # - propose: offers the brake on ONE network to your Safe multisig (step 1 of 2). Type the network's name in capitals
 #   to confirm. Then accept it from the multisig: in the Safe app on that network, New transaction → Transaction
 #   builder → contract address (the Ecrin contract) → method acceptPauser → sign with 2 of 3.
@@ -15,7 +17,7 @@ on:
         description: status (read only) or propose (offer the brake to a multisig)
         required: true
         type: choice
-        options: [status, multisig, propose, propose-fee]
+        options: [status, pause, unpause, multisig, propose, propose-fee]
         default: status
       network:
         description: Which mainnet (propose only; status checks them all)
@@ -26,7 +28,7 @@ on:
         description: "propose: the multisig's address · multisig: its owners, comma-separated"
         required: false
       confirm:
-        description: Type the network's name in capitals to confirm (propose only)
+        description: "To confirm, in capitals: the network's name (propose, multisig), or the action and the name (PAUSE ALL)"
         required: false
 
 permissions:
@@ -55,6 +57,20 @@ jobs:
           for n in ethereum arbitrum optimism polygon bsc avalanche base hyperevm; do
             PAUSER_ACTION=status npx hardhat run scripts/pauser.js --network "$n" || echo "$n: couldn't read (RPC)"
           done
+      - name: Pause or open new deposits
+        if: inputs.action == 'pause' || inputs.action == 'unpause'
+        env:
+          NET: ${{ inputs.network }}
+          CONFIRM: ${{ inputs.confirm }}
+          PAUSER_ACTION: ${{ inputs.action }}
+          MAINNET_DEPLOYER_KEY: ${{ secrets.MAINNET_DEPLOYER_KEY }}
+        run: |
+          want=$(echo "$PAUSER_ACTION $NET" | tr '[:lower:]' '[:upper:]')
+          [ "$CONFIRM" = "$want" ] || { echo "::error::To $PAUSER_ACTION deposits on $NET, type $want in the confirm box. Nothing was sent."; exit 1; }
+          [ -n "$MAINNET_DEPLOYER_KEY" ] || { echo "::error::The MAINNET_DEPLOYER_KEY secret is missing."; exit 1; }
+          nets="$NET"; [ "$NET" = all ] && nets="base arbitrum optimism bsc hyperevm polygon avalanche ethereum"
+          fail=0; for n in $nets; do npx hardhat run scripts/pauser.js --network "$n" || { echo "::error::$n failed"; fail=1; }; done
+          exit $fail
       - name: Create the admin multisig
         if: inputs.action == 'multisig'
         env:

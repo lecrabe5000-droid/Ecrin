@@ -1,6 +1,7 @@
 // The deposit brake's holder (pauser) on one network: shows it, or offers it to a multisig.
 //   PAUSER_ACTION=status  npx hardhat run scripts/pauser.js --network base     (read only, no key needed)
 //   PAUSER_ACTION=propose PAUSER_NEXT=0x<Safe multisig> npx hardhat run scripts/pauser.js --network base
+//   PAUSER_ACTION=pause    npx hardhat run scripts/pauser.js --network base     (stops NEW deposits; unpause opens them again)
 // "propose" is step one of two: the multisig then calls acceptPauser() itself (a transaction in the Safe app), so a
 // typo can never hand the brake to a wrong address. The brake only stops NEW deposits; it can never move or hold money.
 const hre = require("hardhat");
@@ -20,6 +21,20 @@ async function main() {
   // The fee address (only on contracts with staking fees, e.g. HyperEVM): shown, and offered the same way with PAUSER_ROLE=fee
   let fee = null; try { fee = await Promise.all([v.feeTo(), v.pendingFeeTo()]); } catch (_) {}
   if (fee) console.log(`${net}: fee address ${fee[0]} (${await kind(fee[0])}), offered to ${fee[1]}`);
+  if (action === "pause" || action === "unpause") {
+    const want = action === "pause";
+    if (paused === want) { console.log(`${net}: deposits are already ${want ? "paused" : "open"}; nothing sent`); return; }
+    const [me] = await hre.ethers.getSigners();
+    if (!me) throw new Error("No deployer key (MAINNET_DEPLOYER_KEY)");
+    if (pauser.toLowerCase() !== me.address.toLowerCase()) throw new Error(`${me.address} doesn't hold the brake on ${net} (it's ${pauser}); nothing sent`);
+    const [gas, f, bal] = await Promise.all([v.setDepositsPaused.estimateGas(want), hre.ethers.provider.getFeeData(), hre.ethers.provider.getBalance(me.address)]);
+    const need = (gas * (f.maxFeePerGas || f.gasPrice || 0n) * 12n) / 10n;
+    if (bal < need) throw new Error(`Not enough for the fee on ${net}: ${me.address} has ${hre.ethers.formatEther(bal)}, it needs about ${hre.ethers.formatEther(need)}; nothing sent`);
+    const tx = await v.setDepositsPaused(want); await tx.wait();
+    if ((await v.depositsPaused()) !== want) throw new Error(`${net}: sent (${tx.hash}), but the contract still says ${want ? "open" : "paused"}. Check it.`);
+    console.log(`${net}: new deposits are now ${want ? "PAUSED" : "open"} (tx ${tx.hash}). Withdrawals, cancels and rules work as before.`);
+    return;
+  }
   if (action !== "propose") return;
   const role = process.env.PAUSER_ROLE === "fee" ? "fee" : "pauser";
   if (role === "fee" && !fee) { console.log(`${net}: this contract has no fee address; nothing to hand over`); return; }
