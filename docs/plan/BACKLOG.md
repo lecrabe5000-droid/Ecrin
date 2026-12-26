@@ -32,7 +32,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      Avalanche. Left: Ethereum, whose fee account needs about 0.0003 ETH (0x72db100D7B49dD0c331799FBcAf16C0Fa2f418Bd); then run evm-pauser, pause, ethereum.
      Withdrawals, cancels and rules work as before. The Sui contract has no such brake: decide whether the wallet stops offering new Sui deposits.
      DONE Dec 26, on the owner's yes (TestFlight and Android testers): 0.30.195 says it in plain words before anything is signed.
-  2. **[P0] Security report, 5 min:** send the reply prepared on Dec 25, if not sent yet.
+  2. **[P0] Security reports: DONE Dec 26.** The first reply is sent; credit the reporter once the contracts are replaced.
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
   3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
