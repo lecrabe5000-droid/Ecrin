@@ -2420,7 +2420,7 @@ function xtokView() {
   if (P.step === "sending" || P.step === "done") return motionView(P, { kind: "send", N, title: ["Sending", "Sent"], amount: `${esc(numShow(P.amount))} ${esc(t.symbol || tokName(t))}`, line: `to <span class="mono">${esc(short(P.to))}</span>`, rows: [["To", `<span class="mono wrap">${esc(P.to)}</span>`]] });
   if (P.step === "review") return `${phead("Review")}
     <div class="rv-amt">${letterIc(t)}<b>${esc(numShow(P.amount))} <small>${esc(t.symbol || "")}</small></b><span>${esc(tokName(t))}</span></div>
-    <div class="tk-info"><div><span>From</span><b>${esc(acNm(curAcct().name))}</b></div><div><span>To</span><b class="mono wrap">${esc(P.to)}</b></div><div><span>Network</span><b>${N.name} ${N.net}</b></div><div><span>Network fee</span><b>${esc(N.fam === "sol" ? "≈ 0.000005 SOL" : "a little " + N.unit + " for gas")}</b></div></div>
+    <div class="tk-info"><div><span>From</span><b>${esc(acNm(curAcct().name))}</b></div><div><span>To</span><b class="mono wrap">${esc(P.to)}</b></div><div><span>Network</span><b>${N.name} ${N.net}</b></div><div><span>Network fee</span><b>${esc(N.fam === "sol" ? frNum("≈ 0.000005 SOL") : "a little " + N.unit + " for gas")}</b></div></div>
     ${P.lookalike ? lookalikeNote(P) : P.newTo ? `<div class="note warn">${I.shield}<span>You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.</span></div>` : ""}
     <div class="pfoot">${hold("Hold to send")}<button class="btn ghost" data-act="x-back">Back</button></div>`;
   return `${phead(t.nft ? "Collectible" : esc(t.symbol || "Token"))}
@@ -3296,7 +3296,7 @@ function sendView() {
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
           <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}<small class="rev-eta">Arrives ${NETS[S.net].fam === "evm" ? `in ${speedEta(S.net, P.speed || "normal")}` : arrives()}</small></dd></div>
           ${(() => { const u = usdOf(units, a), f = sendFee(a); return u != null ? `<div class="rev-tot"><dt>Total</dt><dd>${money(u + (f?.usd || 0))}<small>${amt(units, a)} ${A(a).unit} + network fee</small></dd></div>` : ""; })()}
-          ${NETS[S.net].fam === "evm" ? "" : `<div><dt>Network fee</dt><dd>${e.feeText()}</dd></div>`}
+          ${NETS[S.net].fam === "evm" ? "" : `<div><dt>Network fee</dt><dd>${frNum(e.feeText())}</dd></div>`}
         </dl>
         ${NETS[S.net].fam === "evm" ? `<div class="fee-rows" role="radiogroup" aria-label="Network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = (P.speed || "normal") === k;
           return `<button class="fee-row${on ? " on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}"><span class="fr-t"><b>${l}</b><small>${speedEta(S.net, k)}</small></span><span class="fr-v">${f ? `<b>${f.coin.replace("≈ ", "")}</b><small>${f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : "&nbsp;"}</small>` : `<b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b>`}</span></button>`; }).join("")}</div>` : ""}

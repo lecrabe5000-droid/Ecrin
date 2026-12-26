@@ -4997,6 +4997,8 @@ html:root[data-theme="light"] .bio-scr.bs2 .bs-scan::before { background: linear
 .es2 .es-fee { margin: -4px 0 8px; text-align: center; color: var(--muted); font-size: 13px; }
 /* Native app: the intro clears the clock and the Dynamic Island, and fits one screen */
 html:root .t3, html:root .tour2 { padding-top: max(12px, calc(env(safe-area-inset-top, 0px) + 6px)); min-height: 100dvh; box-sizing: border-box; }
+/* In a browser tab the wallet sits in a frame shorter than the window: as tall as the frame, so Continue is never cut off. */
+html:root[data-full] :is(.t3, .tour2, .t3w) { min-height: 100%; }
 html:root .t3 .onb-art { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
 @media (max-height: 760px) { html:root .t3 .onb-art { transform: scale(.88); } html:root .t3 .t3-copy h1 { font-size: 34px; } }
 /* iPhone/Android app: feel native. No grey tap flash, no long-press callout or text selection on controls, no 300 ms

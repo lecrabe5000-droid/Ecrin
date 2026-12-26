@@ -64,7 +64,7 @@ Help: https://ecrinprotocol.app/support/
 **Screenshots (1280×800, in this order):**
 1. `screenshot-1-home.png`: Self-custody, with a seatbelt. (home, with a withdrawal waiting and its Cancel button)
 2. `screenshot-2-safe.png`: Every withdrawal waits. Cancel any time. (the Safe)
-3. `screenshot-3-activity.png`: Know what's leaving, and stop it. (Activity, pending first)
+3. `screenshot-3-card.png`: Your Safe, your card. (choosing the Safe's card)
 4. `screenshot-4-shield.png`: Scams stopped before you sign. (a blocked scam site)
 5. `screenshot-5-review.png`: Fee and arrival time, before you send. (the send review)
    Made with tools/store-shots (cap-store.js, then compose-wide.js).

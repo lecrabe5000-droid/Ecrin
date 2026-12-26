@@ -20,8 +20,8 @@ const scr = (l, n, w, x, y, h) => `<div class="s" style="width:${w}px;left:${x}p
 const text = (x, y, w, z, [a, e, s], gap, brand, foot) => `<div class="t" style="left:${x}px;top:${y}px;width:${w}px"><div class="b" style="font-size:${brand}px;margin-bottom:${gap}px">${MARK}Ecrin</div><h1 style="font-size:${z}px">${a}<em>${e}</em></h1>${s ? `<p style="max-width:33em;font-size:${Math.round(z * 0.36)}px;margin-top:${Math.round(z * 0.42)}px">${s}</p>` : ""}${foot ? `<small style="font-size:16px;margin-top:44px">Early access · Not audited</small>` : ""}</div>`;
 const CH = [["1-home", "home", "Self-custody,", "with a seatbelt.", "Spend from your Wallet. Keep the rest in your Safe, where every withdrawal waits."],
   ["2-safe", "safe", "Every withdrawal waits.", "Cancel any time.", "You choose the delay. Until it ends, one tap keeps your money where it is."],
-  ["3-activity", "activity", "Know what's leaving,", "and stop it.", "Pending withdrawals come first, with the time left and the network."],
-  ["4-shield", "tour-shield", "Scams stopped", "before you sign.", "Known scam sites are blocked, and every request is explained in plain words."],
+  ["3-card", "card", "Your Safe,", "your card.", "Pick a colour, a design or a living piece of art for the card your money sits behind."],
+  ["4-shield", "shield", "Scams stopped", "before you sign.", "Known scam sites are blocked, and every request is explained in plain words."],
   ["5-review", "review", "Fee and arrival time,", "before you send.", "The amount, the address and the network, all on one page."]];
 (async () => { const b = await chromium.launch({ args: ["--allow-file-access-from-files"] });
   const r = async (w, h, out, html) => { const p = await b.newPage({ viewport: { width: w, height: h } }), f = `${OUT}/_${path.basename(out)}.html`; fs.writeFileSync(f, `<!doctype html><meta charset="utf-8">${css}<div class="c${out.startsWith("chrome/") ? " l" : ""}" style="width:${w}px;height:${h}px">${html}</div>`); await p.goto("file://" + f); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(250); await p.screenshot({ path: `${OUT}/${out}` }); await p.close(); fs.unlinkSync(f); };
