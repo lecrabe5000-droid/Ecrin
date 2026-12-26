@@ -36,7 +36,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
   3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
-  5. **[P1] 0.30.195 on a phone, 15 min (once built), then Google Play yes or no:** ARB's value, the total and the coin logos; type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
+  5. **[P1] 0.30.196 on a phone, 15 min (once built; 0.30.195 half checked Dec 26: the paused message works; 0.30.196 fixes the slide that swelled on iPhone, the cut-off welcome slides in a Chrome tab, a French fee), then Google Play yes or no:** ARB's value, the total and the coin logos; type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins, 10 min:** test POL (Polygon Amoy) to 0xC0251A58e7542F1aCd9c60E870bA34e882f4f463 at faucet.polygon.technology; test SUI
@@ -189,6 +189,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 5. **[P1] Chrome Web Store**: 0.30.172 and the light pictures submitted for review Dec 22 (owner). Before that: 0.30.169 submitted for review Dec 21 (evening, owner's go); 0.30.159 was submitted Dec 20. Pictures by hand (owner).
 
 ## Next
+- **New store pictures (Dec 26, the current design):** Google Play uploaded on the owner's yes. Chrome: extension/store/*.png, by hand (owner), together with the next version sent to Chrome.
 - **Chrome Web Store pictures:** done Dec 22 (owner), light blue-white set (extension/store/*.png). Link preview live; Google
   Play banner sent for review Dec 21.
 - Safe alerts, Dec 21: BNB reads 48 Club then dRPC when publicnode refuses; Base (300 blocks a minute) keeps up on its
