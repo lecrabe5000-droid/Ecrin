@@ -6248,13 +6248,13 @@ document.addEventListener("pointerdown", (e) => {
   const sl = k.parentElement, act = sl.dataset.slide, max = sl.clientWidth - k.offsetWidth - 8, x0 = e.clientX, id = e.pointerId, snap = gestureSnap(); let dx = 0;
   e.preventDefault(); k.setPointerCapture(id); sl.classList.add("drag"); k._sliding = true;
   const move = (ev) => { if (ev.pointerId !== id) return; dx = Math.max(0, Math.min(max, ev.clientX - x0)); k.style.transform = `translateX(${dx}px)`; sl.style.setProperty("--p", (dx / max).toFixed(3)); };
-  const back = () => { k.style.transform = ""; sl.classList.remove("done"); sl.style.setProperty("--p", 0); };
+  const back = () => { k.style.transform = ""; sl.classList.remove("sl-end"); sl.style.setProperty("--p", 0); };
   const end = (ok) => {
     k.removeEventListener("pointermove", move); k.removeEventListener("pointerup", up); k.removeEventListener("pointercancel", cancel); k.removeEventListener("lostpointercapture", cancel);
     document.removeEventListener("visibilitychange", cancel); sl.classList.remove("drag"); k._sliding = false;
     if (!ok) return back();
     if (dx >= max * 0.9 && gestureStill(snap)) {
-      k.style.transform = `translateX(${max}px)`; sl.classList.add("done"); haptic("heavy");
+      k.style.transform = `translateX(${max}px)`; sl.classList.add("sl-end"); haptic("heavy");
       // Still the same sheet, account and amounts 160 ms later, with the app in front: only then act.
       setTimeout(() => { if (gestureStill(snap)) actions[act](); else back(); }, 160);
     } else { back(); if (dx < 6) { sl.classList.remove("nudge"); void sl.offsetWidth; sl.classList.add("nudge"); } }

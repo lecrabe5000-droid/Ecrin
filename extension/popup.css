@@ -1809,7 +1809,7 @@ button.sf-tile { cursor: pointer; }
 .sl-k svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .slide.off { opacity: .4; } .slide.off .sl-k { cursor: default; } .slide.off .sl-t { animation: none; }
 .slide.nudge .sl-k { animation: sl-nudge .5s cubic-bezier(.3, .7, .3, 1); } @keyframes sl-nudge { 40% { transform: translateX(26px); } }
-.slide.done .sl-t { opacity: 0; } .slide.done::before { width: 100%; transition: width .2s; }
+.slide.sl-end .sl-t { opacity: 0; } .slide.sl-end::before { width: 100%; transition: width .2s; }
 :root[data-theme="light"] .rt, :root[data-theme="light"] .slide, :root[data-theme="light"] .mv-pcts button { background: #f4f4f6; }
 @media (prefers-reduced-motion: reduce) { .sl-t { animation: none; -webkit-text-fill-color: var(--ink); } .rl-f, .rl-d, .sl-k { transition: none; } }
 .rail { align-items: stretch; grid-template-columns: 1fr 48px 1fr; } .rl { align-self: center; } .rt { padding: 10px 12px; } .rt-ic { margin-bottom: 4px; }
@@ -5648,8 +5648,8 @@ html:root[data-theme] .home .shortcuts:not(#z)::after { content: ""; flex: 0 0 8
 @media (prefers-reduced-motion: reduce) { #panel .tk-chart.draw .tk-ln, #panel .tk-chart.draw .tk-ar { animation: none; } }
 /* 0.30.93 — the slide stays clipped to its pill on iPhone (no giant circle when it finishes), and hands off with a short fade */
 .slide { isolation: isolate; -webkit-mask-image: -webkit-radial-gradient(white, black); transform: translateZ(0); }
-.slide.done { transition: opacity .22s ease .12s; opacity: 0; }
-.slide.done::before { transition: width .16s ease-out; }
+.slide.sl-end { transition: opacity .22s ease .12s; opacity: 0; }
+.slide.sl-end::before { transition: width .16s ease-out; }
 /* 0.30.94 — going back from a coin is the reverse of opening it: the page shrinks back and fades while home
    grows back and brightens together (the brightness used to snap in one frame), and the bottom bar rises with it. */
 body.grow-open #root, :root[data-theme] body.grow-open #root { transition: transform .36s cubic-bezier(.2, .9, .2, 1), filter .36s ease, border-radius .36s ease !important; }
