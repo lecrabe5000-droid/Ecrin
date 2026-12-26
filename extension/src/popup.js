@@ -3092,6 +3092,7 @@ function renderPanel(enter = false) {
   const grow = P.grow && performance.now() - (P.openedAt || 0) < 700 ? P.grow : null;
   const was = enter ? 0 : el.querySelector(".pane")?.scrollTop || 0;
   const kf = enter ? () => {} : keepFocus(el); // a new screen starts fresh; a redraw of this one keeps focus
+  const cross = enter ? null : sealFrom(el, P, was), ghost = enter || cross ? null : el.querySelector(".seal-ghost");
   el.innerHTML = `<div class="pane${was > 6 ? " scrolled" : ""}${enter || P.fresh ? " fresh" : ""}${since < 2300 ? " trace" : ""}${grow ? " grow" : ""}${atTab(P) ? " as-tab" : ""}${SHEET_PANES.has(P.p) && !S.pstack?.length ? " as-sheet" : ""}" style="--tt:${-Math.round(since)}ms${grow ? `;--gx:${Math.round(grow.x)}px;--gy:${Math.round(grow.y)}px` : ""}">${SHEET_PANES.has(P.p) && !S.pstack?.length ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : ""}${body}</div>${sheetHTML(P)}`; translate(el, S.lang);
   kf(); globalThis.__pm?.("p:dom");
   el.classList.toggle("sheeted", SHEET_PANES.has(P.p) && !S.pstack?.length);
@@ -3102,9 +3103,10 @@ function renderPanel(enter = false) {
   else if (enter) S.slideT = performance.now();
   if (enter && !atTab(P)) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
   globalThis.__pm?.("p:pre");keepCard(el);bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el); globalThis.__pm?.("p:hooks");
-  if (P.seal && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
+  if (cross) sealCross(el, P, cross); else if (ghost) el.append(ghost); // a redraw in the middle of the fade: it carries on
+  if (P.seal && P.step === "done") { if (!P.sealDone) markHas(); /* the page's final layout, before the diamond is placed on it */ if (P.sealDone) sealPose(420); else if (P.sealing) sealPose(P.sealMs || 0); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
-  const pane = el.querySelector(".pane"); stepIn(pane, P, enter); if (pane) { const sync = () => { const y = pane.scrollTop; pane.classList.toggle("scrolled", y > 6); if (P.p === "vault") vtSync(pane, y); }; if (P.p === "vault" && was) vtSync(pane, was); pane.addEventListener("scroll", sync, { passive: true }); } // (a page just built is at the top: reading its scroll here forced a full layout mid-tap)
+  const pane = el.querySelector(".pane"); stepIn(pane, P, enter || !!cross); if (pane) { const sync = () => { const y = pane.scrollTop; pane.classList.toggle("scrolled", y > 6); if (P.p === "vault") vtSync(pane, y); }; if (P.p === "vault" && was) vtSync(pane, was); pane.addEventListener("scroll", sync, { passive: true }); } // (a page just built is at the top: reading its scroll here forced a full layout mid-tap)
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
   // a screen whose content fits never scrolls (no drift, no rubber band); re-checked on every redraw, so one that grows can
   // (checked just after the first frame is shown, so the measuring doesn't hold it)
@@ -3671,10 +3673,28 @@ function sealPose(ms) {
   q(".pr-bow").setAttribute("transform", `translate(0 ${-3 * (1 - settle) + 3 * (1 - fade)})`);
   q(".pr-tick").setAttribute("d", sealTick(m));
   if (q(".pr-seal")?.closest(".pr-send")) q(".pr-tick").setAttribute("opacity", at(150, 300)); // no lock edge to grow from: the check fades in as it forms
-  const r = at(82, 275), h = at(62, 170), b = at(86, 210);
-  const set = (el, o, y) => { if (el) { el.style.opacity = o; el.style.transform = y ? `translateY(${y}px)` : ""; } };
-  set(q(".pr-title"), h, 4 * (1 - h)); set(q(".pr-what"), h, 0); set(q(".pr-receipt"), r, 6 * (1 - r));
+  const r = at(82, 275), h = at(62, 170), b = at(86, 210), art = q(".pr-art"), e = 1 - at(0, 420), up = e && S.panel?.sealAt != null ? (S.panel.sealAt - art.offsetTop) * e : 0;
+  const set = (el, o, y) => { if (el) { el.style.opacity = o; el.style.transform = y ? `translateY(${y.toFixed(2)}px)` : ""; } };
+  set(art, 1, up); set(q(".pr-title"), h, up); set(q(".pr-what"), h, up); set(q(".pr-receipt"), r, up + 6 * (1 - r));
   const acts = document.querySelector("#panel .pr-acts"); if (acts) { acts.style.opacity = b; acts.inert = b < 0.55; }
+}
+/** The confirmation screens never cut. The screen you leave fades out over the one that arrives (no empty moment after
+ *  the slide), and when the network confirms the diamond glides from where it was to where the receipt needs it. */
+function sealFrom(el, P, top) {
+  const old = el.querySelector(".pane"), pr = old?.querySelector(".pr"), done = P.step === "done";
+  if (!P.seal || !old || P.sealDone || P.sealing || pressReduced.matches || document.hidden || !["sending", "done"].includes(P.step)) return null;
+  if (pr && pr.classList.contains("pr-ok") === done) return null; // the same moment, redrawn
+  return { old, top, at: pr ? pr.querySelector(".pr-art")?.offsetTop : null };
+}
+function sealCross(el, P, c) {
+  const pane = el.querySelector(".pane"), art = pane?.querySelector(".pr-art"), g = c.old; if (!art) return;
+  g.classList.add("seal-ghost"); g.inert = true; g.setAttribute("aria-hidden", "true"); g.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+  g.style.setProperty("background", "none", "important"); g.style.setProperty("box-shadow", "none", "important"); // only its words show: the new screen is already behind
+  el.append(g); g.scrollTop = c.top;
+  const gone = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" }); gone.onfinish = gone.oncancel = () => g.remove();
+  const ease = "cubic-bezier(.2, .75, .25, 1)", inn = (x, from, duration, delay) => x?.animate([{ opacity: 0, ...from }, { opacity: 1, transform: "none" }], { duration, delay, easing: ease, fill: "backwards" });
+  if (c.at != null) { P.sealAt = c.at; return; } // confirmed: sealPose carries the diamond and its title from there
+  inn(art, { transform: "scale(.94)" }, 360, 80); inn(pane.querySelector(".pr-copy"), { transform: "translateY(8px)" }, 320, 110); inn(pane.querySelector(".pfoot"), {}, 260, 130);
 }
 /** Plays the confirmation once per protection: re-renders, refreshes and coming back never replay it. */
 function sealPlay(P) {
@@ -3682,7 +3702,7 @@ function sealPlay(P) {
   const end = () => { P.sealing = false; P.sealDone = true; sealPose(420); const acts = document.querySelector("#panel .pr-acts"); if (acts) acts.inert = false; };
   if (pressReduced.matches || document.hidden) return end();
   P.sealing = true; const t0 = performance.now(); // the success haptic already played when the network confirmed: no second one
-  const step = (now) => { if (S.panel !== P || document.hidden || pressReduced.matches) return end(); const ms = Math.min(420, now - t0); sealPose(ms); if (ms < 420) requestAnimationFrame(step); else end(); };
+  const step = (now) => { if (S.panel !== P || document.hidden || pressReduced.matches) return end(); const ms = P.sealMs = Math.max(0, Math.min(420, now - t0)); sealPose(ms); if (ms < 420) requestAnimationFrame(step); else end(); };
   sealPose(0); requestAnimationFrame(step);
 }
 

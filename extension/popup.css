@@ -6929,3 +6929,7 @@ html:root:root[data-theme="light"] #panel :is(.seg, .seg2):not(#z) { background:
 html:root:root[data-theme="light"] #panel :is(.seg, .seg2) :is(.on, [aria-pressed="true"]):not(#z) { background: #fff !important; box-shadow: 0 1px 3px rgba(16, 24, 56, .14) !important; }
 /* The two buttons of the empty Home card are the same height. */
 html:root .am-b > .btn:not(#z) { height: auto !important; min-height: 48px !important; align-self: stretch; }
+
+/* The screen that leaves a confirmation: only its words and controls fade, over the new one (no second diamond, no second header). */
+html:root #panel .pane.seal-ghost { pointer-events: none; transition: none !important; z-index: 1; }
+#panel .pane.seal-ghost > .phead, #panel .pane.seal-ghost .pr-art { visibility: hidden; }
