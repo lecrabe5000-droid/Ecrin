@@ -34,15 +34,13 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      contracts: evm-pauser unpause, and `noDeposits` in extension/src/sui.js.
   2. **[P0] Security reports: DONE Dec 26.** The first reply is sent; credit the reporter once the contracts are replaced.
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
-  3. **[P0] Other emails:** received Dec 26, being checked one by one. 0.30.197: the approval screen for websites reads who gains control in the simulated result (Solana and Ethereum, Permit2 included), and names Solana Mainnet.
-  4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
+  3. **[P0] Other emails:** five received Dec 26, all checked; replies written for the owner to send (the one about the approval screen only once 0.30.197 is out). Fixes for contracts not on main networks go with the review branch.
+  4. **[P0] Reown dashboard: DONE Dec 26** (owner).
   5. **[P1] 0.30.196: phone test DONE Dec 26 (owner: everything works); sent to Google Play production the same day on the owner's yes (Google reviews it first).** Left to check on a phone when there's a moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
-  6. **[P1] Free test coins, 10 min:** test POL (Polygon Amoy) to 0xC0251A58e7542F1aCd9c60E870bA34e882f4f463 at faucet.polygon.technology; test SUI
-     (testnet) to 0x7f8c3d23e7849c4a154f4d5ca68011e5ca5259cb85338acdeeadf9feb7a3ca1f at faucet.sui.io. Claude then publishes both test contracts.
-  7. **[P1] Multisig, 25 min:** about 0.00002 ETH on Base to signer 1 (0x04Fc96375e8F5bE9DBad55C2e16d3A4ACc52C49F), then the two empty tests on
-     ecrinprotocol.app/approve/ (signers 2 + 1, then 3 + 1). All three signers must have worked before the deposit brake moves there.
+  6. **[P1] Free test coins: DONE Dec 26** (owner; both arrived). Polygon Amoy and Sui testnet contracts being published.
+  7. **[P1] Multisig, two empty tests:** signer 1 is funded (0.00011 ETH), but on Dec 26 at 23:46 UTC the multisig on Base still counted 0 transactions: neither test was sent. On ecrinprotocol.app/approve/ each test needs a free signature AND a "Send as Signer 1" (signers 2 + 1, then 3 + 1). All three signers must have worked before the deposit brake moves there.
   8. **[P1] Audit quotes, 15 min:** the email is written and was sent to the owner as a file on Dec 25, with 3 firms and a polite answer for SYVORN
      (no named team or published report found). Send it to 2 or 3 firms.
   9. **[P1] Money alert by email, 10 min:** turn it on, confirm the address, send over 10 cents, screenshot in the real inbox.
