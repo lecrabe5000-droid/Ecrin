@@ -27,9 +27,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   2. **[P0] Security report, 5 min:** send the reply prepared on Dec 25, if not sent yet.
   3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
-  5. **[P1] 0.30.191 on a phone, 10 min:** type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
+  5. **[P1] 0.30.192 on a phone, 10 min:** type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
-     Then yes or no for Google Play production.
+     (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins, 10 min:** test POL (Polygon Amoy) to 0xC0251A58e7542F1aCd9c60E870bA34e882f4f463 at faucet.polygon.technology; test SUI
      (testnet) to 0x7f8c3d23e7849c4a154f4d5ca68011e5ca5259cb85338acdeeadf9feb7a3ca1f at faucet.sui.io. Claude then publishes both test contracts.
   7. **[P1] Multisig, 25 min:** about 0.00002 ETH on Base to signer 1 (0x04Fc96375e8F5bE9DBad55C2e16d3A4ACc52C49F), then the two empty tests on
@@ -47,6 +47,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     Token rows match the other coins, sorted by value. The page fades out under the phone's clock. The phone test in item 5 is now for 0.30.192.
   10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
+  12. **[P2] Telegram bot picture, 5 min:** change the Ecrin bot's picture (in Telegram: @BotFather, /setuserpic, pick the bot, send the picture).
+      Claude prepares the picture from the Ecrin logo.
+  13. **[P2] Swap "Max" leaves a crumb:** it rounds down to 6 decimals, so a token swap keeps a dust balance. Max should swap the exact balance.
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
     Sepolia (30 min), the Chrome upload (after 0.30.172's review), the App Store update (after 0.30.110's review).
   - Claude, no approval needed: search every Safe contract for the same kind of gap as the Dec 25 report; prepare and test the mainnet pause and
