@@ -21,13 +21,19 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
-- **Sat Dec 26: everything waiting on the owner** (about 2 h 05; the morning plan starts from this list, and drops only what is confirmed done).
+- **Sat Dec 26, checked 12:50 UTC:** Google Play public is now 0.30.192. App Store 0.30.110 still waiting for review (day 12). Chrome 0.30.172 in review,
+  public version not readable from here. Alerts: every main network up to date. 0.30.193 on TestFlight and Android internal; its iOS simulator check was
+  cancelled, the real iPhone build passed. No new pull request or Astra branch.
+- **Sat Dec 26: everything waiting on the owner** (about 2 h 10; the morning plan starts from this list, and drops only what is confirmed done).
+  0. **[P0] Ship 0.30.194, yes or no, 2 min.** In 0.30.192 (public on Google Play) and 0.30.193, a token's price that comes late leaves it at "—" and out
+     of the total until it arrives: a wrong total on screen, no money at risk. Built and tested, branch token-price-first. Also: coin logos at once,
+     never a letter while one loads. Needs: go for TestFlight, Android testers, then Google Play after the phone test.
   1. **[P0] Decision, 5 min:** pause new deposits on the 8 current mainnet contracts, yes or no. Nobody's money moves, withdrawals keep working.
      Claude writes and tests the action first, runs it only after a yes.
   2. **[P0] Security report, 5 min:** send the reply prepared on Dec 25, if not sent yet.
   3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
-  5. **[P1] 0.30.193 on a phone, 10 min:** type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
+  5. **[P1] 0.30.194 on a phone, 15 min (once built), then Google Play yes or no:** ARB's value, the total and the coin logos; type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins, 10 min:** test POL (Polygon Amoy) to 0xC0251A58e7542F1aCd9c60E870bA34e882f4f463 at faucet.polygon.technology; test SUI
@@ -47,11 +53,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     Token rows match the other coins, sorted by value. The page fades out under the phone's clock.
   - DONE Dec 25 (late evening), 0.30.193, on the owner's yes (TestFlight and Android testers, not Google Play): Protect, Withdraw and Send
     confirmations glide (no empty screen after the slide, no receipt flash, the diamond moves instead of jumping); Max in Swap sends a
-    token's exact balance, so nothing is left behind. The phone test in item 5 is now for 0.30.193; then yes or no for Google Play.
+    token's exact balance, so nothing is left behind. The phone test in item 5 moved to 0.30.194.
   10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   12. **[P2] Telegram bot picture, 5 min:** change the Ecrin bot's picture (in Telegram: @BotFather, /setuserpic, pick the bot, send the picture).
-      Claude prepares the picture from the Ecrin logo.
+      The picture is ready (sent to the owner Dec 26).
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
     Sepolia (30 min), the Chrome upload (after 0.30.172's review), the App Store update (after 0.30.110's review).
   - Claude, no approval needed: search every Safe contract for the same kind of gap as the Dec 25 report; prepare and test the mainnet pause and
