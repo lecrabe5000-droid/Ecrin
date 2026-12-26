@@ -37,7 +37,7 @@ export const ABI = [
   "function hasVault(address owner) view returns (bool)",
   "function getVault(address owner) view returns (uint256 balance, uint64 withdrawDelay, uint64 ruleDelay, uint256 dailyLimit, uint64 lockedUntil, address guardian, uint64 spentDay, uint256 spentToday, address[] trusted, (uint32 id, uint256 amount, address dest, uint64 readyAt)[] withdrawals, (uint32 id, (uint8 kind, uint256 value, address addr) change, uint64 readyAt)[] changes)",
   ...ERRORS.map(([code]) => `error ${code}()`).filter((e) => !/Overflow|WrongDestination/.test(e)),
-  "error VaultExists()", "error TransferFailed()", "error Reentered()",
+  "error VaultExists()", "error DepositsPaused()", "function depositsPaused() view returns (bool)", "error TransferFailed()", "error Reentered()",
   // staking (Lido), where the contract has it
   "function stakeEth(uint256 amount)", "function unstakeEth(uint256 wst) returns (uint256)", "function claimUnstaked(address owner, uint256 requestId)",
   "function getStake(address owner) view returns (uint256 wst, uint256[] requests)", "error StakingOff()",
@@ -91,6 +91,8 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
 
   // Tron reuses this client: EVM.toHex turns its T… addresses into the 0x form the contract speaks, EVM.show turns
   // them back for display, EVM.decimals is 6 (TRX), and EVM.sendTx signs and sends a call the Tron way.
+  // New deposits can be paused (never withdrawals): said before anything is signed, so no fee is spent finding out.
+  const open = async () => { if (await contract.depositsPaused().catch(() => false)) throw Object.assign(new Error(ERRORS.find(([c]) => c === "DepositsPaused")[1]), { code: "DepositsPaused" }); };
   const toHex = EVM.toHex || ((a) => a), show = EVM.show || ((h) => h);
   const H = (a) => ethers.getAddress(toHex(String(a).trim()));
   class Addr {
@@ -188,6 +190,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       ops: {
         // The Safe pulls the coins, so the wallet approves the amount first when it hasn't already.
         deposit: async (amount) => {
+          await open(); // (before the approval, which costs a fee)
           const signer = await getSigner(), me = H(await signer.getAddress()), left = await erc.allowance(me, EVM.address);
           const approve = async (v) => { if (EVM.sendTx) await EVM.sendTx(await erc.approve.populateTransaction(EVM.address, v)); else await (await erc.connect(signer).approve(EVM.address, v)).wait(); };
           if (left < BigInt(amount)) {
@@ -314,8 +317,8 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     },
     latestBlock: () => read.getBlockNumber(),
     ops: {
-      create: ({ kind, guardian, until }) => tx((c) => c.createVault(PRESETS[kind], guardian ? H(guardian) : ethers.ZeroAddress, until || 0)),
-      deposit: (units) => tx((c) => c.deposit({ value: toWei(units) })),
+      create: async ({ kind, guardian, until }) => (await open(), tx((c) => c.createVault(PRESETS[kind], guardian ? H(guardian) : ethers.ZeroAddress, until || 0))),
+      deposit: async (units) => (await open(), tx((c) => c.deposit({ value: toWei(units) }))),
       sendToTrusted: (dest, units) => tx((c) => c.sendToTrusted(H(dest), toWei(units))),
       requestWithdrawal: (dest, units) => tx((c) => c.requestWithdrawal(H(dest), toWei(units))),
       cancelWithdrawal: (id) => tx((c) => c.cancelWithdrawal(id)),

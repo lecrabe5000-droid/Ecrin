@@ -31,11 +31,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   1. **[P0] New deposits paused on the 8 mainnet contracts, on the owner's yes (Dec 26).** Done on Base, Arbitrum, Optimism, BNB, HyperEVM, Polygon and
      Avalanche. Left: Ethereum, whose fee account needs about 0.0003 ETH (0x72db100D7B49dD0c331799FBcAf16C0Fa2f418Bd); then run evm-pauser, pause, ethereum.
      Withdrawals, cancels and rules work as before. The Sui contract has no such brake: decide whether the wallet stops offering new Sui deposits.
-     0.30.195 (branch paused-words, needs a yes to ship) says it in plain words before anything is signed.
+     DONE Dec 26, on the owner's yes (TestFlight and Android testers): 0.30.195 says it in plain words before anything is signed.
   2. **[P0] Security report, 5 min:** send the reply prepared on Dec 25, if not sent yet.
   3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
-  5. **[P1] 0.30.194 on a phone, 15 min (once built), then Google Play yes or no:** ARB's value, the total and the coin logos; type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
+  5. **[P1] 0.30.195 on a phone, 15 min (once built), then Google Play yes or no:** ARB's value, the total and the coin logos; type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins, 10 min:** test POL (Polygon Amoy) to 0xC0251A58e7542F1aCd9c60E870bA34e882f4f463 at faucet.polygon.technology; test SUI

@@ -954,6 +954,7 @@ Object.assign(FR, { "Commitments": "Engagements", "Trusted sends always wait": "
   "On for good": "Activé pour de bon", "Turn on for good": "Activer pour de bon", "Add a guardian first.": "Ajoutez d'abord un gardien.",
   "On for good: a commitment": "Activé pour de bon : un engagement", "On for good: a commitment on your Safe": "Activé pour de bon : un engagement sur votre Safe",
   "This can never be undone: not by you, not by Ecrin, not after any delay. It applies now, on every network where your Safe has commitments.": "Ceci ne peut jamais être défait : ni par vous, ni par Ecrin, ni après aucun délai. Ça s'applique tout de suite, sur chaque réseau où votre Safe a des engagements.",
+  "New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected.": "Les nouveaux dépôts sont en pause pour l'instant. Votre Safe fonctionne toujours : les retraits, les annulations et les règles ne changent pas.",
   "A commitment on this Safe rules that out, for good.": "Un engagement sur ce Safe l'interdit, pour de bon.", "Your guardian must approve this change first.": "Votre gardien doit d'abord approuver ce changement." });
 FR_RE.unshift([/^(\d+) on$/, "$1 activés"]);
 FR_RE.unshift([/^On (.+)\. If your heir ever takes over your Safe, it starts without them\.$/, "Sur $1. Si votre héritier reprend un jour votre Safe, il repart sans eux."]);

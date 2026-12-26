@@ -62,6 +62,19 @@ describe("app/evm.js client", () => {
     expect((await client.fetchVault(owner.address)).changes.at(-1).change).to.deep.equal({ kind: "SetGuardian", value: null });
   });
 
+  it("paused deposits: said in plain words before anything is signed; withdrawals still work", async () => {
+    const vault = await ethers.getContractAt("EcrinVault", vaultAddr), n = () => ethers.provider.getTransactionCount(owner.address);
+    const pauser = (await ethers.getSigners()).find((s) => s.address === owner.address); await vault.connect(pauser).setDepositsPaused(true);
+    const before = await n(), mock = client.token("0x" + "11".repeat(20));
+    for (const f of [() => client.ops.deposit(1e9), () => client.ops.create({ kind: "strong" }), () => mock.ops.deposit(5n)]) {
+      const e = await f().catch((x) => x); expect(e.message).to.match(/^New deposits are paused for now/); expect(mod.explainEvmError(e, client.iface).message).to.equal(e.message);
+    }
+    expect(await n()).to.equal(before);
+    await client.ops.requestWithdrawal(client.key(bank.address), 1e8); const v = await client.fetchVault(owner.address);
+    await client.ops.cancelWithdrawal(v.withdrawals.at(-1).id);
+    await vault.connect(pauser).setDepositsPaused(false);
+  });
+
   it("explains contract errors in plain words", async () => {
     try { await client.ops.requestWithdrawal(client.key(bank.address), 100e9); expect.fail("should revert"); }
     catch (e) { expect(mod.explainEvmError(e)).to.deep.equal({ code: "InsufficientFunds", message: "Not enough funds that aren't already queued." }); }
