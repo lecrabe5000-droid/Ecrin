@@ -63,7 +63,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
   13. **[P1] LAST, once everything else is done (owner's order, Dec 26): Chrome Web Store, new version and new pictures together, about 10 min, by hand.**
-     Version: the newest one, 0.30.197 or later (safer approval screen for websites). Pictures: extension/store/*.png, English and French.
+     Version: the newest one, 0.30.197 or later (safer approval screen for websites). Pictures: extension/store/*.png (5 screenshots, 2 banners, icon).
      First check that 0.30.172's review has ended. Claude sends the zip and the pictures when it's time.
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
     Sepolia (30 min), the Chrome upload (after 0.30.172's review), the App Store update (after 0.30.110's review).
