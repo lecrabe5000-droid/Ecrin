@@ -65,3 +65,17 @@ console.log("sui ok");
   await assert.rejects(e.propose({ kind: "AddTrusted", value: eth }), /full Sui address/);
   console.log("sui: Ethereum addresses refused ✓");
 }
+
+// Sui mainnet takes no new Safe and no new deposit for now: refused in plain words before anything is built or signed.
+// The test network, and everything that takes money out or manages the Safe, is not concerned.
+{
+  const { suiEngine, SUI_MAIN } = await import("../src/sui.js");
+  const mk = (N) => suiEngine({ acct: { sui: new Uint8Array(32).fill(7) }, dev: { suiApi: "http://127.0.0.1:9/none" }, N: { ...N, safe: { package: "0x2", registry: "0x3" } } });
+  const m = mk(SUI_MAIN), t = mk(SUI), paused = /New deposits are paused for now/, ad = "0x" + "ab".repeat(32);
+  assert.equal(SUI_MAIN.noDeposits, true); assert.ok(!SUI.noDeposits);
+  await assert.rejects(m.createVault("strong"), paused); await assert.rejects(m.protect("native", 1e9), paused);
+  for (const [n, f] of [["withdraw", () => m.request("native", ad, 1)], ["cancel", () => m.cancel("native", 1)], ["release", () => m.execute("native", 1)], ["rules", () => m.propose({ kind: "SetWithdrawDelay", value: 3600 })],
+    ["testnet deposit", () => t.protect("native", 1e9)], ["testnet open", () => t.createVault("strong")]])
+    await assert.rejects(f(), (e) => !paused.test(e.message), `${n} must not be paused`);
+  console.log("sui: mainnet deposits off, withdrawals and rules untouched ✓");
+}

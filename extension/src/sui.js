@@ -20,6 +20,7 @@ export const SUI = {
 // Mainnet, real money. USDC is Circle's (developers.circle.com), checked on-chain (symbol USDC, 6 decimals).
 export const SUI_MAIN = {
   ...SUI, key: "suim", net: "Mainnet", real: true, api: "https://graphql.mainnet.sui.io/graphql", faucet: null, contract: SUI_SAFE.mainnet?.package || null, safe: SUI_SAFE.mainnet || null,
+  noDeposits: true, // new Safes and deposits are off until the next contract; withdrawals, cancels and rules work as before
   usdc: "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
   explorer: (k, id) => `https://suiscan.xyz/mainnet/${k === "tx" ? "tx" : k === "token" ? "coin" : "account"}/${id}`,
 };
@@ -281,6 +282,8 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
   // run by the package it was opened on, since Sui keeps every package callable and they don't share a registry.
   const SAFE = N.safe, pkg = SAFE?.package;
   const PKGS = SAFE ? [{ ...SAFE, older: undefined }, ...(SAFE.older || [])].filter((x) => x?.package) : [];
+  // New deposits can be off on a network (never withdrawals): said before anything is signed, so no fee is spent.
+  const open = () => { if (N.noDeposits) throw Object.assign(new Error("New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected."), { code: "DepositsPaused" }); };
   let safeId = null, safePkg = null, safeStrict = false, strictIds = new Set(), safeLine = null;
   const isvCache = {};
   async function sharedRef(id) {
@@ -441,6 +444,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
         return { open: true, staked: items.reduce((t, x) => t + x.amount, 0), rewards: null, items, room: items.length < 4, feePct: 8 };
       },
       async stake(amount, from = "safe") {
+        if (from === "wallet") open();
         const s = await safeObj(); if (!safeLine?.staking) throw new Error("Staking isn't on for this Safe yet.");
         if (amount < 1e9) throw new Error("Sui stakes 1 SUI or more.");
         const v = await pickValidator(), at = safeLine.latest || safeLine.package;
@@ -457,6 +461,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
     async vault() { const v = pkg ? await readSafe() : null; return v ? { main: v, usdc: null } : null; },
     vaultAddress: () => safeId,
     async createVault(kind = "strong", { guardian = null, until = null } = {}) {
+      open();
       // one Safe per wallet: an older package's Safe counts too (each package has its own registry)
       safeId = null; if (await findSafe()) throw new Error(SAFE_ERRORS[14]);
       const [wd, rd] = SUI_PRESETS[kind] || SUI_PRESETS.strong;
@@ -466,7 +471,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       if (safeStrict) await propose({ kind: "SetTrustedWaits", value: true }).catch((e) => console.warn("trusted waits", e));
       return r;
     },
-    async protect(asset, amount) { if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); return safeRun("deposit", [await safeObj(), { deposit: BigInt(Math.round(amount)) }], BigInt(Math.round(amount))); },
+    async protect(asset, amount) { if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); open(); return safeRun("deposit", [await safeObj(), { deposit: BigInt(Math.round(amount)) }], BigInt(Math.round(amount))); },
     async request(asset, dest, amount) { if (!fullSuiAddr(dest)) throw new Error("That isn't a full Sui address (64 characters after 0x)."); if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); return safeRun("request_withdrawal", [await safeObj(), { pure: addr(String(dest)) }, { pure: u64(BigInt(Math.round(amount))) }, { clock: true }]); },
     async sendTrusted(asset, dest, amount) { if (!fullSuiAddr(dest)) throw new Error("That isn't a full Sui address (64 characters after 0x)."); return safeRun("send_to_trusted", [await safeObj(), { pure: addr(String(dest)) }, { pure: u64(BigInt(Math.round(amount))) }, { clock: true }]); },
     async cancel(asset, id) { return safeRun("cancel_withdrawal", [await safeObj(), { pure: u64(id) }]); },

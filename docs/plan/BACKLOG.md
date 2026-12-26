@@ -28,13 +28,13 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   0. **[P0] Ship 0.30.194, yes or no, 2 min.** In 0.30.192 (public on Google Play) and 0.30.193, a token's price that comes late leaves it at "—" and out
      of the total until it arrives: a wrong total on screen, no money at risk. Built and tested, branch token-price-first. Also: coin logos at once,
      never a letter while one loads. Needs: go for TestFlight, Android testers, then Google Play after the phone test.
-  1. **[P0] New deposits paused on the 8 mainnet contracts, on the owner's yes (Dec 26).** Done on Base, Arbitrum, Optimism, BNB, HyperEVM, Polygon and
-     Avalanche. Left: Ethereum, whose fee account needs about 0.0003 ETH (0x72db100D7B49dD0c331799FBcAf16C0Fa2f418Bd); then run evm-pauser, pause, ethereum.
-     Withdrawals, cancels and rules work as before. The Sui contract has no such brake: decide whether the wallet stops offering new Sui deposits.
-     DONE Dec 26, on the owner's yes (TestFlight and Android testers): 0.30.195 says it in plain words before anything is signed.
+  1. **[P0] New deposits paused on all 8 mainnet contracts: DONE Dec 26, on the owner's yes** (Ethereum last: a smaller tip, no top-up needed).
+     Withdrawals, cancels and rules work as before. The Sui contract has no such brake, so 0.30.197 stops offering new Sui mainnet Safes and
+     deposits (owner's yes, Dec 26); a Sui Safe already open is still shown, withdrawn from and managed. To open them again after the new
+     contracts: evm-pauser unpause, and `noDeposits` in extension/src/sui.js.
   2. **[P0] Security reports: DONE Dec 26.** The first reply is sent; credit the reporter once the contracts are replaced.
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
-  3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
+  3. **[P0] Other emails:** received Dec 26, being checked one by one. 0.30.197: the approval screen for websites reads who gains control in the simulated result (Solana and Ethereum, Permit2 included), and names Solana Mainnet.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
   5. **[P1] 0.30.196: phone test DONE Dec 26 (owner: everything works); sent to Google Play production the same day on the owner's yes (Google reviews it first).** Left to check on a phone when there's a moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.

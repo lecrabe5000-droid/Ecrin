@@ -9,7 +9,7 @@ import { ethers } from "ethers";
 import qrcode from "qrcode-generator";
 import { newPhrase, isPhrase, normalize, seal, open, deriveAccount, strength, WORDS } from "./keyring.js";
 import { NETS, BASE, USDC_BASE, engine, modeNets, setPendingHook, setSafeTokens } from "./chains.js";
-import { txEvents, setPrivate, PROXY } from "./netmode.js";
+import { txEvents, setPrivate, PROXY, solIsMain } from "./netmode.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
 import { bioEnable, bioUnlock, bioName, bioPossible, bioForget } from "./bio.js";
@@ -3363,7 +3363,7 @@ async function applyPendingLimit() {
 async function autoProtect(bal) {
   const G = S.guard, key = `${S.net}:${ENG?.address}`, { autoSeen = {} } = await local.get("autoSeen");
   const was = autoSeen[key]; autoSeen[key] = bal.native; await local.set({ autoSeen });
-  if (!G.auto || was == null || !(bal.native > was) || !S.vault || Date.now() - (S.lastTx || 0) < 90_000 || S.autoBusy) return;
+  if (NETS[S.net].noDeposits || !G.auto || was == null || !(bal.native > was) || !S.vault || Date.now() - (S.lastTx || 0) < 90_000 || S.autoBusy) return;
   const amount = Math.floor(((bal.native - was) * G.auto) / 100);
   const fee = NETS[S.net].fam === "sol" ? 3_000_000 : 0, minimum = NETS[S.net].fam === "sol" ? 1_000_000 : 1_000;
   if (amount < minimum || amount + fee > bal.native) return;
@@ -3903,11 +3903,14 @@ function safeSoonView(title) {
     <div class="pfoot">${early ? `<button class="btn primary xl" data-act="early-on">Use the Safe</button><button class="btn ghost" data-act="net-mode" data-v="test">Try it on Testnet instead</button>` : `<button class="btn xl" data-act="net-mode" data-v="test">Try the Safe on Testnet</button>`}</div>`;
 }
 /** The mainnets where the early-access Safe is live, by name ("Base, Ethereum … and Avalanche"). */
-const earlyList = () => { const n = Object.values(NETS).filter((N) => N.real && N.contract).map((N) => N.name); return n.length > 1 ? `${n.slice(0, -1).join(", ")} ${S.lang === "fr" ? "et" : "and"} ${n[n.length - 1]}` : n[0] || "Base"; };
-const noSafeHere = () => !netKeys().some(canSafe);
+const earlyList = () => { const n = Object.values(NETS).filter((N) => N.real && N.contract && !N.noDeposits).map((N) => N.name); return n.length > 1 ? `${n.slice(0, -1).join(", ")} ${S.lang === "fr" ? "et" : "and"} ${n[n.length - 1]}` : n[0] || "Base"; };
+const noSafeHere = () => !netKeys().some(hasSafe);
 // The selected network has no Safe (none deployed there, or not in this mode): Protect never opens on it.
 function notHereView(title) {
-  const where = earlyList();
+  const where = earlyList(), off = hasSafe(S.net) && NETS[S.net].noDeposits, more = netKeys().some(canSafe);
+  if (off) return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>Deposits are paused on ${esc(NETS[S.net].name)}</h2>
+    <p class="sub">New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected.</p></div>
+    <div class="pfoot">${more ? `<button class="btn primary xl" data-act="safe-pick" data-p="protect">Choose another coin</button>` : ""}</div>`;
   return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
     <p class="sub">${where ? `Your Safe works on ${where}. Choose a coin there to protect it.` : "The Safe isn't available on this network yet."} Nothing was moved.</p></div>
     <div class="pfoot">${where ? `<button class="btn primary xl" data-act="safe-pick" data-p="protect">Choose a coin</button>` : ""}</div>`;
@@ -3981,7 +3984,9 @@ const REBASING_RE = /^(stETH|AMPL|sOHM|USDM|rUSDY|eUSD|a(Eth|Arb|Pol|Bas|Opt|Ava
 const tokRebases = (ad, sym) => REBASING.has(String(ad).toLowerCase()) || REBASING_RE.test(String(sym || ""));
 /** A token that can go in this network's Safe: an Ethereum-style Safe that holds tokens, and not a rebasing token. */
 const tokSafeOk = (k, ad) => { const N = NETS[k]; return N?.fam === "evm" && !!N.tokens && canSafe(k) && !tokRebases(ad, tokMeta(k, ad).sym); };
-const canSafe = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || STORE || !!S.earlySafe); };
+const hasSafe = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || STORE || !!S.earlySafe); };
+/** A Safe there takes new money. One that stopped taking deposits is still read, withdrawn from and managed (hasSafe). */
+const canSafe = (k) => hasSafe(k) && !NETS[k].noDeposits;
 /** Bitcoin and XRP: a co-signed Safe, opened on its own (it needs its recovery key first), never in a batch. */
 const isCo = (k) => !!NETS[k]?.cosafe;
 // Every network with an open Safe. The network you're on uses its fresh copy (S.vault), so callers never read a
@@ -5569,7 +5574,7 @@ const actions = {
     const p = el.dataset.p; if (p === "vault" && el.matches?.(".hs")) S.cardFrom = el.getBoundingClientRect();
     // Right after unlocking, balances can still be last visit's: Safe screens wait for the live Safe (never act on old data).
     // Not loaded yet at all (just opened) counts too: otherwise a network looks like it has no Safe and asks to open one.
-    const slow = (k) => S.allSlow?.has(k), notLive = () => !S.all || S.all.some((r) => r.snap && !slow(r.k)) || [...(S.allWait || [])].some((k) => !slow(k)) || (S.vault === undefined && canSafe(S.net));
+    const slow = (k) => S.allSlow?.has(k), notLive = () => !S.all || S.all.some((r) => r.snap && !slow(r.k)) || [...(S.allWait || [])].some((k) => !slow(k)) || (S.vault === undefined && hasSafe(S.net));
     if (["protect", "withdraw", "earn", "rules"].includes(p) && notLive()) { // the Safe page itself opens at once and shimmers while it loads
       const done = toast("One moment: loading your Safe", "busy");
       for (let i = 0; i < 60 && notLive(); i++) await new Promise((r) => setTimeout(r, 250));
@@ -5587,7 +5592,7 @@ const actions = {
     }
     if (["send", "protect", "withdraw"].includes(p) && !S.panel) {
       // Protect and Withdraw only make sense where a Safe can live (on mainnet: Base, in early access).
-      const ok = (k) => p === "send" || canSafe(k), w = worth(), here = ok(S.net) ? w.items.filter((i) => i.k === S.net && (p === "withdraw" ? i.sav : i.chq) > 0) : [];
+      const ok = (k) => p === "send" || (p === "withdraw" ? hasSafe(k) : canSafe(k)), w = worth(), here = ok(S.net) ? w.items.filter((i) => i.k === S.net && (p === "withdraw" ? i.sav : i.chq) > 0) : [];
       const best = w.items.filter((i) => ok(i.k) && (p === "withdraw" ? i.sav : i.chq) > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0];
       if (p === "send") { /* chosen above */ }
       else if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
@@ -6583,7 +6588,7 @@ function approveView() {
   if (!R) return `<div class="splash">${LOGO}</div>`;
   if (R.gone) return `<div class="ap"><div class="ap-gone">${I.clock}<b>${R.nowallet ? "No wallet yet" : "This request has ended"}</b><span>${R.nowallet ? "Open Ecrin Wallet from the toolbar to create or import a wallet, then try again on the site." : "The site withdrew it, or it was already answered."}</span><button class="btn" onclick="window.close()">Close</button></div></div>`;
   const site = R.site, pv = R.pv, kind = R.kind;
-  const netName = R.fam === "sol" ? "Solana Devnet" : (() => { const n = Object.values(NETS).find((x) => x.E?.chainId === Number(R.chainId)); return n ? `${n.name} ${n.net}` : "Ethereum"; })();
+  const netName = R.fam === "sol" ? (R.chain ? solIsMain(R.chain) : isMain()) ? "Solana Mainnet" : "Solana Devnet" : (() => { const n = Object.values(NETS).find((x) => x.E?.chainId === Number(R.chainId)); return n ? `${n.name} ${n.net}` : "Ethereum"; })();
   const netKey = R.fam === "sol" ? "sol" : (Object.values(NETS).find((x) => x.E?.chainId === Number(R.chainId))?.key || "eth");
   const title = { mode: "Switch Ecrin to Mainnet?", connect: "Connect to this site?", sign: "Sign a message", solmsg: "Sign a message", typed: "Sign a permission", tx: "Approve a transaction", soltx: R.send ? "Approve a transaction" : "Sign a transaction" }[kind];
   const banners = [];
@@ -6597,7 +6602,7 @@ function approveView() {
   for (const n of pv?.notes || []) banners.push(["note", esc(n)]);
   const risky = site.phish || site.like || (pv?.danger || []).length > 0 || ((kind === "tx" || kind === "soltx") && !!pv?.fail);
   const loading = kind !== "connect" && kind !== "mode" && !pv;
-  const row = (sign, x) => `<div class="ap-r">${x.unit === "SOL" ? coin("sol") : x.unit === "USDC" ? coin("usdc") : x.unit === "ETH" ? coin("eth") : x.unit === "POL" ? coin("pol") : `<span class="coin tk">${esc(String(x.unit).slice(0, 1))}</span>`}<b class="${sign === "−" ? "out" : "in"}">${sign}${esc(frNum(x.amt))} ${esc(x.unit)}</b>${x.to ? `<small>to ${esc(short(x.to))}</small>` : ""}</div>`;
+  const row = (sign, x) => `<div class="ap-r">${/^(staked )?SOL$/.test(x.unit) ? coin("sol") : x.unit === "USDC" ? coin("usdc") : x.unit === "ETH" ? coin("eth") : x.unit === "POL" ? coin("pol") : `<span class="coin tk">${esc(String(x.unit).slice(0, 1))}</span>`}<b class="${sign === "−" ? "out" : "in"}">${sign}${esc(frNum(x.amt))} ${esc(x.unit)}</b>${x.to ? `<small>to ${esc(short(x.to))}</small>` : ""}</div>`;
   let body = "";
   if (kind === "mode") body = `<div class="ap-card"><div class="ap-li">${I.warn}<span>${esc(site.host)} uses <b>${esc(R.netName || "a Mainnet network")}</b>, a real-money network. Ecrin is in <b>Testnet</b> mode, so it can't connect there.</span></div><div class="ap-li">${I.check}<span>Switching shows your real balances and lets this site ask for approvals on Mainnet. You can switch back any time in Settings → Networks.</span></div></div>`;
   else if (kind === "connect") body = `<div class="ap-card"><div class="ap-li">${I.check}<span>See your ${R.fam === "sol" ? "Solana" : "Ethereum"} address and balances</span></div><div class="ap-li">${I.check}<span>Ask you to approve transactions</span></div><div class="ap-li no">${I.x}<span>Move anything without your approval</span></div></div>`;
@@ -6606,7 +6611,7 @@ function approveView() {
   else if (kind === "typed") body = `<div class="ap-lbl">${esc(pv.title)}</div><div class="ap-card ap-fields">${(pv.fields || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v.length > 46 ? short(v) : v)}</b></div>`).join("")}</div>`;
   else {
     const lv = pv.leaves || [], gt = pv.gets || [];
-    body = `<div class="ap-lbl">What leaves your wallet${pv.simulated || kind === "soltx" ? `<span class="ap-sim">${I.check}Simulated</span>` : ""}</div><div class="ap-card">${lv.length ? lv.map((x) => row("−", x)).join("") : `<div class="ap-r none">Nothing${pv.fail ? " that Ecrin could see" : ""}</div>`}</div>
+    body = `<div class="ap-lbl">What leaves your wallet${pv.simulated || (kind === "soltx" && !pv.unseen) ? `<span class="ap-sim">${I.check}Simulated</span>` : ""}</div><div class="ap-card">${lv.length ? lv.map((x) => row("−", x)).join("") : `<div class="ap-r none">Nothing${pv.fail || (pv.unseen && !pv.simulated) ? " that Ecrin could see" : ""}</div>`}</div>
       ${gt.length ? `<div class="ap-lbl">What you receive</div><div class="ap-card">${gt.map((x) => row("+", x)).join("")}</div>` : ""}
       <div class="ap-kv">${pv.to ? `<div><span>To</span><b>${esc(short(pv.to))}</b></div>` : ""}<div><span>Network fee</span><b>${esc(pv.fee || "—")}</b></div></div>`;
   }
@@ -8162,7 +8167,7 @@ function tokenView() {
     <div class="tk-px" data-tkpx>${px != null ? fig(P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
     <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${rl}</span>` : "&nbsp;"}</div>
     ${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}
-    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ...(P.x && !tokSafeOk(P.x.k, P.x.mint) ? [] : [["protect", "Protect", I.protect]])].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
+    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ...((P.x ? !tokSafeOk(P.x.k, P.x.mint) : isMain() && P.u === "SUI" && !canSafe("suim")) ? [] : [["protect", "Protect", I.protect]])].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
     <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
       ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}

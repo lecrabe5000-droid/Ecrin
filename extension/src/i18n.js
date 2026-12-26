@@ -821,7 +821,10 @@ FR_RE.push([/^(\d+) withdrawals$/, "$1 retraits"]);
 Object.assign(FR, { "All protected": "Tout est protégé" });
 FR_RE.push([/^Next one leaves (.+)$/, "Prochain départ $1"]);
 Object.assign(FR, { "Your Safe on all networks": "Votre Safe sur tous les réseaux" });
-Object.assign(FR, { "Choose a coin": "Choisir une crypto", "The Safe isn't on this network yet. Nothing was sent.": "Le Safe n'est pas encore sur ce réseau. Rien n'a été envoyé.", "The Safe isn't available on this network yet.": "Le Safe n'est pas encore disponible sur ce réseau." });
+Object.assign(FR, { "Choose a coin": "Choisir une crypto", "Choose another coin": "Choisir une autre crypto", "The Safe isn't on this network yet. Nothing was sent.": "Le Safe n'est pas encore sur ce réseau. Rien n'a été envoyé.", "The Safe isn't available on this network yet.": "Le Safe n'est pas encore disponible sur ce réseau." });
+FR_RE.push([/^Deposits are paused on (.+)$/, "Les dépôts sont en pause sur $1"]);
+FR_RE.push([/^Lets (\S+) close one of your token accounts and take the SOL in it\.$/, "Permet à $1 de fermer un de vos comptes de jetons et d'en prendre les SOL."], [/^Lets (\S+) move item #(\d+) from your wallet\.$/, "Permet à $1 de déplacer l'objet nº $2 de votre portefeuille."], [/^([−+]?[\d\s.,]+) staked SOL$/, "$1 SOL en staking"]);
+Object.assign(FR, { "Hands control of your staked SOL to someone else.": "Donne le contrôle de vos SOL en staking à quelqu'un d'autre.", "Nothing that Ecrin could see": "Rien qu'Ecrin ait pu voir", "Ecrin couldn't see everything this transaction does. Approve it only if you trust this site.": "Ecrin n'a pas pu voir tout ce que fait cette transaction. N'approuvez que si vous faites confiance à ce site." });
 FR_RE.push([/^The Safe isn't on (.+) yet\. Nothing was sent\.$/, "Le Safe n'est pas encore sur $1. Rien n'a été envoyé."], [/^Your Safe works on (.+)\. Choose a coin there to protect it\. Nothing was moved\.$/, "Votre Safe fonctionne sur $1. Choisissez une crypto sur l'un de ces réseaux pour la protéger. Rien n'a été déplacé."]);
 
 // ---- 0.30.128: recovery phrase "Later" at setup, saved and checked when real coins arrive; setup gaps

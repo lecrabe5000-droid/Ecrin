@@ -10,7 +10,8 @@ import { ed25519 } from "@noble/curves/ed25519";
 
 const TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", TOKEN22 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 const SYSTEM = "11111111111111111111111111111111";
-const MAX = 2n ** 255n;
+const STAKE = "Stake11111111111111111111111111111111111111", PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
+const MAX = 2n ** 159n; // "everything" (Permit2 counts on 160 bits, tokens on 256)
 const byChain = evmByChain;
 
 /** 12345678901n, 9 → "123.45678901" (trailing zeros trimmed, at most `keep` decimals). */
@@ -20,6 +21,48 @@ export function units(v, dec, keep = 6) {
   return (neg ? "−" : "") + Number(whole).toLocaleString("en-US") + (frac ? "." + frac : "");
 }
 const printable = (s) => !/[\u0000-\u0008\u000e-\u001f�]/.test(s);
+
+const b58 = (web3, d, at) => new web3.PublicKey(d.slice(at, at + 32)).toBase58();
+/** What one Solana account says about who controls it: a token account (owner, who may spend, who may close) or a
+ *  stake account (who may withdraw). `a` is { owner, data, lamports }, or null when it doesn't exist. */
+export function solRights(web3, a) {
+  const d = a?.data, prog = String(a?.owner?.toBase58?.() || a?.owner || "");
+  if (!d?.length) return null;
+  const v = new DataView(Uint8Array.from(d).buffer);
+  if (prog === TOKEN || prog === TOKEN22) {
+    if (d.length < 165 || (d.length > 165 && d[165] !== 2)) return null; // a mint or a multisig, not a token account
+    const spender = v.getUint32(72, true) ? b58(web3, d, 76) : null;
+    return { t: "token", mint: b58(web3, d, 0), owner: b58(web3, d, 32), amount: v.getBigUint64(64, true), spender, allowed: spender ? v.getBigUint64(121, true) : 0n, closer: v.getUint32(129, true) ? b58(web3, d, 133) : null };
+  }
+  if (prog === STAKE && d.length >= 76 && [1, 2].includes(v.getUint32(0, true))) return { t: "stake", owner: b58(web3, d, 44) }; // who may withdraw
+  return null;
+}
+/** Compares one account before and after the simulation: what you gain or lose, and any control that goes to someone
+ *  else. Read from the result, so it holds however deep in other programs it happened. */
+export function solChange(web3, me, key, before, after) {
+  const out = { deltas: {}, danger: [] }, add = (k, n) => { if (n) out.deltas[k] = (out.deltas[k] || 0n) + n; };
+  if (key === me) {
+    add("SOL", BigInt(after?.lamports ?? 0) - BigInt(before?.lamports ?? 0));
+    const prog = String(after?.owner?.toBase58?.() || after?.owner || SYSTEM);
+    if (prog !== SYSTEM && String(before?.owner?.toBase58?.() || before?.owner || SYSTEM) !== prog) out.danger.push(["assign", `Gives your whole account to the program ${short(prog)}. You would lose control of it.`]);
+    return out;
+  }
+  const a = solRights(web3, before), b = solRights(web3, after), was = a?.owner === me, is = b?.owner === me;
+  if (!was && !is) return out;
+  if ((a || b).t === "stake") {
+    add("stake", (is ? BigInt(after.lamports) : 0n) - (was ? BigInt(before.lamports) : 0n));
+    if (was && b && !is) out.danger.push(["owner", "Hands control of your staked SOL to someone else."]);
+    return out;
+  }
+  add((b || a).mint, (is ? b.amount : 0n) - (was ? a.amount : 0n));
+  if (was && b && !is) out.danger.push(["owner", "Hands control of one of your token accounts to someone else."]);
+  if (is) {
+    const old = was ? a : null;
+    if (b.spender && b.spender !== me && b.allowed > 0n && (b.spender !== old?.spender || b.allowed > old.allowed)) out.danger.push(["spend", `Lets ${short(b.spender)} spend tokens from your account without asking again.`]);
+    if (b.closer && b.closer !== me && b.closer !== old?.closer) out.danger.push(["close", `Lets ${short(b.closer)} close one of your token accounts and take the SOL in it.`]);
+  }
+  return out;
+}
 
 export function makeApprovals({ web3, ethers, getAcct, getDev }) {
   /* ---------- reading what a request does ---------- */
@@ -33,6 +76,33 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     return { symbol: symbol || "tokens", decimals: decimals == null ? null : Number(decimals), known: symbol != null };
   }
   const amountText = (v, meta) => (v >= MAX ? "every" : meta.decimals == null ? v.toString() : units(v, meta.decimals));
+
+  /** Permissions given anywhere inside a simulated Ethereum transaction, read from the events it leaves. One that only
+   *  goes down (it is being used) says nothing. `known`: the approval already read from the request itself. */
+  async function evmGrants(provider, logs, me, known) {
+    const id = ethers.id, meL = me.toLowerCase(), who = (t) => ethers.getAddress("0x" + t.slice(26)), last = new Map();
+    const A20 = id("Approval(address,address,uint256)"), ALL = id("ApprovalForAll(address,address,bool)"), P2A = id("Approval(address,address,address,uint160,uint48)"), P2P = id("Permit(address,address,address,uint160,uint48,uint48)");
+    for (const lg of logs) {
+      const t = lg.topics || [], at = String(lg.address).toLowerCase(); if (t.length < 3 || who(t[1]).toLowerCase() !== meL) continue;
+      if (t[0] === A20 && t.length === 4) last.set(`${at}:${t[3]}`, { k: "item", to: who(t[2]), n: BigInt(t[3]) });
+      else if (t[0] === A20) last.set(`${at}:${t[2]}`, { k: "token", token: lg.address, to: who(t[2]), v: BigInt(lg.data) });
+      else if (t[0] === ALL) last.set(`${at}:all:${t[2]}`, { k: "all", to: who(t[2]), v: BigInt(lg.data) });
+      else if (at === PERMIT2 && (t[0] === P2A || t[0] === P2P) && t.length === 4) last.set(`p2:${t[2]}:${t[3]}`, { k: "permit2", token: who(t[2]), to: who(t[3]), v: BigInt(lg.data.slice(0, 66)) });
+    }
+    const out = [];
+    for (const g of last.values()) {
+      if (known && known.spender === g.to && String(known.token).toLowerCase() === String(g.token).toLowerCase()) continue;
+      if (g.k === "item") { if (BigInt(g.to) !== 0n) out.push(`Lets ${short(g.to)} move item #${g.n.toString().slice(0, 8)} from your wallet.`); continue; }
+      if (g.k === "all") { if (g.v !== 0n) out.push(`Lets ${short(g.to)} move EVERY item you own in this collection.`); continue; }
+      if (g.v === 0n) continue;
+      const c = g.k === "token" ? new ethers.Contract(g.token, ["function allowance(address,address) view returns (uint256)"], provider).allowance(me, g.to)
+        : new ethers.Contract(PERMIT2, ["function allowance(address,address,address) view returns (uint160,uint48,uint48)"], provider).allowance(me, g.token, g.to).then((x) => x[0]);
+      if (g.v <= BigInt(await c.catch(() => 0n))) continue;
+      const m = await tokenMeta(provider, g.token);
+      out.push(g.v >= MAX ? `Lets ${short(g.to)} take ALL your ${m.symbol}, now and later, without asking again.` : `Lets ${short(g.to)} take up to ${amountText(g.v, m)} ${m.symbol} from your wallet without asking again.`);
+    }
+    return out;
+  }
 
   async function previewEvmTx(req) {
     const tx = req.tx, me = getAcct().evm.address;
@@ -56,12 +126,18 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
         else out.danger.push(`Lets ${short(spender)} take up to ${amountText(v, m)} ${m.symbol} from your wallet without asking again.`);
         out.permit = { spender, token: tx.to };
       }
+      else if (sel === "0x87517c45" && tx.to.toLowerCase() === PERMIT2) { // Permit2: approve(token, spender, amount, until)
+        const token = addr(0), spender = addr(1), v = BigInt(arg(2)), m = await tokenMeta(provider, token);
+        if (v === 0n) out.notes.push(`Removes ${short(spender)}'s permission to spend your ${m.symbol}.`);
+        else out.danger.push(v >= MAX ? `Lets ${short(spender)} take ALL your ${m.symbol}, now and later, without asking again.` : `Lets ${short(spender)} take up to ${amountText(v, m)} ${m.symbol} from your wallet without asking again.`);
+        out.permit = { spender, token };
+      }
       else if (sel === "0xa22cb465") {
         const on = BigInt(arg(1)) !== 0n;
         out[on ? "danger" : "notes"].push(on ? `Lets ${short(addr(0))} move EVERY item you own in this collection.` : `Removes ${short(addr(0))}'s access to this collection.`);
       }
-      else out.notes.push(`Calls a contract (function ${sel}). Ecrin can't read what it does, so only approve if you trust this site.`);
-    } catch (e) { out.notes.push("Ecrin couldn't read this transaction in full."); }
+      else { out.unseen = true; out.notes.push(`Calls a contract (function ${sel}). Ecrin can't read what it does, so only approve if you trust this site.`); }
+    } catch (e) { out.unseen = true; out.notes.push("Ecrin couldn't read this transaction in full."); }
     // Run it for real on a copy of the chain (eth_simulateV1): the coins and tokens that would actually move,
     // whatever the contract is. Nodes without it fall back to the reading above.
     try {
@@ -80,6 +156,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
           else { const m = await tokenMeta(provider, lg.address); item = { amt: amountText(BigInt(lg.data), m), unit: m.symbol }; }
           if (from === meL) leaves.push({ ...item, to: ethers.getAddress(to) }); else gets.push(item);
         }
+        for (const g of await evmGrants(provider, call.logs || [], me, out.permit)) if (!out.danger.includes(g)) out.danger.push(g);
         out.leaves = leaves; out.gets = gets; out.simulated = true;
         if (call.status === "0x0") out.fail = "Ecrin ran this transaction on a copy of the chain and it fails. Approving it would only waste the fee.";
       }
@@ -162,46 +239,44 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
       }
       const signers = keys.slice(0, msg.header.numRequiredSignatures);
       if (!signers.includes(meS)) out.notes.push("This transaction doesn't need your signature.");
-      // Dangerous instructions, read directly.
+      // Dangerous instructions, read directly: they show even when the simulation fails.
+      const read = [];
       for (const ix of msg.compiledInstructions) {
         const prog = keys[ix.programIdIndex], acc = (i) => keys[ix.accountKeyIndexes[i]], d = ix.data;
-        if (prog === SYSTEM && d[0] === 1 && acc(0) === meS) out.danger.push(`Gives your whole account to the program ${short(new web3.PublicKey(d.slice(4, 36)).toBase58())}. You would lose control of it.`);
-        if ((prog === TOKEN || prog === TOKEN22) && d[0] === 6 && acc(1) === meS) out.danger.push("Hands control of one of your token accounts to someone else.");
-        if ((prog === TOKEN || prog === TOKEN22) && (d[0] === 4 || d[0] === 13) && acc(d[0] === 4 ? 2 : 3) === meS) out.danger.push(`Lets ${short(acc(d[0] === 4 ? 1 : 2))} spend tokens from your account without asking again.`);
+        if (prog === SYSTEM && d[0] === 1 && acc(0) === meS) read.push(["assign", `Gives your whole account to the program ${short(new web3.PublicKey(d.slice(4, 36)).toBase58())}. You would lose control of it.`]);
+        if ((prog === TOKEN || prog === TOKEN22) && d[0] === 6 && acc(1) === meS) read.push(["owner", "Hands control of one of your token accounts to someone else."]);
+        if ((prog === TOKEN || prog === TOKEN22) && (d[0] === 4 || d[0] === 13) && acc(d[0] === 4 ? 2 : 3) === meS) read.push(["spend", `Lets ${short(acc(d[0] === 4 ? 1 : 2))} spend tokens from your account without asking again.`]);
       }
-      // Simulate: balances of you and of your token accounts that this transaction touches, before and after.
-      const mine = await Promise.all([TOKEN, TOKEN22].map((p) => conn.getTokenAccountsByOwner(me, { programId: new web3.PublicKey(p) }).then((r) => r.value).catch(() => [])));
-      const writable = keys.filter((_, i) => msg.isAccountWritable(i));
-      const watch = [...new Set([meS, ...mine.flat().map((a) => a.pubkey.toBase58()), ...writable])].slice(0, 60);
-      const pre = await conn.getMultipleAccountsInfo(watch.map((k) => new web3.PublicKey(k)));
+      const warn = (list) => { for (const [, t] of list) if (!out.danger.includes(t)) out.danger.push(t); };
+      // Simulate: every account this transaction can write to, before and after. Nothing else can change.
+      const watch = [...new Set(keys.filter((_, i) => msg.isAccountWritable(i)))], pks = watch.map((k) => new web3.PublicKey(k));
+      const pre = (await Promise.all([pks.slice(0, 100), pks.slice(100)].map((l) => (l.length ? conn.getMultipleAccountsInfo(l) : [])))).flat();
       const sim = await conn.simulateTransaction(vtx, { sigVerify: false, replaceRecentBlockhash: true, accounts: { encoding: "base64", addresses: watch } });
       if (sim.value.err) {
         const logs = sim.value.logs || [], poor = logs.some((l) => /insufficient/i.test(l));
         const log = logs.filter((l) => /error|failed/i.test(l)).slice(-1)[0];
         out.fail = poor ? "It would fail: there isn't enough in your wallet for this." : `It would fail: ${log ? log.replace(/^Program \w+ /, "") : JSON.stringify(sim.value.err)}`;
-        continue;
+        warn(read); continue;
       }
+      const post = sim.value.accounts;
+      if (!Array.isArray(post) || post.length !== watch.length) { out.unseen = true; out.fail = "Ecrin couldn't see everything this transaction does. Approve it only if you trust this site."; warn(read); continue; }
       const fee = (await conn.getFeeForMessage(msg).catch(() => null))?.value || 5000;
       if (signers[0] === meS) feeTotal += fee;
-      const tok = (data) => (data && data.length >= 72 ? { mint: new web3.PublicKey(data.slice(0, 32)).toBase58(), owner: new web3.PublicKey(data.slice(32, 64)).toBase58(), amount: new DataView(Uint8Array.from(data.slice(64, 72)).buffer).getBigUint64(0, true) } : null);
-      const deltas = {};
+      const deltas = {}, found = [];
       watch.forEach((k, i) => {
-        const a = pre[i], b = sim.value.accounts?.[i];
-        const postData = b ? Uint8Array.from(atob(b.data[0]), (c) => c.charCodeAt(0)) : null;
-        if (k === meS) { const dl = BigInt((b?.lamports ?? a?.lamports ?? 0)) - BigInt(a?.lamports ?? 0); deltas.SOL = (deltas.SOL || 0n) + dl; return; }
-        const owners = [a?.owner?.toBase58?.(), b?.owner].map(String);
-        if (!owners.some((o) => o === TOKEN || o === TOKEN22)) return;
-        const t0 = tok(a?.data), t1 = tok(postData);
-        if ((t0?.owner || t1?.owner) !== meS) return;
-        const mint = t1?.mint || t0?.mint, dl = (t1?.amount ?? 0n) - (t0?.amount ?? 0n);
-        if (dl) deltas[mint] = (deltas[mint] || 0n) + dl;
+        const b = post[i], after = b ? { owner: b.owner, lamports: b.lamports, data: Uint8Array.from(atob(b.data[0]), (c) => c.charCodeAt(0)) } : null;
+        const c = solChange(web3, meS, k, pre[i], after);
+        for (const [m, n] of Object.entries(c.deltas)) deltas[m] = (deltas[m] || 0n) + n;
+        found.push(...c.danger);
       });
+      warn([...found, ...read.filter(([k]) => !found.some(([f]) => f === k))]);
       // Simulation already takes the fee off your SOL when you pay it; show the transfer apart from the fee.
       if (deltas.SOL != null && signers[0] === meS) deltas.SOL += BigInt(fee);
       for (const [k, dl] of Object.entries(deltas)) {
         if (!dl) continue;
         let unit = "SOL", dec = 9;
-        if (k !== "SOL") {
+        if (k === "stake") unit = "staked SOL";
+        else if (k !== "SOL") {
           unit = k === usdcMint ? "USDC" : short(k);
           dec = k === usdcMint ? 6 : (await conn.getParsedAccountInfo(new web3.PublicKey(k)).then((r) => r.value?.data?.parsed?.info?.decimals).catch(() => null)) ?? 0;
         }
