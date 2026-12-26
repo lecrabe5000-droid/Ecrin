@@ -5378,7 +5378,7 @@ const actions = {
     if (c.dec == null) { c.dec = await swapEng().decimals?.(c.mint).catch(() => null); if (!Number.isInteger(c.dec)) return toast("Couldn't read this token. Try another.", "err"); }
     c.raw ||= "0"; P[P.pick] = c; P.pick = null; P.amount = ""; P.pct = null; P.quote = null; renderPanel();
   },
-  "swap-pct": (el) => { const P = S.panel, p = BigInt(el.dataset.v), m = swapMaxRaw(P.from), u = (m * p) / 100n; P.pct = Number(p); P.amount = u ? String(fromRaw(u, P.from.dec)) : ""; swapQuoteSoon(0); },
+  "swap-pct": (el) => { const P = S.panel, p = BigInt(el.dataset.v), m = swapMaxRaw(P.from), u = (m * p) / 100n; P.pct = Number(p); P.amount = u ? rawStr(u, P.from.dec, P.from.dec) : ""; swapQuoteSoon(0); },
   "swap-review": () => { const P = S.panel; if (!P.quote) return; P.step = "review"; renderPanel(); },
   "br-kf": (el) => { const P = S.panel; P.kf = el.dataset.v || null; haptic("select"); renderPanel(); },
   "br-key": (el) => {
@@ -5424,7 +5424,10 @@ const actions = {
     actions["br-set"]({ dataset: { k: side, v: id } });
   },
   "br-set": (el) => { const P = S.panel, side = el.dataset.k === "from" ? "fa" : "ta", v = el.dataset.v; P.netPop = null; if (side === "fa") { if (v === P.ta) P.ta = P.fa; if (v !== P.fa) { P.amount = ""; P.pct = null; } } else if (v === P.fa) P.fa = P.ta; P[side] = v; P.pick = null; if (P.dir === "out") { P.refine = 0; P.amount = brFromWant(P); } renderPanel(); bridgeQuoteSoon(0); },
-  "br-pct": (el) => { const P = S.panel, m = brMax(P.fa), v = (m * Number(el.dataset.v)) / 100; P.pct = Number(el.dataset.v); P.dir = "in"; P.want = null; P.amount = v > 0 ? String(Math.floor(v * 1e6) / 1e6) : ""; P.maxed = P.pct === 100 ? P.amount : null; if (P.fiat) brC2F(P); renderPanel(); bridgeQuoteSoon(0); },
+  "br-pct": (el) => { const P = S.panel, h = brHeldRaw(P.fa); P.pct = Number(el.dataset.v); P.dir = "in"; P.want = null; P.exact = null;
+    if (h != null) { // a token: the exact balance, so Max leaves nothing behind (the amount on screen shows up to 6 decimals)
+      const u = (h * BigInt(P.pct)) / 100n, d = brDec(P.fa); P.amount = u ? rawStr(u, d, d > 6 && u < 10n ** BigInt(d - 6) ? d : Math.min(d, 6)) : ""; if (P.pct === 100 && u) P.exact = { id: P.fa, s: P.amount, raw: u };
+    } else P.amount = trimNum((brMax(P.fa) * P.pct) / 100, 6); P.maxed = P.pct === 100 ? P.amount : null; if (P.fiat) brC2F(P); renderPanel(); bridgeQuoteSoon(0); },
   // type in your currency or in the coin; the coin amount stays what's swapped either way
   "br-fx": () => { const P = S.panel; if (!brFiatOk(P.fa)) return; P.fiat = !P.fiat; if (P.fiat) brC2F(P); else if (P.amount && !P.pct) P.amount = trimNum(Number(P.amount), Math.min(brDec(P.fa), 8)); P.kf = P.kf && "in"; renderPanel(); },
   // The coin picker, like MetaMask's: the networks are a filter; each row is one coin on one network, picked in one tap.
@@ -7377,6 +7380,14 @@ const brF2C = (P) => { const f = Number(P.famt || 0), r = brFx(P.fa); P.amount =
 const brC2F = (P) => { const r = brFx(P.fa), n = Number(P.amount || 0); P.famt = n > 0 && r ? trimNum(n * r, 2) : ""; P.famtFor = P.fa; };
 // "$100" or "100 $": your currency's sign where your language puts it
 const fiatFmt = (v) => money0(0, { minimumFractionDigits: 0, maximumFractionDigits: 0 }).replace("0", numShow(v));
+/** A token's whole balance in its smallest unit (null for a network's own coin, which keeps its fee aside). */
+const brHeldRaw = (id) => {
+  const k = brK(id), c = brC(id); if (c === "native") return null; if (c === "usdc") return BigInt(Math.max(0, Math.round(brHeld(id) * 10 ** brDec(id))));
+  const t = (S.extra || []).find((x) => x.k === k && (c === "usdt" ? x.symbol === "USDT" : sameAddr(x.mint, c))), more = t ? t.dec - brDec(id) : 0;
+  return more < 0 ? null : BigInt(t?.raw || 0) / 10n ** BigInt(more);
+};
+/** What the swap sends, in the smallest unit: the exact balance after Max, else the amount typed. */
+const brRaw = (P) => (P.pct === 100 && P.exact?.id === P.fa && P.exact.s === P.amount ? P.exact.raw : toRaw(P.amount, brDec(P.fa)));
 /** Keep a little of the network's own coin behind for its fees (Tron needs more: contract calls burn TRX for energy). */
 // The network fee, in the network's own coin, when there's no quote yet to tell (a swap or bridge, approvals included).
 const BR_GAS = { solm: 0.003, ethm: 0.0002, basem: 0.00002, arbm: 0.00002, opm: 0.00002, polm: 0.1, bnbm: 0.0002, avaxm: 0.005, hypem: 0.002, tronm: 25, suim: 0.02, btcm: 0.00003 };
@@ -7419,7 +7430,7 @@ function bridgeQuoteSoon(ms = 450, quiet = false) {
   clearTimeout(S.brT); clearTimeout(S.brRe); const mine = (P.qSeq = (P.qSeq || 0) + 1); P.qErr = null; P.qGas = false;
   if (P.quote) P.lastQ = { ...P.quote, pair: `${P.fa}>${P.ta}` }; // keeps the last price on screen while the new one loads
   if (!quiet) P.quote = null;
-  const raw = toRaw(P.amount, brDec(P.fa)); if (!raw || !BRIDGE.on || !P.ta || Number(P.amount) > brHeld(P.fa) + 1e-12) { P.quoting = false; patchPanel(); return; }
+  const raw = brRaw(P); if (!raw || !BRIDGE.on || !P.ta || Number(P.amount) > brHeld(P.fa) + 1e-12) { P.quoting = false; patchPanel(); return; }
   P.quoting = !quiet; if (!quiet) patchPanel();
   const key = brKey(P);
   S.brT = setTimeout(async () => {
@@ -7478,7 +7489,7 @@ function bridgeView() {
     P.ta = (c === "native" ? [`${k}:usdc`, `${k}:usdt`, "solm:usdc", "basem:usdc"] : [`${k}:native`, "solm:native", "basem:native"]).find((x) => x !== P.fa && all.includes(x)) || all.find((x) => x !== P.fa);
   }
   const fa = P.fa, ta = P.ta, from = brK(fa), to = brK(ta), sym = brSym(fa), tsym = brSym(ta), cross = from !== to;
-  const raw = toRaw(P.amount, brDec(fa)), max = brMax(fa), over = Number(P.amount || 0) > brHeld(fa) + 1e-12;
+  const raw = brRaw(P), max = brMax(fa), over = Number(P.amount || 0) > brHeld(fa) + 1e-12;
   const q = P.quote && P.quote.key === brKey(P) ? P.quote : null, shown = q || (P.lastQ && P.lastQ.pair === `${fa}>${ta}` ? P.lastQ : null);
   const nf = bxNum;
   const outN = shown ? fromRaw(shown.toAmount, brDec(ta)) : 0, minN = q?.toAmountMin ? fromRaw(q.toAmountMin, brDec(ta)) : 0;
@@ -7816,7 +7827,7 @@ async function bridgeNow() {
   const P = S.panel; if (!P?.quote || P.p !== "bridge" || P.step === "sending") return;
   if (brGasShort(P.fa, P.amount)) { P.step = "form"; return renderPanel(); }
   if (S.upd?.must) return toast("A security update is required before you can swap. Update Ecrin Wallet first.", "err");
-  const fa = P.fa, ta = P.ta, from = brK(fa), to = brK(ta), cross = from !== to, coinK = brC(fa), unit = brSym(fa), tunit = brSym(ta), amount = P.amount, raw = toRaw(amount, brDec(fa));
+  const fa = P.fa, ta = P.ta, from = brK(fa), to = brK(ta), cross = from !== to, coinK = brC(fa), unit = brSym(fa), tunit = brSym(ta), amount = P.amount, raw = brRaw(P);
   const usd = brPx(fa) ? Number(amount) * brPx(fa) : null, outN = fromRaw(P.quote.toAmount, brDec(ta));
   const lim = await limitCheck(usd); if (lim) { P.step = "form"; renderPanel(); return toast(lim, "err"); }
   P.rateTxt = Number(amount) > 0 ? `1 ${unit} ≈ ${(outN / Number(amount)).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { maximumSignificantDigits: 5 })} ${tunit}` : ""; P.feesUSD = (P.quote.feesUSD || 0) + (P.quote.gasUSD || 0); P.got = null; P.link = null;

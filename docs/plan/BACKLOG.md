@@ -27,7 +27,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   2. **[P0] Security report, 5 min:** send the reply prepared on Dec 25, if not sent yet.
   3. **[P0] Other emails, 15 min:** paste each one in the session; Claude checks every claim against the code before any answer.
   4. **[P0] Reown dashboard, 10 min:** type the address (no email link), check the team members and the allowed domains.
-  5. **[P1] 0.30.192 on a phone, 10 min:** type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
+  5. **[P1] 0.30.193 on a phone, 10 min:** type an amount with a comma and with a point in Send; bottom bar, Send, Receive, coins, number keys; scrolling the coin list lights nothing. Same moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins, 10 min:** test POL (Polygon Amoy) to 0xC0251A58e7542F1aCd9c60E870bA34e882f4f463 at faucet.polygon.technology; test SUI
@@ -44,12 +44,14 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     line, the Net worth page and the 1D change (before, tokens held only in the Wallet were left out; the owner's SHFL showed it). Solana
     tokens count only if they are on Ecrin's coin list or chosen by the user ("Not in your total" otherwise). A network or token that
     can't be read keeps its last amount; tokens and prices are saved for the next opening; switching accounts clears the token list.
-    Token rows match the other coins, sorted by value. The page fades out under the phone's clock. The phone test in item 5 is now for 0.30.192.
+    Token rows match the other coins, sorted by value. The page fades out under the phone's clock.
+  - DONE Dec 25 (late evening), 0.30.193, on the owner's yes (TestFlight and Android testers, not Google Play): Protect, Withdraw and Send
+    confirmations glide (no empty screen after the slide, no receipt flash, the diamond moves instead of jumping); Max in Swap sends a
+    token's exact balance, so nothing is left behind. The phone test in item 5 is now for 0.30.193; then yes or no for Google Play.
   10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   12. **[P2] Telegram bot picture, 5 min:** change the Ecrin bot's picture (in Telegram: @BotFather, /setuserpic, pick the bot, send the picture).
       Claude prepares the picture from the Ecrin logo.
-  13. **[P2] Swap "Max" leaves a crumb:** it rounds down to 6 decimals, so a token swap keeps a dust balance. Max should swap the exact balance.
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
     Sepolia (30 min), the Chrome upload (after 0.30.172's review), the App Store update (after 0.30.110's review).
   - Claude, no approval needed: search every Safe contract for the same kind of gap as the Dec 25 report; prepare and test the mainnet pause and
