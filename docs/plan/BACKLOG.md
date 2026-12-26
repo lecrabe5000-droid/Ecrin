@@ -43,7 +43,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   7. **[P1] Multisig, two empty tests:** signer 1 is funded (0.00011 ETH), but on Dec 26 at 23:46 UTC the multisig on Base still counted 0 transactions: neither test was sent. On ecrinprotocol.app/approve/ each test needs a free signature AND a "Send as Signer 1" (signers 2 + 1, then 3 + 1). All three signers must have worked before the deposit brake moves there.
   8. **[P1] Audit quotes, 15 min:** the email is written and was sent to the owner as a file on Dec 25, with 3 firms and a polite answer for SYVORN
      (no named team or published report found). Send it to 2 or 3 firms.
-  9. **[P1] Money alert by email, 10 min:** turn it on, confirm the address, send over 10 cents, screenshot in the real inbox.
+  9. **[P1] Money alert by email: DONE Dec 26** (owner).
   - DONE Dec 25, on the owner's yes: phone and computer website fixes live; the wallet bug hunt ships as 0.30.191 to TestFlight and Android
     internal (French everywhere, amounts typed with a comma or a point, welcome screen on computers, tablets and in light mode, small phones,
     Chrome full tab). The phone test and the Google Play yes or no in item 5 are now for 0.30.191.
@@ -61,8 +61,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     token's exact balance, so nothing is left behind. The phone test in item 5 moved to 0.30.194.
   10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
-  12. **[P2] Telegram bot picture, 5 min:** change the Ecrin bot's picture (in Telegram: @BotFather, /setuserpic, pick the bot, send the picture).
-      The picture is ready (sent to the owner Dec 26).
+  12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
     Sepolia (30 min), the Chrome upload (after 0.30.172's review), the App Store update (after 0.30.110's review).
   - Claude, no approval needed: search every Safe contract for the same kind of gap as the Dec 25 report; prepare and test the mainnet pause and
