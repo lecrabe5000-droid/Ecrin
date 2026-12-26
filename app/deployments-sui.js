@@ -1,21 +1,28 @@
 // Written by the sui-safe workflow after each publish (sui/): Sui Testnet and Sui mainnet.
 export const SUI_SAFE = {
   "testnet": {
-    "package": "0x021d6506e504f9b53518c011d2f9de846bb6abc472042a0e4dc1bff669559d00",
-    "registry": "0xb242617cd5be2e3bf19d572ba0ff2973d72e2fdc6409f7caf263f11acd2386bf",
-    "digest": "DsYaZeMvgdULabBYfGXvFggz7sg5HbJBxHtTVwCytJjR",
-    "upgradeCap": "0xa6803c4b92efd9db2ba3d86a9d4eb02f48daa49949eef02a5bd77fe54d1522a5",
+    "package": "0xf443a363f445f60ab782b03c6e12a8baf09d630742adffeec720ec464c0d7a8b",
+    "registry": "0x528f9d3135a09fd83a307e3e7fc4e11ccf78ec8bed9a5761023ab5670f9548e5",
+    "digest": "BUFkWYL6LnfxsyC5jaB5L7vXFp6RMr8uqnMpRAvGrC4m",
+    "upgradeCap": "0xb3896522ed6dd998141933228a0fc2d4eb0cbd14876da5e739189253c517bff1",
     "strict": true,
     "older": [
+      {
+        "package": "0x021d6506e504f9b53518c011d2f9de846bb6abc472042a0e4dc1bff669559d00",
+        "registry": "0xb242617cd5be2e3bf19d572ba0ff2973d72e2fdc6409f7caf263f11acd2386bf",
+        "digest": "DsYaZeMvgdULabBYfGXvFggz7sg5HbJBxHtTVwCytJjR",
+        "upgradeCap": "0xa6803c4b92efd9db2ba3d86a9d4eb02f48daa49949eef02a5bd77fe54d1522a5",
+        "strict": true,
+        "latest": "0xbbfb032608e82b22e27d88c46dc9e387b3200453daa5aa7c3ee89a8221de8442",
+        "fees": "0x6361b0ff5906371def3ed3e8ed7e1b5d484b4c90a9c487912ab8eac9aa05e088",
+        "staking": true
+      },
       {
         "package": "0x5d2b00768d47a3ce88d4213826440133543a58626002cface363e24cb0081bdb",
         "registry": "0x85bdd933f0397c00cbca27af98fe14a677d47bf17526fce757977cd3a1d95fee",
         "digest": "FBeR6z18SigiFrmAKuCX6RqnggXo3viW5ucfrvMsnWqZ"
       }
-    ],
-    "latest": "0xbbfb032608e82b22e27d88c46dc9e387b3200453daa5aa7c3ee89a8221de8442",
-    "fees": "0x6361b0ff5906371def3ed3e8ed7e1b5d484b4c90a9c487912ab8eac9aa05e088",
-    "staking": true
+    ]
   },
   "mainnet": {
     "package": "0xf7596108666540ce411c4f50d077f395dfd267ba02c2af065f6e92ee3a0f8d55",
