@@ -27,6 +27,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   pull request, nothing new on Astra's fork. The Polygon Amoy publish (test network) was cancelled by its time limit: try again when its network answers.
   Google Play next: 0.30.201 takes the place of 0.30.198, after the phone test and the owner's go.
   Why the first item leads: new Safe deposits stay paused on every main network until the updated contracts replace the old ones.
+  **From 9:30 to 17:00 the owner has a phone only, no computer.** On the phone, in order: phone test of 0.30.201; the 6 security replies (texts sent in chat Dec 27); example
+  pictures for the cards; card approvals; guardian test (steps to come). Computer work stays for the evening: contracts, multisig, Chrome.
+  Done this morning: Apple message sent again; "How it works" says who releases a withdrawal (EN/FR, live); Chrome tonight goes out with a current card if the new ones aren't built.
+  Contracts for tonight: finished, every Ethereum-style test suite passes, and the whole replacement was rehearsed on a private copy.
   Morning, from 8:00 (about 1 h 05)
   1. **[P0] Today's yes or no answers, 10 min.** Everything Claude needs approved, asked in one message.
   2. **[P1] Phone test of 0.30.201, 30 min.** Pages, swiping back, buttons, new Home, Explore, Activity; also copied words and keys leaving the clipboard after 60 s, and
@@ -57,7 +61,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      contracts: evm-pauser unpause, and `noDeposits` in extension/src/sui.js.
   2. **[P0] Security reports: DONE Dec 26.** The first reply is sent; credit the reporter once the contracts are replaced.
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
-  3. **[P0] Other emails: DONE Dec 26** (owner sent all five replies). Fixes for contracts not on main networks go with the review branch; tell each reporter to retest and credit them once they are published.
+  3. **[P0] Security replies: TO SEND (owner, Dec 27, phone, 10 min).** Not sent on Dec 26 after all; six now, texts refreshed and sent in chat. Fixes for contracts not on main networks go with the review branch; tell each reporter to retest and credit them once they are published.
   4. **[P0] Reown dashboard: DONE Dec 26** (owner).
   5. **[P1] 0.30.196: phone test DONE Dec 26 (owner: everything works); public on Google Play since Dec 26.** Left to check on a phone when there's a moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
