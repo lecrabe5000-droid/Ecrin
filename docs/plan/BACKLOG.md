@@ -28,7 +28,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Google Play next: 0.30.201 takes the place of 0.30.198, after the phone test and the owner's go.
   Why the first item leads: new Safe deposits stay paused on every main network until the updated contracts replace the old ones.
   **From 9:30 to 17:00 the owner has a phone only, no computer.** On the phone, in order: phone test of 0.30.201; the 6 security replies (texts sent in chat Dec 27); example
-  pictures for the cards; card approvals; guardian test (steps to come). Computer work stays for the evening: contracts, multisig, Chrome.
+  pictures for the cards; card approvals; new connect screens (pictures sent). Computer work stays for the evening: contracts, multisig, Chrome.
+  Guardian test moved to the computer: a guardian can only act on the website today, with a second wallet.
   Done this morning: Apple message sent again; "How it works" says who releases a withdrawal (EN/FR, live); Chrome tonight goes out with a current card if the new ones aren't built.
   Contracts for tonight: finished, every Ethereum-style test suite passes, and the whole replacement was rehearsed on a private copy.
   Morning, from 8:00 (about 1 h 05)
@@ -41,7 +42,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   5. **[P1] First look at the new card mockups, 15 min.** Two or three, from the owner's examples.
   Evening, from 17:00 (about 1 h 45)
   6. **[P0] Updated contracts on the main networks, 25 min.** Read the order, the exact amounts and the checks, then yes or no. Nothing is sent before the owner's go.
-  7. **[P1] Guardian test on Sepolia, 30 min.** The one part of the Safe not yet tried by hand from start to finish.
+  7. **[P1] Guardian test on Sepolia, 30 min.** The one part of the Safe not yet tried by hand from start to finish. On a computer, with two wallets: open the new Safe on the website with the guardian already named (adding one later waits the rule delay), then release from the website's Guardian tab.
   8. **[P1] Multisig: signer setup check, 20 min.** Needed before it holds any role (docs/plan/dec-24.md).
   9. **[P1] Final pick of the cards, 10 min.** Then Claude builds them.
   10. **[P1] Chrome Web Store, 20 min.** New version and new pictures by hand (item 13 below), if 0.30.172's review has ended. If the new cards aren't built yet, the pictures use a current card.
@@ -91,8 +92,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
   12b. **[P1] Chrome extension 0.30.199 (owner approved design A, Dec 26): BUILT, tested by the owner in Brave (Dec 26): side panel and full screen both work. Ready for the Chrome Web Store with item 13; retake the store pictures with this design.** Opens in the side panel by default (Settings, Preferences, Open Ecrin in: side panel, full screen or popup; a full-screen button in the panel). Full screen is now a desktop wallet: slim menu, one open Home with the net-worth line across the window, the Safe card on the right, actions in a panel on the right, Safe in two columns, Explore with the market, Activity, Settings with its sections on the left. Test file: ecrinprotocol.app/downloads/ecrin-wallet-beta.zip. Goes in the same Chrome upload as item 13.
   12c. **[P1] Phone Home A and new Explore, 0.30.200 (owner chose A, Dec 26): BUILT, waiting for the owner's phone test.** Send, Receive and Swap as named buttons; a bigger Safe card with its delay and Protect on it; each coin with its last 24 hours; Activity as its own tab; the total floating at the top while scrolling; Explore with what moves today, the market with filters and staking. Buy stays under Shortcuts until a provider approves real purchases, then it joins the top buttons.
-  12f. **[P0] Signature screen, 0.30.202 (owner's yes, Dec 27):** clearer signature requests from sites and WalletConnect: shows what is signed, with amounts and names. To test on the phone in place of 0.30.201 (it includes it), then Google Play and Chrome.
+  12f. **[P0] Signature screen, 0.30.202 (owner's yes, Dec 27):** clearer signature requests from sites and WalletConnect: shows what is signed, with amounts and names. On TestFlight and Google Play testing since Dec 27, 4:34 PM. To test on the phone in place of 0.30.201 (it includes it), then Google Play and Chrome.
   12g. **[P1] Connect screens and connected apps: polish (owner's ask, Dec 27).** Before/after pictures first, then the owner's yes.
+  12h. **[P2] Guardian screen in the wallet.** The phone and Chrome wallet can name a guardian, but a guardian can only release or approve on the website. Add a Guardian screen and an alert when they are needed. Plan and pictures first, then the owner's yes.
   12e. **[P1] Feel, 0.30.201 (owner's ask, Dec 26, late): SHIPPED to phone testing and the web wallet, waiting for the owner's phone test.** Pages slide in whole from the right with the page under them moving back; inner pages and Back do the same; swiping back shows the real previous page; buttons dip deeper and spring back with a light tap; the bar's light glides between tabs; the edge glints after a page opens are gone and charts draw twice as fast. On TestFlight and Google Play internal testing since Dec 26, late.
   12d. **Next, in the owner's order (Dec 26, late):** new Safe card designs for the blue theme (mockups first), then the Chrome Web Store upload with new pictures (item 13).
   13. **[P1] LAST, once everything else is done (owner's order, Dec 26): Chrome Web Store, new version and new pictures together, about 10 min, by hand.** Waits for the new cards (item 14), because the pictures show the Safe card; if the cards take too long, use the current ones.
