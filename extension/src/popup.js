@@ -728,7 +728,7 @@ function loadPrices() { if (!S.pxDone) setTimeout(pricesDone, 6000); return (pri
 async function loadPricesNow() {
   if (S.mock) { S.prices = { solana: { usd: 172.4, usd_24h_change: 2.31 }, binancecoin: { usd: 612.5, usd_24h_change: 0.6 }, "avalanche-2": { usd: 28.4, usd_24h_change: -1.4 }, hyperliquid: { usd: 38.2, usd_24h_change: 3.1 }, tron: { usd: 0.24, usd_24h_change: 0.9 }, sui: { usd: 1.92, usd_24h_change: -2.1 }, ethereum: { usd: 3410, usd_24h_change: -0.84 }, "polygon-ecosystem-token": { usd: 0.42, usd_24h_change: 1.2 } }; if (S.screen === "home" && !S.mockDrawn) { S.mockDrawn = true; render(); } return loadSeries(); }
   const p = await spotPrices().catch(() => null);
-  if (p) { const was = JSON.stringify(S.prices); S.prices = { ...S.prices, ...p }; local.set({ prices: { at: Date.now(), p: S.prices } }); if (S.screen === "home" && JSON.stringify(S.prices) !== was) bgDraw("root", () => S.screen === "home" && render()); checkPriceAlerts(); }
+  if (p) { const was = JSON.stringify(S.prices); S.prices = { ...S.prices, ...p }; local.set({ prices: { at: Date.now(), p: S.prices } }); if (S.screen === "home" && JSON.stringify(S.prices) !== was) bgDraw("root", () => S.screen === "home" && render()); paintExplore(); checkPriceAlerts(); }
   await loadSeries();
   // No spot price anywhere: use the last point of the history instead.
   let filled = false;
@@ -761,7 +761,8 @@ async function fillChanges() {
 async function loadSeries() {
   if (!S.seriesLoaded) { S.seriesLoaded = true; try { const st = await local.get("series"); for (const [k, v] of Object.entries(st.series || {})) if (!S.series[k]) S.series[k] = v; } catch (_) {} }
   const w = worth(), cgs = [...new Set([NETS[S.net].cg, ...Object.keys(w.coins), ...w.hist.map((h) => S.tokCg?.[tokCgKey(h)]).filter(Boolean), ...MARKET.map(([cg]) => cg)])];
-  const ok = await Promise.all(cgs.map(loadSeriesFor));
+  const ok = await Promise.all(cgs.map((cg) => loadSeriesFor(cg)));
+  if (![1, 7].includes(Number(S.range))) await Promise.all(cgs.map((cg) => loadSeriesFor(cg, 7)));
   if (ok.includes(false)) { clearTimeout(S.seriesRetry); S.seriesRetry = setTimeout(loadSeries, 20_000); }
 }
 /** Which price history a token has (its CoinGecko id), found once by its contract and kept: the biggest ten you hold. */
@@ -805,11 +806,11 @@ function fakeHistory(cg, days, last) {
   const pts = Array.from({ length: n }, (_, i) => { v *= 1 + (rnd() - 0.47) * 0.035; return [now - span + (span * i) / (n - 1), v]; });
   const f = (last || 100) / pts[n - 1][1]; return pts.map(([t, y]) => [t, y * f]);
 }
-async function loadSeriesFor(cg) {
+async function loadSeriesFor(cg, range = S.range) {
   if (!cg) return true; // a token without a price feed has no history to load
-  const k = `${cg}:${S.range}`, hit = S.series[k];
+  const k = `${cg}:${range}`, hit = S.series[k];
   if (hit && Date.now() - hit.at < 300_000) return true;
-  const days = Number(S.range);
+  const days = Number(range);
   let pts = S.mock ? fakeHistory(cg, days, S.prices[cg]?.usd) : await historyFrom(cg, days);
   // The web demo runs on pretend money: if every price server is out of reach, it draws a pretend history too.
   if (!pts && globalThis.ECRIN_DEMO) pts = fakeHistory(cg, days, S.prices[cg]?.usd || { solana: 170, ethereum: 3400, hyperliquid: 38, binancecoin: 600, "avalanche-2": 25, tron: 0.24, sui: 1.9, "polygon-ecosystem-token": 0.4, bitcoin: 95000, ripple: 2.2, tether: 1 }[cg] || 1);
@@ -817,7 +818,7 @@ async function loadSeriesFor(cg) {
   S.series[k] = { at: Date.now(), pts }; S.drawChart = true;
   try { const st = await local.get("series"); local.set({ series: { ...(st.series || {}), [k]: { at: Date.now(), pts: pts.length > 200 ? pts.filter((_, i) => i % Math.ceil(pts.length / 200) === 0 || i === pts.length - 1) : pts } } }); } catch (_) {}
   if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
-  return true;
+  paintExplore(); return true;
 }
 
 /** Net worth across every network: what each holds in chequing and savings, priced. The current network's own
@@ -902,7 +903,7 @@ function syncMini(y = document.getElementById("root")?.scrollTop || 0) {
 /** The slim bar's words: the same total and change as the big ones, hidden when balances are. */
 function miniHTML(w) {
   const c = chartData(), d = c && !c.coinOnly && w.total ? c.vals[c.vals.length - 1] - c.vals[0] : null, pc = d == null ? NaN : (d / (c.vals[0] || 1)) * 100;
-  return `<button data-act="tb-home" aria-label="Back to top"><b data-notr>${mask(money(w.total))}</b>${Number.isFinite(pc) ? `<small class="${pc >= 0 ? "up" : "dn"}" data-notr>${pc >= 0 ? "+" : "−"}${pctTxt(Math.abs(pc), 2)}</small>` : ""}</button>`;
+  return `<button class="mi-r" data-act="panel" data-p="accts" aria-label="Your accounts">${acctIc(curAcct())}</button><button class="mi-t" data-act="tb-home" aria-label="Back to top"><b data-notr>${mask(money(w.total))}</b>${Number.isFinite(pc) ? `<small class="${pc >= 0 ? "up" : "dn"}" data-notr>${pc >= 0 ? "+" : "−"}${pctTxt(Math.abs(pc), 2)}</small>` : ""}</button><button class="mi-r" data-act="settings" aria-label="Settings">${I.gear}</button>`;
 }
 // ------------------------------------------------------------------ getting started
 // For a new wallet: three steps that show what Ecrin is for, with progress. Gone once done or dismissed.
@@ -965,6 +966,7 @@ const wide = () => document.documentElement.dataset.fpDash === "1"; // the wide 
 const atTab = (P = S.panel) => !!P?.tab && !S.pstack?.length;
 function syncTabbar() {
   const tb = document.getElementById("tb"); if (!tb) return;
+  if (S.typing && !document.activeElement?.matches?.("#panel [data-srch]")) { S.typing = false; document.body.classList.remove("typing"); } // the field left with its page (iPhone says nothing then)
   const P = S.panel, el = document.getElementById("panel"), cur = P ? P.p : "home";
   // hidden on pages, under a sheet, next to a page's own button, and while the phone's keyboard is up
   const show = S.screen === "home" && !S.typing && (!P || (atTab() && !el.querySelector(".sheet, .pfoot")));
@@ -1324,7 +1326,8 @@ const TABBAR = `<div id="tb" class="tb"><nav aria-label="Main">
       <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span>${DIA}</span><b>Wallet</b></button>
       <button data-tab="vault" data-act="tb-go" data-p="vault" aria-label="Safe"><span>${I.lock}</span><b>Safe</b></button>
       <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Explore"><span>${COMPASS}</span><b>Explore</b></button>
-    </nav>${STORE ? "" : `<button class="tb-swap" data-act="panel" data-p="swap" aria-label="Swap">${I.swap}</button>`}</div>`;
+      <button data-tab="hist" data-act="tb-go" data-p="hist" aria-label="Activity"><span>${I.clock}</span><b>Activity</b></button>
+    </nav></div>`;
 /** Phone launch: the Ecrin mark from the opening screen turns a quarter-turn and grows into the unlock diamond,
  *  so opening the app is one continuous motion instead of a cut. Elsewhere (home after Face ID…) it simply fades up. */
 function bootMorph(svg, r, root) {
@@ -2002,8 +2005,8 @@ function deskFit(root) {
   S.dkSvg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none"><defs><linearGradient id="dwa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="dwa0"/><stop offset=".55" class="dwa1"/><stop offset="1" class="dwa2"/></linearGradient><linearGradient id="dwl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0" class="dwl">${fade}</linearGradient></defs><path class="dw-area" d="${d}L${W},${H}L0,${H}Z" fill="url(#dwa)"/><path class="dw-ln" d="${d}" stroke="url(#dwl)"/><line class="ch-x" x1="0" x2="0" y1="${yTop - 20}" y2="${H}"/></svg><i class="ch-pin"></i><span class="ch-tip"></span>`;
   box.innerHTML = S.dkSvg; bindChart(root);
 }
-/** Everything that happened, as its own place (wide window only). */
-const histView = () => `${phead("Activity")}<div class="dw-hist">${activityList()}</div>`;
+/** Everything that happened, as its own place. */
+const histView = () => `${wide() ? phead("Activity") : `<h1 class="ex-h">Activity</h1>`}<div class="dw-hist">${activityList()}</div>`;
 /** Settings on a wide window: the sections stay on the left, the one you're reading is on the right. */
 const SET_NAV = () => [["setSec", I.shield, "Security"], ["setAcc", I.users, "Accounts & apps"], ...(STORE ? [] : [["setNet", I.nodes, "Networks"]]), ["setPref", I.sort, "Preferences"], ["setLook", I.spark, "Appearance"], ["setHelp", I.help, "Help & about"]];
 function deskSettings(body, p) {
@@ -2067,16 +2070,17 @@ function homeView() {
       ${chipEl}
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
-    <nav class="acts">
-      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
+    <nav class="hx-acts" aria-label="Main actions">
+      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]])].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}">${ic}<span>${l}</span></button>`).join("")}
     </nav>
     ${isEmpty(w) ? addMoney() : homeSafe(w, sumWait, conn)}
     ${backupCard()}
     ${stakedCard()}
     ${rampCard()}
-    <div class="tabs ${S.showNfts ? "t3" : ""}" role="tablist">${[["tokens", "Tokens"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}<i class="tab-ind" style="--i:${{ tokens: 0, nfts: 1, activity: S.showNfts ? 2 : 1 }[S.tab] || 0}"></i></div>
-    <div class="tab-body">${S.tab === "activity" ? activityList() : S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
-    ${S.tab === "tokens" && !loading ? homeMore() : ""}
+    ${S.showNfts ? `<div class="hx-tabs" role="tablist">${[["tokens", "Coins"], ["nfts", "Collectibles"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${(S.tab === "nfts" ? "nfts" : "tokens") === t}">${l}</button>`).join("")}</div>`
+      : `<button class="hx-h" data-act="panel" data-p="worth"${w.total ? "" : " disabled"}><b>Coins</b>${w.total ? I.arrow : ""}</button>`}
+    <div class="tab-body">${S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
+    ${S.tab !== "nfts" && !loading ? homeMore() : ""}
   </div>`;
 }
 
@@ -2095,8 +2099,10 @@ function lozShares(w) {
 /** Your Safe card on Home, cut to a strip: what it holds, one tap from the Safe. */
 function homeSafe(w, loading, conn) {
   const out = (S.all || []).filter((x) => x.ok).flatMap((x) => { const v = x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv; return v?.main ? pendIn(v, x).map((p) => ({ ...p, wd: v.main.withdrawDelay })) : []; }).filter((p) => p.readyAt != null), t = now() + (S.clockOff || 0), rd = out.filter((p) => p.readyAt <= t).length;
-  const next = loading || conn || out.length ? "" : nextStep(w), note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
-  return `<button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${out.length ? (rd ? " go" : " wait") : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}${ringSVG(out, t)}<span class="hs-t"><small><span>Safe</span>${note ? ` · <em>${note}</em>` : next ? ` · <span>${next}</span>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>`;
+  const next = loading || conn || out.length || !(w.sav > 0) ? "" : nextStep(w) /* nothing in it yet: the Protect button beside it says it */, note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
+  // the delay your Safe keeps, when it's the same everywhere (each network has its own)
+  const dl = [...new Set((S.all || []).filter((x) => x.ok).map((x) => (x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv)?.main?.withdrawDelay).filter((d) => d > 0))], wait = !note && !next && !loading && dl.length === 1 ? delay(dl[0]) : "";
+  return `<div class="hs-w${cardLight(S.card) ? " lt" : ""}"><button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${out.length ? (rd ? " go" : " wait") : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}${ringSVG(out, t)}<span class="hs-t"><small>${I.lock}${note ? `<em>${note}</em>` : `<span>Safe</span>`}${note ? "" : next ? `<i class="nx"> · <span>${next}</span></i>` : wait ? ` · <span>${wait} delay</span>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button><button class="hs-p" data-act="panel" data-p="protect">${I.protect}<span>Protect</span></button></div>`;
 }
 /** While a withdrawal waits, the card's edge fills with the time already passed (the next one due); full once it's ready. */
 function ringSVG(list, t) {
@@ -2176,13 +2182,11 @@ function tokenList(w) {
   const hidden = w.items.length - items.length + w.toks.length - xs.length, late = pricesWait(w) ? [] : pxPending(w), peeking = S.hideSmall && S.peekSmall ? [...w.items, ...w.toks].filter(small).length : 0;
   // Real money never merges with test coins of the same name: it gets its own row.
   const groups = {}; for (const i of items) (groups[i.unit + (i.real ? ":real" : "")] ||= []).push(i);
-  const D = wide(), sv = (v, d) => (v ? ` <span class="sv">${I.lock}${mask(n(v, d))}</span>` : "");
+  const D = wide(), sv = (v, d) => (v ? ` <span class="sv" title="${esc(trText("In your Safe", S.lang))}">${I.lock}${D ? mask(n(v, d)) : ""}</span>` : ""); // (on a phone the lock alone: the amount is on the coin's page)
   const row = (i, sub) => {
     const p = i.a === "usdc" ? { usd: 1 } : S.prices[i.cg], ch = i.a === "usdc" ? null : p?.usd_24h_change;
     if (D) return deskRow({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}`, name: i.name, sub: `${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${sv(i.sav, i.dec)}`, cg: i.cg, val: i.usd != null ? mask(money(i.usd)) : "—", ch, pk: `v:${i.unit}:${i.k}` });
-    return `<button class="arow" data-act="tok" data-u="${i.unit}" data-n="${i.k}"><span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>
-      <span class="ar-t"><b>${i.name}</b><small>${i.a === "usdc" ? i.net : p?.usd != null ? `<span data-pk="p:${i.cg}" class="px${S.prevPx?.[i.cg] != null && S.prevPx[i.cg] !== p.usd ? (p.usd > S.prevPx[i.cg] ? " flash-up" : " flash-dn") : ""}">${money(p.usd)}</span>` : i.net}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}</small></span>
-      ${spark(i.cg)}<span class="ar-r"><b data-pk="v:${i.unit}:${i.k}">${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${i.sav ? ` <span class="sv">${I.lock}${mask(n(i.sav, i.dec))}</span>` : ""}</small></span></button>`.replace('class="arow"', `class="arow${sub ? " sub" : ""}"`);
+    return coinLine({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `<span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>`, name: i.name, sub: `<span data-notr>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</span>${sv(i.sav, i.dec)}`, cg: i.a === "usdc" ? null : i.cg, ch, val: i.usd != null ? mask(money(i.usd)) : "—", pk: `v:${i.unit}:${i.k}`, cls: sub ? " sub" : "" });
   };
   const out = Object.values(groups).map((g) => ({ name: g[0].name, usd: g.some((i) => i.usd != null) ? g.reduce((x, i) => x + (i.usd || 0), 0) : null, html: grp(g) }));
   for (const x of xs) out.push({ name: x.name, usd: x.on ? x.usd : null, html: tokRow(x) }); // (one that doesn't count goes last, whatever price it claims)
@@ -2190,11 +2194,9 @@ function tokenList(w) {
   out.sort(S.order === "name" ? (x, y) => x.name.localeCompare(y.name) : (x, y) => (y.usd ?? -1) - (x.usd ?? -1));
   function grp(g) {
     if (g.length === 1) return row(g[0]);
-    const t = g.reduce((s2, i) => ({ usd: s2.usd + (i.usd || 0), amt: s2.amt + i.chq + i.sav, sav: s2.sav + i.sav }), { usd: 0, amt: 0, sav: 0 }), f = g[0], open = S.open?.[f.unit];
+    const t = g.reduce((s2, i) => ({ usd: s2.usd + (i.usd || 0), amt: s2.amt + i.chq + i.sav, sav: s2.sav + i.sav }), { usd: 0, amt: 0, sav: 0 }), f = g[0];
     if (D) return deskRow({ at: `data-act="tok" data-u="${f.unit}"`, ic: coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin), name: f.name, sub: `<span>${mask(n(t.amt, f.dec))} ${f.unit}</span> · <span>${g.length} networks</span>${sv(t.sav, f.dec)}`, cg: f.cg, val: mask(money(t.usd)), ch: f.a === "usdc" ? null : S.prices[f.cg]?.usd_24h_change, pk: `v:${f.unit}:all` });
-    return `<button class="arow grp" data-act="tok" data-u="${f.unit}"><span class="cstack">${coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin)}</span>
-      <span class="ar-t"><b>${f.name}</b><small>${g.length} networks ${I.chev}</small></span>${spark(f.cg)}
-      <span class="ar-r"><b>${mask(money(t.usd))}</b><small>${mask(n(t.amt, f.dec))} ${f.unit}${t.sav ? ` <span class="sv">${I.lock}${mask(n(t.sav, f.dec))}</span>` : ""}</small></span></button>${open ? g.map((i) => `<button class="arow sub" data-act="row-send" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="ar-t"><b>${NETS[i.k].name}</b><small>${NETS[i.k].net}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></button>`).join("") : ""}`;
+    return coinLine({ at: `data-act="tok" data-u="${f.unit}"`, ic: `<span class="cstack">${coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin)}</span>`, name: f.name, sub: `<span data-notr>${mask(n(t.amt, f.dec))} ${f.unit}</span>${sv(t.sav, f.dec)}`, cg: f.a === "usdc" ? null : f.cg, ch: f.a === "usdc" ? null : S.prices[f.cg]?.usd_24h_change, val: mask(money(t.usd)), pk: `v:${f.unit}:all` });
   }
   return `<section class="${D ? "dw-list" : "list"}">${(hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : "") + (late.length ? `<p class="hid-note">${late.length === 1 ? `<span data-notr>${esc(late[0].sym)}</span>&nbsp;<span>isn't in the total yet: its price is on the way</span>` : `<span>${late.length} coins aren't in the total yet: their prices are on the way</span>`}</p>` : "") + (hidden ? "" : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : "")}${out.map((x) => x.html).join("")}${hiddenRows()}</section>
     ${netKeys().some((k) => NETS[k].fam === "evm") ? `<button class="add-tok" data-act="panel" data-p="addTok">${I.plus}Add a token</button>` : ""}
@@ -2203,16 +2205,12 @@ function tokenList(w) {
 
 // Live prices for every coin Ecrin supports, held or not: something is always moving on the home screen.
 const MARKET = [["bitcoin", "BTC", "btc", "Bitcoin"], ["ethereum", "ETH", "eth", "Ethereum"], ["solana", "SOL", "sol", "Solana"], ["ripple", "XRP", "xrp", "XRP"], ["hyperliquid", "HYPE", "hype", "Hyperliquid"], ["binancecoin", "BNB", "bnb", "BNB"], ["tron", "TRX", "tron", "TRON"], ["sui", "SUI", "sui", "Sui"], ["avalanche-2", "AVAX", "avax", "Avalanche"], ["polygon-ecosystem-token", "POL", "pol", "Polygon"]];
-/** Below your coins, like any good wallet: recent activity, shortcuts and the market. */
+/** Below your coins: the actions that have no button at the top. */
 function homeMore() {
-  const all = S.activity || [];
-  const recent = ""; void all; // the Activity tab right above already lists everything
-  const sc = [...(stakeNets().length ? [["earn", "Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["swap", "Swap", I.swap, 'data-act="panel" data-p="swap"'], ["buy", "Buy", I.card, 'data-act="panel" data-p="buy"']]), ["req", "Request", I.recv, 'data-act="home-req"'],
+  const sc = [...(stakeNets().length ? [["earn", "Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["buy", "Buy", I.card, 'data-act="panel" data-p="buy"']]), ["req", "Request", I.recv, 'data-act="home-req"'],
     ["ct", "Contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', 'data-act="panel" data-p="contacts"'], ...(globalThis.ECRIN_WEB ? [["wc", "Apps", I.link, 'data-act="panel" data-p="wc"']] : globalThis.ECRIN_DEMO ? [] : [["sites", "Sites", I.link, 'data-act="panel" data-p="sites"']]), ["al", "Price alerts", I.bell, 'data-act="panel" data-p="alerts"']];
-  return `${recent ? `<div class="list-h"><b>Recent activity</b><button class="see-all" data-act="tab" data-t="activity">See all</button></div><div class="tab-body"><section class="list recent">${recent}</section></div>` : ""}
-    <div class="list-h"><b>Shortcuts</b></div>
-    <div class="shortcuts">${sc.map(([k, l, ic, a]) => `<button class="sc sc-${k}" ${a}><span>${ic}</span>${l}</button>`).join("")}</div>
-    ${marketList()}`;
+  return `<div class="hx-h"><b>Shortcuts</b></div>
+    <div class="shortcuts">${sc.map(([k, l, ic, a]) => `<button class="sc sc-${k}" ${a}><span>${ic}</span>${l}</button>`).join("")}</div>`;
 }
 function marketList(every = false) {
   const live = MARKET.filter(([cg]) => S.prices[cg]?.usd != null), rows = S.mktAll || every ? live : live.slice(0, 3), more = live.length - rows.length;
@@ -2228,7 +2226,7 @@ function chip() {
   const c = chartData(); if (!c || !worth().total) return `<span class="delta" data-chg></span>`; // nothing held: no gain or loss to show
   const d = c.vals[c.vals.length - 1] - c.vals[0], ch = (d / (c.vals[0] || 1)) * 100;
   if (!Number.isFinite(ch)) return "";
-  return deltaHTML(d, ch, { 1: "1D", 7: "1W", 30: "1M", 365: "1Y" }[S.range], c.coinOnly);
+  return deltaHTML(d, ch, (wide() ? { 1: "1D", 7: "1W", 30: "1M", 365: "1Y" } : { 1: "today", 7: "this week", 30: "this month", 365: "this year" })[S.range], c.coinOnly);
 }
 function deltaHTML(d, ch, label, pctOnly) {
   const up = d >= 0, sign = up ? "+" : "−";
@@ -2330,8 +2328,31 @@ const SRCH_SETS = () => [
 ];
 function searchView() {
   const q = S.panel.q || "", D = wide();
+  if (!D) return `<h1 class="ex-h">Explore</h1><header class="ex-top srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"/></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
+    <div id="srl" class="srl">${searchRows(q)}</div>`;
   return `${D ? '<div class="dw-ex"><div>' : ""}<header class="phead srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" ${globalThis.ECRIN_WEB ? "" : "autofocus"}/></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
     <div id="srl" class="srl">${searchRows(q)}</div>${D ? `</div><aside>${marketList(true)}</aside></div>` : ""}`;
+}
+/** Explore before you type: what moves today, the market with its filters, and staking. */
+function exploreList(coins) {
+  const chOf = (c) => S.prices[c.cg]?.usd_24h_change, live = coins.filter((c) => c.cg !== "usdc" && S.prices[c.cg]?.usd != null), withCh = live.filter((c) => chOf(c) != null);
+  const mv = [...withCh].sort((a, b) => Math.abs(chOf(b)) - Math.abs(chOf(a))).slice(0, 6), held = live.some((c) => c.usd);
+  const F = S.exF === "mine" && !held ? "top" : S.exF || "top", rows = F === "up" ? withCh.filter((c) => chOf(c) > 0).sort((a, b) => chOf(b) - chOf(a)) : F === "down" ? withCh.filter((c) => chOf(c) < 0).sort((a, b) => chOf(a) - chOf(b)) : F === "mine" ? live.filter((c) => c.usd).sort((a, b) => b.usd - a.usd) : live;
+  const at = (c) => `data-act="srch-go" data-x="tok" data-u="${c.unit}"`;
+  const wait = `<div class="ex-wait">${[1, 2, 3, 4].map(() => `<div class="cl"><span class="coin sk"></span><span class="cl-t"><b class="sk">&nbsp;</b><small class="sk">&nbsp;</small></span></div>`).join("")}</div>`;
+  return `${mv.length > 2 ? `<h2 class="hx-h"><b>Moving today</b></h2><div class="ex-mv">${mv.map((c) => `<button class="ex-c" ${at(c)}><span class="ex-n">${coin(c.logo)}<b>${c.name}</b></span>${dayLine(c.cg, chOf(c), 158, 46, "dl-m")}<span class="ex-v"><b data-notr>${money(S.prices[c.cg].usd)}</b>${chTxt(chOf(c))}</span></button>`).join("")}</div>` : ""}
+    <h2 class="hx-h"><b>Market</b></h2>
+    ${live.length ? `<div class="ex-f" role="group" aria-label="Market">${[["top", "Top"], ["up", "Up"], ["down", "Down"], ...(held ? [["mine", "Yours"]] : [])].map(([k, l]) => `<button data-act="ex-f" data-v="${k}" aria-pressed="${F === k}">${l}</button>`).join("")}</div>
+    <div class="ex-l">${rows.length ? rows.map((c) => coinLine({ at: at(c), ic: coin(c.logo), name: c.name, sub: `<span data-notr>${c.unit}</span>`, cg: c.cg, ch: chOf(c), val: money(S.prices[c.cg].usd), pk: `m:${c.cg}` })).join("") : `<p class="ex-0">${F === "up" ? "Nothing is up today." : "Nothing is down today."}</p>`}</div>` : wait}
+    ${stakeNets().length ? `<button class="ex-e" data-act="srch-go" data-x="panel" data-p="earn"><span class="ex-cs">${[...new Set(stakeNets().map((k) => NETS[k].unit.toLowerCase()))].slice(0, 2).map((u) => coin(u)).join("")}</span><span><b>Earn on your coins</b><small>Stake from your Safe</small></span>${I.arrow}</button>` : ""}`;
+}
+/** New prices or history while Explore is open: only its list changes, in place, at the same scroll. */
+let exT = 0;
+function paintExplore() {
+  if (S.panel?.p !== "search" || exT) return;
+  exT = setTimeout(() => { exT = 0; const el = document.getElementById("exl"); if (!el || S.panel?.p !== "search" || S.panel.q) return;
+    const box = document.createElement("div"); box.innerHTML = searchRows(""); const nx = box.querySelector("#exl"); if (!nx) return; translate(nx, S.lang);
+    if (nx.innerHTML === el.innerHTML) return; const x = el.querySelector(".ex-mv")?.scrollLeft || 0; el.replaceChildren(...nx.childNodes); const m = el.querySelector(".ex-mv"); if (m && x) m.scrollLeft = x; }, 400);
 }
 let cgT = 0;
 function cgSearch(q) { clearTimeout(cgT); cgT = setTimeout(async () => { try { let j; try { j = await getJSON(`https://ecrinprotocol.app/api/coin-search?q=${encodeURIComponent(q)}`); } catch (_) { j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); } S.cgRes = { q, coins: (j.coins || []).slice(0, 12) }; } catch (_) { S.cgRes = { q, coins: [] }; } const el = $("#srl"); if (el && (S.panel?.q || "").trim().toLowerCase() === q) { el.innerHTML = searchRows(S.panel.q); translate(el, S.lang); } }, 280); }
@@ -2350,13 +2371,14 @@ function searchRows(raw) {
   const coinRow = (c) => row(coin(c.logo), c.name, c.usd ? `${c.unit} · you have ${mask(money(c.usd))}` : `${c.unit}${nNets(c.unit, c.name)}${S.prices[c.cg]?.usd != null ? ` · ${money(S.prices[c.cg].usd)}` : ""}`, `data-act="srch-go" data-x="tok" data-u="${c.unit}"`);
   const pend = safePend(), pendHit = pend.filter((x) => !q || words.every((w2) => `withdrawal ${unitOfA(x.a, x.r.k)} ${NETS[x.r.k]?.name} ${amtOn(x.amount, x.a, x.r.k)}`.toLowerCase().includes(w2)));
   const pendSec = pendHit.length ? `<p class="who-h">Pending requests</p><div class="sr-pend">${pendHit.map(pendRecord).join("")}</div>` : "";
+  if (!q && !wide()) return `${pendSec}<div id="exl">${exploreList(coins)}</div>`;
   if (!q) {
     const quick = SRCH_ACTS().slice(0, 6);
     return `${pendSec}<p class="who-h">Shortcuts</p><div class="sr-pills">${quick.map(([t, , ic, a]) => `<button class="sr-pill" ${a}><span>${ic}</span>${t}</button>`).join("")}</div>
       ${sec("Your coins", coins.filter((c) => c.usd).sort((a, b) => b.usd - a.usd).slice(0, 5).map(coinRow))}
       ${sec("Popular", coins.filter((c) => !c.usd).slice(0, 4).map(coinRow))}`;
   }
-  const ranked = (list) => list.map((x) => [hit(x[0], x[1]), x]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
+  const ranked = (list) => list.map((x) => [hit(S.lang === "en" ? x[0] : trText(x[0], S.lang), `${x[0]} ${x[1]}`), x]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
   const cs = coins.map((c) => [hit(c.name, `${c.unit} ${c.cg}`), c]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0] || b[1].usd - a[1].usd).map(([, c]) => c).slice(0, 6);
   const nets = netKeys().map((k) => [hit(NETS[k].name, `${NETS[k].net} ${NETS[k].unit} network chain`), k]).filter(([n]) => n >= 0).sort((a, b) => b[0] - a[0]).map(([, k]) => k).slice(0, 5);
   const people = bookList().map(([ad, n]) => [hit(n, ad), ad, n]).filter(([k]) => k >= 0).slice(0, 5);
@@ -2380,6 +2402,29 @@ function assetRow(a, chq, sav) {
   return `<button class="arow" data-act="panel" data-p="send" data-a="${a}">${assetCoin(a)}
     <span class="ar-t"><b>${COIN_NAME[x.unit] || x.unit}</b><small>${p?.usd != null ? money(p.usd) : x.unit}${ch != null && a !== "usdc" ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}</small></span>
     ${spark(a)}<span class="ar-r"><b>${S.bal ? (u != null ? mask(money(u)) : mask(amt(chq + sav, a))) : "—"}</b><small>${mask(amt(chq + sav, a))} ${x.unit}${sav ? ` <span class="sv">${I.lock}${mask(amt(sav, a))}</span>` : ""}</small></span></button>`;
+}
+
+/** The last 24 hours of a coin's price, from any history already loaded (the week has a point an hour). */
+function dayPts(cg) {
+  const cut = Date.now() - 86400_000;
+  for (const k of [1, 7]) { const q = S.series[`${cg}:${k}`]?.pts; if (!q?.length) continue; const d = q.filter(([t]) => t >= cut); if (d.length >= 6) return d.map(([, v]) => v); }
+  return null;
+}
+const dayChange = (cg) => { const d = dayPts(cg); return d && d[0] > 0 ? ((d[d.length - 1] - d[0]) / d[0]) * 100 : null; };
+/** A small line of the last 24 hours, in the colour of the change written next to it: the two always tell the same story. */
+function dayLine(cg, ch, W = 62, H = 28, cls = "dl-s") {
+  let v = cg && ch != null ? dayPts(cg) : null; if (!v) return `<span class="${cls}"></span>`;
+  if (v.length > 40) v = v.filter((_, i, l) => i % Math.ceil(l.length / 40) === 0 || i === l.length - 1);
+  if (S.mock || globalThis.ECRIN_DEMO) { const a = v[v.length - 1] / (1 + ch / 100) - v[0]; v = v.map((x, i) => x + a * (1 - i / (v.length - 1))); } // pretend prices: the line starts where its change says
+  const lo = Math.min(...v), sp = Math.max(...v) - lo || 1;
+  const d = v.map((x, i) => `${i ? "L" : "M"}${((i / (v.length - 1)) * W).toFixed(1)},${(2 + (1 - (x - lo) / sp) * (H - 4)).toFixed(1)}`).join("");
+  return `<svg class="${cls} ${ch >= 0 ? "up" : "dn"}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+const chTxt = (ch) => `<small class="${ch >= 0 ? "up" : "dn"}" data-notr>${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</small>`;
+/** One coin, one line: what it is and how much, its day, what it's worth. The same on Home and in Explore. */
+function coinLine({ at, ic, name, sub, cg, ch, val, pk, cls = "" }) {
+  const was = pk?.startsWith("m:") ? S.prevPx?.[cg] : null, px = S.prices[cg]?.usd, fl = was != null && px != null && was !== px ? (px > was ? " flash-up" : " flash-dn") : "";
+  return `<button class="cl${cls}" ${at}>${ic}<span class="cl-t"><b>${name}</b><small>${sub}</small></span>${dayLine(cg, ch)}<span class="cl-r"><b${pk ? ` data-pk="${pk}" class="px${fl}"` : ""}>${val}</b>${ch != null ? chTxt(ch) : ""}</span></button>`;
 }
 
 /** A small price line for a token row: the coin over the chart's range; USDC stays flat at $1. */
@@ -2575,9 +2620,8 @@ function letterIc(t) {
 function tokRow({ t, usd, on, name }) {
   const n = (v) => v.toLocaleString(numLoc(), { maximumFractionDigits: v < 1 ? 6 : 4 }), tag = isSpam(t) ? ` · <span class="dn">Likely spam</span>` : usd != null && !on ? ` · <span>Not in your total</span>` : "";
   if (wide() && !S.panel) return deskRow({ at: `data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"`, ic: `${letterIc(t)}<span class="cmini">${coin(t.k)}</span>`, name: `<span data-notr>${esc(name || tokName(t))}</span>`, sub: `${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}${tag}`, cg: null, val: usd != null ? mask(money(usd)) : "—", ch: null, cls: tokHidden(t) ? " muted" : "" });
-  return `<button class="arow${tokHidden(t) ? " muted" : ""}" data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"><span class="cstack">${letterIc(t)}<span class="cmini">${coin(t.k)}</span></span>
-    <span class="ar-t"><b data-notr>${esc(name || tokName(t))}</b><small>${NETS[t.k].name}${tag}</small></span>${spark(null)}
-    <span class="ar-r"><b>${usd != null ? mask(money(usd)) : "—"}</b><small>${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}</small></span></button>`;
+  const cg = on ? S.tokCg?.[tokCgKey({ k: t.k, ad: t.mint })] : null;
+  return coinLine({ at: `data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"`, ic: `<span class="cstack">${letterIc(t)}<span class="cmini">${coin(t.k)}</span></span>`, name: `<span data-notr>${esc(name || tokName(t))}</span>`, sub: `<span data-notr>${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}</span>${tag}`, cg, ch: cg ? dayChange(cg) : null, val: usd != null ? mask(money(usd)) : "—", cls: tokHidden(t) ? " muted" : "" });
 }
 /** Tokens you hid, and likely spam: behind one line at the end of the list, never counted. */
 function hiddenRows() {
@@ -2836,7 +2880,7 @@ async function loadActivity() {
   let list = keys.flatMap((k) => (st[`act:${k}:${addrOf(k)}`] || []).map((e) => ({ k, ...e }))); // an entry's own network wins (a swap from Ethereum logged while Solana was selected)
   const mine = new Set(keys.map(addrOf).filter(Boolean));
   list.push(...(st.apLog || []).filter((e) => mine.has(e.from)));
-  const merge = () => { const seen = new Set(list.map((x) => x.sig).filter(Boolean)); S.activity = [...list, ...(S.hist || []).filter((x) => !seen.has(x.sig))].sort((x, y) => y.at - x.at); if (S.tab === "activity") paintActivity(); };
+  const merge = () => { const seen = new Set(list.map((x) => x.sig).filter(Boolean)); S.activity = [...list, ...(S.hist || []).filter((x) => !seen.has(x.sig))].sort((x, y) => y.at - x.at); if (S.tab === "activity" || S.panel?.p === "hist") paintActivity(); };
   merge();
   if (S.histAt && Date.now() - S.histAt < 30_000) return; S.histAt = Date.now();
   const sk = keys.find((k) => NETS[k].fam === "sol"); if (!sk) return;
@@ -3054,7 +3098,7 @@ async function checkPending() {
   if (changed) { local.set({ pendingTx: S.pendingTx }); refresh(); loadActivity(); }
 }
 setInterval(() => { const P = S.panel; if (P?.step === "sending" && P.mo?.t0 && !P.moSlow && performance.now() - P.mo.t0 > 20500) { P.moSlow = true; patchPanel(); } }, 1000);
-setInterval(() => { if (!document.hidden && pendingNow().length) checkPending().then(() => { if (S.tab === "activity" && S.screen === "home" && !S.panel) bgDraw("root", () => S.screen === "home" && !S.panel && render()); }); }, 6000);
+setInterval(() => { if (!document.hidden && pendingNow().length) checkPending().then(() => { if (S.panel?.p === "hist") return document.activeElement?.matches?.("[data-actq]") ? 0 : renderPanel(); if (S.tab === "activity" && S.screen === "home" && !S.panel) bgDraw("root", () => S.screen === "home" && !S.panel && render()); }); }, 6000);
 function pendingRows() {
   const list = pendingNow(); if (!list.length) return "";
   const t = Date.now();
@@ -4837,7 +4881,7 @@ function txNote(P, st = "run", o = {}) {
     if (st === "ok") NT.show({ key: n.key, bg: true, x: true, kind: "ok", tap, title: o.title || n.ok, hid: o.title || n.okH || n.ok, dur: 6000 });
     else if (st === "off") NT.drop(n.key);
     else NT.show({ key: n.key, bg: true, x: true, kind: st, tap, title: o.title, detail: o.detail, dur: 15000 }); }
-  if (S.tab === "activity" && S.screen === "home") paintActivity();
+  if ((S.tab === "activity" || S.panel?.p === "hist") && S.screen === "home") paintActivity();
 }
 /** What a transaction that didn't go through really cost: said only when it's certain. */
 const lostTxt = (P, err) => { const raw = String(err?.shortMessage || err?.message || err || "");
@@ -4845,7 +4889,7 @@ const lostTxt = (P, err) => { const raw = String(err?.shortMessage || err?.messa
   if (!P.broadcast && /failed to fetch|fetch failed|network ?error|load failed|time(d)? ?-?out|aborted|ECONN|\b(429|50[0234])\b|server error|already known|already been processed|nonce/i.test(raw)) return "";
   if (!P.broadcast || /block ?height exceeded|blockhash not found|transaction expired|TransactionExpired/i.test(raw)) return "Not sent. Nothing left your Wallet.";
   return /revert|CALL_EXCEPTION|InstructionError|custom program|instruction \d+ failed|status.{0,4}fail/i.test(raw) ? "Not sent. Only the network fee was used." : ""; };
-const ntActivity = () => { if (S.panel) closePanel(); if (wide()) return openTab("hist"); document.querySelector('.home .tabs button[data-t="activity"]')?.click(); };
+const ntActivity = () => { if (S.panel && !atTab()) closePanel(); openTab("hist"); };
 
 // Not enough of the network's own coin to pay its fee: said plainly, never "try again"
 const GAS_RE = /insufficient funds|INSUFFICIENT_FUNDS|insufficient balance for (gas|fee)|gas required exceeds|exceeds (the )?balance|not enough (gas|funds|balance)|intrinsic gas|Not enough balance for this swap|fee payer|insufficient (native|gas)/i;
@@ -5744,8 +5788,7 @@ const actions = {
     const toHome = d.x === "activity" || d.x === "net";
     if (S.panel && !(atTab() && !toHome)) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in", "tabbed"); document.body.classList.remove("stacked"); } }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
-    if (d.x === "activity" && wide()) return openTab("hist");
-    if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
+    if (d.x === "activity") return openTab("hist");
     if (d.x === "mkt") { const mine = heldListed(d.u, d.nm); if (mine) return openTokPage(mine); // you hold it: its own page, with your balance
       return (async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
       if (d.cg.startsWith("dex:") || d.cg.startsWith("lifi:")) return;
@@ -5843,13 +5886,14 @@ const actions = {
   close: () => goBack(),
   "pend-open": (el) => { const k = el.dataset.k; S.pendOpen ||= {}; S.pendOpen[k] = !S.pendOpen[k];
     if (S.panel?.p === "search") { const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(S.panel.q || ""); translate(r, S.lang); } } else if (S.panel) renderPanel(); else paintActivity(); },
+  "ex-f": (el) => { S.exF = el.dataset.v; const x = document.getElementById("exl"); if (!x) return; const m = x.querySelector(".ex-mv")?.scrollLeft || 0; const box = document.createElement("div"); box.innerHTML = searchRows(""); translate(box, S.lang); x.replaceChildren(...box.querySelector("#exl").childNodes); const n = x.querySelector(".ex-mv"); if (n && m) n.scrollLeft = m; },
   "srch-off": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; i.closest(".srch-h").classList.remove("q"); const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(""); translate(r, S.lang); } i.blur(); },
   "srch-clear": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(""); translate(r, S.lang); } i.focus({ preventScroll: true }); },
-  "snd-activity": () => { closePanel(); S.tab = "activity"; render(); },
+  "snd-activity": () => ntActivity(),
   "snd-receipt": () => { S.panel.step = "receipt"; renderPanel(); },
   "snd-edit": () => { const P = S.panel; P.step = "review"; P.err = null; P.broadcast = false; P.sig = null; renderPanel(); }, // everything you entered is kept
   "pr-view": () => { const P = S.panel; S.panel = null; S.pstack = []; openPanel("vault"); void P; },
-  "pr-activity": () => { closePanel(); S.tab = "activity"; render(); },
+  "pr-activity": () => ntActivity(),
   "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; S.allWait = new Set(netKeys()); S.allSlow = new Set(); render(); refresh(); loadAll(); if (S.panel) renderPanel(); }, // (the Safe page shows it's loading again at once)
   asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); renderPanel(); },
   "fx-sw": () => {
@@ -6340,7 +6384,7 @@ document.addEventListener("input", (e) => {
       if (top) { g = { kind: "pull", el: sh, pane: sh.closest(".pane"), y0: t.clientY, x0: t.clientX, t0: performance.now(), dy: 0 }; return; }
     }
     if (S.panel && panel?.classList.contains("in") && t.clientX < 36 && !atTab() && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0 }; return; }
-    if (S.screen === "home" && !S.panel && e.target.closest(".home .tab-body, .home .tabs") && !e.target.closest(".bx-nets, .slide, .tk-chart, input, .spark")) g = { kind: "tabs", x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0 };
+    if (S.screen === "home" && !S.panel && document.querySelector(".home .hx-tabs") && e.target.closest(".home .tab-body, .home .hx-tabs") && !e.target.closest(".bx-nets, .slide, .tk-chart, input, .spark")) g = { kind: "tabs", x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0 };
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!g) return; const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
@@ -6370,7 +6414,7 @@ document.addEventListener("input", (e) => {
       setTimeout(() => { if (go) { haptic("light"); goBack(); } requestAnimationFrame(() => reset(G.pane)); }, go ? 280 : 360);
     }
     if (G.kind === "tabs" && Math.abs(G.dx) > 60 && Math.abs(v) > 0.15) {
-      const tabs = [...document.querySelectorAll('.home .tabs [data-act="tab"]')], cur = tabs.findIndex((b) => b.getAttribute("aria-selected") === "true"), nx = tabs[cur + (G.dx < 0 ? 1 : -1)];
+      const tabs = [...document.querySelectorAll('.home .hx-tabs [data-act="tab"]')], cur = tabs.findIndex((b) => b.getAttribute("aria-selected") === "true"), nx = tabs[cur + (G.dx < 0 ? 1 : -1)];
       if (nx) { haptic("light"); nx.click(); }
     }
   }, { passive: true });
