@@ -83,7 +83,7 @@
     await accounts(); S.me = pick(ok); const i = who(S.me);
     if (!ok.includes(i)) throw new Error(missing(ok)); return i;
   }
-  const missing = (ok) => `${ok.map((i) => `${name(i)} (${short(SIGNERS[i])})`).join(" or ")} isn't connected yet. Tap the button, tick that account in ${wname}, then confirm.`;
+  const missing = (ok) => `${ok.map((i) => `${name(i)} (${short(SIGNERS[i])})`).join(" or ")} wasn't shared by ${wname}. In its window, open the account list, tick that account, then confirm. If it isn't in the list, it's in another wallet: ${S.sig ? "copy the link and open it there" : "open this page there"}.`;
 
   // ---- the three buttons
   const acts = {
@@ -97,7 +97,7 @@
       const sig = await ask("eth_signTypedData_v4", [S.me, JSON.stringify({ types: { EIP712Domain: [{ name: "chainId", type: "uint256" }, { name: "verifyingContract", type: "address" }], ...TYPES }, primaryType: "SafeTx", domain, message })]);
       const got = check(sig); if (!got) throw new Error("That signature isn't from the right signer. Nothing was sent."); S.sig = got; try { localStorage.setItem(KEY(), got.sig); } catch (_) {}
     },
-    copy: async () => { try { await navigator.clipboard.writeText(link()); S.msg = "Link copied. Open it in MetaMask's browser on the other device."; } catch (_) { S.msg = link(); } },
+    copy: async () => { try { await navigator.clipboard.writeText(link()); S.msg = `Link copied. Open it in the wallet that holds ${needed().map(name).join(" or ")}. On a phone, use the browser inside MetaMask.`; } catch (_) { S.msg = link(); } },
     send: async () => {
       const p = plan(), t = tx(p); await onBase(); await mustBe(senders(p)); if (Number(await read(MS, "nonce")) !== t.nonce) { await load(); throw new Error("This one is already done. The page is up to date now."); }
       // The other signer's signature, plus "this account is sending it" in Safe's own format; in address order.
@@ -126,14 +126,17 @@
     S.me = pick(needed());
     const p = plan(), done = S.done ? `<p class="ok">Done. <a href="${NET.scan}/tx/${esc(S.done)}" target="_blank" rel="noopener" style="color:inherit">View on BaseScan</a></p>` : "";
     if (p.idle) return `${done}<h1>Nothing to approve</h1><p>${p.brake ? "The multisig holds the deposit brake on Base." : "Both tests passed: all three signers work."}</p><button data-a="refresh">Refresh</button>`;
-    const need = S.sig ? senders(p) : p.signers, me = who(S.me), right = need.includes(me), verb = S.sig ? "send" : "sign";
+    const need = S.sig ? senders(p) : p.signers, me = who(S.me), right = need.includes(me);
     const rows = `<dl><div><dt>Network</dt><dd>${NET.name}</dd></div><div><dt>What it does</dt><dd>${p.what}</dd></div><div><dt>Moves</dt><dd>${p.moves}</dd></div><div><dt>Signature</dt><dd class="${S.sig ? "ok" : ""}">${S.sig ? `${name(S.sig.by)} signed` : `Waiting for ${names(p.signers).replace("Any", "any")}`}</dd></div>
-      <div><dt>Connected</dt><dd class="${!S.me ? "" : right ? "ok" : "bad"}">${linked()}</dd></div></dl>`;
+      <div><dt>Connected</dt><dd class="${!S.me ? "" : right ? "ok" : me >= 0 ? "" : "bad"}">${linked()}</dd></div></dl>`;
+    const wanted = need.map((i) => `${name(i)} (${short(SIGNERS[i])})`).join(" or ");
     const go = !wallet ? `<p>Open this page in MetaMask's browser.</p><a class="btn main" href="https://metamask.app.link/dapp/${location.host}/approve/${S.sig ? `?s=${S.sig.sig}` : ""}">Open in MetaMask</a>`
-      : !S.me ? `<p>Tick all three signers in ${esc(wname)} if you have them there. You won't need to switch accounts.</p><button class="main" data-a="connect">Connect ${esc(wname)}</button>`
-      : !right ? `<p>Next, <b>${need.map((i) => `${name(i)} (${short(SIGNERS[i])})`).join(" or ")}</b> has to ${verb}. Tap below, tick that account in ${esc(wname)}, then confirm.</p><button class="main" data-a="change">Connect ${need.map(name).join(" or ")}</button>`
+      : !S.me ? `<p>Connect the wallet that holds <b>${wanted}</b>.</p><button class="main" data-a="connect">Connect ${esc(wname)}</button>`
+      : !right ? `<p><b>${me >= 0 ? `${linked()} connected.` : `${short(S.me)} isn't one of the signers.`}</b> ${S.sig ? `The signature is ready. Now <b>${wanted}</b> sends it.` : `<b>${wanted}</b> has to sign first. It's free.`}</p>
+          <button class="main" data-a="change">${need.map(name).join(" or ")} is in this ${esc(wname)}</button>
+          ${S.sig ? `<button data-a="copy">It's in another wallet: copy the link</button>` : `<p>If it's in another wallet or on another device, open <b>${location.host}/approve/</b> there and sign. That page then gives you a link to open here.</p>`}`
       : S.sig ? `<button class="main" data-a="send">Send as ${name(me)}</button>` : `<button class="main" data-a="sign">Sign as ${name(me)} · free</button>`;
-    return `${done}<span class="step">${p.step}</span><h1>${p.title}</h1><p>${S.sig ? `One tap left: ${names(senders(p))} sends it for a tiny network fee.` : `${names(p.signers)} signs first. It's free and sends nothing.`}</p>${rows}${go}${S.sig ? `<button data-a="copy">Copy link for another device</button>` : ""}`;
+    return `${done}<span class="step">${p.step}</span><h1>${p.title}</h1><p>${S.sig ? `One tap left: ${names(senders(p))} sends it for a tiny network fee.` : `${names(p.signers)} signs first. It's free and sends nothing.`}</p>${rows}${go}${S.sig && (right || !S.me) ? `<button data-a="copy">Copy the link for another wallet</button>` : ""}`;
   }
   function draw() {
     $("#app").innerHTML = view() + `<p id="msg" class="${S.bad ? "bad" : ""}">${esc(S.busy || S.msg)}</p>`;
