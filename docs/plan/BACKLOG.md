@@ -59,12 +59,13 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   - DONE Dec 25 (late evening), 0.30.193, on the owner's yes (TestFlight and Android testers, not Google Play): Protect, Withdraw and Send
     confirmations glide (no empty screen after the slide, no receipt flash, the diamond moves instead of jumping); Max in Swap sends a
     token's exact balance, so nothing is left behind. The phone test in item 5 moved to 0.30.194.
-  10. **[P2] 10 PM, 5 min:** send Astra docs/design/astra-in-app-notifications.md.
+  10. **[P2] In-app notifications: DONE Dec 26, 0.30.198 to testers.** One slim notice that changes in place; copy feedback inside the button; a question on Home when a withdrawal or rule change was not started on this device. Next: owner tests it on the phone, then a yes for Google Play.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
   13. **[P1] LAST, once everything else is done (owner's order, Dec 26): Chrome Web Store, new version and new pictures together, about 10 min, by hand.**
      Version: the newest one, 0.30.197 or later (safer approval screen for websites). Pictures: extension/store/*.png (5 screenshots, 2 banners, icon).
      First check that 0.30.172's review has ended. Claude sends the zip and the pictures when it's time.
+  14. **[P3] After everything else (owner, Dec 26): new Safe card designs made to fit the blue theme.** Mockups first, the owner chooses, then build.
   - Not tomorrow: sending real coins for the new mainnet contracts (wait for Claude's amounts, after the emails are sorted), the guardian test on
     Sepolia (30 min), the Chrome upload (after 0.30.172's review), the App Store update (after 0.30.110's review).
   - Claude, no approval needed: search every Safe contract for the same kind of gap as the Dec 25 report; prepare and test the mainnet pause and
@@ -217,7 +218,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Next (separate step, owner OK'd planning it): "700 SUI received" alerts for money arriving in the Wallet; the
   bot watches only Safes today, so measure the RPC load first (Sui, Solana, Ethereum-style first).
   Wording as short as possible, e.g. "Withdrawal of 300 SUI started", "300 SUI kept in your Safe", "700 SUI received".
-- **[P2] In-app notifications as a signature interaction (owner's design, Dec 21; look is Astra's).** Three levels:
+- **[P2] (built in 0.30.198; push alerts are separate) In-app notifications as a signature interaction (owner's design, Dec 21; look is Astra's).** Three levels:
   routine pill (~2 s), transaction notice that evolves in place (diamond animating → check when confirmed; tap opens
   details), security banner that stays until resolved. Safe notices (withdrawal requested with Review/Cancel, ready
   to release, cancelled) weigh more than routine ones. Never interrupt typing, address review or confirming: wait,

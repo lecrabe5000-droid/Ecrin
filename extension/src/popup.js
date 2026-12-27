@@ -8,7 +8,7 @@ import * as web3 from "@solana/web3.js";
 import { ethers } from "ethers";
 import qrcode from "qrcode-generator";
 import { newPhrase, isPhrase, normalize, seal, open, deriveAccount, strength, WORDS } from "./keyring.js";
-import { NETS, BASE, USDC_BASE, engine, modeNets, setPendingHook, setSafeTokens } from "./chains.js";
+import { NETS, BASE, USDC_BASE, engine as engine0, modeNets, setPendingHook, setSafeTokens } from "./chains.js";
 import { txEvents, setPrivate, PROXY, solIsMain } from "./netmode.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
@@ -26,6 +26,7 @@ import { startOrbits, watchMoving } from "./orbits.js";
 import { ed25519 } from "@noble/curves/ed25519";
 import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
+import { createNotices, copiedIn, diamond } from "./notices.js";
 import { CARDS, CARD_SETS, cardId, cardLight, cardFace, cardVars, warmCard, playCard, keepCard, isLive } from "./card.js";
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -961,7 +962,7 @@ function syncTabbar() {
   // hidden on pages, under a sheet, next to a page's own button, and while the phone's keyboard is up
   const show = S.screen === "home" && !S.typing && (!P || (atTab() && !el.querySelector(".sheet, .pfoot")));
   if (show && tb.hidden && !tb.classList.contains("enter")) { tb.classList.add("back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in"), 420); }
-  tb.hidden = !show; tb.classList.toggle("over", !!P); syncMini();
+  tb.hidden = !show; tb.classList.toggle("over", !!P); syncMini(); NT.place(); NT.wake();
   tb.querySelectorAll("button").forEach((b) => { const on = b.dataset.tab === cur; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 }
 if (matchMedia("(pointer: coarse)").matches) { // a field in Search has the keyboard: the bar and Cancel trade places
@@ -1099,11 +1100,11 @@ function askName(title, { ok = "Save", place = "Name" } = {}) {
     w.querySelector("[data-no]").onclick = () => end(null); w.querySelector(".ask-bg").onclick = () => end(null);
   });
 }
-function ask(text, { ok = "Continue", danger = false, title = "" } = {}) {
+function ask(text, { ok = "Continue", no = "Cancel", danger = false, title = "" } = {}) {
   return new Promise((done) => {
     const w = document.createElement("div"); w.className = "ask-w";
     w.innerHTML = `<div class="ask-bg"></div><div class="ask" role="dialog" aria-modal="true"><i class="sheet-h"></i>${title ? `<b class="ask-t">${esc(trText(title, S.lang))}</b>` : ""}<p>${esc(trText(text, S.lang))}</p>
-      <button class="btn xl ${danger ? "danger danger-f" : "primary"}" data-ok>${esc(trText(ok, S.lang))}</button><button class="btn xl ghost" data-no>${esc(trText("Cancel", S.lang))}</button></div>`;
+      <button class="btn xl ${danger ? "danger danger-f" : "primary"}" data-ok>${esc(trText(ok, S.lang))}</button><button class="btn xl ghost" data-no>${esc(trText(no, S.lang))}</button></div>`;
     (document.querySelector(".device") || document.body).append(w); haptic();
     requestAnimationFrame(() => w.classList.add("in"));
     const end = (v) => { w.classList.remove("in"); setTimeout(() => w.remove(), 320); done(v); };
@@ -1274,6 +1275,7 @@ document.addEventListener("click", (e) => {
 // sits on its own layer while the list scrolls): any tap inside the bar's area goes to the bar's button under it.
 document.addEventListener("click", (e) => {
   const tb = document.getElementById("tb"); if (!tb || tb.hidden || !e.detail || tb.contains(e.target)) return;
+  if (e.target.closest?.(".ask-w, [role=dialog], #ntf")) return; // a question on top of the bar keeps its own buttons
   const r = tb.getBoundingClientRect(), x = e.clientX, y = e.clientY; if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
   e.stopImmediatePropagation(); e.preventDefault();
   const b = [...tb.querySelectorAll("button")].find((q) => { const k = q.getBoundingClientRect(); return x >= k.left - 2 && x <= k.right + 2; }); b?.click();
@@ -1805,7 +1807,75 @@ function totals() {
  *  copy in S.vault; the others come from the last scan. */
 const safePend = () => openRows().flatMap((r) => { const v = r.k === S.net && S.vault ? S.vault : r.v; if (!v?.main) return [];
   return pendIn(v, r); }).sort((x, y) => x.readyAt - y.readyAt);
+/* "Did you request this?" Every withdrawal and rule change started on this device is written down as it's made. One that
+   shows up without being written down here was started somewhere else: another device of yours, or someone who has your
+   words. Home asks, and keeps asking until you say it was you, or cancel it. */
+function engine(o) {
+  const e = engine0(o), k = o.net; if (!e) return e;
+  const note = async (x) => { try { await secLoad(); S.sec.mine = [...S.sec.mine, { at: Date.now(), k, ...x }].slice(-60); await secSave(); } catch (_) {} };
+  if (e.request) { const f = e.request.bind(e); e.request = async (a, dest, n, ...z) => { await note({ t: "w", a, n: String(n), dest: String(dest).toLowerCase() }); return f(a, dest, n, ...z); }; }
+  if (e.propose) { const f = e.propose.bind(e); e.propose = async (c, ...z) => { await note({ t: "c", c: secChange(c) }); return f(c, ...z); }; }
+  return e;
+}
+const secChange = (c) => `${c?.kind}:${String(c?.value === true ? 1 : c?.value === false || c?.value == null ? 0 : c.value).toLowerCase()}`;
+let secP = null;
+const secLoad = () => (secP ||= local.get("sec").then(({ sec }) => { S.sec = { since: Date.now(), mine: [], ok: {}, ...(sec || {}) }; if (!sec) secSave(); }));
+const secSave = () => local.set({ sec: { ...S.sec, ok: Object.fromEntries(Object.entries(S.sec.ok).slice(-200)) } });
+function secUnknown() {
+  if (!S.sec) { secLoad().then(() => { if (S.screen === "home" && !S.panel) render(); }); return []; }
+  if (!Array.isArray(S.activity)) return [];
+  const out = [], ok = S.sec.ok, who = curAcct()?.id ?? 0; let dirty = false;
+  const known = (key, mine) => { if (ok[key]) return true; if (!mine()) return false; ok[key] = Date.now(); dirty = true; return true; };
+  const near = (x, n) => { const v = Number(x.raw ?? x.amount), w = Number(n); return Math.abs(v - w) <= Math.max(1, Math.abs(w) * (isCo(x.r.k) ? 0.03 : 1e-9)); };
+  for (const x of safePend()) {
+    if (x.dest === undefined || x.id === undefined) continue; // kept from the last visit: read again first
+    const key = `w:${who}:${pendKey(x)}${isCo(x.r.k) ? "" : `:${x.readyAt}`}`, D = Number(x.r.v?.main?.withdrawDelay) || 0, start = (x.readyAt - D) * 1000;
+    if (!known(key, () => S.sec.mine.some((m) => m.t === "w" && m.k === x.r.k && String(m.a).toLowerCase() === String(x.a).toLowerCase() && m.dest === String(x.dest).toLowerCase() && near(x, m.n) && (globalThis.ECRIN_DEMO || !D || (start > m.at - 900_000 && start < m.at + 7200_000)))
+      || S.activity.some((e) => e.t === "withdraw" && e.at < S.sec.since && e.k === x.r.k && (e.a || "native") === x.a && near(x, e.n))
+      || (S.upgrades || []).some((u) => u.k === x.r.k && (u.items || []).some((i) => i.a === x.a && String(i.id) === String(x.id))))) out.push({ t: "w", x, key });
+  }
+  const groups = new Map();
+  for (const row of openVaults()) for (const c of (row.k === S.net && S.vault?.main ? S.vault : row.v)?.main?.changes || []) {
+    if (!c.change || c.id === undefined) continue; const key = `c:${who}:${row.k}:${c.id}:${c.readyAt}`;
+    if (known(key, () => S.sec.mine.some((m) => m.t === "c" && m.k === row.k && m.c === secChange(c.change) && m.at < Date.now()))) continue;
+    const g = groups.get(chKey(c.change)); if (g) { g.keys.push(key); g.list.push(`${row.k}:${c.id}`); } else groups.set(chKey(c.change), { t: "c", c, k: row.k, key, keys: [key], list: [`${row.k}:${c.id}`] });
+  }
+  if (dirty) secSave();
+  return [...out, ...groups.values()];
+}
+const SEC_KIND = { SetWithdrawDelay: "Withdrawal delay change requested", SetRuleDelay: "Rule delay change requested", SetDailyLimit: "Daily limit change requested", SetLockedUntil: "Lock date change requested", SetGuardian: "Guardian change requested", AddTrusted: "New trusted address requested", RemoveTrusted: "Trusted address removal requested", SetWatcher: "Watcher change requested", SetHeir: "Heir change requested", SetRescueKey: "Rescue key change requested", SetTrustedWaits: "Trusted sends change requested", SetNoExit: "Emergency exit change requested" };
+const secSub = (u) => u.t === "w" ? "Did you request this withdrawal?" : SEC_KIND[u.c.change.kind] || "A change to your Safe's rules was requested";
+function secBanner(list) {
+  const u = list[0];
+  return `<section class="sec-b" role="alert"><div class="sec-l">${I.shield}<span><b>${u.t === "w" ? "Withdrawal to review" : "Safe rule change"}</b><small>${secSub(u)}</small></span>${list.length > 1 ? `<em>+${list.length - 1}</em>` : ""}</div>
+    <div class="sec-a"><button class="btn primary" data-act="sec-review" data-k="${esc(u.key)}">Review</button><button class="btn" data-act="sec-cancel" data-k="${esc(u.key)}">Cancel</button></div></section>`;
+}
+/** Review: what it is, where it goes in full, how long is left. "Yes, it was me" ends the question. */
+function secSheet(u) {
+  const t = now() + (S.clockOff || 0), w = u.t === "w", k = w ? u.x.r.k : u.k, at = w ? u.x.readyAt : u.c.readyAt, left = at - t, v = u.c?.change?.value, L = (x) => esc(trText(x, S.lang));
+  const val = w ? "" : v == null || v === 0 || v === false ? "" : /Delay$/.test(u.c.change.kind) ? delay(Number(v)) : u.c.change.kind === "SetDailyLimit" ? `${amtOn(Number(v), "native", k)} ${NETS[k].unit}` : u.c.change.kind === "SetLockedUntil" ? new Date(Number(v) * 1000).toLocaleDateString(numLoc()) : typeof v === "string" ? v : "";
+  const rows = w ? [["Amount", esc(`${mask(amtOn(u.x.amount, u.x.a, k))} ${unitOfA(u.x.a, k)}`)], ["To", isOwnAddress(u.x.dest) ? L("Your Wallet") : `<span class="mono" data-notr>${esc(u.x.dest)}</span>`]] : [["Change", L(secSub(u))], ...(val ? [["New value", `<span${/^\w{24,}$/.test(val) ? ' class="mono"' : ""} data-notr>${esc(trText(val, S.lang))}</span>`]] : [])];
+  rows.push(["Network", esc(u.keys?.length > 1 ? `${u.keys.length} ${S.lang === "fr" ? "réseaux" : "networks"}` : nname(NETS[k]))], [w ? (isCo(k) ? "Leaves in" : "Ready to release in") : "Applies in", left > 0 ? esc(trText(untilTxt(left), S.lang)) : L("Ready")]);
+  return new Promise((done) => {
+    const el = document.createElement("div"); el.className = "ask-w sec-w";
+    el.innerHTML = `<div class="ask-bg"></div><div class="ask" role="dialog" aria-modal="true"><i class="sheet-h"></i><b class="ask-t">${L(w ? "Did you request this withdrawal?" : "Did you request this change?")}</b>
+      <dl class="sec-d">${rows.map(([a, b]) => `<div><dt>${L(a)}</dt><dd>${b}</dd></div>`).join("")}</dl>
+      <p>${L("If it wasn't you, cancel it now. Someone may have your recovery phrase.")}</p>
+      <button class="btn xl primary" data-no>${L(w ? "Cancel the withdrawal" : "Cancel the change")}</button><button class="btn xl ghost" data-me>${L("Yes, it was me")}</button></div>`;
+    (document.querySelector(".device") || document.body).append(el); haptic("light"); requestAnimationFrame(() => el.classList.add("in"));
+    const end = (v) => { el.classList.remove("in"); setTimeout(() => el.remove(), 320); done(v); };
+    el.querySelector("[data-no]").onclick = () => end("cancel"); el.querySelector("[data-me]").onclick = () => end("me"); el.querySelector(".ask-bg").onclick = () => end("");
+  });
+}
+/** Cancel, asked once more first. The question stays on Home until the network has really cancelled it. */
+async function secCancel(u) {
+  const w = u.t === "w", what = w ? `${mask(amtOn(u.x.amount, u.x.a, u.x.r.k))} ${unitOfA(u.x.a, u.x.r.k)}` : "";
+  if (!(await ask(w ? `${what} stays in your Safe.` : "Your Safe keeps the rules it has now.", { title: w ? "Cancel this withdrawal?" : "Cancel this change?", ok: w ? "Cancel the withdrawal" : "Cancel the change", no: "Go back" }))) return;
+  if (w) return actions["cancel-w"]({ dataset: { n: u.x.r.k, a: u.x.a, id: String(u.x.id) } });
+  const bye = toast("Cancelling the change…", "busy"); try { await rcRun({ dataset: { list: u.list.join(","), ck: chKey(u.c.change) } }, "cancelChange", "Change cancelled"); } finally { bye(); render(); }
+}
 function leaveBanner() {
+  const unk = secUnknown(); if (unk.length) return secBanner(unk);
   // One quiet line under your account: what's leaving your Safe, when, and Cancel. The small diamond empties as the
   // wait runs out (like the Safe's own ring). Tap the line for the Safe itself.
   const pend = safePend(), x = pend[0]; if (!x) return "";
@@ -1901,7 +1971,7 @@ function homeView() {
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE || !wide() ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
     ${isEmpty(w) ? addMoney() : homeSafe(w, sumWait, conn)}
-    ${backupCard()}${homeFlight()}
+    ${backupCard()}
     ${stakedCard()}
     ${rampCard()}
     <div class="tabs ${S.showNfts ? "t3" : ""}" role="tablist">${[["tokens", "Tokens"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}<i class="tab-ind" style="--i:${{ tokens: 0, nfts: 1, activity: S.showNfts ? 2 : 1 }[S.tab] || 0}"></i></div>
@@ -2432,7 +2502,7 @@ function xtokView() {
     ${!t.nft && !isSpam(t) ? `<div class="xsend"><label class="fld"><span>Send to</span><input data-xto placeholder="${addrHint(N)}" value="${esc(P.to || "")}" autocomplete="off" spellcheck="false"/></label>
       <label class="fld"><span>Amount</span><input data-xamt inputmode="decimal" placeholder="0" value="${esc(numShow(P.amount || ""))}"/></label>
       <button class="btn primary" data-act="xsend">${I.send}Review and send</button></div>` : ""}
-    <div class="tk-info"><div><span>Network</span><b>${N.name} ${N.net}</b></div><div><span>Token address</span><b class="mono">${short(t.mint)} <button class="ib sm" data-act="copy" data-v="${esc(t.mint)}" aria-label="Copy">${I.copy}</button></b></div></div>
+    <div class="tk-info"><div><span>Network</span><b>${N.name} ${N.net}</b></div><div><span>Token address</span><b class="mono">${short(t.mint)} <button class="ib sm" data-act="copy" data-what="Token address copied" data-v="${esc(t.mint)}" aria-label="Copy">${I.copy}</button></b></div></div>
     <div class="acc-acts">${N.explorer("token", t.mint) ? `<a class="btn" href="${N.explorer(N.fam === "evm" || N.fam === "tron" || N.fam === "sui" ? "token" : "address", t.mint)}" target="_blank">${I.ext}Explorer</a>` : ""}
       <button class="btn" data-act="tok-pref" data-m="${esc(t.mint)}">${hidden ? `${I.eye}Show in list` : `${I.eyeOff}Hide`}</button></div>`;
 }
@@ -2798,7 +2868,7 @@ function txdView() {
       <div><span>Network</span><b>${N.name} ${N.net}</b></div>
       ${addrs ? `${e.to ? rowA("To", e.to) : ""}${e.from ? rowA("From", e.from) : ""}` : e.t === "swap" ? `<div><span>Swapped</span><b>${esc(e.from || "")} → ${esc(e.to || "")}</b></div>` : e.t === "bridge" ? `${e.amt ? `<div><span>You paid</span><b>${esc(String(e.amt))} ${esc(e.sym || "")}</b></div>` : ""}${e.got != null ? `<div><span>You got</span><b>≈ ${bxShort(e.got)} ${esc(e.toSym || "")}</b></div>` : ""}${e.to && (!e.toK || e.toK !== e.k) ? `<div><span>To network</span><b>${esc(e.to)}</b></div>` : ""}` : ""}
       ${e.origin ? `<div><span>Website</span><b>${esc(host(e.origin))}</b></div>` : ""}
-      ${e.sig ? `<div><span>Transaction</span><b class="mono">${short(e.sig)} <button class="ib sm" data-act="copy" data-v="${esc(e.sig)}" aria-label="Copy">${I.copy}</button></b></div>` : ""}
+      ${e.sig ? `<div><span>Transaction</span><b class="mono">${short(e.sig)} <button class="ib sm" data-act="copy" data-what="Transaction ID copied" data-v="${esc(e.sig)}" aria-label="Copy">${I.copy}</button></b></div>` : ""}
       ${who && !whoName && N.fam ? `<button class="txd-add" data-act="txd-save" data-a="${esc(who)}" data-f="${N.fam}">${I.plus}<span>Add to contacts</span></button>` : ""}
     </div>
     ${e.sig && N.explorer("tx", e.sig) ? `<div class="pfoot"><a class="btn xl" href="${N.explorer("tx", e.sig)}" target="_blank">${I.ext}View on the explorer</a></div>` : ""}`;
@@ -2824,7 +2894,7 @@ function ptxView() {
       <div><span>Network</span><b>${esc(`${N.name || ""} ${N.net || ""}`.trim())}</b></div>
       ${r.to && r.mode !== "cancel" ? `<div><span>To</span><b class="mono wrap">${toName ? `${esc(toName)}<br/>` : ""}${esc(r.to)} <button class="ib sm" data-act="copy" data-v="${esc(r.to)}" aria-label="Copy">${I.copy}</button></b></div>` : ""}
       ${fee ? `<div><span>Fee, at most</span><b>${bxNum(Number(fee) / 1e18, `${r.k}:native`)} ${esc(N.unit || "")}</b></div>` : ""}
-      <div><span>Transaction</span><b class="mono">${short(r.hash)} <button class="ib sm" data-act="copy" data-v="${esc(r.hash)}" aria-label="Copy">${I.copy}</button></b></div>
+      <div><span>Transaction</span><b class="mono">${short(r.hash)} <button class="ib sm" data-act="copy" data-what="Transaction ID copied" data-v="${esc(r.hash)}" aria-label="Copy">${I.copy}</button></b></div>
     </div>
     <div class="pfoot ptx-foot">${r.mode === "cancel" ? "" : `<div class="mo-acts"><button class="btn xl" data-act="tx-speed" data-h="${r.hash}">Speed up</button><button class="btn xl" data-act="tx-cancel" data-h="${r.hash}">Cancel</button></div>`}
       ${url ? `<a class="btn xl ghost" href="${url}" target="_blank">${I.ext}View on the explorer</a>` : ""}</div>`;
@@ -2926,10 +2996,10 @@ function openPanel(p, opts = {}) {
 /** Back: first a step back inside the current screen, then the previous screen, then home. */
 function goBack() {
   const P = S.panel; if (!P) return;
-  if (P.step === "sending" && P.p === "bridge" && bxSent(P)) { closePanel(); return txPill("run", `Swapping ${numShow(P.amount)} ${brSym(P.fa)}`, brK(P.fa) !== brK(P.ta) ? `Arriving on ${NETS[brK(P.ta)].name}` : "Confirming"); }
+  if (P.step === "sending" && P.p === "bridge" && bxSent(P)) { closePanel(); return txNote(P); }
   // A transaction on its way: its X (and Android's back) closes the sheet, as it promises. It keeps going in the
-  // background and Activity shows it when it lands. Sheets without an X (a step that must finish here) stay.
-  if (P.step === "sending") { if (!P.mo) return; closePanel(); toast("It keeps going. Activity shows when it lands.", "info"); return; }
+  // background, and a small notice follows it until it lands. Sheets without an X (a step that must finish here) stay.
+  if (P.step === "sending") { if (!P.mo) return; closePanel(); txNote(P); return; }
   if (P.p === "earn" && P.step === "done") { P.step = "form"; P.mo = null; P.mode = "home"; P.st = undefined; return renderPanel(); }
   if (P.p === "earn" && (P.mode === "stake" || P.mode === "unstake")) { P.mode = "home"; P.amount = ""; P.pct = null; return renderPanel(); }
   if (P.p === "bridge" && P.pick) return actions["br-pick-close"]();
@@ -2982,7 +3052,7 @@ const HAS = [
   [".mv2", ".kp-foot", "x-kp"], [".amt", ".amt-pad", "x-pad"], [".pane", ".amt-pad", "x-pad"], [".srow", ".seg", "x-seg"], [".sv", ".tsw", "x-tsw"],
   [".cv-art", ".mv", "x-mv"], [".cv-art", ".sf", "x-sf"], [".pane", ".sf", "x-sf"], [".pane", ".pfoot.kp-foot", "x-kpf"], [".pane", ".pfoot.snd-foot", "x-snd"],
   [".ar-t small", ".up, .dn", "x-ud"], [".pane", ".tk-page", "x-tk"], [".pane", ".sx3", "x-sx3"], [".pane", ".sx", "x-sx"], [".pane", ".vt", "x-vt"],
-  ["body", "#panel .pane.as-sheet", "x-sheet"], ["body", ".home-flight", "x-flight"], ["body", "#panel .ptx-foot", "x-ptx"], ["body", "#panel .pane", "x-pane"],
+  ["body", "#panel .pane.as-sheet", "x-sheet"], ["body", "#panel .ptx-foot", "x-ptx"], ["body", "#panel .pane", "x-pane"],
   [".sheet-body", ".sheet-body > .bx-pick", "x-bxpk", 1], ["b", "b > .ib", "x-ib", 1], [".tk-prev", ".tk-res", "x-res"], [".tk-prev", ".tk-none", "x-none"],
   [".sx-tl", "li:only-child", "x-one"], [".sheet", ".bx-search", "x-bxs"], [".sheet", ".bx-pick", "x-bxp"],
 ];
@@ -3165,8 +3235,7 @@ async function copySecret(el, w) {
     try { await navigator.clipboard.writeText(w); } catch (_) { return toast("Couldn't copy", "err"); }
     clearTimeout(S.phClip); S.phClip = setTimeout(async () => { try { if ((await navigator.clipboard.readText().catch(() => w)) === w) await navigator.clipboard.writeText(""); } catch (_) {} }, 60_000);
   }
-  const t = el.querySelector("span"), was = el.dataset.was ||= t.textContent; el.classList.add("ok"); t.textContent = S.lang === "fr" ? "Copié · effacé dans 60 s" : "Copied · clears in 60 s"; haptic("light");
-  clearTimeout(el._t); el._t = setTimeout(() => { if (el.isConnected) { el.classList.remove("ok"); t.textContent = was; } }, 4000);
+  copied(el, "Copied · clears in 60 s", 3200);
 }
 /** While words or a key are on screen, Android keeps them out of screenshots, screen recordings and the recent-apps
  *  view (the iPhone app covers itself whenever you leave it). */
@@ -3422,15 +3491,10 @@ function safetyView() {
     <p class="fine pad">The limit and the pause protect this device. Your Safe's own rules protect your money even from someone who has your recovery phrase.</p>`;
 }
 
-/** Copied: the button's copy icon turns into a check for a moment. False when the button has no icon to swap. */
-function copied(el) {
-  const ic = el?.querySelector("svg"); if (!ic) return false;
-  haptic("light"); clearTimeout(el._ct); if (!el._ic) el._ic = ic.outerHTML;
-  ic.outerHTML = I.check.replace("<svg", '<svg class="cp-ok"'); el.classList.add("copied");
-  const lab = el.querySelector("[data-cl]"); if (lab) { lab._t ??= lab.textContent; lab.textContent = trText("Copied", S.lang); }
-  el._ct = setTimeout(() => { const now = el.querySelector("svg"); if (now && el._ic) now.outerHTML = el._ic; el._ic = null; el.classList.remove("copied"); if (lab?._t) lab.textContent = lab._t; }, 1400);
-  return true;
-}
+/** Both ends of the address light up while the button says "Copied": the parts to check when you paste. */
+function litEnds() { const a = document.querySelector("#panel .rc-addr"); if (!a) return; clearTimeout(a._t); a.classList.add("lit"); a._t = setTimeout(() => a.classList.remove("lit"), 1700); }
+/** Copied, said by the button itself (notices.js). False when there's no button to say it. */
+function copied(el, text = "Copied", ms) { if (!copiedIn(el, { text: trText(text, S.lang), ms })) return false; haptic("light"); return true; }
 function hold(label, busy) {
   return `<button class="hold ${busy ? "busy" : ""}" data-hold ${busy ? "disabled" : ""}><span class="hold-fill"></span><span class="hold-t">${busy ? `<i class="spin"></i>` : I.shield}${label}</span></button>`;
 }
@@ -3448,7 +3512,7 @@ const STEPS = (N, last = "Confirmed") => [{ k: "sign", run: "Signing on this dev
 function motionStart(P, steps, auto = true) {
   P.mo = { steps, at: 0, t0: performance.now(), t1: 0 };
   if (auto) setTimeout(() => { if (P.mo?.at === 0 && P.step === "sending") { P.mo.at = 1; if (S.panel === P) patchPanel(); } }, 280); // signing is instant: on this device
-  txEvents.sent = (id) => { if (!P.mo || P.step !== "sending") return; P.sig = P.sig || id; const i = P.mo.steps.findIndex((x) => x.k === "sent"); if (i >= 0 && P.mo.at <= i) P.mo.at = i + 1; if (S.panel === P) patchPanel(); };
+  txEvents.sent = (id) => { if (!P.mo || P.step !== "sending") return; P.sig = P.sig || id; const i = P.mo.steps.findIndex((x) => x.k === "sent"); if (i >= 0 && P.mo.at <= i) P.mo.at = i + 1; if (S.panel === P) patchPanel(); else txNote(P); };
 }
 function motionStep(P, k) { const i = P.mo?.steps.findIndex((x) => x.k === k); if (i >= 0 && P.mo.at < i) { P.mo.at = i; if (S.panel === P) patchPanel(); } }
 function motionEnd(P) { if (P.mo) { P.mo.at = P.mo.steps.length; P.mo.t1 = performance.now(); } txEvents.sent = null; askReviewSoon(); }
@@ -3485,7 +3549,7 @@ function motionView(P, o) {
   const steps = m.steps.map((x, i) => { const st = done || i < m.at ? "ok" : i === m.at ? "now" : "";
     return `<li class="${st}"><i class="mo-dot">${st === "ok" ? `<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg>` : st === "now" ? `<i class="spin"></i>` : ""}</i><span>${st === "ok" ? x.ok : x.run}${x.k === "sent" && link && st === "ok" ? ` <a class="mo-ln" href="${link}" target="_blank">View ${I.ext}</a>` : ""}</span>${x.k === "conf" && took ? `<small>in ${took} s</small>` : ""}</li>`; }).join("");
   const when = new Date().toLocaleString(numLoc(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const rows = done ? [...(o.rows || []), ["Network", `${o.N.name} ${o.N.net}`], ["Time", when], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
+  const rows = done ? [...(o.rows || []), ["Network", `${o.N.name} ${o.N.net}`], ["Time", when], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-what="Transaction ID copied" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
   const ccU = o.pair ? o.pair[o.pair.length - 1].sym : (String(o.amount || "").match(/[A-Z]{3,5}\b/) || [o.N?.unit])[0];
   return `<div class="mo lk2 ${done ? "ok" : "run"} mo-${o.kind}" style="--okd:-${okd}ms;--cc:${COIN_COL[String(ccU || "").replace(/<[^>]*>/g, "").trim()] || "#5b84ff"}">
     ${done ? "" : `<button class="ib mo-x" data-act="close" aria-label="Close (it keeps going)">${I.x}</button>`}
@@ -3677,7 +3741,7 @@ function sealView(P, o) {
     <path class="pr-trace" d="${SEAL_D}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${done && P.sealDone ? 0 : 1}"/>
     <g class="pr-icon">${o.icon === "swap" ? `<path class="pr-bow" d="M105 113h30M128 106l7 7-7 7"/><path class="pr-body" d="M135 127h-30M112 120l-7 7 7 7"/><path class="pr-key" d="M120 120"/>` : o.icon === "send" ? `<path class="pr-bow" d="M123 109l11 11-11 11"/><path class="pr-body" d="M104 120h29"/><path class="pr-key" d="M120 120"/>` : `<path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/>`}<path class="pr-tick" d="${sealTick(done && P.sealDone && !o.keep ? 1 : 0)}"${arrows && !(done && P.sealDone) ? ` opacity="0"` : ""}/></g></svg>`;
   const N = NETS[o.k] || NETS[P.k] || NETS[S.net], link = done && !o.noLink && P.sig && !/^demo/.test(P.sig) ? N.explorer("tx", P.sig) : null;
-  const rows = done ? [...(o.rows || []), ["Network", o.net || esc(nname(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
+  const rows = done ? [...(o.rows || []), ["Network", o.net || esc(nname(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-what="Transaction ID copied" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
   return `${phead(o.head || "Safe")}
   <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}${arrows ? " pr-send" : ""}">
     <div class="pr-art">${sealArt}</div>
@@ -4595,14 +4659,18 @@ function revealView() {
 
 // ------------------------------------------------------------------ actions
 
-/** Every in-app notification: a glass card from the top, with an icon for its kind (success, error, info, busy), a
- *  short title and, when there's more to say, one line under it. Swipe it up or tap it to dismiss. */
-const NTF_IC = {
-  win: `<svg viewBox="0 0 24 24"><path class="ntf-draw" d="M6.5 12.5l3.6 3.6 7.4-8.2"/></svg>`,
-  err: `<svg viewBox="0 0 24 24"><path d="M12 6.2v7.4"/><path d="M12 17.6h.01"/></svg>`,
-  info: `<svg viewBox="0 0 24 24"><path d="M12 10.4v7.4"/><path d="M12 6.4h.01"/></svg>`,
-  busy: `<i class="ntf-spin"></i>`,
-};
+/** Every in-app notice goes through one slim pill (notices.js). A short message goes away by itself; a transaction keeps
+ *  one pill until its result; what arrives by itself waits while you type, review or confirm. */
+const NT = createNotices({
+  hidden: () => S.hide, t: (x) => trText(x, S.lang),
+  busy: () => {
+    if (document.hidden || S.screen !== "home") return "hold";
+    if (S.typing || document.activeElement?.matches?.(".device input, .device textarea")) return "type";
+    if (document.querySelector(".ask-w.in")) return "hold";
+    const st = S.panel?.step; return st === "review" || st === "to" ? "review" : st === "sending" ? "hold" : "";
+  },
+  home: () => { if (S.screen !== "home" || S.panel || wide() || document.querySelector(".home .sec-b")) return "top"; return document.querySelector(".home .sfl") ? "lowp" : "low"; },
+});
 const NTF_TECH = /Failed to execute|TypeError|ReferenceError|SyntaxError|is not a function|Cannot read prop|of undefined|of null|DOMException|SecurityError|NotAllowedError|\bat \w+ \(|code=|reason=|0x[0-9a-fA-F]{40,}|^\s*[{[]|"\w+":|\bundefined\b/;
 function ntfSplit(t) {
   t = String(t).trim(); if (t.length <= 46) return [t.replace(/\.$/, ""), ""];
@@ -4616,22 +4684,49 @@ function toast(text, kind = "") {
   }
   if (kind === "err") { S.lastErr = { text: msg.slice(0, 160), at: Date.now(), net: S.net }; haptic("error"); }
   // no kind given: something under way (…), a short confirmation (success), or information
-  const k = NTF_IC[kind] ? kind : /(…|\.\.\.)$/.test(msg) ? "busy" : msg.length <= 60 && !/\b(can't|cannot|couldn't|not|no|won't|isn't|aren't|wait|first|only|try)\b|\?/i.test(msg) ? "win" : "info";
-  const [title, detail] = ntfSplit(trText(msg, S.lang));
-  const host = $("#ntf") || (() => { const d = document.createElement("div"); d.id = "ntf"; d.setAttribute("role", "status"); d.setAttribute("aria-live", "polite"); (document.querySelector(".device") || document.body).append(d); return d; })();
-  const dur = k === "err" ? 6000 : k === "busy" ? 12000 : k === "win" ? 2600 : 3400 + Math.min(2000, detail.length * 20);
-  const c = document.createElement("div"); c.className = `ntf k-${k}`;
-  c.innerHTML = `<span class="ntf-ic" aria-hidden="true">${NTF_IC[k]}</span><span class="ntf-t"><b>${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</span><i class="ntf-bar" style="animation-duration:${dur}ms"></i>`;
-  for (const o of host.querySelectorAll(".ntf:not(.out)")) { o.classList.add("out"); clearTimeout(o._t); setTimeout(() => o.remove(), 260); }
-  host.append(c); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add("in")));
-  const bye = () => { if (c.classList.contains("out")) return; c.classList.add("out"); c.style.transform = ""; clearTimeout(c._t); setTimeout(() => c.remove(), 320); };
-  c._t = setTimeout(bye, dur); c.addEventListener("click", bye);
-  // swipe it up to dismiss
-  let y0 = null; c.addEventListener("pointerdown", (e) => { y0 = e.clientY; c.setPointerCapture?.(e.pointerId); });
-  c.addEventListener("pointermove", (e) => { if (y0 == null) return; const dy = Math.min(0, e.clientY - y0); c.style.transform = `translate(-50%, ${dy}px)`; });
-  c.addEventListener("pointerup", (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; if (dy < -24) bye(); else c.style.transform = ""; });
-  return bye; // a "wait" notice is closed by its caller as soon as the wait is over
+  const k = { win: "ok", err: "err", warn: "warn", info: "info", busy: "run" }[kind] || (/(…|\.\.\.)$/.test(msg) ? "run" : msg.length <= 60 && !/\b(can't|cannot|couldn't|not|no|won't|isn't|aren't|wait|first|only|try)\b|\?/i.test(msg) ? "ok" : "info");
+  const [title, detail] = ntfSplit(trText(msg, S.lang)), len = title.length + detail.length;
+  const dur = k === "err" || k === "warn" ? 6000 : k === "run" ? 12000 : k === "ok" && !detail ? 2000 : 3000 + Math.min(3000, len * 25);
+  return NT.show({ kind: k, title, detail, dur, x: k === "err" || k === "warn" || !!detail }); // a "wait" notice is closed by its caller as soon as the wait is over
 }
+/** "Solana address copied" with both ends of it, where there's no copy button to say so: check them when you paste. */
+function copyNote(v, what = "") {
+  v = String(v || ""); const N = NETS[S.net], k = what || !v ? "" : /^0x[0-9a-f]{40}$/i.test(v) ? (N.fam === "evm" ? S.net : "eth") : /^0x[0-9a-f]{64}$/i.test(v) ? "sui" : /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v) ? "tron" : /^(bc1|tb1|[13mn2])[0-9a-zA-Z]{25,87}$/.test(v) && !/^[1-9A-HJ-NP-Za-km-z]{43,44}$/.test(v) ? "btc" : /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(v) ? "xrp" : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v) ? "sol" : "";
+  const nm = k && (NETS[k]?.name || NETS[S.net].name);
+  NT.show({ kind: "copy", title: what || (nm ? `${nm} address copied` : "Copied"), small: v.length > 16 ? `${v.slice(0, 6)}…${v.slice(-6)}` : v, logo: k ? coin(k) : "", dur: 2600 });
+}
+/** The short words for a transaction that goes on after you leave its screen. o.verb is what it does; o.amt what moves. */
+const NT_WORDS = {
+  send: (a) => [`Sending ${a}`, `${a} sent`, "Sending", "Sent"], protect: (a) => [`Protecting ${a}`, `${a} kept in your Safe`, "Protecting funds", "Funds kept in your Safe"],
+  withdraw: (a) => [`Starting the withdrawal of ${a}`, `Withdrawal of ${a} started`, "Starting a withdrawal", "Withdrawal started"], cancel: () => ["Cancelling the withdrawal", "Withdrawal cancelled"],
+  release: (a) => [`Releasing ${a}`, `${a} released to your Wallet`, "Releasing funds", "Released to your Wallet"], releaseOut: (a) => [`Releasing ${a}`, `${a} sent`, "Releasing funds", "Sent"],
+  swap: (a, to) => [`Swapping ${a}`, `Swapped to ${to}`, "Swapping"], cross: (a, to) => [`Swapping ${a}`, to, "Swapping"],
+  stake: (a) => [`Staking ${a}`, `${a} staked`, "Staking", "Staked"], unstake: (a) => [`Unstaking ${a}`, "Unstaking started", "Unstaking"], reclaim: () => ["Moving it back to your Safe", "Back in your Safe"], reclaimW: () => ["Moving it to your Wallet", "Back in your Wallet"],
+  vault: () => ["Opening your Safe", "Your Safe is open"],
+};
+let ntSeq = 0;
+function ntName(P, verb, amount, unit, net, to = "") { const w = (NT_WORDS[verb] || (() => ["Waiting for the network", "Confirmed"]))(`${amount} ${unit}`, to); P.nt = { key: `tx${++ntSeq}`, run: w[0], ok: w[1], runH: w[2], okH: w[3], unit, net, verb }; }
+/** Follows a transaction whose screen you left. st: run, ok, or a failure with its words. */
+function txNote(P, st = "run", o = {}) {
+  const n = P?.nt; if (!n || S.panel === P) return;
+  const sent = P.broadcast || !!P.sig, tap = () => (S.moLast === P || P.step === "failed" || P.step === "unknown" ? (S.moLast = P, openMoLast()) : ntActivity());
+  if (st === "run") { if (P.step !== "sending") return;
+    S.inflight = { title: trText(n.run, S.lang), sub: NETS[n.net]?.name || "", unit: n.unit };
+    NT.show({ key: n.key, bg: true, x: true, kind: "run", tap, title: o.title || (sent ? "Waiting for the network" : n.run), hid: o.title || (sent ? "Waiting for the network" : n.runH || n.run) }); }
+  else { S.inflight = null;
+    if (st === "ok") NT.show({ key: n.key, bg: true, x: true, kind: "ok", tap, title: o.title || n.ok, hid: o.title || n.okH || n.ok, dur: 6000 });
+    else if (st === "off") NT.drop(n.key);
+    else NT.show({ key: n.key, bg: true, x: true, kind: st, tap, title: o.title, detail: o.detail, dur: 15000 }); }
+  if (S.tab === "activity" && S.screen === "home") paintActivity();
+}
+/** What a transaction that didn't go through really cost: said only when it's certain. */
+const lostTxt = (P, err) => { const raw = String(err?.shortMessage || err?.message || err || "");
+  // the connection dropped, or the network already had it: it may have gone through, so never say it didn't
+  if (!P.broadcast && /failed to fetch|fetch failed|network ?error|load failed|time(d)? ?-?out|aborted|ECONN|\b(429|50[0234])\b|server error|already known|already been processed|nonce/i.test(raw)) return "";
+  if (!P.broadcast || /block ?height exceeded|blockhash not found|transaction expired|TransactionExpired/i.test(raw)) return "Not sent. Nothing left your Wallet.";
+  return /revert|CALL_EXCEPTION|InstructionError|custom program|instruction \d+ failed|status.{0,4}fail/i.test(raw) ? "Not sent. Only the network fee was used." : ""; };
+const ntActivity = () => { if (S.panel) closePanel(); document.querySelector('.home .tabs button[data-t="activity"]')?.click(); };
+
 // Not enough of the network's own coin to pay its fee: said plainly, never "try again"
 const GAS_RE = /insufficient funds|INSUFFICIENT_FUNDS|insufficient balance for (gas|fee)|gas required exceeds|exceeds (the )?balance|not enough (gas|funds|balance)|intrinsic gas|Not enough balance for this swap|fee payer|insufficient (native|gas)/i;
 const gasText = (k = S.net) => { const N = NETS[k] || NETS[S.net]; return `Not enough ${N.unit} on ${N.name} to pay the network fee. Nothing was sent. ${isMain() ? `Add a little ${N.unit} on ${N.name}, or try a smaller amount.` : "Use Receive to get free test coins."}`; };
@@ -4663,15 +4758,17 @@ async function logActivity(e) { const k = actKey(), list = await readActivity();
 
 async function txRun(fn, after, log) {
   if (S.upd?.must) return toast("A security update is required before you can send. Update Ecrin Wallet first.", "err");
-  const P = S.panel; P.step = "sending"; P.sig = null; motionStart(P, STEPS(NETS[S.net], log?.t === "protect" ? "In your Safe" : log?.t === "withdraw" ? "Withdrawal started" : log?.t === "stake" ? "Staked" : log?.t === "unstake" ? "Unstaking" : log?.t === "reclaim" ? "Back in your Safe" : "Confirmed")); renderPanel();
+  const P = S.panel; P.step = "sending"; P.sig = null; P.broadcast = false; if (log?.a) ntName(P, P.kind === "reclaimW" ? "reclaimW" : log.t, amtOn(log.n, log.a), unitOfA(log.a), S.net); else ntName(P, log?.t || "", "", "", S.net); motionStart(P, STEPS(NETS[S.net], log?.t === "protect" ? "In your Safe" : log?.t === "withdraw" ? "Withdrawal started" : log?.t === "stake" ? "Staked" : log?.t === "unstake" ? "Unstaking" : log?.t === "reclaim" ? "Back in your Safe" : "Confirmed")); renderPanel();
   try { S.lastTx = Date.now(); const sig = await fn(); S.lastTx = Date.now(); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P); await after?.(); if (log) await logActivity({ ...log, sig: P.sig }); P.step = "done"; haptic("success");
     // Show it done now and move the numbers on screen at once; the network's own numbers replace them a moment later.
     if (log && S.bal && (log.t === "send" || log.t === "protect") && log.n && !isTokA(log.a)) { const k = log.a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - Number(log.n)), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; }
-    renderPanel(); refresh().then(() => { loadActivity(); return loadAll(); }).then(() => { if (log?.t === "protect" && S.panel === P) { P.totOk = true; bgDraw("panel", () => S.panel === P && renderPanel()); } }); return; }
+    if (S.panel === P) renderPanel(); else txNote(P, "ok");
+    refresh().then(() => { loadActivity(); return loadAll(); }).then(() => { if (log?.t === "protect" && S.panel === P) { P.totOk = true; bgDraw("panel", () => S.panel === P && renderPanel()); } }); return; }
   catch (e) {
     console.warn(e); txEvents.sent = null;
     // Sent but not confirmed yet: never offer the form again (a second tap would send twice). Back to where it started.
-    if (String(e?.message) === "UNCONFIRMED") { closePanel(); toast(errText(e), "warn"); refresh().then(() => { loadActivity(); loadAll(); }); return; }
+    txNote(P, "off");
+    if (String(e?.message) === "UNCONFIRMED") { if (S.panel === P) closePanel(); toast(errText(e), "warn"); refresh().then(() => { loadActivity(); loadAll(); }); return; }
     P.mo = null; P.step = "form"; toast(errText(e), "err");
   }
   if (S.panel === P) renderPanel(true);
@@ -4779,7 +4876,7 @@ const actions = {
     openPanel("payreq", { a: best?.a || "native" });
   },
   payreq: () => { const a = S.panel?.asset || "native"; S.panel = null; $("#panel").innerHTML = ""; openPanel("payreq", { a }); },
-  "copy-req": async () => { const P = S.panel; try { await navigator.clipboard.writeText(payLink(S.net, P.asset || "native", Number(P.amount) > 0 ? P.amount : "", P.label || "")); toast("Payment link copied", "win"); } catch (_) { toast("Couldn't copy", "err"); } },
+  "copy-req": async (el) => { const P = S.panel; try { await navigator.clipboard.writeText(payLink(S.net, P.asset || "native", Number(P.amount) > 0 ? P.amount : "", P.label || "")); if (!copied(el, "Link copied")) copyNote("", "Payment link copied"); } catch (_) { toast("Couldn't copy", "err"); } },
   "share-req": async () => { const P = S.panel; try { await navigator.share({ text: payLink(S.net, P.asset || "native", Number(P.amount) > 0 ? P.amount : "", P.label || "") }); } catch (_) {} },
   "wc-paste": () => { const v = ($("#panel [data-wcuri]")?.value || "").trim(); if (!/^wc:/i.test(v)) return toast("Paste the WalletConnect link that starts with wc:", "err"); wcPair(v); },
   "wc-off": async (el) => { const c = await wcClient(); await c.disconnect(el.dataset.t); S.panel.list = c.sessions(); renderPanel(); toast("Disconnected"); },
@@ -5091,7 +5188,6 @@ const actions = {
     S.all = null; await refresh(); await loadAll(); render();
   },
   "tx-speed": (el) => pendingAct(el.dataset.h, "speed"),
-  flight: () => openMoLast(),
   "tx-cancel": (el) => pendingAct(el.dataset.h, "cancel"),
   "own-ping": async (el) => {
     el.disabled = true; let n = 0; const fails = [];
@@ -5218,6 +5314,10 @@ const actions = {
     await applyEverywhere(jobs);
   },
   "rc-apply": async (el) => { if (await confirmBio("Apply a rule")) rcRun(el, "applyChange", "Rule applied"); },
+  "sec-review": async (el) => { const u = secUnknown().find((x) => x.key === el.dataset.k); if (!u) return render(); const c = await secSheet(u);
+    if (c === "me") { for (const k of u.keys || [u.key]) S.sec.ok[k] = Date.now(); await secSave(); haptic("light"); render(); NT.place(); NT.wake(); }
+    if (c === "cancel") secCancel(u); },
+  "sec-cancel": (el) => { const u = secUnknown().find((x) => x.key === el.dataset.k); return u ? secCancel(u) : render(); },
   "rc-cancel": (el) => rcRun(el, "cancelChange", "Change cancelled"),
   "al-tg": async () => { try { const r = await alertCall("/api/alerts/start", {}); if (!r.url) throw new Error(r.error || "Alerts aren't available right now."); window.open(r.url, "_blank"); S.alertsOn = true; local.set({ alertsOn: true }); toast("Telegram opened: tap Start in the chat.", "win"); } catch (e) { toast(e.message, "err"); } },
   "recv-mail": async () => {
@@ -5559,17 +5659,16 @@ const actions = {
   "copy-key": (el) => copySecret(el, S.panel?.keys?.[S.panel.ki]?.[1]),
   copy: async (el) => {
     if (!(await copyText(el.dataset.v))) return;
-    if (!el.classList.contains("ad-copy") && copied(el)) return;
-    if (el.classList.contains("ad-copy")) { const t = el.querySelector("span"); el.classList.add("ok"); t.textContent = S.lang === "fr" ? "Copiée" : "Copied"; clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove("ok"); t.textContent = S.lang === "fr" ? "Copier l'adresse" : "Copy address"; }, 1600); navigator.vibrate?.(8); }
-    else toast("Address copied", "win");
+    const word = el.querySelector(":scope > span"); // a button with words says "Copied" itself; a bare icon can't say what it copied
+    if (!copied(el) || !word) copyNote(el.dataset.v, el.dataset.what);
   },
   "qr-for": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); refresh(); } S.panel = { p: "receive", step: "form", asset: "native", amount: "", to: "" }; renderPanel(); },
   "copy-addr-tap": async (el) => {
-    if (!(await copyText(ENG?.address))) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
-    const b = document.querySelector("#panel .rc-copy"); if (!copied(b)) { haptic("light"); toast("Address copied", "win"); }
+    if (!(await copyText(ENG?.address))) return;
+    if (copied(document.querySelector("#panel .rc-copy"))) litEnds(); else { haptic("light"); copyNote(ENG?.address); }
   },
-  "copy-addr": async (el) => { if (!(await copyText(ENG?.address))) return; if (!copied(el)) toast("Address copied", "win"); },
-  hide: async () => { S.hide = !S.hide; await local.set({ hide: S.hide }); render(); if (S.panel) renderPanel(); recvSoon(); }, // (hidden balances: no amounts in notifications either)
+  "copy-addr": async (el) => { if (!(await copyText(ENG?.address))) return; if (copied(el)) litEnds(); else copyNote(ENG?.address); },
+  hide: async () => { S.hide = !S.hide; NT.refresh(); await local.set({ hide: S.hide }); render(); if (S.panel) renderPanel(); recvSoon(); }, // (hidden balances: no amounts in notifications either)
   panel: async (el) => {
     const p = el.dataset.p; if (p === "vault" && el.matches?.(".hs")) S.cardFrom = el.getBoundingClientRect();
     // Right after unlocking, balances can still be last visit's: Safe screens wait for the live Safe (never act on old data).
@@ -5829,12 +5928,13 @@ const actions = {
     const row = openRows().find((r) => r.k === k), list = safeSide(a, row?.v)?.withdrawals;
     const w = (list || []).find((x) => x.id === id) || { amount: 0, dest: "" };
     S.panel = { p: "kept", k, a, id, amount: w.amount, dest: String(w.dest || ""), step: "sending" };
-    const P = S.panel; motionStart(P, STEPS(N, "Kept in your Safe")); renderPanel(true);
+    const P = S.panel; ntName(P, "cancel", amtOn(w.amount, a, k), unitOfA(a, k), k); motionStart(P, STEPS(N, "Kept in your Safe")); renderPanel(true);
     try {
       await useNet(k); const sig = await (await eng()).cancel(a, id); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P);
       await logActivity({ t: "cancel", a, n: w.amount, w: { id, dest: P.dest, at: w.readyAt }, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
-      renderPanel(); refresh().then(() => { loadActivity(); loadAll(); });
-    } catch (e) { txEvents.sent = null; closePanel(); toast(errText(e), "err"); }
+      if (S.panel === P) renderPanel(); else txNote(P, "ok");
+      refresh().then(() => { loadActivity(); loadAll(); });
+    } catch (e) { txEvents.sent = null; txNote(P, "off"); if (S.panel === P) closePanel(); toast(errText(e), "err"); }
   },
 
   // Release: the same sheet as every money move (an opening lock, live steps, a receipt), then on Home a diamond
@@ -5847,12 +5947,13 @@ const actions = {
     const waited = row?.v?.main?.withdrawDelay || 0;
     if (S.panel) S.pstack = [];
     S.panel = { p: "released", k, a, id, amount: w.amount, dest: String(w.dest || ""), waited, step: "sending" };
-    const P = S.panel; motionStart(P, STEPS(N, w.dest && String(w.dest) !== String((await eng()).address) ? "Sent" : "In your Wallet")); renderPanel(true);
+    const P = S.panel, away = w.dest && !isOwnAddress(w.dest); ntName(P, away ? "releaseOut" : "release", amtOn(w.amount, a, k), unitOfA(a, k), k); motionStart(P, STEPS(N, w.dest && String(w.dest) !== String((await eng()).address) ? "Sent" : "In your Wallet")); renderPanel(true);
     try {
       await useNet(k); const sig = await (await eng()).execute(a, id, el.dataset.d); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P);
       await logActivity({ t: "release", a, w: { id, n: w.amount, dest: P.dest, at: w.readyAt }, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
-      renderPanel(); refresh().then(() => { loadActivity(); loadAll(); });
-    } catch (e) { txEvents.sent = null; closePanel(); toast(errText(e), "err"); }
+      if (S.panel === P) renderPanel(); else txNote(P, "ok");
+      refresh().then(() => { loadActivity(); loadAll(); });
+    } catch (e) { txEvents.sent = null; txNote(P, "off"); if (S.panel === P) closePanel(); toast(errText(e), "err"); }
   },
   // Settings → Networks: Mainnet or Testnet. The same network family stays selected where it can (Solana ↔ Solana).
   "pw-eye": (el) => { const i = el.parentElement.querySelector("input"); const show = i.type === "password"; i.type = show ? "text" : "password"; el.innerHTML = show ? I.eyeOff : I.eye; el.setAttribute("aria-label", show ? "Hide password" : "Show password"); i.focus(); },
@@ -5925,13 +6026,13 @@ async function xSendNow() {
   const P = S.panel, t = (S.extra || []).find((x) => x.mint === P.m && x.k === P.n);
   if (S.upd?.must) return toast("A security update is required before you can send. Update Ecrin Wallet first.", "err");
   const { dev } = await local.get("dev"); const e = engine({ web3, ethers, acct: ACCT, net: t.k, dev: dev || {} });
-  P.step = "sending"; P.sig = null; motionStart(P, STEPS(NETS[t.k])); renderPanel();
+  P.step = "sending"; P.sig = null; ntName(P, "send", numShow(P.amount), t.symbol || tokName(t), t.k); motionStart(P, STEPS(NETS[t.k])); renderPanel();
   try {
     const sig = await e.sendToken(t, P.to, BigInt(P.raw)); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P); await rememberDest(P.to); P.step = "done"; loadExtras(dev);
     const k = `act:${t.k}:${e.address}`, o = await local.get(k); await local.set({ [k]: [{ at: Date.now(), t: "tsend", to: P.to, n: Number(P.amount), sym: t.symbol || tokName(t), sig: P.sig }, ...(o[k] || [])].slice(0, 60) });
   }
-  catch (err) { console.warn(err); txEvents.sent = null; P.mo = null; P.step = "review"; toast(errText(err), "err"); }
-  renderPanel();
+  catch (err) { console.warn(err); txEvents.sent = null; P.mo = null; txNote(P, "off"); P.step = "review"; toast(errText(err), "err"); }
+  if (S.panel === P) renderPanel(); else if (P.step === "done") txNote(P, "ok");
 }
 async function confirmSend() {
   if (S.panel?.p === "xtok") return xSendNow();
@@ -5945,8 +6046,8 @@ async function confirmSend() {
   // keeps going and the small pill reports the outcome. "Declined, nothing was sent" is said only when nothing reached
   // the network; once it was broadcast, an unknown outcome reads "Checking status, don't send it again".
   const a = P.asset, net = S.net, nm = bookName(to), what = `${amt(units, a)} ${A(a).unit}`, who = nm || short(to), usd = usdOf(units, a);
-  P.step = "sending"; P.sig = null; P.out = null; P.broadcast = false; motionStart(P, STEPS(NETS[net]));
-  const prev = txEvents.sent; txEvents.sent = (id) => { prev?.(id); P.broadcast = true; P.sig = P.sig || id; if (S.panel === P && P.step === "sending") patchPanel(); };
+  P.step = "sending"; P.sig = null; P.out = null; P.broadcast = false; ntName(P, "send", amt(units, a), A(a).unit, net); motionStart(P, STEPS(NETS[net]));
+  const prev = txEvents.sent; txEvents.sent = (id) => { prev?.(id); P.broadcast = true; P.sig = P.sig || id; if (S.panel === P && P.step === "sending") patchPanel(); else txNote(P); };
   renderPanel();
   const here = () => S.panel === P;
   try {
@@ -5956,13 +6057,14 @@ async function confirmSend() {
     if (S.bal && S.net === net && !isTokA(a)) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; render(); }
     haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`, `Sent ${A(a).unit} to ${who}`);
     P.step = "done"; P.doneAt = Date.now();
-    if (here()) renderPanel(); else txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
+    if (here()) renderPanel(); else txNote(P, "ok");
     refresh().then(() => { loadActivity(); loadAll(); });
   } catch (err) {
     console.warn(err); txEvents.sent = null; P.mo = null;
     const unknown = String(err?.message) === "UNCONFIRMED";
     P.step = unknown ? "unknown" : P.broadcast ? "failed" : "declined"; P.err = errText(err);
-    if (here()) renderPanel(); else { txPill(null); toast(P.err, unknown ? "warn" : "err"); }
+    if (here()) renderPanel(); else { S.moLast = P; const t = unknown ? "" : lostTxt(P, err); haptic("error");
+      txNote(P, unknown || !t ? "warn" : "err", t ? { title: t } : { title: "Not confirmed yet", detail: "Check Activity before you send it again." }); }
     if (P.broadcast) refresh().then(() => { loadActivity(); loadAll(); });
   }
 }
@@ -6027,34 +6129,10 @@ function flyLogo(src, destSel) {
   });
 }
 function openMoLast() {
-  const P = S.moLast; txPill(null); haptic("light");
+  const P = S.moLast; if (P?.nt) NT.drop(P.nt.key); haptic("light");
   if (P && S.screen === "home") { if (S.panel) S.pstack = []; pushPanel(P.p); S.panel = P; P.anim = false; return renderPanel(true); }
-  document.querySelector('.home .tabs button:nth-child(2)')?.click();
+  ntActivity();
 }
-/** The send in flight, as a row on the home screen: spinning while it goes, a check for a few seconds once it lands. */
-function homeFlight() {
-  const f = S.inflight || (S.flightDone && Date.now() - S.flightDone.at < 4000 ? S.flightDone : null); if (!f) return "";
-  const done = !S.inflight;
-  return `<button class="home-flight${done ? " ok" : ""}" data-act="flight" style="--cc:${COIN_COL[f.unit] || "#5b84ff"}"><span class="hf-ic">${done ? dcheck("sm") : `<svg class="tp-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`}</span>
-    <span class="hf-t"><b>${esc(f.title)}</b><small>${esc(f.sub)}</small></span>${done ? "" : `<span class="hf-go">${I.arrow}</span>`}</button>`;
-}
-const onHome = () => S.screen === "home" && !S.panel;
-function txPill(state, title, sub, link, unit) {
-  S.inflight = state === "run" ? { title: trText(title, S.lang), sub: trText(sub || "", S.lang), unit } : null; if (S.tab === "activity" && S.screen === "home") paintActivity();
-  let el = document.getElementById("txpill");
-  if (!state) { el?.classList.remove("in"); return; }
-  if (!el) { el = document.createElement("div"); el.id = "txpill"; el.className = "txpill"; el.setAttribute("role", "status"); (document.querySelector(".device") || document.body).append(el);
-    // Tap the pill: back to the transaction's own screen (still following it live), or to Activity if it's gone.
-    el.addEventListener("click", (e) => { if (e.target.closest(".tp-l")) return; openMoLast(); }); }
-  clearTimeout(el._t);
-  el.className = `txpill ${state}`; el.style.setProperty("--cc", COIN_COL[unit] || "#5b84ff");
-  el.innerHTML = `<span class="tp-ic">${state === "ok" ? dcheck("sm") : `<svg class="tp-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`}</span>
-    <span class="tp-t"><b>${esc(trText(title, S.lang))}</b><small>${esc(trText(sub, S.lang))}</small></span>${link ? `<a class="tp-l" href="${esc(link)}" target="_blank" rel="noopener">${esc(trText("View", S.lang))}</a>` : ""}`;
-  requestAnimationFrame(() => el.classList.add("in"));
-  if (state === "ok") { S.flightDone = { title: trText(title, S.lang), sub: trText(sub || "", S.lang), unit, at: Date.now() }; el._t = setTimeout(() => { el.classList.remove("in"); if (onHome()) render(); }, 4000); }
-  if (onHome()) render();
-}
-
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el || el.disabled) return;
@@ -6346,7 +6424,7 @@ document.addEventListener("submit", async (e) => {
 setInterval(() => {
   if (document.hidden) return; const t = now() + (S.clockOff || 0); let ended = false;
   document.querySelectorAll("[data-until]").forEach((n) => { const s = Math.floor(Number(n.dataset.until) - t); const txt = s <= 0 ? "Ready" : n.dataset.fmt === "hm" ? hmTxt(s) : n.dataset.fmt === "until" ? untilTxt(s) : clockTxt(s); if (n.textContent !== txt) { if (n.dataset.fmt === "dim" && s > 0) n.innerHTML = dimSec(txt); else n.textContent = txt; if (s <= 0) ended = true; } });
-  if (ended) { S.eligAt = Date.now(); if (S.panel) renderPanel(); else if (S.screen === "home") render(); } // a withdrawal just became releasable: the Safe's edge lights once
+  if (ended) { S.eligAt = Date.now(); if (S.panel && S.panel.p !== "vault") { const x = safePend().find((y) => Math.abs(y.readyAt - t) < 5 && !isCo(y.r.k)); if (x) NT.show({ key: `rdy${pendKey(x)}`, bg: true, x: true, kind: "ready", dur: 6000, tap: () => openTab("vault"), title: `${amtOn(x.amount, x.a, x.r.k)} ${unitOfA(x.a, x.r.k)} ready to release`, hid: "Ready to release" }); } if (S.panel) renderPanel(); else if (S.screen === "home") render(); } // a withdrawal just became releasable: the Safe's edge lights once
   document.querySelectorAll("[data-hu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.hu) - t - 1) / Number(c.dataset.hd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
   if (S.panel?.p !== "vault") return;
   // the ring drains a little each second; a one-second linear transition joins the steps into one smooth motion
@@ -6503,7 +6581,7 @@ function payreqView() {
         <span class="rq-to">${S.lang === "fr" ? "à" : "to"} <span class="mono">${short(addr)}</span> · ${N.name}</span>
       </div>
       <p class="fine rq-fine">Opens in any ${N.fam === "sol" ? "Solana Pay" : N.fam === "evm" ? "Ethereum" : N.fam === "sui" ? "Sui" : N.fam === "btc" ? "Bitcoin" : N.fam === "xrp" ? "XRP" : "Tron"} wallet that scans it.</p>
-      <div class="rq-acts">${navigator.share ? `<button class="btn primary" data-act="share-req">${I.send}Share</button>` : ""}<button class="btn" data-act="copy-req">${I.copy}Copy link</button></div>
+      <div class="rq-acts">${navigator.share ? `<button class="btn primary" data-act="share-req">${I.send}Share</button>` : ""}<button class="btn" data-act="copy-req">${I.copy}<span>Copy link</span></button></div>
     </div>`;
 }
 
@@ -6794,7 +6872,7 @@ async function swapNow() {
   if (S.upd?.must) return toast("A security update is required before you can swap. Update Ecrin Wallet first.", "err");
   if (!raw) return;
   const usd = P.quote?.inUsdValue ? Number(P.quote.inUsdValue) : null, lim = await limitCheck(usd); if (lim) { P.step = "form"; renderPanel(); return toast(lim, "err"); }
-  P.step = "sending"; P.sig = null; renderPanel();
+  P.step = "sending"; P.sig = null; ntName(P, "swap", numShow(P.amount), P.from.sym, SWAP_NET, P.to.sym); renderPanel();
   motionStart(P, [{ k: "route", run: "Finding the best route", ok: "Best route found" }, { k: "check", run: "Ecrin is checking the swap", ok: "Checked by Ecrin: nothing extra leaves" }, { k: "sent", run: "Sending to Solana", ok: "Sent to Solana" }, { k: "conf", run: "Waiting for confirmation", ok: "Confirmed" }], false);
   txEvents.sent = null;
   try {
@@ -6812,8 +6890,8 @@ async function swapNow() {
     await logActivity({ t: "swap", k: SWAP_NET, from: P.from.sym, to: P.to.sym, sig: P.sig });
     if (usd != null) await countSpend(usd);
     refresh().then(() => { loadActivity(); loadAll(); loadExtras(dev || {}); });
-  } catch (err) { console.warn(err); P.mo = null; P.step = "form"; toast(errText(err), "err"); }
-  renderPanel();
+  } catch (err) { console.warn(err); P.mo = null; txNote(P, "off"); P.step = "form"; toast(errText(err), "err"); }
+  if (S.panel === P) renderPanel(); else if (P.step === "done") txNote(P, "ok");
 }
 
 function swapView() {
@@ -7296,7 +7374,8 @@ async function checkIncomingNow() {
   for (const x of got) if (["evm", "sui"].includes(NETS[x.i.k]?.fam)) logActivity({ t: "recv", a: x.i.a, n: Math.round(x.d * (x.i.a === "usdc" ? USDC_BASE : BASE)), k: x.i.k }).then(loadActivity);
   recvSeen(got).catch(() => {});
   notifyHere(`Received ${n(g.d)} ${g.i.unit} on ${g.i.net}`, `Received ${g.i.unit} on ${g.i.net}`);
-  // one animation at a time: a newer arrival replaces one that hasn't played yet, and nothing replays on re-render
+  for (const x of got.slice(0, 3)) NT.show({ bg: true, x: true, kind: "ok", dur: 6000, tap: ntActivity, title: `${x.d.toLocaleString(numLoc(), { maximumFractionDigits: x.i.dec })} ${x.i.unit} received`, hid: "Received" });
+  // one count-up at a time: a newer arrival replaces one that hasn't played yet, and nothing replays on re-render
   // what arrived, in dollars: the net worth counts up by that much, and that coin's part of the diamond glows
   const add = got.reduce((t, x) => { const amt = x.i.chq + (x.i.sav || 0), px = x.i.usd != null && amt > 0 ? x.i.usd / amt : 0; return t + x.d * px; }, 0);
   S.recvMeta = { u: g.i.unit, from: Math.max(0, w.total - add), to: w.total };
@@ -7304,8 +7383,8 @@ async function checkIncomingNow() {
 }
 // Played only where you can see it: on home, app in front. Otherwise it waits until you are.
 function playRecv() {
-  if (!S.recvQ || document.hidden || S.screen !== "home" || document.querySelector(".fx-recv")) return;
-  const l = S.recvQ, m = S.recvMeta; S.recvQ = null; S.recvMeta = null; recvFx(l);
+  if (!S.recvQ || document.hidden || S.screen !== "home" ) return;
+  const l = S.recvQ, m = S.recvMeta; S.recvQ = null; S.recvMeta = null; void l; haptic("success");
   if (m && !pressReduced.matches) { if (m.to > m.from && !S.hide) worthCountUp(m.from, m.to); setTimeout(() => glowSeg(m.u), 450); }
 }
 /** The coin that just arrived lights up its part of the diamond once. */
@@ -7358,15 +7437,6 @@ if (globalThis.ECRIN_WEB) {
   document.addEventListener("touchcancel", () => { y0 = null; d = 0; if (!busy) { ptr.classList.remove("pull"); set(0); ptr._tick = false; } }, { passive: true });
   document.addEventListener("visibilitychange", () => { if (document.hidden && !busy) { y0 = null; ptr.classList.remove("pull", "going"); set(0); } });
 }
-
-function recvFx(label) {
-  const host = document.querySelector(".device") || document.body, el = document.createElement("div");
-  el.className = "fx-recv"; el.setAttribute("aria-live", "polite");
-  el.innerHTML = `<svg class="fx-in" viewBox="0 0 120 120"><g class="rays"><path class="ray" style="--i:0" d="M60 60 L130.0 60.0"/><path class="ray" style="--i:1" d="M60 60 L109.5 109.5"/><path class="ray" style="--i:2" d="M60 60 L60.1 130.0"/><path class="ray" style="--i:3" d="M60 60 L10.6 109.6"/><path class="ray" style="--i:4" d="M60 60 L-10.0 60.1"/><path class="ray" style="--i:5" d="M60 60 L10.4 10.6"/><path class="ray" style="--i:6" d="M60 60 L59.8 -10.0"/><path class="ray" style="--i:7" d="M60 60 L109.4 10.4"/></g><g class="dia"><path class="d-o d-fill" pathLength="100" d="M60 22 L88 50 L60 98 L32 50 Z"/><path class="d-f" pathLength="100" d="M32 50 H88 M46 36 L60 50 L74 36 M60 50 V98 M46 36 L52 50 M74 36 L68 50"/></g></svg><b>${esc(label)}</b><small>Received</small>`;
-  host.appendChild(el); haptic("success");
-  setTimeout(() => el.classList.add("out"), 2500); setTimeout(() => { el.remove(); playRecv(); }, 3000);
-}
-
 
 /* ------------------------------------------------------------------ bridges (LI.FI)
    Move USDC or ETH from one network to another without leaving Ecrin. LI.FI finds the route and builds the
@@ -7904,8 +7974,9 @@ async function bridgeNow() {
   clearTimeout(S.brRe); Object.assign(P, { step: "sending", sig: null, pick: null, err: null, late: false, partial: false, refunded: false, sealDone: false }); let gone = false;
   motionStart(P, [{ k: "sign", run: "Signing on this device", ok: "Signed on this device" }, { k: "sent", run: `Sending on ${NETS[from].name}`, ok: `Sent on ${NETS[from].name}` },
     { k: "conf", run: cross ? `Arriving on ${NETS[to].name}` : "Swapping", ok: cross ? `Arrived on ${NETS[to].name}` : "Swapped" }]);
+  ntName(P, cross ? "cross" : "swap", numShow(amount), unit, from, cross ? `${tunit} arrived on ${NETS[to].name}` : tunit);
   renderPanel();
-  const here = () => S.panel === P, pill = (st, t, sub, link) => { if (!here()) txPill(st, t, sub, link); };
+  const here = () => S.panel === P;
   try {
     const { dev } = await local.get("dev"), e = engine({ web3, ethers, acct: ACCT, net: from, dev: dev || {} });
     let d, sig;
@@ -7926,10 +7997,10 @@ async function bridgeNow() {
     refresh().then(() => { loadActivity(); loadAll(); });
     const finish = (got, link) => {
       if (got != null) P.got = fromRaw(got, brDec(ta)); P.link = link || null; motionEnd(P); P.step = "done"; haptic("success");
-      if (here()) renderPanel(); else txPill("ok", cross ? `${tunit} arrived on ${NETS[to].name}` : `Swapped to ${tunit}`, `${numShow(amount)} ${unit} swapped`, link || null, tunit);
+      if (here()) renderPanel(); else txNote(P, "ok");
       loadAll(); refresh();
     };
-    const lost = (why, back, link) => { txEvents.sent = null; Object.assign(P, { step: "failed", mo: null, err: why, refunded: back, link: link || null }); if (here()) renderPanel(); else { txPill(null); toast(why, back ? "warn" : "err"); } loadAll(); refresh(); };
+    const lost = (why, back, link) => { txEvents.sent = null; Object.assign(P, { step: "failed", mo: null, err: why, refunded: back, link: link || null }); if (here()) renderPanel(); else { txNote(P, "off"); toast(why, back ? "warn" : "err"); } loadAll(); refresh(); };
     if (globalThis.ECRIN_DEMO) { await new Promise((r) => setTimeout(r, 2500)); return finish(d.toAmount, null); }
     // Follow it until it lands (across networks this is where the bridge works).
     for (let i = 0; i < 90; i++) {
@@ -7939,16 +8010,16 @@ async function bridgeNow() {
       if (t.status === "DONE" && t.substatus === "REFUNDED") return lost(`LI.FI couldn't complete it and sent your ${unit} back.`, true, t.link);
       if (t.status === "DONE") { P.partial = t.substatus === "PARTIAL"; return finish(P.partial ? null : t.got, t.link); }
       if (t.status === "FAILED") return lost(cross ? `LI.FI couldn't complete it. It refunds your ${unit}, usually on ${NETS[from].name}.` : `Your ${unit} stayed in your Wallet. Only the network fee was spent.`, false, t.link);
-      pill("run", `Swapping ${amount} ${unit}`, cross ? `Arriving on ${NETS[to].name}` : "Confirming");
+      txNote(P, "run", cross ? { title: `Arriving on ${NETS[to].name}` } : {});
     }
-    P.late = true; if (here()) patchPanel(); pill("ok", cross ? `Still on its way to ${NETS[to].name}` : "Still waiting for confirmation", "Check Activity in a few minutes");
+    P.late = true; if (here()) patchPanel(); else txNote(P, "warn", { title: cross ? `Still on its way to ${NETS[to].name}` : "Still waiting for confirmation", detail: "Check Activity in a few minutes" });
   } catch (err) {
     // Once anything reached the network, never say "nothing was swapped" and never offer the same swap again.
     console.warn(err); txEvents.sent = null; P.mo = null; const maybe = gone || !!P.sig;
     // Fees jumped since the check: back to the form, which says what's missing. Nothing was swapped.
-    if (!maybe && err.gas && P.quote) { P.step = "form"; P.quote = { ...P.quote, key: brKey(P), chk: err.gas }; P.feeSeen = { k: from, need: err.gas.need * 1.15 }; if (here()) { renderPanel(); return toast("The network fee went up, so nothing was swapped.", "warn"); } txPill(null); return toast(err.message, "err"); }
+    if (!maybe && err.gas && P.quote) { P.step = "form"; P.quote = { ...P.quote, key: brKey(P), chk: err.gas }; P.feeSeen = { k: from, need: err.gas.need * 1.15 }; if (here()) { renderPanel(); return toast("The network fee went up, so nothing was swapped.", "warn"); } txNote(P, "off"); return toast(err.message, "err"); }
     P.step = maybe ? "unknown" : "declined"; P.err = errText(err, brK(P.fa));
-    if (here()) renderPanel(); else { txPill(null); toast(maybe ? "Checking status: this swap may still go through. Don't make it again." : P.err, maybe ? "warn" : "err"); }
+    if (here()) renderPanel(); else { txNote(P, "off"); toast(maybe ? "Checking status: this swap may still go through. Don't make it again." : P.err, maybe ? "warn" : "err"); }
     if (maybe) refresh().then(() => { loadActivity(); loadAll(); });
   }
 }

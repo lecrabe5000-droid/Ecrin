@@ -988,15 +988,11 @@ body, button, input, textarea, select { font-family: var(--font); letter-spacing
 @keyframes fx-draw { to { stroke-dashoffset: 0; } }
 @keyframes fx-launch { to { transform: translate(46px, -46px) scale(.35); opacity: 0; } }
 @keyframes fx-streak { 0% { opacity: .9; stroke-dashoffset: 46; } 100% { opacity: 0; stroke-dashoffset: -46; } }
-.fx-recv { position: absolute; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 4px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade-in .2s ease both; transition: opacity .45s; pointer-events: none; }
-.fx-recv.out { opacity: 0; }
 .fx-in .ray { stroke-width: .8; stroke-dasharray: 70; stroke-dashoffset: -70; opacity: .8; animation: fx-ray .55s calc(var(--i) * .03s) cubic-bezier(.3, 0, .2, 1) forwards; }
 .fx-in .dia { animation: none; } .fx-in .d-o { animation-delay: .45s; } .fx-in .d-f { animation-delay: .7s; }
 .fx-in .d-fill { fill: var(--eb); fill-opacity: 0; animation: fx-draw .5s .45s ease forwards, fx-fill .5s .9s ease forwards; }
 @keyframes fx-ray { 0% { stroke-dashoffset: -70; opacity: .9; } 100% { stroke-dashoffset: 70; opacity: 0; } }
 @keyframes fx-fill { to { fill-opacity: .22; } }
-.fx-recv b { font: var(--num-w) 30px var(--num); letter-spacing: var(--num-ls); color: var(--ink); animation: rise .4s .95s ease both; }
-.fx-recv small { color: var(--muted); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; animation: rise .4s 1.05s ease both; }
 @media (prefers-reduced-motion: reduce) { .fx-sent *, .fx-recv *, .fx-recv { animation: none !important; } .fx-sent .tick { stroke-dashoffset: 0; } .fx-sent .arr { opacity: 0; } }
 /* chart reveal: wipe left to right (a dash animation measured the line wrongly and stopped short) */
 .chart.draw .ch-line { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; animation: none !important; }
@@ -3732,24 +3728,8 @@ html:root[data-theme] #panel .pane.scrolled.x-tk .phead { background: color-mix(
 .snd-foot .btn { width: 100%; margin: 0; }
 
 /* Copy: the icon turns into a check for a moment. */
-.copied { color: #35d39a !important; } .copied .cp-ok { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; animation: cp-pop .32s cubic-bezier(.3, 1.6, .5, 1); }
-@keyframes cp-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* The small Ecrin confirmation after a send. */
-.txpill { position: fixed; left: 50%; bottom: 84px; z-index: 60; display: flex; align-items: center; gap: 11px; width: min(330px, calc(100% - 32px)); padding: 9px 14px 9px 9px; border-radius: 20px;
-  background: rgba(20, 23, 38, .94); color: #fff; box-shadow: 0 0 0 1px rgba(127, 152, 255, .18), 0 18px 40px -16px rgba(0, 0, 0, .7); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  opacity: 0; transform: translate(-50%, 18px) scale(.97); transition: opacity .28s, transform .38s cubic-bezier(.3, 1.4, .5, 1); pointer-events: none; }
-.txpill.in { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.device .txpill { position: absolute; }
-.tp-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: rgba(47, 91, 255, .2); }
-.tp-spin { width: 26px; height: 26px; animation: tp-turn 1.1s cubic-bezier(.6, 0, .4, 1) infinite; transform-origin: center; }
-.tp-spin rect { fill: none; stroke: #8ea6ff; stroke-width: 3; }
-@keyframes tp-turn { to { transform: rotate(180deg); } }
-.txpill .dck.sm { width: 34px; height: 34px; filter: none; }
-.tp-t { flex: 1; min-width: 0; display: grid; gap: 1px; } .tp-t b { font-size: 15px; } .tp-t small { color: rgba(255, 255, 255, .62); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-l { flex: none; color: #9fb3ff; font-size: 14px; font-weight: 700; text-decoration: none; padding: 6px 4px; }
-:root[data-theme="light"] .txpill { background: rgba(255, 255, 255, .96); color: #101114; box-shadow: 0 0 0 1px rgba(16, 17, 20, .08), 0 18px 40px -18px rgba(16, 17, 20, .35); }
-:root[data-theme="light"] .tp-t small { color: #6b6f7a; } :root[data-theme="light"] .tp-l { color: #2f5bff; } :root[data-theme="light"] .tp-spin rect { stroke: #2f5bff; } :root[data-theme="light"] .tp-ic { background: rgba(47, 91, 255, .1); }
 @media (prefers-reduced-motion: reduce) { .tp-spin { animation: none; } }
 
 /* Send's Cancel / Confirm stay pinned at the bottom of the review, like the other sheets. */
@@ -3770,7 +3750,6 @@ html:root[data-skin="ecrin"] #panel .pfoot.snd-foot { background: linear-gradien
 .rc-acts .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; min-height: 48px; }
 .rc-acts .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rc-acts .rc-share { flex: 0 0 auto; padding: 0 18px; }
-.rc-copy.copied { background: #1f9d6c !important; color: #fff !important; }
 .rc-fine { margin: 12px 6px 0; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
 .rc-more { margin-top: 14px; } .rc-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(47, 91, 255, .14); color: #9fb3ff; }
 .rc-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -4076,8 +4055,6 @@ html:root[data-theme="dark"]:not([data-skin="ecrin"]) :is(.home .acts button:not
 html:root[data-theme] #panel .pane .phead { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; transition: background-color .25s ease, box-shadow .25s ease; }
 html:root[data-theme] #panel .pane.scrolled .phead { background: color-mix(in srgb, var(--bg-deep) 72%, transparent) !important; -webkit-backdrop-filter: blur(18px) saturate(1.4) !important; backdrop-filter: blur(18px) saturate(1.4) !important; box-shadow: 0 1px 0 var(--line) !important; }
 /* the transaction pill opens its transaction: it looks and feels tappable */
-.txpill { cursor: pointer; -webkit-user-select: none; user-select: none; }
-.txpill .tp-t::after { content: ""; }
 
 /* Activity: the coin's logo with a small action badge */
 html:root[data-theme] .act-ico.act-coin { position: relative; width: 40px; height: 40px; background: none !important; box-shadow: none !important; overflow: visible; }
@@ -4366,11 +4343,6 @@ html:root .tk-chart .tk-tip { display: block !important; position: absolute; top
 @media (prefers-reduced-motion: reduce) { .rc .rc-addr.flash, .rc .rc-addr.flash b { animation: none; } }
 
 /* Success moments: when money lands, one soft pop and a ring in the coin's own color (no confetti, nothing loud) */
-html:root[data-theme] .txpill.ok .tp-ic { position: relative; background: color-mix(in srgb, var(--cc, #5b84ff) 22%, transparent); animation: tp-pop .5s cubic-bezier(.3, 1.5, .5, 1); }
-html:root[data-theme] .txpill.ok .tp-ic::after { content: ""; position: absolute; inset: 0; border-radius: 12px; box-shadow: 0 0 0 2px var(--cc, #5b84ff); opacity: 0; animation: tp-ring .85s .08s ease-out; pointer-events: none; }
-html:root[data-theme] .txpill.ok { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cc, #5b84ff) 50%, transparent), 0 18px 40px -16px rgba(0, 0, 0, .6); }
-@keyframes tp-pop { 0% { transform: scale(.72); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
-@keyframes tp-ring { 0% { opacity: .95; transform: scale(1); } 100% { opacity: 0; transform: scale(1.75); } }
 html:root[data-theme] #panel .mo.ok > .mo-hero { position: relative; }
 html:root[data-theme] #panel .mo.ok > .mo-hero::after { content: ""; position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 26px; pointer-events: none;
   box-shadow: 0 0 0 2px var(--cc, #5b84ff), 0 0 28px color-mix(in srgb, var(--cc, #5b84ff) 55%, transparent); opacity: 0; animation: mo-ring 1.1s cubic-bezier(.2, .7, .3, 1) both; animation-delay: calc(.3s + var(--okd, 0ms)); }
@@ -5722,43 +5694,6 @@ html:root[data-skin="ecrin"] .sxb-netb { background: rgba(255, 255, 255, .08); b
 html:root[data-skin="ecrin"] .tk-netb { background: rgba(255, 255, 255, .08); border-color: rgba(190, 205, 255, .18); }
 .tk-pop.sxb-pop { top: calc(100% + 6px); left: 0; transform: none; width: 100%; box-sizing: border-box; }
 @keyframes tk-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } } .tk-pop.sxb-pop { animation-name: tk-pop-in; }
-/* 0.30.98: notifications, as glass cards from the top (the old #toast stays unused) */
-#toast { display: none !important; }
-#ntf { position: fixed; top: 0; left: 0; right: 0; height: 0; z-index: 9600; pointer-events: none; }
-#ntf .ntf { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); width: min(360px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 14px 13px 12px; overflow: hidden;
-  border-radius: 20px; background: rgba(18, 30, 102, .82); color: #fff; border: 1px solid rgba(190, 205, 255, .22); box-shadow: 0 18px 44px -14px rgba(0, 4, 40, .65), inset 0 1px 0 rgba(255, 255, 255, .08);
-  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); pointer-events: auto; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none;
-  opacity: 0; transform: translate(-50%, calc(-100% - 24px)) scale(.96); transition: transform .5s cubic-bezier(.2, 1.25, .35, 1), opacity .25s ease; }
-#ntf .ntf.in { opacity: 1; transform: translate(-50%, 0) scale(1); }
-#ntf .ntf.out { opacity: 0; transform: translate(-50%, -14px) scale(.97); transition: transform .3s ease, opacity .22s ease; pointer-events: none; }
-:root[data-theme="light"] #ntf .ntf { background: rgba(255, 255, 255, .86); color: #0e1430; border-color: rgba(20, 40, 120, .1); box-shadow: 0 18px 44px -14px rgba(20, 30, 80, .3); }
-:root[data-theme="dark"]:not([data-skin="ecrin"]) #ntf .ntf { background: rgba(28, 29, 36, .88); border-color: rgba(255, 255, 255, .1); }
-.ntf-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(120, 150, 255, .22); color: #b9c8ff; }
-.ntf-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.ntf.k-win .ntf-ic { background: rgba(49, 196, 141, .2); color: #5fe0aa; }
-.ntf.k-err .ntf-ic { background: rgba(255, 112, 92, .18); color: #ff9080; box-shadow: inset 0 0 0 1.5px rgba(255, 128, 110, .7); }
-:root[data-theme="light"] .ntf.k-win .ntf-ic { color: #14935f; background: rgba(20, 147, 95, .12); }
-:root[data-theme="light"] .ntf.k-err .ntf-ic { color: #c8412c; background: rgba(200, 65, 44, .1); box-shadow: inset 0 0 0 1.5px rgba(200, 65, 44, .55); }
-:root[data-theme="light"] .ntf.k-info .ntf-ic, :root[data-theme="light"] .ntf.k-busy .ntf-ic { color: #2f5bff; background: rgba(47, 91, 255, .1); }
-.ntf-draw { stroke-dasharray: 20; stroke-dashoffset: 20; animation: ntf-draw .5s .12s cubic-bezier(.3, .8, .3, 1) forwards; }
-@keyframes ntf-draw { to { stroke-dashoffset: 0; } }
-.ntf-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(185, 200, 255, .28); border-top-color: currentColor; animation: spin .9s linear infinite; }
-.ntf-t { display: grid; gap: 2px; min-width: 0; line-height: 1.3; }
-.ntf-t b { font: 600 15.5px var(--font); overflow-wrap: anywhere; }
-.ntf-t small { font: 400 14px/1.35 var(--font); opacity: .78; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ntf-bar { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 2px; border-radius: 2px; background: currentColor; opacity: .18; transform-origin: left; animation: ntf-bar linear forwards; }
-.ntf.k-win .ntf-bar { color: #5fe0aa; } .ntf.k-err .ntf-bar { color: #ff9080; }
-@keyframes ntf-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { #ntf .ntf, #ntf .ntf.in, #ntf .ntf.out { transition: opacity .2s ease; transform: translate(-50%, 0); } .ntf-draw { animation: none; stroke-dashoffset: 0; } .ntf-bar { animation: none; display: none; } }
-/* the transaction pill follows a send or swap in the same glass */
-.txpill { background: rgba(18, 30, 102, .82) !important; border-radius: 20px !important; box-shadow: 0 0 0 1px rgba(190, 205, 255, .22), 0 18px 44px -14px rgba(0, 4, 40, .65) !important; -webkit-backdrop-filter: blur(22px) saturate(160%) !important; backdrop-filter: blur(22px) saturate(160%) !important; }
-:root[data-theme="light"] .txpill { background: rgba(255, 255, 255, .86) !important; box-shadow: 0 0 0 1px rgba(20, 40, 120, .1), 0 18px 44px -14px rgba(20, 30, 80, .3) !important; }
-:root[data-theme="dark"]:not([data-skin="ecrin"]) .txpill { background: rgba(28, 29, 36, .88) !important; }
-/* inside the wallet's frame too, a notification starts below the phone's status bar and Dynamic Island (0 on a computer) */
-.device #ntf { position: absolute; } .device #ntf .ntf { top: calc(env(safe-area-inset-top, 0px) + 10px); }
-.ntf-ic { width: 32px; height: 32px; } .ntf-ic svg { width: 20px; height: 20px; stroke-width: 2.7; }
-#ntf .ntf.k-info .ntf-ic, #ntf .ntf.k-busy .ntf-ic { color: #dfe6ff; background: rgba(130, 160, 255, .3); }
-#ntf .ntf.k-err .ntf-ic { color: #ffb0a4; background: rgba(255, 112, 92, .24); }
 
 /* Auto-lock and other choice rows: when the choices don't fit beside the label, they move under it instead of being cut off */
 .srow.x-seg { flex-wrap: wrap; row-gap: 10px; }
@@ -5790,12 +5725,10 @@ html:root svg g.orb-on.orb-on.orb-on.orb-on { stroke: none !important; fill: non
 
 /* Motion, one style everywhere: three speeds and the iPhone's own curve */
 :root { --m-quick: .18s; --m-base: .34s; --m-slow: .6s; --m-ease: cubic-bezier(.32, .72, 0, 1); }
-#ntf .ntf.in { transition: transform var(--m-slow) cubic-bezier(.2, 1.25, .35, 1), opacity var(--m-quick) ease; }
-#ntf .ntf.out { transition: transform var(--m-base) var(--m-ease), opacity var(--m-quick) ease; }
 .btn, .srow, .sx-card, .preset, .chip { transition-duration: var(--m-quick); transition-timing-function: var(--m-ease); }
 /* While a page or sheet slides, its frosted glass is paused (iPhone recomputes the blur on every frame of the slide),
    and comes back the moment it stops. The glass stays tinted meanwhile, so nothing visibly jumps. */
-html.moving #panel .phead, html.moving #tb > *, html.moving #ntf .ntf, html.moving .txpill { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.moving #panel .phead, html.moving #tb > * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* Reduce Motion (iPhone settings): everything becomes a short fade, nothing travels or spins */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .2s !important; transition-property: opacity, background-color, color !important; scroll-behavior: auto !important; }
@@ -5853,33 +5786,19 @@ html:root[data-theme] .wrow .wr-r .btn.wr-x { background: transparent !important
 .st-pill.pend { background: color-mix(in srgb, var(--warn, #ffb547) 18%, transparent); color: var(--warn, #ffb547); }
 .ptx-foot { display: grid; gap: 10px; }
 /* the floating "Sending…" pill steps aside while that transaction's own details are open */
-body.x-ptx #txpill { opacity: 0 !important; pointer-events: none !important; }
 
 /* 0.30.110: the send flow never covers what's on screen */
 /* on home, the send in flight is a row in the page; the floating pill steps aside there */
-.home-flight { display: flex; align-items: center; gap: 11px; width: 100%; margin: 2px 0 12px; padding: 9px 12px 9px 9px; border-radius: 16px; border: 0; color: inherit; font: inherit; text-align: left;
   background: color-mix(in srgb, var(--cc, #5b84ff) 14%, var(--s1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc, #5b84ff) 35%, transparent); animation: hf-in .35s var(--ease, ease) both; }
-.home-flight .hf-ic { flex: none; width: 34px; height: 34px; display: grid; place-items: center; }
-.home-flight .tp-spin { width: 26px; height: 26px; fill: none; stroke: var(--cc, #5b84ff); stroke-width: 2.4; animation: tp-spin 1.1s linear infinite; transform-origin: 50% 50%; }
-.home-flight .hf-t { flex: 1; min-width: 0; display: grid; line-height: 1.25; } .home-flight .hf-t b { font-size: 15px; font-weight: 650; } .home-flight .hf-t small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-flight .hf-go svg { width: 16px; height: 16px; opacity: .6; }
-.home-flight.ok { background: color-mix(in srgb, var(--pos, #3ddc97) 14%, var(--s1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pos, #3ddc97) 40%, transparent); }
 @keyframes hf-in { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes tp-spin { to { transform: rotate(360deg); } }
-body.x-flight #txpill { opacity: 0 !important; pointer-events: none !important; }
 /* on any other screen, the pill sits at the top under the title, clear of the buttons at the bottom */
-body.x-pane #txpill { top: calc(env(safe-area-inset-top, 0px) + 60px); bottom: auto; }
 /* review: content fades out well before the Cancel / Confirm buttons */
 html:root[data-theme] #panel .pfoot.snd-foot { padding-top: 34px !important; }
 html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z) { background: linear-gradient(to bottom, rgba(5, 10, 30, 0), rgba(5, 10, 30, .92) 46%, #050a1e 70%) !important; }
 /* small phones: the review fits with less scrolling */
 @media (max-height: 700px) { .fee-rows { gap: 6px; margin-top: 8px; } .fee-row { padding: 8px 12px; } .fr-t small, .fr-v small { font-size: 11.5px; } }
 @media (prefers-reduced-motion: reduce) { .home-flight { animation: none; } .home-flight .tp-spin { animation: none; } }
-html:root[data-theme] button.home-flight { background: color-mix(in srgb, var(--cc, #5b84ff) 14%, var(--s1)) !important; }
-html:root[data-theme] button.home-flight.ok { background: color-mix(in srgb, #3ddc97 16%, var(--s1)) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #3ddc97 45%, transparent) !important; }
-.home-flight .dck.sm { width: 30px; height: 30px; filter: none; --cc: #3ddc97; color: #3ddc97; }
-.home-flight.ok .hf-ic { animation: tp-pop .5s cubic-bezier(.3, 1.5, .5, 1); }
-.home-flight .dck .f { fill: #1fae6e; } .home-flight .dck .o { stroke: #3ddc97; }
 
 /* ================================================================== The Safe, design B (0.30.111)
    One diamond holds the state, the total and the networks; what is leaving sits right under it, each with its own
@@ -6938,3 +6857,62 @@ html:root .am-b > .btn:not(#z) { height: auto !important; min-height: 48px !impo
 /* The screen that leaves a confirmation: only its words and controls fade, over the new one (no second diamond, no second header). */
 html:root #panel .pane.seal-ghost { pointer-events: none; transition: none !important; z-index: 1; }
 #panel .pane.seal-ghost > .phead, #panel .pane.seal-ghost .pr-art { visibility: hidden; }
+
+/* ---- 0.30.198: notices. One slim pill with a diamond (src/notices.js), Astra's measures and colours ---- */
+:root { --nt-bg: #101f54; --nt-fg: #fff; --nt-mut: #c2cdec; --nt-line: #ffffff23; --nt-tint: #cfdaff10; --nt-gold: #ffda91; --nt-ok: #7ce5bc; --nt-bad: #ffabab; }
+:root[data-theme="dark"]:not([data-skin="ecrin"]) { --nt-bg: #18181c; --nt-mut: #c7cad3; --nt-tint: #ffffff09; }
+:root[data-theme="light"] { --nt-bg: #fff; --nt-fg: #0b183e; --nt-mut: #46567b; --nt-line: #17295725; --nt-tint: #3159cb09; --nt-gold: #885300; --nt-ok: #006947; --nt-bad: #ac2737; }
+#toast { display: none !important; }
+#ntf { position: fixed; top: 0; left: 0; right: 0; height: 0; z-index: 9600; pointer-events: none; } .device #ntf { position: absolute; }
+#ntf .nt { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 7px); transform: translate(-50%, 0); box-sizing: border-box; width: max-content; max-width: min(360px, calc(100vw - 24px)); min-height: 42px; display: flex; align-items: center; overflow: hidden;
+  border-radius: 21px; background: linear-gradient(145deg, var(--nt-tint), transparent), var(--nt-bg); color: var(--nt-fg); box-shadow: inset 0 0 0 1px var(--nt-line), 0 8px 24px -6px rgba(2, 8, 40, .45); pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; will-change: transform, opacity; }
+#ntf.low .nt { top: calc(env(safe-area-inset-top, 0px) + 46px); } #ntf.lowp .nt { top: calc(env(safe-area-inset-top, 0px) + 57px); }
+#ntf .nt.out { pointer-events: none; }
+#ntf .nt button { appearance: none; border: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; box-shadow: none; transform: none; }
+#ntf .nt-m { display: flex; align-items: center; gap: 9px; flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 5px 17px 5px 9px; text-align: left; }
+#ntf .nt.hx .nt-m { padding-right: 4px; }
+#ntf .nt-s { flex: none; display: grid; place-items: center; width: 26px; height: 30px; }
+#ntf .nt-t { min-width: 0; display: grid; gap: 1px; }
+#ntf .nt-t b { font: 500 15px/1.3 var(--font); white-space: nowrap; } #ntf .nt-t small { font: 400 14px/1.38 var(--font); color: var(--nt-mut); }
+#ntf .nt.wrap .nt-t b, #ntf .nt.long .nt-t b { white-space: normal; overflow-wrap: anywhere; }
+#ntf .nt.wrap .nt-m, #ntf .nt.long .nt-m { padding-top: 8px; padding-bottom: 8px; } #ntf .nt.long .nt-m { align-items: flex-start; padding-left: 12px; padding-top: 10px; padding-bottom: 11px; } #ntf .nt.long .nt-s { margin-top: 1px; }
+#ntf .nt-m em { flex: none; font: 500 14px var(--font); color: var(--nt-mut); } #ntf .nt .nt-m em[hidden], #ntf .nt.nt .nt-x[hidden] { display: none; }
+#ntf .nt .nt-x { flex: none; align-self: stretch; display: grid; place-items: center; width: 40px; padding: 0; color: var(--nt-mut); } #ntf .nt.long .nt-x { align-self: flex-start; height: 44px; }
+#ntf .nt-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#ntf .nt.two { border-radius: 27px; } #ntf .nt.two .nt-m { min-height: 54px; gap: 11px; padding: 0 13px 0 11px; } #ntf .nt.two .nt-s { width: 32px; height: 32px; } #ntf .nt.two .nt-s .coin { width: 32px; height: 32px; margin: 0; }
+#ntf .nt.two .nt-t b { font-size: 16px; } #ntf .nt.two .nt-t small { font: 400 13.5px/1.3 var(--mono, ui-monospace, monospace); } #ntf .nt.two em { margin-left: 6px; line-height: 0; }
+.nt-d { display: block; width: 26px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.nt-e { transition: opacity .3s; } .nt-w { opacity: 0; stroke: var(--nt-gold); stroke-dasharray: 23 77; transition: opacity .3s; } .nt-g { stroke-width: 1.9; color: var(--nt-ok); stroke: currentColor; }
+.nt-d.d-run .nt-e { opacity: .32; } .nt-d.d-run .nt-w { opacity: 1; animation: nt-run 1.65s linear infinite; }
+.nt-d.d-err .nt-g { color: var(--nt-bad); } .nt-d.d-warn .nt-g, .nt-d.d-ready .nt-g { color: var(--nt-gold); } .nt-d.d-info .nt-g { color: currentColor; }
+.nt-ck { stroke-dasharray: 100; animation: nt-ck .34s .08s cubic-bezier(.2, .75, .2, 1) backwards; }
+@keyframes nt-run { to { stroke-dashoffset: -100; } } @keyframes nt-ck { from { stroke-dashoffset: 100; } }
+#ntf .nt-mini { position: absolute; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 6px); width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--nt-fg); pointer-events: auto; cursor: pointer; }
+#ntf .nt-mini .nt-d { width: 21px; height: 24px; stroke-width: 1.9; } #ntf .nt-mini i { position: absolute; right: 7px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--nt-gold); }
+/* on Home the withdrawal line steps aside for the notice, then comes back */
+html:root .home .sfl { transition: opacity .2s; } html:root[data-nt="lowp"] .home .sfl { opacity: 0; pointer-events: none; }
+/* "Did you request this?" */
+.home .sec-b { position: relative; z-index: 2; margin: 4px 0 18px; padding: 14px 16px 13px; border-radius: 21px; background: linear-gradient(145deg, var(--nt-tint), transparent), var(--nt-bg); color: var(--nt-fg); box-shadow: inset 0 0 0 1px var(--nt-line); animation: sfl-in .28s cubic-bezier(.2, .75, .2, 1); }
+.home .sec-l { display: flex; align-items: flex-start; gap: 11px; } .home .sec-l > svg { flex: none; width: 21px; height: 21px; margin-top: 1px; fill: none; stroke: var(--nt-gold); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.home .sec-l span { flex: 1; min-width: 0; display: grid; gap: 3px; } .home .sec-l b { font: 500 16.5px/1.3 var(--font); } .home .sec-l small { font: 400 15px/1.38 var(--font); color: var(--nt-mut); } .home .sec-l em { font: 500 14px/1.6 var(--font); color: var(--nt-mut); }
+.home .sec-a { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 13px; }
+html:root[data-theme] .home .sec-a .btn:not(#z) { width: auto; height: auto; min-height: 44px; margin: 0; padding: 0 12px; justify-content: center; border-radius: 22px; font: 500 16px var(--font); background: transparent; color: var(--nt-fg); box-shadow: inset 0 0 0 1px var(--nt-line); }
+html:root[data-theme] .home .sec-a .btn.primary:not(#z) { background: var(--nt-fg); color: var(--nt-bg); box-shadow: none; }
+.sec-d { display: grid; margin: 2px 0 4px; } .sec-d > div { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.sec-d dt { flex: none; margin: 0; color: var(--muted); font: 400 15px var(--font); } .sec-d dd { margin: 0; min-width: 0; text-align: right; color: var(--ink); font: 500 15px/1.45 var(--font); overflow-wrap: anywhere; } .sec-d .mono { font: 400 14px/1.5 var(--mono, ui-monospace, monospace); }
+/* Copied, in the button: two layers cross over in one movement (opacity and transform only) */
+.cp { position: relative; }
+.cp > .cpx { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none; color: inherit; white-space: nowrap; }
+.cp > .cpx .nt-d { flex: none; width: 23px; height: 26px; opacity: 0; transform: translateX(var(--cpx, 0)) scale(.55); transition: transform .34s cubic-bezier(.3, .7, .2, 1), opacity .2s ease; will-change: transform, opacity; }
+.cp > .cpx.pre, .cp > .cpx.pre * { transition: none !important; }
+.cp > .cpx .nt-g { stroke-width: 2.1; color: currentColor; } .cp > .cpx .nt-ck { animation: none; stroke-dashoffset: 100; transition: stroke-dashoffset .16s ease-in; }
+.cp > .cpx > span { opacity: 0; transform: translateX(7px); transition: transform .34s cubic-bezier(.3, .7, .2, 1), opacity .16s ease; will-change: transform, opacity; }
+.cp > svg, .cp > span:not(.cpx) { transition: transform .34s cubic-bezier(.3, .7, .2, 1), opacity .24s .1s ease; }
+.cp.cp-on > svg { opacity: 0; transform: translateX(calc(var(--cpx, 0px) * -1)) scale(.55); transition: transform .4s cubic-bezier(.3, .7, .2, 1), opacity .16s ease; }
+.cp.cp-on > span:not(.cpx) { opacity: 0; transform: translateX(-7px); transition: transform .4s cubic-bezier(.3, .7, .2, 1), opacity .16s ease; }
+.cp.cp-on > .cpx .nt-d { opacity: 1; transform: none; transition: transform .4s cubic-bezier(.3, .7, .2, 1), opacity .2s .04s ease; }
+.cp.cp-on > .cpx .nt-ck { stroke-dashoffset: 0; transition: stroke-dashoffset .3s .22s cubic-bezier(.3, .7, .2, 1); }
+.cp.cp-on > .cpx > span { opacity: 1; transform: none; transition: transform .4s cubic-bezier(.3, .7, .2, 1), opacity .24s .1s ease; }
+.ib.sm.cp > .cpx .nt-d { width: 19px; height: 22px; } .ib.sm.cp > .cpx .nt-g { color: var(--nt-ok); }
+.rc .rc-addr b { transition: color .35s ease; } .rc .rc-addr.lit b { color: var(--nt-ok); }
+@media (prefers-reduced-motion: reduce) { .nt-d.d-run .nt-w, .nt-ck { animation: none !important; } .home .sec-b { animation: none; } html:root .cp > *, html:root .cp > .cpx * { transition: none !important; } }
