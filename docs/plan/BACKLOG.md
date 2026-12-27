@@ -22,6 +22,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 
 ## Dated
 - **Sun Dec 27: the owner's day, about 3 h (owner's ask, Dec 26, late: a full day, no stalling). The morning plan starts from this list.**
+  **Checked 12:50 UTC:** Google Play public is now 0.30.196 (updated Dec 26). App Store 0.30.110 still waiting for review (day 13). Chrome's review of 0.30.172
+  can't be read from here (owner checks the dashboard). Alerts: every main network up to date. 0.30.201 on TestFlight and Google Play internal testing. No new
+  pull request, nothing new on Astra's fork. The Polygon Amoy publish (test network) was cancelled by its time limit: try again when its network answers.
+  Google Play next: 0.30.201 takes the place of 0.30.198, after the phone test and the owner's go.
   Why the first item leads: new Safe deposits stay paused on every main network until the updated contracts replace the old ones.
   Morning, from 8:00 (about 1 h 05)
   1. **[P0] Today's yes or no answers, 10 min.** Everything Claude needs approved, asked in one message.
@@ -55,7 +59,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
   3. **[P0] Other emails: DONE Dec 26** (owner sent all five replies). Fixes for contracts not on main networks go with the review branch; tell each reporter to retest and credit them once they are published.
   4. **[P0] Reown dashboard: DONE Dec 26** (owner).
-  5. **[P1] 0.30.196: phone test DONE Dec 26 (owner: everything works); sent to Google Play production the same day on the owner's yes (Google reviews it first).** Left to check on a phone when there's a moment:
+  5. **[P1] 0.30.196: phone test DONE Dec 26 (owner: everything works); public on Google Play since Dec 26.** Left to check on a phone when there's a moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins: DONE Dec 26** (owner; both arrived). Polygon Amoy and Sui testnet contracts being published.
@@ -78,7 +82,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   - DONE Dec 25 (late evening), 0.30.193, on the owner's yes (TestFlight and Android testers, not Google Play): Protect, Withdraw and Send
     confirmations glide (no empty screen after the slide, no receipt flash, the diamond moves instead of jumping); Max in Swap sends a
     token's exact balance, so nothing is left behind. The phone test in item 5 moved to 0.30.194.
-  10. **[P2] In-app notifications: DONE Dec 26, 0.30.198 to testers.** One slim notice that changes in place; copy feedback inside the button; a question on Home when a withdrawal or rule change was not started on this device. Phone test DONE Dec 26 (owner: animations work perfectly). Next: Google Play production.
+  10. **[P2] In-app notifications: DONE Dec 26, 0.30.198 to testers.** One slim notice that changes in place; copy feedback inside the button; a question on Home when a withdrawal or rule change was not started on this device. Phone test DONE Dec 26 (owner: animations work perfectly). Goes to Google Play with 0.30.201.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
   12b. **[P1] Chrome extension 0.30.199 (owner approved design A, Dec 26): BUILT, tested by the owner in Brave (Dec 26): side panel and full screen both work. Ready for the Chrome Web Store with item 13; retake the store pictures with this design.** Opens in the side panel by default (Settings, Preferences, Open Ecrin in: side panel, full screen or popup; a full-screen button in the panel). Full screen is now a desktop wallet: slim menu, one open Home with the net-worth line across the window, the Safe card on the right, actions in a panel on the right, Safe in two columns, Explore with the market, Activity, Settings with its sections on the left. Test file: ecrinprotocol.app/downloads/ecrin-wallet-beta.zip. Goes in the same Chrome upload as item 13.
