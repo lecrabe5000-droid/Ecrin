@@ -11,7 +11,9 @@ for (const f of ["manifest.json", "popup.html"]) fs.copyFileSync(f, `${out}/${f}
 // The phone app uses PHONE_TYPE below (about 16 px). Headings and big numbers keep their size.
 const scaleType = (css, map) => css.replace(/(font-size:\s*|font:[^;{}]*?\s)(\d+(?:\.\d+)?)px/g, (m, pre, n) => (map[+n] ? `${pre}${map[+n]}px` : m));
 const EXT_TYPE = { 9: 9.5, 9.5: 10, 10: 10.5, 10.5: 11, 11: 11.5, 11.5: 12, 12: 13, 12.5: 13.5, 13: 14, 13.5: 14.5, 14: 15, 14.5: 15.5, 15: 16, 16: 16.5 };
-fs.writeFileSync(`${out}/popup.css`, scaleType(fs.readFileSync("popup.css", "utf8"), EXT_TYPE));
+// Full screen keeps a still copy of the page behind an open side panel (#under): it's drawn with the same rules as #panel.
+const underToo = (css) => css.replace(/#panel(?=[^\s,{}>]*(?:\s*>\s*|\s+)[^\s{,>])/g, ":is(#panel, #under)");
+fs.writeFileSync(`${out}/popup.css`, underToo(scaleType(fs.readFileSync("popup.css", "utf8"), EXT_TYPE)));
 for (const d of ["icons", "fonts", "cards"]) fs.cpSync(d, `${out}/${d}`, { recursive: true });
 
 // The build stamp shown in Settings, kept in build-stamp.txt: GitHub rebuilds the very same files from it to send their

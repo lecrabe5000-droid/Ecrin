@@ -2,6 +2,27 @@
 // French version: exact phrases first, then patterns for phrases with numbers or names in them. Anything not
 // listed stays in English rather than being guessed.
 const FR = {
+  // the full-screen wallet and where Ecrin opens in Chrome
+  "On Mainnet after its security audit": "Sur le Mainnet après son audit de sécurité",
+  "About the Safe": "À propos du Safe",
+  "Sites": "Sites",
+  "Open Ecrin in": "Ouvrir Ecrin dans",
+  "Side panel": "Panneau latéral",
+  "Full screen": "Plein écran",
+  "Popup": "Petite fenêtre",
+  "Full screen now": "Plein écran maintenant",
+  "Side panel now": "Panneau latéral maintenant",
+  "What the Ecrin button in Chrome's toolbar opens.": "Ce qu'ouvre le bouton Ecrin dans la barre de Chrome.",
+  "Beside the page you're on. It stays open.": "À côté de la page où vous êtes. Il reste ouvert.",
+  "The whole wallet, in its own tab.": "Tout le wallet, dans son propre onglet.",
+  "Small, and closes when you click away.": "Petite, et se ferme quand vous cliquez ailleurs.",
+  "Ecrin now opens in the side panel": "Ecrin s'ouvre maintenant dans le panneau latéral",
+  "Ecrin now opens full screen": "Ecrin s'ouvre maintenant en plein écran",
+  "Ecrin now opens as a popup": "Ecrin s'ouvre maintenant en petite fenêtre",
+  "Click the Ecrin icon in your toolbar to open it.": "Cliquez sur l'icône Ecrin dans la barre d'outils pour l'ouvrir.",
+  "Open full screen": "Ouvrir en plein écran",
+  "Open the side panel": "Ouvrir le panneau latéral",
+  "Your wallet is ready. Pin Ecrin to your toolbar: it opens beside the page you're on.": "Votre wallet est prêt. Épinglez Ecrin à la barre d'outils : il s'ouvre à côté de la page où vous êtes.",
   "A Safe you'd inherit": "Un Safe dont vous hériteriez",
   "Couldn't copy": "Copie impossible",
   "Try again": "Réessayer", "Ecrin alone, or a thief alone, can never move it.": "Ecrin seul, ou un voleur seul, ne peut jamais le déplacer.",

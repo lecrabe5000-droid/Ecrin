@@ -27,20 +27,27 @@ import { ed25519 } from "@noble/curves/ed25519";
 import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
 import { createNotices, copiedIn, diamond } from "./notices.js";
+import { applyOpenIn, openFullTab, openIn, hasSide } from "./openin.js";
 import { CARDS, CARD_SETS, cardId, cardLight, cardFace, cardVars, warmCard, playCard, keepCard, isLive } from "./card.js";
 
 const VERSION = chrome.runtime.getManifest().version;
 // The browser extension can also run as a full page (set-up opens there, like other serious wallets): the same wallet,
 // framed in the middle of a lit page. Everything inside works exactly as in the popup.
 const IS_EXT = !globalThis.ECRIN_WEB && !globalThis.ECRIN_DEMO && !!globalThis.chrome?.tabs;
-const FULL = IS_EXT && new URLSearchParams(location.search).has("full");
+const FULL = (IS_EXT && new URLSearchParams(location.search).has("full")) || globalThis.ECRIN_FULL === true; // (ECRIN_FULL: our own screen checks)
 // Chrome's side panel: the same wallet, docked beside the website you're on (it stays open while you click around).
 const SIDE = IS_EXT && new URLSearchParams(location.search).has("side");
 if (SIDE) document.documentElement.dataset.side = "1";
-const sideOk = () => IS_EXT && !!chrome.sidePanel?.setPanelBehavior;
-async function sideOn() { try { return !!(await chrome.sidePanel.getPanelBehavior())?.openPanelOnActionClick; } catch (_) { return false; } }
-const openFull = () => { chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") }); if (!FULL) window.close(); };
-if (FULL) addEventListener("resize", () => { const d = S.screen === "home" && innerWidth >= 1100 ? "1" : ""; if (document.documentElement.dataset.fpDash !== d) { document.documentElement.dataset.fpDash = d; } });
+const sideOk = () => IS_EXT && hasSide();
+const openFull = () => { openFullTab().catch(() => {}).then(() => { if (!FULL) window.close(); }); };
+/** Opens the side panel next to the page (Chrome allows it right after a click). false: it couldn't. */
+async function openSide() { try { const w = await chrome.windows.getCurrent(); await chrome.sidePanel.open({ windowId: w.id }); return true; } catch (_) { return false; } }
+const WIDE = 1000; // from this width, the full-screen wallet is a desktop layout; under it, one centred column
+if (FULL) addEventListener("resize", () => {
+  const d = S.screen === "home" && innerWidth >= WIDE ? "1" : "", H = document.documentElement;
+  if (H.dataset.fpDash !== d) { H.dataset.fpDash = d; $("#root").dataset.shown = ""; render(); if (S.panel) renderPanel(); }
+  else if (d) { clearTimeout(S.dkT); S.dkT = setTimeout(() => deskFit($("#root")), 60); }
+});
 if (FULL) {
   document.documentElement.dataset.full = "1";
   const box = document.createElement("div"); box.className = "device fp-frame";
@@ -371,7 +378,7 @@ async function eng() {
 }
 
 async function boot() {
-  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = STORE || !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
+  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp", "openIn"]); S.noCrash = !!pr.noCrash; S.openIn = pr.openIn; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = STORE || !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
   const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades", "pendingTx", "card"]);
   S.devEvm = st.dev?.evm || null; S.rescues = Array.isArray(st.rescues) ? st.rescues : [];
   S.upgrades = Array.isArray(st.upgrades) ? st.upgrades : [];
@@ -419,11 +426,11 @@ async function touch() {
 function readyView() {
   return `<div class="fp-ready"><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
     <span class="fp-dck">${dcheck()}</span>
-    <h1>You're all set</h1><p>Your wallet is ready. Pin Ecrin to your toolbar, then open it as a popup from any page.</p>
+    <h1>You're all set</h1><p>${sideOk() ? "Your wallet is ready. Pin Ecrin to your toolbar: it opens beside the page you're on." : "Your wallet is ready. Pin Ecrin to your toolbar, then open it as a popup from any page."}</p>
     <ol class="fp-pin"><li><span class="fp-k"><svg viewBox="0 0 24 24"><path d="M10 4h4v4h3a2 2 0 0 1 2 2v3h-2.5a2 2 0 1 0 0 4H19v3a2 2 0 0 1-2 2h-3v-2.5a2 2 0 1 0-4 0V21H7a2 2 0 0 1-2-2v-3h2.5a2 2 0 1 0 0-4H5V10a2 2 0 0 1 2-2h3z"/></svg></span><span>Click the puzzle piece at the top right of Chrome</span></li>
       <li><span class="fp-k"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg></span><span>Pin <b>Ecrin Wallet</b></span></li></ol>
-    <button class="btn primary xl" data-act="open-popup">Open as popup</button>
-    <button class="btn ghost xl" data-act="ready-go">Keep using it in this tab</button></div>`;
+    <button class="btn primary xl" data-act="ready-go">Open my wallet</button>
+    ${sideOk() ? `<button class="btn ghost xl" data-act="open-side">Open the side panel</button>` : `<button class="btn ghost xl" data-act="open-popup">Open as popup</button>`}</div>`;
 }
 async function home() {
   if (FULL && S.setupFlow) { S.setupFlow = false; S.screen = "ready"; render(); return; }
@@ -953,7 +960,7 @@ function stageHome(root) {
   h.querySelectorAll(".tab-body > .list > .arow").forEach((r, j) => r.style.setProperty("--j", Math.min(j, 6)));
 }
 /** Safe and Search are places, like Home: they open at once and the bar stays. Anything opened from them is a page. */
-const TABS = ["vault", "search"];
+const TABS = ["vault", "search", "hist"];
 const wide = () => document.documentElement.dataset.fpDash === "1"; // the wide desktop layout has its own menu instead of the bar
 const atTab = (P = S.panel) => !!P?.tab && !S.pstack?.length;
 function syncTabbar() {
@@ -962,7 +969,7 @@ function syncTabbar() {
   // hidden on pages, under a sheet, next to a page's own button, and while the phone's keyboard is up
   const show = S.screen === "home" && !S.typing && (!P || (atTab() && !el.querySelector(".sheet, .pfoot")));
   if (show && tb.hidden && !tb.classList.contains("enter")) { tb.classList.add("back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in"), 420); }
-  tb.hidden = !show; tb.classList.toggle("over", !!P); syncMini(); NT.place(); NT.wake();
+  tb.hidden = !show; tb.classList.toggle("over", !!P); syncMini(); syncDesk(); NT.place(); NT.wake();
   tb.querySelectorAll("button").forEach((b) => { const on = b.dataset.tab === cur; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 }
 if (matchMedia("(pointer: coarse)").matches) { // a field in Search has the keyboard: the bar and Cancel trade places
@@ -979,6 +986,7 @@ function openTab(p) {
   renderPanel(true);
   const pane = $("#panel .pane"), P = S.panel;
   if (back?.y && pane) { const at = () => { if (S.panel === P && pane.isConnected) { pane.scrollTo({ top: back.y, behavior: "instant" }); pane.classList.toggle("scrolled", back.y > 6); if (p === "vault") vtSync(pane, back.y); } }; at(); requestAnimationFrame(at); }
+  if (p === "hist") loadActivity();
   if (p === "vault" && back && back.y < 40 && Date.now() - back.at > 20_000) playCard($("#panel"), S.card, 200);
 }
 /** Back to Wallet: Home was there all along, exactly where you left it. */
@@ -1355,7 +1363,7 @@ function render() {
   if (S.screen === "home" && S.lastScreen !== "home") { S.homeT0 = performance.now(); S.homeSynced = false; } // arriving on home: the entrance plays once
   S.lastScreen = S.screen;
   if (S.screen === "home" && S.backup && !S.backup.done && !S.bkAsked) setTimeout(bkNudge, 1200); // real coins, words not checked: ask
-  if (FULL) document.documentElement.dataset.fpDash = S.screen === "home" && innerWidth >= 1100 ? "1" : "";
+  if (FULL) document.documentElement.dataset.fpDash = S.screen === "home" && innerWidth >= WIDE ? "1" : "";
   if (FULL) document.documentElement.dataset.fpSetup = ["welcome", "createPw", "createPhrase", "createVerify", "importPhrase", "ready"].includes(S.screen) ? "1" : "";
   const html = ({ ready: readyView, loading: () => `<div class="splash boot"><div class="boot-mark">${BOOT_MARK}</div><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div></div>`, welcome, createPw, createPhrase, createVerify, importPhrase, unlock, home: homeView, approve: approveView })[S.screen]();
   globalThis.__pm?.("r:html");
@@ -1377,17 +1385,17 @@ function render() {
   }
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
   if (FULL) { const on = S.tour != null && S.tour < TOUR.length ? S.tour : -1; for (const e of document.querySelectorAll(".fp-ft")) e.classList.toggle("on", Number(e.dataset.ti) === on); }
-  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") { fitWorth(root); lineMotion(root); } globalThis.__pm?.("r:fit"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
+  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") { if (wide()) deskFit(root); else { fitWorth(root); lineMotion(root); } } globalThis.__pm?.("r:fit"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
   // The bar and the slim total live outside #root, made once, so re-renders and pages never make them blink.
   let tb = document.getElementById("tb");
-  if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", `<div id="stb" aria-hidden="true"></div><div id="mini" class="mini" inert></div>${TABBAR}`); tb = document.getElementById("tb"); translate(tb, S.lang); tb.dataset.lang = S.lang; tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
-  if (tb && tb.dataset.lang !== S.lang) { translate(tb, S.lang); tb.dataset.lang = S.lang; }
+  if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", `<div id="stb" aria-hidden="true"></div><div id="mini" class="mini" inert></div>${TABBAR}`); tb = document.getElementById("tb"); translate(tb, S.lang); tb.dataset.lang = S.lang; tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); if (FULL) deskParts(tb.parentElement); }
+  if (tb && tb.dataset.lang !== S.lang) { translate(tb, S.lang); tb.dataset.lang = S.lang; const rl = document.getElementById("rail"); if (rl) translate(rl, S.lang); }
   if (S.screen === "home") { const w = worth(), h = w.ready ? miniHTML(w) : "", m = document.getElementById("mini"); if (m._h !== h) { m.innerHTML = m._h = h; translate(m, S.lang); } }
   syncTabbar(); globalThis.__pm?.("r:after");
   const f = root.querySelector("[autofocus]"); if (f) f.focus();
   bindHolds(root);
   depth(root);
-  bindChart(root); if (S.screen === "home") bindAcctSwipe();
+  bindChart(root); if (S.screen === "home") { bindAcctSwipe(); if (wide() && !S.panel) keepCard(root); }
   if (S.screen === "welcome") mountVault3d(root);
   if (S.screen === "home") { scrollWatch(); S.prevPx = Object.fromEntries(Object.entries(S.prices).map(([k, v]) => [k, v?.usd])); }
   // The home arrives in a cascade once per unlock.
@@ -1505,7 +1513,7 @@ function rollTick() {
   };
   S.rollRaf = requestAnimationFrame(step);
 }
-const ROLL_SEL = { total: ".home .big:not(.sk)", sav: ".home .hs b" };
+const ROLL_SEL = { total: ".home .big:not(.sk), .dw .dw-big:not(.sk)", sav: ".home .hs b, .dw .vt-sum" };
 function countUp(el, from = 0) {
   const to = Number(el.textContent.replace(/[^\d.]/g, "")); if (!to && !from) return;
   const t0 = performance.now();
@@ -1546,8 +1554,8 @@ function bindAcctSwipe() {
 
 /** Moving along the chart shows the value at that moment in the big total, like a trading app. */
 function bindChart(root) {
-  const el = root.querySelector("[data-chart]"); if (!el || !S.chart) return;
-  const svg = el.querySelector("svg"), big = root.querySelector(".big"), chg = root.querySelector("[data-chg]");
+  const el = root.querySelector("[data-chart]"); if (!el || !S.chart || !el.querySelector("svg")) return;
+  const svg = el.querySelector("svg"), big = root.querySelector(".big, .dw-big"), chg = root.querySelector("[data-chg]");
   const pin = el.querySelector(".ch-pin"), tip = el.querySelector(".ch-tip"), x = el.querySelector(".ch-x");
   const keep = { big: big?.innerHTML, chg: chg?.outerHTML };
   const fmtT = (ms) => new Date(ms).toLocaleString(numLoc(), S.range === "1" ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", ...(S.range === "365" ? { year: "numeric" } : {}) });
@@ -1890,29 +1898,119 @@ function leaveBanner() {
   </section>`;
 }
 
-/** The extension's full tab on a wide screen: a second column with the Safe at a glance and recent activity. */
-function dashSide(w, loading) {
-  const rows = openRows(), t = now() + (S.clockOff || 0);
-  const pend = rows.flatMap((r) => { const v = r.k === S.net && S.vault ? S.vault : r.v; if (!v?.main) return [];
-    return pendIn(v, r); }).sort((x, y) => x.readyAt - y.readyAt);
-  const next = pend[0], share = w.total ? Math.round((w.sav / w.total) * 100) : 0, safeHere = netKeys().some(canSafe);
-  const hms = clockTxt;
-  const acts = (S.activity || []).slice(0, 6);
-  return `<aside class="dk-side">
-    <section class="dk-card dk-safe">
-      <div class="dk-h"><span class="dk-ic">${I.lock}</span><b>Safe</b><button class="see-all" data-act="panel" data-p="vault">Open ${I.arrow}</button></div>
-      ${!safeHere ? `<p class="dk-sub">The Safe comes to mainnet after its audit. Try it on Testnet.</p>`
-        : `<div class="dk-big">${loading ? `<b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b>` : mask(fig(money(w.sav)))}</div>
-      <div class="dk-bar"><i style="width:${share}%"></i></div><p class="dk-sub">${share}% of everything you own is protected${rows.length ? "" : " · no Safe open yet"}</p>
-      ${next ? `<button class="dk-next" data-act="panel" data-p="vault"><span class="dk-ic">${I.clock}</span><span><b>${amtOn(next.amount, next.a, next.r.k)} ${esc(unitOfA(next.a, next.r.k))} leaving</b><small>${pend.length > 1 ? `+${pend.length - 1} more · ` : ""}tap to cancel</small></span><b class="cd" data-until="${next.readyAt}">${hms(next.readyAt - t)}</b></button>` : `<p class="dk-quiet">${I.shield}Nothing is leaving. All quiet.</p>`}
-      <button class="btn primary dk-go" data-act="panel" data-p="protect">${I.protect}${rows.length ? "Protect more" : "Open my Safe"}</button>`}
-    </section>
-    <section class="dk-card">
-      <div class="dk-h"><span class="dk-ic">${I.clock}</span><b>Recent activity</b><button class="see-all" data-act="tab" data-t="activity">See all ${I.arrow}</button></div>
-      ${acts.length ? `<div class="dk-acts">${actRows(acts)}</div>` : `<p class="dk-sub">Nothing yet. What you send, receive and protect shows here.</p>`}
-    </section>
-  </aside>`;
+// ------------------------------------------------------------------ the full-screen wallet (Chrome extension, wide tab)
+// Home is one open page: the total, its line running across the whole window, your coins, and your Safe on the right.
+// Places (Safe, Explore, Activity, Settings) fill the page next to the slim menu; anything you do (send, swap, protect,
+// a coin's page) opens in a panel on the right, with the page dimmed behind it.
+const EXPAND = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
+const SIDE_IC = '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/></svg>';
+const deskPlace = (P) => !!P && /^(vault|search|hist|settings|set[A-Z]\w*)$/.test(P.p);
+/** The menu, the dimmed layer and the page kept behind a side panel: made once, outside what gets redrawn. */
+function deskParts(box) {
+  if (document.getElementById("rail")) return;
+  const b = (tab, label, ic, at, cls = "") => `<button class="rl-b${cls}" ${tab ? `data-tab="${tab}"` : ""} ${at} aria-label="${label}"><span class="rl-i">${ic}</span><span class="rl-t" aria-hidden="true">${label}</span></button>`;
+  box.insertAdjacentHTML("beforeend", `<nav id="rail" aria-label="Main"><button class="rl-m" data-act="tb-home" aria-label="Wallet">${MARK}</button>
+    ${b("home", "Wallet", DIA, 'data-act="tb-home"')}${b("vault", "Safe", I.lock, 'data-act="tb-go" data-p="vault"')}${STORE ? "" : b("", "Swap", I.swap, 'data-act="panel" data-p="swap"')}${b("search", "Explore", COMPASS, 'data-act="tb-go" data-p="search"')}${b("hist", "Activity", I.clock, 'data-act="tb-go" data-p="hist"')}
+    <i></i>${sideOk() ? b("", "Side panel", SIDE_IC, 'data-act="open-side"') : ""}${b("settings", "Settings", I.gear, 'data-act="set-nav" data-p="setSec"')}</nav><div id="under" inert aria-hidden="true"></div><div id="dwdim" data-act="dw-out" aria-hidden="true"></div>`);
+  translate(document.getElementById("rail"), S.lang);
 }
+/** Which menu entry is lit, and whether the page is dimmed behind a side panel. */
+function syncDesk() {
+  if (!FULL) return; const H = document.documentElement, P = S.panel, side = wide() && P && !deskPlace(P);
+  if (H.dataset.dwdim !== (side ? "1" : "")) H.dataset.dwdim = side ? "1" : "";
+  const rail = document.getElementById("rail"); if (!rail) return;
+  const at = !P ? "home" : deskPlace(P) ? P.p : (S.pstack || []).findLast((x) => deskPlace(x))?.p || "home", cur = /^set/.test(at) ? "settings" : at;
+  rail.classList.toggle("leaving", safePend().length > 0);
+  rail.querySelectorAll("[data-tab]").forEach((x) => { const on = x.dataset.tab === cur; x.classList.toggle("on", on); if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
+  if (!side) document.getElementById("under").replaceChildren();
+}
+/** Before a page is drawn: where it goes on a wide window (the whole page, a side panel, or a small menu). */
+function deskMode(el, P, enter) {
+  const H = document.documentElement, was = el.classList.contains("in") ? H.dataset.dwp || "" : "", m = !wide() ? "" : deskPlace(P) ? "place" : P.p === "accts" ? "menu" : P.p === "nets" ? "menu r" : "side";
+  if (H.dataset.dwp !== m) H.dataset.dwp = m;
+  if (was === "place" && m && m !== "place") {
+    const pane = el.querySelector(".pane"), un = document.getElementById("under"), y = pane?.scrollTop || 0;
+    if (pane && un) { const c = pane.cloneNode(true); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); un.className = el.className; un.replaceChildren(c); c.scrollTop = y; }
+    if (!enter && !pressReduced.matches) el.animate([{ opacity: 0, transform: "translateX(36px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  }
+}
+/** Every action worth its own page, on Home's right side. */
+function deskShortcuts() {
+  const sc = [...(stakeNets().length ? [["Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["Buy", I.card, 'data-act="panel" data-p="buy"']]), ["Request", I.recv, 'data-act="home-req"'], ["Contacts", I.users, 'data-act="panel" data-p="contacts"'],
+    ...(IS_EXT ? [["Sites", I.link, 'data-act="panel" data-p="sites"']] : []), ["Price alerts", I.bell, 'data-act="panel" data-p="alerts"']];
+  return `<div class="dw-sc">${sc.map(([l, ic, a]) => `<button ${a}><span>${ic}</span>${l}</button>`).join("")}</div>`;
+}
+/** A coin in the wide list: what it is, how much, its line, what it's worth and its day. */
+const deskRow = ({ at, ic, name, sub, cg, val, ch, pk = "", cls = "" }) => `<button class="dwr${cls}" ${at}><span class="cstack">${ic}</span><span class="dwr-t"><b>${name}</b><small>${sub}</small></span>${cg ? spark(cg) : `<span class="spark"></span>`}<span class="dwr-r"><b${pk ? ` data-pk="${pk}"` : ""}>${val}</b>${ch == null ? "" : `<small class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</small>`}</span></button>`;
+/** Your Safe on Home's right side: the card itself, its two actions, and each withdrawal on its way out. */
+function deskSafe(w, loading, conn) {
+  const t = now() + (S.clockOff || 0), rows = openRows(), pend = safePend(), frozen = rows.filter((r) => r.v.main.lockedUntil > t), soon = noSafeHere(), none = !loading && !conn && !rows.length;
+  const ready = pend.filter((x) => x.readyAt <= t && !isCo(x.r.k)), tone = frozen.length ? "ice" : ready.length ? "go" : pend.length ? "wait" : "", txt = money(w.sav || 0), len = String(txt).length, cls = S.hide ? " hid" : len > 15 ? " xxs" : len > 12 ? " xs" : len > 9 ? " sm" : "";
+  const sum = conn === "none" ? "—" : loading ? "&nbsp;" : soon ? "Coming soon" : none ? "Not open yet" : S.hide ? mask("") : fig(txt);
+  const inner = `<b class="vt-sum${soon || none ? " wd" : cls}${loading && conn !== "none" ? " sk" : ""}" data-notr>${soon || none ? trText(sum, S.lang) : sum}</b>${soon ? `<span class="vt-status"><span>On Mainnet after its security audit</span></span>` : none ? `<span class="vt-status"><span>It takes a minute</span></span>` : vtFacts(rows, frozen.length ? vtFact("Frozen", frozen.length > 1 ? `${frozen.length} networks` : esc(NETS[frozen[0].k].name), "st") : "")}<button class="crd-pen" data-act="panel" data-p="card" aria-label="Change the design">${I.pen}</button>`;
+  const card = vtCard(inner, { tone, ring: frozen.length ? "" : ringSVG(pend.map((x) => ({ ...x, wd: x.r?.v?.main?.withdrawDelay })), t), cls: `${tone ? ` ${tone}` : ""}${len > 9 && !S.hide ? " long" : ""}`, tag: "div", act: 'data-act="panel" data-p="vault" role="button" tabindex="0" aria-label="Open your Safe"' });
+  const acts = soon ? `<button class="dw-b" data-act="panel" data-p="vault">About the Safe</button>` : none ? `<button class="dw-b pri" data-act="safe-go" data-n="${S.net}" data-p="protect">${I.protect}Open my Safe</button>`
+    : `<button class="dw-b pri" data-act="safe-pick" data-n="${S.net}" data-p="protect">${I.protect}Protect</button><button class="dw-b" data-act="safe-pick" data-p="withdraw">Withdraw</button>`;
+  const lv = pend.slice(0, 3).map((x) => {
+    const left = x.readyAt - t, D = Number(x.r.v?.main?.withdrawDelay) || 86400, f = Math.max(0, Math.min(1, left / D)), co = isCo(x.r.k), own = x.dest === undefined ? x.own : ownAddr(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
+    const to = own ? "<span>To your Wallet</span>" : `<span data-notr>${S.lang === "fr" ? "Vers" : "To"} ${esc(nm || (x.dest === undefined ? x.ds || "" : short(String(x.dest))))}</span>`, at = `data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"`;
+    return `<div class="dw-lv${left <= 0 && !co ? " go" : ""}"><button class="dw-lv-m" data-act="panel" data-p="vault"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18.5"/><circle class="p" cx="22" cy="22" r="18.5" pathLength="100" data-hu="${x.readyAt}" data-hd="${D}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/><path d="M22 14.5 28 22 22 29.5 16 22z"/></svg><span><b data-notr>${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}</b><small>${to} · <span>${left <= 0 ? (co ? "Ready to leave" : "Ready to release") : co ? "Leaves in" : "Ready in"}</span></small></span>${left > 0 ? `<b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : ""}</button>${left <= 0 && !co ? `<button class="dw-lv-x" data-act="panel" data-p="vault">Release</button>` : `<button class="dw-lv-x" data-act="cancel-w" ${at}>Cancel</button>`}</div>`; }).join("");
+  return `${card}<div class="dw-acts two">${acts}</div>${loading ? "" : lv}${pend.length > 3 ? `<button class="dw-more" data-act="panel" data-p="vault">+${pend.length - 3}</button>` : ""}`;
+}
+function deskHome(w, { loading, sumWait, conn, savedAt }) {
+  const unk = loading ? [] : secUnknown(), empty = isEmpty(w), dots = (S.accts || DEF_ACCTS).length > 1; void dots;
+  const line = conn === "saved" ? `<button class="dw-ret" data-act="bal-retry"><span>${S.offline ? "<i>Offline</i>" : ""}${savedAt ? `<i>Saved at ${esc(savedAt)}</i>` : ""}</span><b>Retry</b></button>` : conn === "none" ? `<button class="dw-ret" data-act="bal-retry"><b>Retry</b></button>` : conn === "updating" ? `<span class="dw-upd" aria-live="polite">Updating…</span>`
+    : empty ? "" : `${chip()}<span class="dw-rg" role="group">${[["1", "1D"], ["7", "1W"], ["30", "1M"], ["365", "1Y"]].map(([d, l]) => `<button data-act="range" data-d="${d}" aria-pressed="${S.range === d}">${l}</button>`).join("")}</span>`;
+  const tabs = [["tokens", "Coins"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]];
+  return `<div class="dw${introCls()}${conn ? ` conn-${conn}` : ""}${S.hide ? " masked" : ""}"${introVar()}>
+    <div class="dw-chart" data-chart aria-hidden="true">${S.dkSvg || ""}</div>
+    <header class="dw-top"><button class="dw-ac" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<b data-notr>${esc(acNm(curAcct().name))}</b>${I.chev}</button>${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
+      <button class="dw-ib" data-act="tb-go" data-p="search" aria-label="Explore" title="Explore">${I.search}</button><button class="dw-ib" data-act="panel" data-p="nets" aria-label="Networks" title="Networks">${I.globe}</button><button class="dw-ib" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances" title="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></header>
+    <main class="dw-l">
+      ${S.err && conn !== "none" && conn !== "saved" ? `<div class="banner">${esc(S.err)}</div>` : ""}${unk.length ? secBanner(unk) : ""}${updateBanner()}
+      <section class="dw-hero"><span class="dw-lbl">${conn === "saved" ? "Last balance" : "Net worth"}</span>
+        <button class="dw-tot" data-act="panel" data-p="worth" aria-label="Net worth details"><span class="dw-big${sumWait && conn !== "none" ? " sk" : ""}">${conn === "none" ? "Balance unavailable" : sumWait ? "&nbsp;" : mask(fig(money(w.total)))}</span></button>
+        <div class="dw-chg">${line}</div>
+        <nav class="dw-acts">${[["send", "Send", I.send, " pri"], ["receive", "Receive", I.recv, ""], ...(STORE ? [] : [["swap", "Swap", I.swap, ""]])].map(([p, l, ic, c]) => `<button class="dw-b${c}" data-act="panel" data-p="${p}">${ic}${l}</button>`).join("")}</nav></section>
+      ${empty ? addMoney() : ""}
+      <div class="dw-tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}</div>
+      <div class="tab-body">${S.tab === "activity" ? activityList() : S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
+      ${S.tab === "tokens" && !loading ? marketList() : ""}
+    </main>
+    <aside class="dw-r">${deskSafe(w, loading, conn)}${rampCard()}${backupCard()}${stakedCard()}${deskShortcuts()}</aside>
+  </div>`;
+}
+/** After Home is drawn: the total is as large as its place allows, and the line is traced to this window. The line stays
+ *  true to the numbers (low is low, high is high); only its band changes, so it never runs behind the Safe card, and it
+ *  goes quiet where it passes behind the total. */
+function deskFit(root) {
+  const dw = root.querySelector(".dw"), box = dw?.querySelector(".dw-chart"); if (!box) return;
+  const big = dw.querySelector(".dw-big"), hold = big.parentElement;
+  big.style.fontSize = ""; const room = hold.parentElement.clientWidth, need = big.scrollWidth; if (need > room) big.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(big).fontSize) * room) / need)}px`;
+  const o = dw.getBoundingClientRect(), at = (sel) => { const r = dw.querySelector(sel)?.getBoundingClientRect(); return r && { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }; };
+  const W = Math.round(o.width), tabs = at(".dw-tabs"), card = at(".vt-stage"), act = at(".dw-acts"), tot = at(".dw-big"), chg = at(".dw-chg"), top = at(".dw-top"), c = chartData();
+  const good = c && !c.coinOnly && !c.flat && !S.hide && Math.max(...c.vals) > 0, key = good ? [W, tabs.t, card.t, card.l, tot.r, act.t, S.range, c.vals[0], c.vals[c.vals.length - 1], c.vals.length, S.theme].map((x) => (typeof x === "number" ? x.toFixed(1) : x)).join() : "";
+  if (key === S.dkKey && box.firstElementChild) return; S.dkKey = key;
+  if (!good) { S.dkSvg = ""; S.chart = null; if (box.firstChild) box.replaceChildren(); return; }
+  const lo = Math.min(...c.vals), hi = Math.max(...c.vals), span = hi - lo || 1, sm = smoothVals(c.vals).map((v) => (v - lo) / span), n = sm.length, H = Math.round(tabs.t + 90);
+  const end = card.t - 24, yTop = Math.round(Math.max(top.b + 34, Math.min(at(".dw-lbl").t, end - 60))), x = (i) => (i / (n - 1)) * W; let yLow = tabs.t - 26;
+  for (let i = 0; i < n; i++) if (x(i) > card.l - 30 && sm[i] < 1) yLow = Math.min(yLow, yTop + (end - yTop) / (1 - sm[i]));
+  const xy = sm.map((v, i) => [x(i), yTop + (1 - v) * (Math.max(yLow, yTop + 60) - yTop)]), d = curvePath(xy);
+  const edge = Math.max(tot.r, chg.r, act.r) + 16, behind = xy.some(([a, b]) => a < edge && b < act.b + 6 && b > tot.t - 10), stop = (k, o2) => `<stop offset="${Math.min(1, Math.max(0, k)).toFixed(4)}" stop-opacity="${o2}"/>`;
+  const fade = behind ? stop(0, 0) + stop(0.1, 0.16) + stop(edge / W, 0.2) + stop(edge / W + 0.09, 1) : stop(0, 0) + stop(0.12, 0.8) + stop(0.5, 1);
+  S.chart = { c, xy, W };
+  S.dkSvg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none"><defs><linearGradient id="dwa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="dwa0"/><stop offset=".55" class="dwa1"/><stop offset="1" class="dwa2"/></linearGradient><linearGradient id="dwl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0" class="dwl">${fade}</linearGradient></defs><path class="dw-area" d="${d}L${W},${H}L0,${H}Z" fill="url(#dwa)"/><path class="dw-ln" d="${d}" stroke="url(#dwl)"/><line class="ch-x" x1="0" x2="0" y1="${yTop - 20}" y2="${H}"/></svg><i class="ch-pin"></i><span class="ch-tip"></span>`;
+  box.innerHTML = S.dkSvg; bindChart(root);
+}
+/** Everything that happened, as its own place (wide window only). */
+const histView = () => `${phead("Activity")}<div class="dw-hist">${activityList()}</div>`;
+/** Settings on a wide window: the sections stay on the left, the one you're reading is on the right. */
+const SET_NAV = () => [["setSec", I.shield, "Security"], ["setAcc", I.users, "Accounts & apps"], ...(STORE ? [] : [["setNet", I.nodes, "Networks"]]), ["setPref", I.sort, "Preferences"], ["setLook", I.spark, "Appearance"], ["setHelp", I.help, "Help & about"]];
+function deskSettings(body, p) {
+  const st = (S.pstack || []).filter((x) => /^set/.test(x.p)), nav = SET_NAV(), keys = nav.map(([k]) => k), cur = keys.includes(p) ? p : [...st].reverse().find((x) => keys.includes(x.p))?.p || "setSec", root = keys.includes(p) && !st.some((x) => x.p !== "settings");
+  return `<div class="dw-set"><nav class="dw-set-l" aria-label="Settings"><h1>Settings</h1>${nav.map(([k, ic, l]) => `<button class="${k === cur ? "on" : ""}" data-act="set-nav" data-p="${k}" ${k === cur ? 'aria-current="page"' : ""}><span>${ic}</span>${l}</button>`).join("")}<small class="dw-ver">Version ${VERSION} · beta · not audited</small></nav><section class="dw-set-r${root ? " root" : ""}">${body}</section></div>`;
+}
+
 /** Each account's total, as last seen on its home screen (per Mainnet / Testnet), for the "All wallets" line. */
 const totKey = () => `tot:${S.mode || DEFAULT_MODE}`;
 async function loadTots() { const k = totKey(); if (S.totsK === k) return S.tots; S.tots = (await local.get(k))[k] || {}; S.totsK = k; return S.tots; }
@@ -1944,11 +2042,13 @@ function homeView() {
     : "";
   // The last balance keeps the number exactly where it was: only the label and the line under it change.
   const chipEl = conn === "saved" ? `<button class="lz-chg plain lz-ret" data-act="bal-retry"><span>${S.offline ? "<i>Offline</i>" : ""}${savedAt ? `<i>Saved at ${esc(savedAt)}</i>` : ""}</span><b>Retry</b></button>` : conn === "updating" ? `<div class="lz-chg plain lz-upd" aria-live="polite">Updating…</div>` : conn ? "" : `<button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>`;
+  if (wide()) return deskHome(w, { loading, sumWait, conn, savedAt, stale });
   return `<div class="home${introCls()}${acIn}${conn ? ` conn-${conn}` : ""}${short ? " short" : ""}${S.hide ? " masked" : ""}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
     <header class="top">
       <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(acNm(curAcct().name))}</span><span class="top-total">${sumWait ? "" : mask(money(w.total))}</span>${I.chev}</button>
       <div class="top-r">
         ${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
+        ${IS_EXT && !FULL ? `<button class="ib" data-act="open-full" aria-label="Open full screen" title="Full screen">${EXPAND}</button>` : ""}
         <button class="ib" data-act="panel" data-p="nets" aria-label="Networks" title="Networks">${I.globe}</button>
         <button class="ib" data-act="settings" aria-label="Settings">${I.gear}</button>
       </div>
@@ -1968,7 +2068,7 @@ function homeView() {
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
     <nav class="acts">
-      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE || !wide() ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
+      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
     ${isEmpty(w) ? addMoney() : homeSafe(w, sumWait, conn)}
     ${backupCard()}
@@ -1977,7 +2077,6 @@ function homeView() {
     <div class="tabs ${S.showNfts ? "t3" : ""}" role="tablist">${[["tokens", "Tokens"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}<i class="tab-ind" style="--i:${{ tokens: 0, nfts: 1, activity: S.showNfts ? 2 : 1 }[S.tab] || 0}"></i></div>
     <div class="tab-body">${S.tab === "activity" ? activityList() : S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
     ${S.tab === "tokens" && !loading ? homeMore() : ""}
-    ${FULL ? dashSide(w, loading) : ""}
   </div>`;
 }
 
@@ -2077,8 +2176,10 @@ function tokenList(w) {
   const hidden = w.items.length - items.length + w.toks.length - xs.length, late = pricesWait(w) ? [] : pxPending(w), peeking = S.hideSmall && S.peekSmall ? [...w.items, ...w.toks].filter(small).length : 0;
   // Real money never merges with test coins of the same name: it gets its own row.
   const groups = {}; for (const i of items) (groups[i.unit + (i.real ? ":real" : "")] ||= []).push(i);
+  const D = wide(), sv = (v, d) => (v ? ` <span class="sv">${I.lock}${mask(n(v, d))}</span>` : "");
   const row = (i, sub) => {
     const p = i.a === "usdc" ? { usd: 1 } : S.prices[i.cg], ch = i.a === "usdc" ? null : p?.usd_24h_change;
+    if (D) return deskRow({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}`, name: i.name, sub: `${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${sv(i.sav, i.dec)}`, cg: i.cg, val: i.usd != null ? mask(money(i.usd)) : "—", ch, pk: `v:${i.unit}:${i.k}` });
     return `<button class="arow" data-act="tok" data-u="${i.unit}" data-n="${i.k}"><span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>
       <span class="ar-t"><b>${i.name}</b><small>${i.a === "usdc" ? i.net : p?.usd != null ? `<span data-pk="p:${i.cg}" class="px${S.prevPx?.[i.cg] != null && S.prevPx[i.cg] !== p.usd ? (p.usd > S.prevPx[i.cg] ? " flash-up" : " flash-dn") : ""}">${money(p.usd)}</span>` : i.net}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}</small></span>
       ${spark(i.cg)}<span class="ar-r"><b data-pk="v:${i.unit}:${i.k}">${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${i.sav ? ` <span class="sv">${I.lock}${mask(n(i.sav, i.dec))}</span>` : ""}</small></span></button>`.replace('class="arow"', `class="arow${sub ? " sub" : ""}"`);
@@ -2090,11 +2191,12 @@ function tokenList(w) {
   function grp(g) {
     if (g.length === 1) return row(g[0]);
     const t = g.reduce((s2, i) => ({ usd: s2.usd + (i.usd || 0), amt: s2.amt + i.chq + i.sav, sav: s2.sav + i.sav }), { usd: 0, amt: 0, sav: 0 }), f = g[0], open = S.open?.[f.unit];
+    if (D) return deskRow({ at: `data-act="tok" data-u="${f.unit}"`, ic: coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin), name: f.name, sub: `<span>${mask(n(t.amt, f.dec))} ${f.unit}</span> · <span>${g.length} networks</span>${sv(t.sav, f.dec)}`, cg: f.cg, val: mask(money(t.usd)), ch: f.a === "usdc" ? null : S.prices[f.cg]?.usd_24h_change, pk: `v:${f.unit}:all` });
     return `<button class="arow grp" data-act="tok" data-u="${f.unit}"><span class="cstack">${coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin)}</span>
       <span class="ar-t"><b>${f.name}</b><small>${g.length} networks ${I.chev}</small></span>${spark(f.cg)}
       <span class="ar-r"><b>${mask(money(t.usd))}</b><small>${mask(n(t.amt, f.dec))} ${f.unit}${t.sav ? ` <span class="sv">${I.lock}${mask(n(t.sav, f.dec))}</span>` : ""}</small></span></button>${open ? g.map((i) => `<button class="arow sub" data-act="row-send" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="ar-t"><b>${NETS[i.k].name}</b><small>${NETS[i.k].net}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></button>`).join("") : ""}`;
   }
-  return `<section class="list">${(hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : "") + (late.length ? `<p class="hid-note">${late.length === 1 ? `<span data-notr>${esc(late[0].sym)}</span>&nbsp;<span>isn't in the total yet: its price is on the way</span>` : `<span>${late.length} coins aren't in the total yet: their prices are on the way</span>`}</p>` : "") + (hidden ? "" : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : "")}${out.map((x) => x.html).join("")}${hiddenRows()}</section>
+  return `<section class="${D ? "dw-list" : "list"}">${(hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : "") + (late.length ? `<p class="hid-note">${late.length === 1 ? `<span data-notr>${esc(late[0].sym)}</span>&nbsp;<span>isn't in the total yet: its price is on the way</span>` : `<span>${late.length} coins aren't in the total yet: their prices are on the way</span>`}</p>` : "") + (hidden ? "" : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : "")}${out.map((x) => x.html).join("")}${hiddenRows()}</section>
     ${netKeys().some((k) => NETS[k].fam === "evm") ? `<button class="add-tok" data-act="panel" data-p="addTok">${I.plus}Add a token</button>` : ""}
 `;
 }
@@ -2112,13 +2214,13 @@ function homeMore() {
     <div class="shortcuts">${sc.map(([k, l, ic, a]) => `<button class="sc sc-${k}" ${a}><span>${ic}</span>${l}</button>`).join("")}</div>
     ${marketList()}`;
 }
-function marketList() {
-  const live = MARKET.filter(([cg]) => S.prices[cg]?.usd != null), rows = S.mktAll ? live : live.slice(0, 3), more = live.length - rows.length;
+function marketList(every = false) {
+  const live = MARKET.filter(([cg]) => S.prices[cg]?.usd != null), rows = S.mktAll || every ? live : live.slice(0, 3), more = live.length - rows.length;
   if (!rows.length) return "";
   return `<div class="list-h mkt-h"><b>Market</b><span><i class="live-dot"></i>Live</span></div>
     <section class="list mkt">${rows.map(([cg, unit, logo, name]) => { const p = S.prices[cg], ch = p.usd_24h_change, was = S.prevPx?.[cg], fl = was != null && was !== p.usd ? (p.usd > was ? " flash-up" : " flash-dn") : "";
       return `<button class="arow" data-act="tok" data-u="${unit}">${coin(logo)}<span class="ar-t"><b>${name}</b><small>${unit}</small></span>${spark(cg)}
-        <span class="ar-r"><b data-pk="m:${cg}" class="px${fl}">${money(p.usd)}</b>${ch == null ? `<small class="na">—</small>` : `<small class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</small>`}</span></button>`; }).join("")}</section>${more > 0 || S.mktAll ? `<button class="mkt-more" data-act="mkt-all">${S.mktAll ? "Show less" : `Show all ${live.length}`}</button>` : ""}`;
+        <span class="ar-r"><b data-pk="m:${cg}" class="px${fl}">${money(p.usd)}</b>${ch == null ? `<small class="na">—</small>` : `<small class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</small>`}</span></button>`; }).join("")}</section>${!every && (more > 0 || S.mktAll) ? `<button class="mkt-more" data-act="mkt-all">${S.mktAll ? "Show less" : `Show all ${live.length}`}</button>` : ""}`;
 }
 
 /** The change over the chart's range, as plain text: "+$122.17 (4.48%) · 1W". */
@@ -2154,21 +2256,26 @@ function chartData() {
   return { times, vals, coinOnly: !holds };
 }
 
-function chartView(H = 78) {
-  const c = chartData(), W = 328;
-  const ranges = `<div class="ranges">${[["1", "1D"], ["7", "1W"], ["30", "1M"], ["365", "1Y"]].map(([d, l]) => `<button data-act="range" data-d="${d}" aria-pressed="${S.range === d}">${l}</button>`).join("")}</div>`;
-  if (!c) return `<div class="chart empty-c"><div class="ch-sk"></div>${ranges}</div>`;
-  const lo = Math.min(...c.vals), hi = Math.max(...c.vals), span = hi - lo || 1;
-  // A gentle moving average so the line reads as a trend, not noise.
-  const sm = c.vals.map((_, i) => { const a = Math.max(0, i - 2), b = Math.min(c.vals.length - 1, i + 2); let t = 0; for (let j = a; j <= b; j++) t += c.vals[j]; return t / (b - a + 1); });
-  sm[0] = c.vals[0]; sm[sm.length - 1] = c.vals[c.vals.length - 1];
-  const xy = sm.map((v, i) => [(i / (sm.length - 1)) * W, 8 + (1 - (v - lo) / span) * (H - 16)]);
-  // A smooth line through the points (Catmull-Rom as cubic Béziers).
+/** A gentle moving average so the line reads as a trend, not noise. */
+function smoothVals(vals) {
+  const sm = vals.map((_, i) => { const a = Math.max(0, i - 2), b = Math.min(vals.length - 1, i + 2); let t = 0; for (let j = a; j <= b; j++) t += vals[j]; return t / (b - a + 1); });
+  sm[0] = vals[0]; sm[sm.length - 1] = vals[vals.length - 1]; return sm;
+}
+/** A smooth line through the points (Catmull-Rom as cubic Béziers). */
+function curvePath(xy) {
   let d = `M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
   for (let i = 0; i < xy.length - 1; i++) {
     const p0 = xy[i - 1] || xy[i], p1 = xy[i], p2 = xy[i + 1], p3 = xy[i + 2] || p2;
     d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
   }
+  return d;
+}
+function chartView(H = 78) {
+  const c = chartData(), W = 328;
+  const ranges = `<div class="ranges">${[["1", "1D"], ["7", "1W"], ["30", "1M"], ["365", "1Y"]].map(([d, l]) => `<button data-act="range" data-d="${d}" aria-pressed="${S.range === d}">${l}</button>`).join("")}</div>`;
+  if (!c) return `<div class="chart empty-c"><div class="ch-sk"></div>${ranges}</div>`;
+  const lo = Math.min(...c.vals), hi = Math.max(...c.vals), span = hi - lo || 1;
+  const sm = smoothVals(c.vals), xy = sm.map((v, i) => [(i / (sm.length - 1)) * W, 8 + (1 - (v - lo) / span) * (H - 16)]), d = curvePath(xy);
   const up = c.vals[c.vals.length - 1] >= c.vals[0], last = xy[xy.length - 1], draw = S.drawChart ? " draw" : "";
   S.drawChart = false;
   S.chart = { c, xy, W };
@@ -2222,9 +2329,9 @@ const SRCH_SETS = () => [
   ["Report a problem", "report bug problem issue", I.msg || I.help, 'data-act="srch-go" data-x="panel" data-p="bug"'], ["Lock now", "lock now sign out", I.lock, 'data-act="srch-go" data-x="lock"'],
 ];
 function searchView() {
-  const q = S.panel.q || "";
-  return `<header class="phead srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" ${globalThis.ECRIN_WEB ? "" : "autofocus"}/></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
-    <div id="srl" class="srl">${searchRows(q)}</div>`;
+  const q = S.panel.q || "", D = wide();
+  return `${D ? '<div class="dw-ex"><div>' : ""}<header class="phead srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" ${globalThis.ECRIN_WEB ? "" : "autofocus"}/></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
+    <div id="srl" class="srl">${searchRows(q)}</div>${D ? `</div><aside>${marketList(true)}</aside></div>` : ""}`;
 }
 let cgT = 0;
 function cgSearch(q) { clearTimeout(cgT); cgT = setTimeout(async () => { try { let j; try { j = await getJSON(`https://ecrinprotocol.app/api/coin-search?q=${encodeURIComponent(q)}`); } catch (_) { j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); } S.cgRes = { q, coins: (j.coins || []).slice(0, 12) }; } catch (_) { S.cgRes = { q, coins: [] }; } const el = $("#srl"); if (el && (S.panel?.q || "").trim().toLowerCase() === q) { el.innerHTML = searchRows(S.panel.q); translate(el, S.lang); } }, 280); }
@@ -2467,6 +2574,7 @@ function letterIc(t) {
 /** One token the Wallet holds, laid out like every other coin: its value on top, how much of it below. */
 function tokRow({ t, usd, on, name }) {
   const n = (v) => v.toLocaleString(numLoc(), { maximumFractionDigits: v < 1 ? 6 : 4 }), tag = isSpam(t) ? ` · <span class="dn">Likely spam</span>` : usd != null && !on ? ` · <span>Not in your total</span>` : "";
+  if (wide() && !S.panel) return deskRow({ at: `data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"`, ic: `${letterIc(t)}<span class="cmini">${coin(t.k)}</span>`, name: `<span data-notr>${esc(name || tokName(t))}</span>`, sub: `${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}${tag}`, cg: null, val: usd != null ? mask(money(usd)) : "—", ch: null, cls: tokHidden(t) ? " muted" : "" });
   return `<button class="arow${tokHidden(t) ? " muted" : ""}" data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"><span class="cstack">${letterIc(t)}<span class="cmini">${coin(t.k)}</span></span>
     <span class="ar-t"><b data-notr>${esc(name || tokName(t))}</b><small>${NETS[t.k].name}${tag}</small></span>${spark(null)}
     <span class="ar-r"><b>${usd != null ? mask(money(usd)) : "—"}</b><small>${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}</small></span></button>`;
@@ -2965,7 +3073,8 @@ function activityList() {
 function paintActivity() {
   const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); return; }
   // First load (placeholder rows): refresh only the Activity area, not all of Home
-  const tb = $(".home .tab-body"); if (tb && S.tab === "activity") { tb.innerHTML = activityList(); translate(tb, S.lang); return; }
+  if (S.panel?.p === "hist") return renderPanel();
+  const tb = $(".home .tab-body, .dw .tab-body"); if (tb && S.tab === "activity") { tb.innerHTML = activityList(); translate(tb, S.lang); return; }
   if (S.screen === "home" && !S.panel) render();
 }
 
@@ -2991,7 +3100,7 @@ function openPanel(p, opts = {}) {
   // (every Solana token) is still there for tokens the main one doesn't list.
   if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") { S.shT0 = 0; S.szBack = false; } S.cvT0 = 0;
   if (p === "protect" && isCo(S.net) && !S.vault && !(S.all || []).find((r) => r.k === S.net)?.v) { p = "cosafe"; opts = { k: S.net, a: opts.a || "native" }; }
-  if (TABS.includes(p) && !wide() && (!S.panel || atTab()) && !Object.values(opts).some((v) => v != null)) return openTab(p);
+  if (TABS.includes(p) && (!S.panel || atTab()) && !Object.values(opts).some((v) => v != null)) return openTab(p);
   const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
 /** Back: first a step back inside the current screen, then the previous screen, then home. */
 function goBack() {
@@ -3179,7 +3288,9 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel; guardScreen();
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  if (FULL) deskMode(el, P, enter);
+  let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
@@ -3207,6 +3318,7 @@ function renderPanel(enter = false) {
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
   // a screen whose content fits never scrolls (no drift, no rubber band); re-checked on every redraw, so one that grows can
   // (checked just after the first frame is shown, so the measuring doesn't hold it)
+  if (FULL) { const H = document.documentElement, menu = pane && /^menu/.test(H.dataset.dwp || ""); if (menu) { el.style.setProperty("--mh", "60px"); el.style.setProperty("--mh", `${Math.ceil(pane.scrollHeight)}px`); } }
   if (pane) requestAnimationFrame(() => setTimeout(() => { if (!pane.isConnected) return; const fits = pane.scrollHeight - pane.clientHeight < 4; pane.classList.toggle("fits", fits); if (fits && pane.scrollTop) { pane.scrollTop = 0; pane.classList.remove("scrolled"); } }, 0));
   // A new step (form → review → sending → done) starts at the top, like a new screen: never half-scrolled, and the
   // phone's own page shift (left by the keyboard) is undone.
@@ -4185,7 +4297,7 @@ function vtAsked(x) {
 }
 /** The header follows the scroll: the card fades back while its total settles in the title bar. */
 function vtSync(pane, y = pane.scrollTop) {
-  const root = pane.querySelector(":scope > .vt"); if (!root) return;
+  const root = pane.querySelector(":scope > .vt"); if (!root || wide()) return;
   const st = root.querySelector(".vt-stage"), c = (v) => Math.min(1, Math.max(0, v)), fold = st ? c((y - 84) / 70) : c(y / 24);
   if (st) { const q = c((y - 20) / Math.max(120, (S.vtH ||= st.offsetHeight || 212) - 30)); st.style.opacity = 1 - q * 0.9; st.style.transform = q && !pressReduced.matches ? `translate3d(0, ${(26 * q).toFixed(1)}px, 0) scale(${(1 - 0.06 * q).toFixed(3)})` : ""; }
   const cmp = root.querySelector(".vt-cmp"), h1 = root.querySelector(".vt-hd h1"), has = !!cmp?.firstChild;
@@ -4302,18 +4414,25 @@ function vaultView() {
   const kept = cut.length ? `<div class="vt-kept">${vtI("shield", 18)}<span>Kept after cancellations</span><b>${saved >= 1 && saved <= total && cut.every((e) => e.n) ? mask(money(saved)) : cut.length === 1 ? "1 withdrawal" : `${cut.length} withdrawals`}</b></div>` : "";
 
   const people = peopleCards(), foot = `<p class="vt-foot">On-chain · Code not audited</p>`;
-  if (intro) return `<div class="vt intro">${vtHead("")}${stage(`<b class="vt-sum">${noSafe ? "Not open yet" : "Ready"}</b>${noSafe ? `<span class="vt-status"><span>It takes a minute</span></span>` : status}`)}
-    <div class="vt-hero"><h2>Give yourself time to reconsider.</h2><p>${noSafe ? "Choose a withdrawal delay. Cancel any time before release." : delays.length === 1 ? `Your Safe is open. Move funds here to protect them with a ${vtDelay(delays[0])} delay.` : "Your Safe is open. Move funds here to protect them."}</p>
-    ${vtActs(noSafe ? vtBtn("Open my Safe", `data-act="safe-go" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) : vtBtn("Protect funds", `data-act="safe-pick" data-p="protect"`, { ic: "shield", pri: true }))}</div>
+  if (intro) {
+    const card = `${stage(`<b class="vt-sum">${noSafe ? "Not open yet" : "Ready"}</b>${noSafe ? `<span class="vt-status"><span>It takes a minute</span></span>` : status}`)}`, hero = `<div class="vt-hero"><h2>Give yourself time to reconsider.</h2><p>${noSafe ? "Choose a withdrawal delay. Cancel any time before release." : delays.length === 1 ? `Your Safe is open. Move funds here to protect them with a ${vtDelay(delays[0])} delay.` : "Your Safe is open. Move funds here to protect them."}</p>
+    ${vtActs(noSafe ? vtBtn("Open my Safe", `data-act="safe-go" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) : vtBtn("Protect funds", `data-act="safe-pick" data-p="protect"`, { ic: "shield", pri: true }))}</div>`;
+    if (wide()) return `<div class="vt vt-w intro">${vtHead("")}<div class="vt-L">${card}</div><div class="vt-R">${hero}${urgent}${protection}${people}${foot}</div></div>`;
+    return `<div class="vt intro">${vtHead("")}${card}
+    ${hero}
     ${urgent}${protection}${people}${foot}</div>`;
+  }
+  const assetSec = vtSec("Assets", `<span class="vt-dim">All networks</span>`, `${assets || `<p class="vt-hint">No assets yet</p>`}<button class="vt-row add" data-act="safe-pick" data-p="protect"><span class="vt-bdg">${vtI("plus", 19)}</span><span class="vt-st"><b>Protect on another network</b></span><span class="vt-ch">${vtI("go", 16)}</span></button>`);
+  const histSec = hist ? vtSec("History", ev.length > 3 ? `<button class="vt-lk" data-act="vt-more" aria-expanded="${more}">${more ? "Show less" : "View all"}</button>` : "", hist + kept, "hist") : "";
+  if (wide()) return `<div class="vt vt-w">${vtHead("")}<div class="vt-L">${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}${acts}${urgent}${protNote}${recs}${recsDone}${stays}${foot}</div><div class="vt-R">${assetSec}${protection}${upgradeCard("offer")}${people}${histSec}</div></div>`;
   return `<div class="vt">${vtHead(mask(totTxt))}
     ${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}
     ${urgent ? `${urgent}<div class="vt-late">${acts}</div>` : acts}
     ${protNote}${recs}${recsDone}${stays}
-    ${vtSec("Assets", `<span class="vt-dim">All networks</span>`, `${assets || `<p class="vt-hint">No assets yet</p>`}<button class="vt-row add" data-act="safe-pick" data-p="protect"><span class="vt-bdg">${vtI("plus", 19)}</span><span class="vt-st"><b>Protect on another network</b></span><span class="vt-ch">${vtI("go", 16)}</span></button>`)}
+    ${assetSec}
     ${protection}
     ${upgradeCard("offer")}${people}
-    ${hist ? vtSec("History", ev.length > 3 ? `<button class="vt-lk" data-act="vt-more" aria-expanded="${more}">${more ? "Show less" : "View all"}</button>` : "", hist + kept, "hist") : ""}
+    ${histSec}
     ${foot}
   </div>`;
 }
@@ -4474,13 +4593,14 @@ function cardView() {
 }
 const setLookView = () => `${phead("Appearance")}<div class="set2"><div class="sets s2 th-card"><div class="th-pick" role="radiogroup" aria-label="Appearance">${LOOKS.map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div></div>${setGrp(setTo("card", "", "Safe card", CARDS[S.card].name))}</div>`;
 function setPrefView() {
-  if (sideOk() && S.sideOn === undefined) { S.sideOn = false; sideOn().then((v) => { S.sideOn = v; if (S.panel?.p === "setPref") renderPanel(); }); }
   const al = Object.values(S.palerts || {}).filter(Boolean).length;
   return `${phead("Preferences")}<div class="set2">${setGrp(`${setTo("currency", "", "Currency", S.cur || "USD")}${setTo("numbers", "", "Numbers", NUM_FACES.find(([k]) => k === S.nums.face)[1])}${setTo("setLang", "", "Language", S.lang === "fr" ? "Français" : "English")}${setTo("setLook", "", "Appearance", LOOKS.find(([t]) => t === S.theme)?.[1] || "")}`)}
     ${setGrp(`${setTo("alerts", "", "Price alerts", al ? `${al} on` : "Off")}${setTo("notifs", "", "Notifications", notifOn() ? "On" : "Off")}${setSw("tog", "", "Sounds", S.sounds, 'data-k="sounds"')}${setSw("tog", "", "Haptics", S.haptics !== false, 'data-k="haptics"')}`)}
     ${setGrp(`${setSw("tog", "", "Show collectibles (NFTs)", S.showNfts, 'data-k="showNfts"')}${setSw("tog", "", "Hide balances of $1 or less", S.hideSmall, 'data-k="hideSmall"')}${setRow("tog", "", "Order coins by", S.order === "name" ? "Name" : "Value", 'data-k="order"')}`)}
-    ${IS_EXT ? setGrp(`${!FULL ? setRow("open-full", "", "Open in a tab", I.ext) : setRow("open-popup", "", "Open as popup", I.ext)}${sideOk() ? setSw("side-toggle", "", "Open in the side panel", S.sideOn, 'data-hint="side"') : ""}`, "Chrome") : ""}</div>`;
+${IS_EXT ? setGrp(`${setTo("setOpen", "", "Open Ecrin in", OPEN_T.find(([k]) => k === openIn(S.openIn))[1])}${!FULL ? setRow("open-full", "", "Full screen now", I.ext) : sideOk() ? setRow("open-side", "", "Side panel now", I.ext) : ""}`, "Chrome") : ""}</div>`;
 }
+const OPEN_T = [["side", "Side panel", "Beside the page you're on. It stays open."], ["full", "Full screen", "The whole wallet, in its own tab."], ["popup", "Popup", "Small, and closes when you click away."]];
+const setOpenView = () => `${phead("Open Ecrin in")}<div class="set2"><p class="set-note">What the Ecrin button in Chrome's toolbar opens.</p>${setPick("open-in", sideOk() ? OPEN_T : OPEN_T.slice(1), openIn(S.openIn))}</div>`;
 function setHelpView() {
   const W = "https://ecrinprotocol.app/";
   return `${phead("Help & about")}<div class="set2">${setGrp(`${setTo("help", "", "Help & support")}${setTo("bug", "", "Report a problem or an idea")}${setTo("news", "", "What's new", `${VERSION}${typeof __ECRIN_BUILD__ !== "undefined" ? ` · ${__ECRIN_BUILD__}` : ""}`)}`)}
@@ -4725,7 +4845,7 @@ const lostTxt = (P, err) => { const raw = String(err?.shortMessage || err?.messa
   if (!P.broadcast && /failed to fetch|fetch failed|network ?error|load failed|time(d)? ?-?out|aborted|ECONN|\b(429|50[0234])\b|server error|already known|already been processed|nonce/i.test(raw)) return "";
   if (!P.broadcast || /block ?height exceeded|blockhash not found|transaction expired|TransactionExpired/i.test(raw)) return "Not sent. Nothing left your Wallet.";
   return /revert|CALL_EXCEPTION|InstructionError|custom program|instruction \d+ failed|status.{0,4}fail/i.test(raw) ? "Not sent. Only the network fee was used." : ""; };
-const ntActivity = () => { if (S.panel) closePanel(); document.querySelector('.home .tabs button[data-t="activity"]')?.click(); };
+const ntActivity = () => { if (S.panel) closePanel(); if (wide()) return openTab("hist"); document.querySelector('.home .tabs button[data-t="activity"]')?.click(); };
 
 // Not enough of the network's own coin to pay its fee: said plainly, never "try again"
 const GAS_RE = /insufficient funds|INSUFFICIENT_FUNDS|insufficient balance for (gas|fee)|gas required exceeds|exceeds (the )?balance|not enough (gas|funds|balance)|intrinsic gas|Not enough balance for this swap|fee payer|insufficient (native|gas)/i;
@@ -5024,17 +5144,20 @@ const actions = {
     if (i < 0 || j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]]; S.accts = list; await saveAccts(); haptic("light"); patchPanel();
   },
-  "side-toggle": async (el) => {
-    await flipSwitch(el); const on = !S.sideOn;
-    try { await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: on }); S.sideOn = on; }
-    catch (_) { renderPanel(); return toast("Your version of Chrome doesn't have the side panel yet. Update Chrome to use it.", "err"); }
-    if (on && !SIDE) {
-      // open it now (Chrome allows it right after a click); if it can't, the Ecrin button opens it from now on
-      try { const w = await chrome.windows.getCurrent(); await chrome.sidePanel.open({ windowId: w.id }); window.close(); return; }
-      catch (_) { toast("Done. Click the Ecrin button in Chrome's toolbar to open it in the side panel."); }
-    } else toast(on ? "Ecrin now opens in the side panel." : SIDE ? "The Ecrin button opens the popup again. You can close this panel." : "Ecrin opens as a popup again.");
-    renderPanel();
+  "open-in": async (el) => {
+    const v = el.dataset.v; if (v === openIn(S.openIn)) return; S.openIn = v; haptic("select"); renderPanel();
+    await local.set({ openIn: v }); try { await applyOpenIn(v); } catch (_) { return toast("Your version of Chrome doesn't have the side panel yet. Update Chrome to use it.", "err"); }
+    toast({ side: "Ecrin now opens in the side panel", full: "Ecrin now opens full screen", popup: "Ecrin now opens as a popup" }[v], "win");
   },
+  "open-side": async () => { if (!(await openSide())) toast("Click the Ecrin icon in your toolbar to open it.", "win"); },
+  // The dimmed part behind a side panel (or Escape): back to the page underneath, never past a step that must finish.
+  "dw-out": () => {
+    const P = S.panel; if (!P) return; if (P.step === "sending") return goBack();
+    if (deskPlace(P)) return closePanel();
+    const st = S.pstack || [], i = st.findLastIndex((x) => deskPlace(x)); if (i < 0) return closePanel();
+    const done = P.step === "done"; S.panel = st[i]; S.pstack = st.slice(0, i); if (S.earnNet != null) earnLeave(); if (done) loadAll(); renderPanel();
+  },
+  "set-nav": (el) => { const first = !S.panel; keepTab(); S.pstack = []; S.panel = { p: el.dataset.p, step: "form", asset: "native", amount: "", to: "" }; renderPanel(first); },
   "pa-open": () => { const P = S.panel; P.paOpen = !P.paOpen; haptic("select"); patchPanel(); },
   "pa-dir": (el) => { const P = S.panel; P.paDir = el.dataset.v; P.paPrice = undefined; patchPanel(); },
   "pa-set": async () => {
@@ -5621,6 +5744,7 @@ const actions = {
     const toHome = d.x === "activity" || d.x === "net";
     if (S.panel && !(atTab() && !toHome)) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in", "tabbed"); document.body.classList.remove("stacked"); } }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
+    if (d.x === "activity" && wide()) return openTab("hist");
     if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
     if (d.x === "mkt") { const mine = heldListed(d.u, d.nm); if (mine) return openTokPage(mine); // you hold it: its own page, with your balance
       return (async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
@@ -6430,7 +6554,11 @@ setInterval(() => {
   // the ring drains a little each second; a one-second linear transition joins the steps into one smooth motion
   document.querySelectorAll("[data-ru]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.ru) - t - 1) / Number(c.dataset.rd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
 }, 1000);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.panel) closePanel(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && S.panel) return wide() ? actions["dw-out"]() : closePanel();
+  // "/" goes to Explore's field, like on most sites
+  if (e.key === "/" && wide() && !S.panel && !e.metaKey && !e.ctrlKey && !e.target.closest?.("input, textarea")) { e.preventDefault(); openTab("search"); }
+});
 // Lock screen: warn about Caps Lock while typing the password; typing again clears the red "wrong password" state.
 for (const ev of ["keydown", "keyup"]) document.addEventListener(ev, (e) => {
   if (!e.target?.matches?.(".lk2 [name=pw]") || !e.getModifierState) return;

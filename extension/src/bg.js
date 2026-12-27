@@ -6,6 +6,7 @@
 //    only if you approve. The site's address always comes from Chrome (sender.url), never from the page.
 import { getMode, evmOfMode, solIsMain, solChainFor, SOL_RPC } from "./netmode.js";
 import { check, refresh as refreshLists } from "./sitecheck.js";
+import { applyOpenIn, openFullTab, FULL_URL } from "./openin.js";
 
 const lock = () => chrome.storage.session.clear();
 
@@ -21,8 +22,11 @@ chrome.storage.session.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 chrome.runtime.onStartup.addListener(lock);
 chrome.runtime.onInstalled.addListener((d) => {
   refreshLists().catch(() => {}); chrome.alarms.create("lists", { periodInMinutes: 24 * 60 });
-  if (d?.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") }); // set-up opens in a full tab
+  if (d?.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL(FULL_URL) }); // set-up opens in a full tab
 });
+// The toolbar button: side panel unless you chose otherwise (Settings, Preferences). Applied each time this starts.
+chrome.storage.local.get("openIn").then(({ openIn }) => applyOpenIn(openIn)).catch(() => {});
+chrome.action.onClicked.addListener(() => { openFullTab().catch(() => {}); });
 
 // "Always" auto-lock: the popup keeps a connection open; when it closes, lock at once.
 chrome.runtime.onConnect.addListener((port) => {
