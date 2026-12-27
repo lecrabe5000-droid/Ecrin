@@ -137,7 +137,8 @@
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) run(b.dataset.a); });
   (async () => {
     wallet = await findWallet(); wallet?.on?.("accountsChanged", (l) => { S.me = l?.[0] || null; if (!S.busy) draw(); });
-    try { if (wallet) S.me = (await ask("eth_accounts"))[0] || null; } catch (_) {}
+    // Asked without waiting: a locked or sleeping wallet may never answer, and the page must still show.
+    if (wallet) ask("eth_accounts").then((l) => { S.me = S.me || l?.[0] || null; if (S.st && !S.busy) draw(); }).catch(() => {});
     try { await load(); } catch (e) { S.bad = true; S.msg = say(e); } draw();
   })();
 })();
