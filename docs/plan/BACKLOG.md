@@ -41,8 +41,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins: DONE Dec 26** (owner; both arrived). Polygon Amoy and Sui testnet contracts being published.
   7. **[P1] Multisig, two empty tests: DONE Dec 26** (owner; checked on Base: 2 transactions, all three signers have approved). Next, before it holds any role: go over the signer setup in docs/plan/dec-24.md once more, then the deposit brake, only on the owner's yes.
-  8. **[P1] Audit quotes, 15 min:** the email is written and was sent to the owner as a file on Dec 25, with 3 firms and a polite answer for SYVORN
-     (no named team or published report found). Send it to 2 or 3 firms.
+  8. **[P2] Audit firms: AFTER Safe v2 is done (owner, Dec 26), so the quotes are for the final code.** The email is written (sent to the owner as a file on Dec 25), with 3 firms and a polite answer for SYVORN
+     (no named team or published report found). When v2 is done: bring the email up to date with the final contracts, then send it to 2 or 3 firms. "Not audited" stays everywhere until an audit is finished.
   9. **[P1] Money alert by email: DONE Dec 26** (owner).
   - DONE Dec 25, on the owner's yes: phone and computer website fixes live; the wallet bug hunt ships as 0.30.191 to TestFlight and Android
     internal (French everywhere, amounts typed with a comma or a point, welcome screen on computers, tablets and in light mode, small phones,
@@ -96,7 +96,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      beside network names. It replaces 0.30.184 for the phone test and for production.
   2. **[P1] Multisig:** the two empty tests are DONE (Dec 26), on ecrinprotocol.app/approve/ in place of the Safe{Wallet}
      site. Next: the signer setup check, then the deposit brake once it is offered (the owner's go first). Tested on a private copy of Base.
-  3. **[P1] Audit quotes:** message to 2 or 3 firms (Claude drafts, owner sends). SYVORN Security wrote in on its own: check them first.
+  3. **[P2] Audit quotes: after Safe v2 is done (owner, Dec 26).** Message to 2 or 3 firms (draft ready, owner sends). SYVORN Security wrote in on its own: check them first.
   4. **[P1] Emails in real inboxes** (owner): the email version of the money alert.
   5. **[P2] Transak** asked how the Safe and staking work; answered by the owner Dec 24, waiting for them. Staking is on test networks only.
 - **Wed Dec 23 (light day, about 20 min for the owner):** (1) **[P0]** one small real swap on 0.30.177, then his go to send it to Google Play
