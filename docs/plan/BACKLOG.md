@@ -256,7 +256,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
    every network); it holds no role yet. Next, with the owner: a little ETH on Base for the signer that sends, two empty test
    transactions so that all 3 signers approve at least once, then (his go) propose the brake on Base and accept it. Then the
    other networks, Ethereum last (deployer needs a top-up there only, about 0.001 ETH; checked Dec 22).
-8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.
+8. **[P3] Safe v2: finish phase 3, then 4 to 7.** The phases, their gates and what is left: docs/plan/safe-v2.md.
 9. **[P3] Safe v2 live test**: day-10 check on Dec 21 (scheduled).
 9c. **[P1] Commitments (Safe v2)**: on every v2 test network (Sepolia Dec 19; Hoodi, Base/Arbitrum/Optimism Sepolia
     Dec 20; wallet 0.30.154), guardian approval in the protocol app (Dec 20). New Safes start with "Trusted sends also
