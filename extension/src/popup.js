@@ -2326,7 +2326,7 @@ const SRCH_SETS = () => [
   ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="phrase"'],
   ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'], ["Safe alerts", "alerts safe withdrawal notifications telegram email", I.shield, 'data-act="srch-go" data-x="panel" data-p="salerts"'],
   ["Currency", "currency dollar euro cad pound yen fiat", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
-  ["Safe card", "card safe color colour design art mona lisa wave van gogh pearl carte couleur", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="card"'],
+  ["Safe card", "card safe color colour design art painting torn paper franklin coronation creation starry night athens mona lisa wave van gogh pearl carte couleur tableau", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="card"'],
   ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="setLook"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="panel" data-p="setLock"'],
   ["Haptics and sounds", "haptics vibration sounds", I.sound, 'data-act="srch-go" data-x="panel" data-p="setPref"'], ["Token permissions", "token permissions approvals revoke allowance", I.ban, 'data-act="srch-go" data-x="perms"'],
   ["Add a token", "add custom token contract", I.plus, 'data-act="srch-go" data-x="panel" data-p="addTok"'], ["Help", "help support questions faq", I.help, 'data-act="srch-go" data-x="panel" data-p="help"'],
@@ -4338,7 +4338,7 @@ function openCard(kind, busy) {
 }
 const waitPick = (act, cur, off) => `<section class="cd-set"><h2>Withdrawal delay</h2><div class="wt-pick" role="radiogroup" aria-label="Withdrawal delay">${[["strong", "72 hours", "Recommended"], ["gentle", "24 hours", "Lighter protection"]].map(([k, n, d]) => `<button class="wt-o" role="radio" aria-checked="${cur === k}" data-act="${act}" data-k="${k}" ${off ? "disabled" : ""}><span><b>${n}</b><small>${d}</small></span><i>${I.check}</i></button>`).join("")}</div></section>`;
 function lookPick(off) {
-  const ids = ["navy", "black", "champagne", "mona", "wave"]; if (!ids.includes(S.card)) ids[4] = S.card;
+  const ids = ["navy", "torn", "crown", "hands", "starry"]; if (!ids.includes(S.card)) ids[4] = S.card;
   return `<section class="cd-set"><div class="cd-h"><h2>Your card</h2><button data-act="panel" data-p="card" ${off ? "disabled" : ""}>See all</button></div><div class="cd-row" role="radiogroup" aria-label="Your card">${ids.map((id) => `<button class="cd-o" role="radio" aria-checked="${id === S.card}" aria-label="${CARDS[id].name}" data-act="card" data-v="${id}" ${off ? "disabled" : ""}><span class="crd">${cardFace(id, `o-${id}`, { tile: true })}</span></button>`).join("")}</div></section>`;
 }
 function createVaultView(title) {

@@ -4,7 +4,7 @@ The Safe's balance sits on an engraved card. The person picks its look (tap the 
 
 - Code: `extension/src/card.js` (finishes, engraving, living art), `cardView` and `vtCard` in `extension/src/popup.js`, the "Safe card" block at the end of `extension/popup.css`.
 - Pictures: `extension/cards/*.webp`, copied by `build.mjs` to the extension, the phone wallet and the demo.
-- Colours: Navy (default), Black, Silver, Champagne, Emerald, Burgundy. Designs: Summit, Silk, Orbit. Art: below.
+- Colours: Navy (default), Black, Silver, Champagne, Emerald, Burgundy. Designs: Summit, Silk, Orbit. Paintings and engraved art: below.
 - Home shows the same card as a strip, one tap from the Safe.
 
 ## Rules
@@ -17,6 +17,10 @@ The Safe's balance sits on an engraved card. The person picks its look (tap the 
 
 ## Art sources (public domain, from Wikimedia Commons, redrawn as line engravings)
 Mona Lisa, Leonardo da Vinci, about 1503 · Girl with a Pearl Earring, Johannes Vermeer, about 1665 · Self-portrait, Vincent van Gogh, 1887 · The Great Wave off Kanagawa, Katsushika Hokusai, about 1831 · The Rhinoceros, Albrecht Dürer, 1515.
+
+## Paintings (0.30.204, public domain or CC0, from Wikimedia Commons, repainted in Ecrin's blue and gold)
+Torn Paper: Benjamin Franklin, after Joseph-Siffred Duplessis, engraved behind paper drawn in code · The Coronation of Napoleon, Jacques-Louis David, 1807 · The Creation of Adam, Michelangelo, about 1512, set in Interior of Saint Peter's, Rome, Giovanni Paolo Panini, about 1754 (National Gallery of Art, CC0) · The Starry Night, Vincent van Gogh, 1889 · The School of Athens, Raphael, about 1511.
+They are not engraved and use no WebGL: the picture moves a little closer once when the Safe opens.
 
 ## Originals (0.30.186)
 

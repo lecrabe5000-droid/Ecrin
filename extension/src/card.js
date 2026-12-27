@@ -6,6 +6,8 @@ const C = (name, g, t, s, l, w, i, b) => ({ name, set: "colour", g: `linear-grad
 const D = (name, by, b, y, o = {}) => ({ name, by, set: "design", img: 1, b, y, t: "#fff", s: "#d5deef", w: "#ffdc9a", i: "#b9f0ff", ...o });
 // An original: mo = how it moves, lift = how far the lines follow its shape, sp = space between lines, in/in2 = its two inks.
 const O = (name, by, b, y, g2, ink, ink2, form) => D(name, by, b, y, { set: "form", art: 180, g2, form: { ink, ink2, sp: 2, ...form } });
+// A painting kept as paint, in Ecrin's blue and gold: it comes a little closer once, with a pass of light, then rests.
+const P = (name, by, b, y) => D(name, by, b, y, { set: "paint", pnt: 1 });
 export const CARDS = {
   navy: C("Navy", "#1b3184, #0f1f5c 38%, #152a78 62%, #0a1746", "#fff", "#b3c3ee", "#9db6ff", "#efcf8e", "#aeeeff", "15,31,92"),
   black: C("Black", "#262a33, #0e1015 38%, #1b1e26 62%, #08090c", "#fff", "#b3b9c6", "#c3cad8", "#efcf8e", "#aeeeff", "14,16,21"),
@@ -22,13 +24,18 @@ export const CARDS = {
   king: O("King", "The piece you never lose", "28,9,14", 14, ["#2a0f16", "#0e0407"], "240,220,192", "244,196,119", { mo: 1, lift: 8, c: [262, 90, 34, 80] }),
   jelly: O("Jellyfish", "Adrift, unhurried", "5,17,37", 20, ["#081a33", "#030a18"], "191,230,255", "255,179,209", { mo: 5, lift: 6, c: [270, 72, 1, 1] }),
   moon: O("Moon", "Always the same side", "11,12,17", 50, ["#12141c", "#050609"], "243,236,220", "243,236,220", { mo: 6, lift: 7, sp: 1.85, c: [304, 112, 112, 112] }),
+  torn: P("Torn Paper", "Benjamin Franklin, after Duplessis", "8,20,72", 30),
+  crown: P("The Coronation", "Jacques-Louis David, 1807", "4,12,46", 46),
+  hands: P("The Creation", "Michelangelo, inside Panini's St. Peter's", "5,13,51", 52),
+  starry: P("Starry Night", "Vincent van Gogh, 1889", "6,18,78", 40),
+  athens: P("The School of Athens", "Raphael, about 1511", "6,14,50", 62),
   mona: D("Mona Lisa", "Leonardo da Vinci, about 1503", "22,20,12", 32, { set: "art", live: [243, 72, "236,217,166", 0], art: 215, g2: ["#1d1a10", "#0c0b07"] }),
   pearl: D("The Pearl Earring", "Johannes Vermeer, about 1665", "11,19,39", 42, { set: "art", live: [258, 95, "233,226,207", 0.75], art: 215, g2: ["#0f1a33", "#070c1b"] }),
   gogh: D("Van Gogh", "Self-portrait, 1887", "9,32,37", 38, { set: "art", live: [258, 92, "255,217,160", 0.8], art: 215, g2: ["#0c2a30", "#06151a"] }),
   wave: D("The Great Wave", "Katsushika Hokusai, about 1831", "10,25,58", 64, { set: "art", live: [250, 120, "219,232,255", 0.35], art: 250, g2: ["#0c1f45", "#071129"] }),
   rhino: D("The Rhinoceros", "Albrecht Dürer, 1515", "228,221,205", 55, { set: "art", t: "#1b170e", s: "#443b2a", w: "#6b3d00", i: "#0b4a63" }),
 };
-export const CARD_SETS = [["colour", "Colours"], ["design", "Designs"], ["form", "Originals"], ["art", "Art"]];
+export const CARD_SETS = [["colour", "Colours"], ["paint", "Paintings"], ["design", "Designs"], ["form", "Originals"], ["art", "Engraved art"]];
 export const cardId = (id) => (Object.hasOwn(CARDS, id || "") ? id : "navy");
 export const cardLight = (id) => ["silver", "champagne", "rhino"].includes(id);
 // The phone wallet also opens from the root of the iPhone and Android apps, so its pictures need the full path.
@@ -49,7 +56,7 @@ function lines() {
 /** The card's face, to put first inside anything with the class "crd". `tone`: "wait" (gold) or "ice" while frozen. `at` keeps each copy's gradient its own. */
 export function cardFace(id, at, { tone = "", small = false, tile = false } = {}) {
   const c = CARDS[id = cardId(id)];
-  if (c.img) return `<span class="crd-art img" data-card="${id}" aria-hidden="true" style="background-image:url(${src(id)});background-color:rgb(${c.b})${small ? `;background-position:100% ${c.y}%` : ""}"></span>`;
+  if (c.img) return `<span class="crd-art img" data-card="${id}" aria-hidden="true" style="background-image:${small && c.pnt ? `linear-gradient(90deg,rgba(${c.b},.92) 34%,rgba(${c.b},.66) 58%,rgba(${c.b},0) 88%),` : ""}url(${src(id)});background-color:rgb(${c.b})${small ? `;background-position:100% ${c.y}%` : ""}"></span>`;
   const col = tone === "wait" ? c.w : tone === "ice" ? c.i : c.l, g = `cg-${at}-${id}${tone && `-${tone}`}`; // its own name: two pages can hold the same card in different states
   return `<span class="crd-art" data-card="${id}" aria-hidden="true" style="background:${c.g}"><svg viewBox="${small ? "0 104 353 72" : "0 0 353 212"}" preserveAspectRatio="xMaxYMid slice" fill="none"><defs><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="78" y1="0" x2="300" y2="0"><stop stop-color="${col}" stop-opacity="0"/><stop offset=".52" stop-color="${col}" stop-opacity="${tile ? 0.4 : 0.24}"/><stop offset="1" stop-color="${col}" stop-opacity="${tile ? 0.75 : 0.5}"/></linearGradient></defs>${lines().map((d, i) => `<path d="${d}" stroke="url(#${g})" opacity="${1 - i * 0.13}" style="stroke-width:${tile ? 1.5 : 0.6}px!important"/>`).join("")}</svg></span>`;
 }
@@ -99,7 +106,15 @@ const pic = (id) => (pics[id] ||= new Promise((ok, no) => { const i = new Image(
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DUR = 4.7;
 const moves = (c) => !!(c.live || c.form);
-export const isLive = (id) => moves(CARDS[cardId(id)]);
+export const isLive = (id) => { const c = CARDS[cardId(id)]; return moves(c) || !!c.pnt; };
+let near = null; // the painting that is moving now: { id, el, t0 }
+function drift(el) {
+  const at = performance.now() - near.t0, o = { duration: 5200, easing: "cubic-bezier(.45, .05, .35, 1)" };
+  near.el = el; near.an = [el.animate([{ transform: "scale(1)" }, { transform: "scale(1.07)", offset: 0.46 }, { transform: "scale(1)" }], o)]; el.style.transformOrigin = "74% 42%";
+  const sh = el.parentElement.querySelector(".crd-sheen"); if (sh) near.an.push(sh.animate([{ opacity: 0, transform: "translate3d(-90%,0,0)" }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0, transform: "translate3d(90%,0,0)" }], { duration: 1700, delay: 350, easing: "cubic-bezier(.35, .05, .25, 1)" }));
+  for (const a of near.an) a.currentTime = at;
+}
+const rest = () => { const n = near; near = null; n?.an?.forEach((a) => a.cancel()); };
 // One small drawing surface, prepared in the background and kept: opening the Safe then only has to draw.
 let kit = null, run = null;
 function drop() { const k = kit; kit = null; if (k) try { k.gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch (_) {} }
@@ -138,6 +153,7 @@ export function warmCard(id) {
 function stop() { const r = run; run = null; if (!r) return; cancelAnimationFrame(r.raf); r.cv?.classList.remove("on"); r.cv?.remove(); }
 /** Puts the running card back after its page was redrawn (or stops it when that card is gone). */
 export function keepCard(root) {
+  if (near) { const e = root?.querySelector(`.crd-live > .crd-art[data-card="${near.id}"]`); if (!e || performance.now() - near.t0 > 5200) rest(); else if (near.an && e !== near.el) drift(e); }
   if (!run) return;
   const el = root?.querySelector(`.crd-live > .crd-art[data-card="${run.id}"]`);
   if (!el) return stop(); if (run.el !== el) { run.el = el; if (run.cv) el.append(run.cv); el.classList.toggle("hush", run.hush); }
@@ -145,7 +161,11 @@ export function keepCard(root) {
 /** Plays the card once. `delay`: ms before it starts (the page is still sliding in): the picture is already there and
  *  comes alive. Just picked (no delay): its lines draw it first. */
 export async function playCard(root, id, delay = 0) {
-  stop(); const c = CARDS[id = cardId(id)], el = root?.querySelector(`.crd-live > .crd-art[data-card="${id}"]`); if (!moves(c) || !el || still() || document.hidden) return;
+  stop(); rest(); const c = CARDS[id = cardId(id)], el = root?.querySelector(`.crd-live > .crd-art[data-card="${id}"]`); if (c.pnt && el?.animate && !still() && !document.hidden) {
+    const me = (near = { id, t0: performance.now() + delay }); if (delay) await new Promise((r) => setTimeout(r, delay));
+    const e = near === me && root.querySelector(`.crd-live > .crd-art[data-card="${id}"]`); if (e) drift(e); return;
+  }
+  if (!moves(c) || !el || still() || document.hidden) return;
   const me = (run = { id, el, cv: null, raf: 0, hush: !delay, t: 0 }), t0 = performance.now(), on = () => run === me;
   me.show = () => { me.hush = false; me.el.classList.remove("hush"); }; if (me.hush) el.classList.add("hush");
   const late = setTimeout(() => { if (on() && !me.t) me.show(); }, delay + 500); // slow to load: the still picture shows meanwhile

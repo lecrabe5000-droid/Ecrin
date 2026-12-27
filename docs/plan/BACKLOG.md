@@ -34,17 +34,17 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Contracts for tonight: finished, every Ethereum-style test suite passes, and the whole replacement was rehearsed on a private copy.
   Morning, from 8:00 (about 1 h 05)
   1. **[P0] Today's yes or no answers, 10 min.** Everything Claude needs approved, asked in one message.
-  2. **[P1] Phone test of 0.30.203 (includes 0.30.201 and 0.30.202), 30 min.** Pages, swiping back, buttons, new Home, Explore, Activity; also copied words and keys leaving the clipboard after 60 s, and
+  2. **[P1] Phone test of 0.30.204 (includes 0.30.201 to 0.30.203, and the five new cards), 30 min.** Pages, swiping back, buttons, new Home, Explore, Activity; also copied words and keys leaving the clipboard after 60 s, and
      Android refusing screenshots of them. If it is good: the owner's go for Google Play production.
-  3. **[P1] Safe cards, 15 min.** What was wrong with the first two rounds, and 2 or 3 example pictures the owner likes (item 14 below).
+  3. **DONE Dec 27: new Safe cards picked by the owner and built in 0.30.204 (item 14).**
   4. **[P1] App Store, 10 min.** 0.30.110 has been waiting since Dec 14: ask Apple again, Claude writes the message.
   During the day (about 15 min)
-  5. **[P1] First look at the new card mockups, 15 min.** Two or three, from the owner's examples.
+  5. **DONE Dec 27: new Safe cards picked by the owner and built in 0.30.204 (item 14).**
   Evening, from 17:00 (about 1 h 45)
   6. **[P0] Updated contracts on the main networks, 25 min.** Read the order, the exact amounts and the checks, then yes or no. Nothing is sent before the owner's go.
   7. **[P1] Guardian test on Sepolia, 30 min.** The one part of the Safe not yet tried by hand from start to finish. On a computer, with two wallets: open the new Safe on the website with the guardian already named (adding one later waits the rule delay), then release from the website's Guardian tab.
   8. **[P1] Multisig: signer setup check, 20 min.** Needed before it holds any role (docs/plan/dec-24.md).
-  9. **[P1] Final pick of the cards, 10 min.** Then Claude builds them.
+  9. **DONE Dec 27: new Safe cards picked by the owner and built in 0.30.204 (item 14).**
   10. **[P1] Chrome Web Store, 20 min.** New version and new pictures by hand (item 13 below), if 0.30.172's review has ended. If the new cards aren't built yet, the pictures use a current card.
   Claude, no approval needed: finish and test the remaining contract fixes and rehearse the replacement on a private copy; refresh the amounts; draw the mockups;
   prepare the Chrome zip and pictures; write the Apple message; refresh docs/security/admin-keys.md.
@@ -100,6 +100,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   13. **[P1] LAST, once everything else is done (owner's order, Dec 26): Chrome Web Store, new version and new pictures together, about 10 min, by hand.** Waits for the new cards (item 14), because the pictures show the Safe card; if the cards take too long, use the current ones.
      Version: the newest one, 0.30.197 or later (safer approval screen for websites). Pictures: extension/store/*.png (5 screenshots, 2 banners, icon).
      First check that 0.30.172's review has ended. Claude sends the zip and the pictures when it's time.
+  14a. **New Safe cards, 0.30.204 (owner's yes, Dec 27): BUILT, waiting for the owner's phone test.** Five paintings in blue and gold: Torn Paper, The Coronation, The Creation, Starry Night, The School of Athens. They come a little closer once when the Safe opens. No coins and no Bitcoin logos (owner's call). Sources in `design/safe-card/README.md`. Replaces item 14.
   14. **[P1] TOMORROW (Sun Dec 27): new Safe cards, start over with a new direction.** The owner saw two rounds on Dec 26 and liked neither enough to build:
      round 1, blue patterns (Sapphire, Satin, Aurora, Guilloche, Lagoon); round 2, 3D wealth pictures (jet, villa, yacht, watch, globe, ring, Caesar, diamonds, gold bars, coins).
      What the owner asked for: real wealth, relevant today, not just objects, nothing that looks AI-made, no crypto symbols. Limits: no living famous people and no characters owned by others; historical figures are fine.
