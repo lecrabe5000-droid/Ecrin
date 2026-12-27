@@ -12,3 +12,4 @@ button, a.btn { display: block; width: 100%; min-height: 56px; margin-top: 12px;
 button.main, a.main { background: #fff; border-color: #fff; color: #0b1a4a; } button:disabled { opacity: .55; cursor: default; }
 button:focus-visible, a:focus-visible { outline: 3px solid #8ea6ff; outline-offset: 2px; }
 #msg { min-height: 24px; margin-top: 16px; } footer { margin-top: 44px; font-size: 13.5px; color: #aebbec; }
+ol { margin: 8px 0 4px; padding-left: 22px; color: #c3cdf2; } li { margin-top: 6px; } li b { color: #fff; font-weight: 500; }
