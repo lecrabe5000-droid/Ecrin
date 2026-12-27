@@ -14,8 +14,8 @@
     "function execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes) payable returns (bool)",
     "event ExecutionSuccess(bytes32 indexed txHash, uint256 payment)", "function pauser() view returns (address)", "function pendingPauser() view returns (address)", "function acceptPauser()"]);
   const TYPES = { SafeTx: [["to", "address"], ["value", "uint256"], ["data", "bytes"], ["operation", "uint8"], ["safeTxGas", "uint256"], ["baseGas", "uint256"], ["gasPrice", "uint256"], ["gasToken", "address"], ["refundReceiver", "address"], ["nonce", "uint256"]].map(([name, type]) => ({ name, type })) };
-  const S = { me: null, st: null, sig: null, busy: "", msg: "", bad: false, done: null };
-  let wallet = null;
+  const S = { all: [], me: null, st: null, sig: null, busy: "", msg: "", bad: false, done: null };
+  let wallet = null, wname = "MetaMask";
 
   // ---- reading the network
   async function rpc(method, params) {
@@ -61,7 +61,8 @@
   function findWallet() {
     return new Promise((ok) => {
       const seen = []; window.addEventListener("eip6963:announceProvider", (e) => seen.push(e.detail)); window.dispatchEvent(new Event("eip6963:requestProvider"));
-      setTimeout(() => ok(seen.find((d) => /^io\.metamask/.test(d?.info?.rdns))?.provider || window.ethereum || seen[0]?.provider || null), 350);
+      setTimeout(() => { const mm = seen.find((d) => /^io\.metamask/.test(d?.info?.rdns)), pr = mm?.provider || window.ethereum || seen[0]?.provider || null;
+        const d = mm || seen.find((x) => x?.provider === pr); wname = mm || !d ? (pr?.isMetaMask || !pr ? "MetaMask" : "your wallet") : String(d.info?.name || "your wallet"); ok(pr); }, 350);
     });
   }
   const ask = (method, params) => wallet.request({ method, params });
@@ -70,18 +71,24 @@
     const id = "0x" + NET.id.toString(16); if (Number(await ask("eth_chainId")) === NET.id) return;
     try { await ask("wallet_switchEthereumChain", [{ chainId: id }]); }
     catch (e) { if (e?.code !== 4902) throw e; await ask("wallet_addEthereumChain", [{ chainId: id, chainName: NET.name, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: [NET.rpcs[0]], blockExplorerUrls: [NET.scan] }]); }
-    if (Number(await ask("eth_chainId")) !== NET.id) throw new Error("Switch MetaMask to Base, then try again.");
+    if (Number(await ask("eth_chainId")) !== NET.id) throw new Error(`Switch ${wname} to Base, then try again.`);
   }
-  /** The account the wallet really has selected, asked again right before signing or sending. */
+  // Every account connected to this page can sign or send, whichever one is selected in the wallet: the page uses
+  // the one this step needs, and the wallet shows it again before anything is signed.
+  const needed = () => { const p = S.st && plan(); return !p || p.idle ? [] : S.sig ? senders(p) : p.signers; };
+  const pick = (ok) => S.all.find((a) => ok.includes(who(a))) || S.all[0] || null;
+  const accounts = async () => { S.all = (await ask("eth_accounts")) || []; };
+  /** The connected accounts, asked again right before signing or sending. */
   async function mustBe(ok) {
-    S.me = (await ask("eth_accounts"))[0] || null; const i = who(S.me);
-    if (!ok.includes(i)) throw new Error("Another account is selected now. Switch, then try again."); return i;
+    await accounts(); S.me = pick(ok); const i = who(S.me);
+    if (!ok.includes(i)) throw new Error(missing(ok)); return i;
   }
+  const missing = (ok) => `${ok.map((i) => `${name(i)} (${short(SIGNERS[i])})`).join(" or ")} isn't connected yet. Tap the button, tick that account in ${wname}, then confirm.`;
 
   // ---- the three buttons
   const acts = {
-    connect: async () => { S.me = (await ask("eth_requestAccounts"))[0] || null; },
-    change: async () => { await ask("wallet_requestPermissions", [{ eth_accounts: {} }]); S.me = (await ask("eth_accounts"))[0] || null; },
+    connect: async () => { S.all = (await ask("eth_requestAccounts")) || []; },
+    change: async () => { await ask("wallet_requestPermissions", [{ eth_accounts: {} }]); await accounts(); if (!needed().includes(who(pick(needed())))) throw new Error(missing(needed())); },
     refresh: async () => { S.done = null; await load(); },
     sign: async () => {
       const p = plan(), t = tx(p), h = hashOf(p); await onBase(); await mustBe(p.signers);
@@ -111,17 +118,20 @@
   const senders = (p) => (p.sender != null ? [p.sender] : [0, 1, 2].filter((i) => i !== S.sig?.by)), name = (i) => `Signer ${i + 1}`;
   const names = (l) => (l.length === 3 ? "Any signer" : l.map(name).join(" or "));
 
+  const linked = () => { const l = [0, 1, 2].filter((i) => S.all.some((a) => who(a) === i)); return l.length ? `${l.length > 1 ? "Signers" : "Signer"} ${l.map((i) => i + 1).join(", ")}` : S.me ? `Not a signer · ${short(S.me)}` : "Not yet"; };
+
   // ---- the page
   function view() {
     if (!S.st) return `<h1>${S.bad ? "Couldn't read Base" : "Loading…"}</h1>${S.bad ? `<button class="main" data-a="refresh">Try again</button>` : ""}`;
+    S.me = pick(needed());
     const p = plan(), done = S.done ? `<p class="ok">Done. <a href="${NET.scan}/tx/${esc(S.done)}" target="_blank" rel="noopener" style="color:inherit">View on BaseScan</a></p>` : "";
     if (p.idle) return `${done}<h1>Nothing to approve</h1><p>${p.brake ? "The multisig holds the deposit brake on Base." : "Both tests passed: all three signers work."}</p><button data-a="refresh">Refresh</button>`;
     const need = S.sig ? senders(p) : p.signers, me = who(S.me), right = need.includes(me), verb = S.sig ? "send" : "sign";
     const rows = `<dl><div><dt>Network</dt><dd>${NET.name}</dd></div><div><dt>What it does</dt><dd>${p.what}</dd></div><div><dt>Moves</dt><dd>${p.moves}</dd></div><div><dt>Signature</dt><dd class="${S.sig ? "ok" : ""}">${S.sig ? `${name(S.sig.by)} signed` : `Waiting for ${names(p.signers).replace("Any", "any")}`}</dd></div>
-      <div><dt>In MetaMask</dt><dd class="${!S.me ? "" : right ? "ok" : "bad"}">${S.me ? `${me >= 0 ? name(me) : "Not a signer"} · ${short(S.me)}` : "Not connected"}</dd></div></dl>`;
+      <div><dt>Connected</dt><dd class="${!S.me ? "" : right ? "ok" : "bad"}">${linked()}</dd></div></dl>`;
     const go = !wallet ? `<p>Open this page in MetaMask's browser.</p><a class="btn main" href="https://metamask.app.link/dapp/${location.host}/approve/${S.sig ? `?s=${S.sig.sig}` : ""}">Open in MetaMask</a>`
-      : !S.me ? `<button class="main" data-a="connect">Connect MetaMask</button>`
-      : !right ? `<p>In MetaMask, switch to <b>${need.map((i) => `${name(i)} (${short(SIGNERS[i])})`).join(" or ")}</b> to ${verb}.</p><button class="main" data-a="change">Choose the account</button>`
+      : !S.me ? `<p>Tick all three signers in ${esc(wname)} if you have them there. You won't need to switch accounts.</p><button class="main" data-a="connect">Connect ${esc(wname)}</button>`
+      : !right ? `<p>Next, <b>${need.map((i) => `${name(i)} (${short(SIGNERS[i])})`).join(" or ")}</b> has to ${verb}. Tap below, tick that account in ${esc(wname)}, then confirm.</p><button class="main" data-a="change">Connect ${need.map(name).join(" or ")}</button>`
       : S.sig ? `<button class="main" data-a="send">Send as ${name(me)}</button>` : `<button class="main" data-a="sign">Sign as ${name(me)} · free</button>`;
     return `${done}<span class="step">${p.step}</span><h1>${p.title}</h1><p>${S.sig ? `One tap left: ${names(senders(p))} sends it for a tiny network fee.` : `${names(p.signers)} signs first. It's free and sends nothing.`}</p>${rows}${go}${S.sig ? `<button data-a="copy">Copy link for another device</button>` : ""}`;
   }
@@ -129,16 +139,18 @@
     $("#app").innerHTML = view() + `<p id="msg" class="${S.bad ? "bad" : ""}">${esc(S.busy || S.msg)}</p>`;
     if (S.busy) for (const b of document.querySelectorAll("button")) b.disabled = true;
   }
-  const say = (e) => (e?.code === 4001 || /reject|denied/i.test(e?.message || "") ? "Cancelled in MetaMask. Nothing was sent." : e?.message || "Something went wrong. Nothing was sent.");
+  const say = (e) => (e?.code === 4100 ? `${wname} wants ${needed().map(name).join(" or ")} selected first. Select that account in ${wname}, then try again.` : e?.code === -32002 ? `${wname} is already waiting for you. Open it from the browser's extensions button, answer or close its request, then try again.` : e?.code === 4001 || /reject|denied/i.test(e?.message || "") ? `Cancelled in ${wname}. Nothing was sent.` : e?.message || "Something went wrong. Nothing was sent.");
   async function run(a) {
-    if (S.busy) return; S.msg = ""; S.bad = false; S.busy = { connect: "Check MetaMask…", change: "Check MetaMask…", sign: "Check MetaMask…", send: "Check MetaMask…" }[a] || "One moment…"; draw();
-    try { await acts[a](); } catch (e) { S.msg = say(e); S.bad = true; } S.busy = ""; draw();
+    if (S.busy) return; S.msg = ""; S.bad = false; S.busy = a === "refresh" || a === "copy" ? "One moment…" : `Check ${wname}…`; draw();
+    // The wallet's window doesn't always open by itself: say where to find it.
+    const first = S.busy, slow = setTimeout(() => { if (S.busy === first && a !== "refresh") { S.busy = `Waiting for ${wname}. No window? Click its icon at the top right of the browser, next to the address bar, and unlock it.`; draw(); } }, 5000);
+    try { await acts[a](); } catch (e) { S.msg = say(e); S.bad = true; } clearTimeout(slow); S.busy = ""; draw();
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) run(b.dataset.a); });
   (async () => {
-    wallet = await findWallet(); wallet?.on?.("accountsChanged", (l) => { S.me = l?.[0] || null; if (!S.busy) draw(); });
+    wallet = await findWallet(); wallet?.on?.("accountsChanged", (l) => { S.all = l || []; if (!S.busy) draw(); });
     // Asked without waiting: a locked or sleeping wallet may never answer, and the page must still show.
-    if (wallet) ask("eth_accounts").then((l) => { S.me = S.me || l?.[0] || null; if (S.st && !S.busy) draw(); }).catch(() => {});
+    if (wallet) ask("eth_accounts").then((l) => { if (!S.all.length) S.all = l || []; if (S.st && !S.busy) draw(); }).catch(() => {});
     try { await load(); } catch (e) { S.bad = true; S.msg = say(e); } draw();
   })();
 })();
