@@ -21,6 +21,25 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- **Sun Dec 27: the owner's day, about 3 h (owner's ask, Dec 26, late: a full day, no stalling). The morning plan starts from this list.**
+  Why the first item leads: new Safe deposits stay paused on every main network until the updated contracts replace the old ones.
+  Morning, from 8:00 (about 1 h 05)
+  1. **[P0] Today's yes or no answers, 10 min.** Everything Claude needs approved, asked in one message.
+  2. **[P1] Phone test of 0.30.201, 30 min.** Pages, swiping back, buttons, new Home, Explore, Activity; also copied words and keys leaving the clipboard after 60 s, and
+     Android refusing screenshots of them. If it is good: the owner's go for Google Play production.
+  3. **[P1] Safe cards, 15 min.** What was wrong with the first two rounds, and 2 or 3 example pictures the owner likes (item 14 below).
+  4. **[P1] App Store, 10 min.** 0.30.110 has been waiting since Dec 14: ask Apple again, Claude writes the message.
+  During the day (about 15 min)
+  5. **[P1] First look at the new card mockups, 15 min.** Two or three, from the owner's examples.
+  Evening, from 17:00 (about 1 h 45)
+  6. **[P0] Updated contracts on the main networks, 25 min.** Read the order, the exact amounts and the checks, then yes or no. Nothing is sent before the owner's go.
+  7. **[P1] Guardian test on Sepolia, 30 min.** The one part of the Safe not yet tried by hand from start to finish.
+  8. **[P1] Multisig: signer setup check, 20 min.** Needed before it holds any role (docs/plan/dec-24.md).
+  9. **[P1] Final pick of the cards, 10 min.** Then Claude builds them.
+  10. **[P1] Chrome Web Store, 20 min.** New version and new pictures by hand (item 13 below), if 0.30.172's review has ended. If the new cards aren't built yet, the pictures use a current card.
+  Claude, no approval needed: finish and test the remaining contract fixes and rehearse the replacement on a private copy; refresh the amounts; draw the mockups;
+  prepare the Chrome zip and pictures; write the Apple message; refresh docs/security/admin-keys.md.
+  If something is blocked, the next in line: Safe v2, choose what goes in the final version (20 min), since the audit waits for it.
 - **Sat Dec 26, checked 12:50 UTC:** Google Play public is now 0.30.192. App Store 0.30.110 still waiting for review (day 12). Chrome 0.30.172 in review,
   public version not readable from here. Alerts: every main network up to date. 0.30.193 on TestFlight and Android internal; its iOS simulator check was
   cancelled, the real iPhone build passed. No new pull request or Astra branch.
