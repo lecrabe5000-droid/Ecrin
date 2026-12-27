@@ -40,7 +40,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
      (0.30.192 was sent to Google Play production on Dec 25, on the owner's yes.)
   6. **[P1] Free test coins: DONE Dec 26** (owner; both arrived). Polygon Amoy and Sui testnet contracts being published.
-  7. **[P1] Multisig, two empty tests:** signer 1 is funded (0.00011 ETH), but on Dec 26 at 23:46 UTC the multisig on Base still counted 0 transactions: neither test was sent. On ecrinprotocol.app/approve/ each test needs a free signature AND a "Send as Signer 1" (signers 2 + 1, then 3 + 1). All three signers must have worked before the deposit brake moves there.
+  7. **[P1] Multisig, two empty tests: DONE Dec 26** (owner; checked on Base: 2 transactions, all three signers have approved). Next, before it holds any role: go over the signer setup in docs/plan/dec-24.md once more, then the deposit brake, only on the owner's yes.
   8. **[P1] Audit quotes, 15 min:** the email is written and was sent to the owner as a file on Dec 25, with 3 firms and a polite answer for SYVORN
      (no named team or published report found). Send it to 2 or 3 firms.
   9. **[P1] Money alert by email: DONE Dec 26** (owner).
@@ -94,8 +94,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - **0.30.186 (Dec 24): the bar that stays and six new cards.** Wallet, Safe and Search are tabs that remember their place; Swap is its own round button. Home: three buttons, next step in the Safe card, total in the top bar on scroll, the Safe card opens in one movement. Six original cards that move, finer engraving on the art cards, an edge that fills during a withdrawal, a pen on the Safe card to change it.
      Then 0.30.185 (shipped to TestFlight and Android internal the same morning): the line under the balance shows loading and settles once; no bar
      beside network names. It replaces 0.30.184 for the phone test and for production.
-  2. **[P1] Multisig:** still nonce 0 on Base; signer 1 needs about 0.00002 ETH there. ecrinprotocol.app/approve/ replaces the Safe{Wallet}
-     site: two empty tests, then the deposit brake once it is offered (the owner's go first). Tested on a private copy of Base. Owner: the two tests.
+  2. **[P1] Multisig:** the two empty tests are DONE (Dec 26), on ecrinprotocol.app/approve/ in place of the Safe{Wallet}
+     site. Next: the signer setup check, then the deposit brake once it is offered (the owner's go first). Tested on a private copy of Base.
   3. **[P1] Audit quotes:** message to 2 or 3 firms (Claude drafts, owner sends). SYVORN Security wrote in on its own: check them first.
   4. **[P1] Emails in real inboxes** (owner): the email version of the money alert.
   5. **[P2] Transak** asked how the Safe and staking work; answered by the owner Dec 24, waiting for them. Staking is on test networks only.
