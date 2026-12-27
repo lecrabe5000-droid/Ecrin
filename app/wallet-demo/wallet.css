@@ -6700,7 +6700,7 @@ html[data-fp-dash="1"] .tb, html[data-fp-dash="1"] .mini { display: none; }
 @media (max-width: 340px) { .tb { gap: 8px; width: calc(100% - 24px); } .tb > * { height: 58px; } .tb .tb-swap { width: 58px; } }
 @media (prefers-reduced-motion: reduce) { .tb.enter, .tb.back-in { animation: none; } }
 /* Safe and Search as places: they appear at once, the page under them never moves */
-html:root #panel.tabbed .pane.as-tab { transform: none !important; transition: none !important; box-shadow: none !important; }
+html:root:root:root:root #panel.tabbed .pane.as-tab { transform: none; opacity: 1; transition: none !important; box-shadow: none !important; }
 html:root #panel .pane.as-tab { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important; }
 html:root[data-theme] #panel .pane.x-vt.as-tab { padding-bottom: 0 !important; } .as-tab .vt { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
 .vt-nob { width: 44px; } .as-tab .vt-hd h1 { flex: 1; text-align: center; }
@@ -7065,3 +7065,20 @@ html:root:root .home .lz-chg .dl:not(#z):not(#y) { font: inherit !important; let
 @media (max-width: 350px) { html:root[data-theme]:root .home .sfl .sfl-t:not(#z):not(#y) { font-size: 13px; } .home .sfl .sfl-main > :is(svg, i):first-child { display: none; } }
 html:root:root .home .lz-upd:not(#z):not(#y) { color: var(--hx-soft) !important; }
 html:root:root .tb > * { -webkit-backdrop-filter: none; backdrop-filter: none; } /* the bar is solid now: no blur to pay for on every frame */
+
+/* ===== Feel (0.30.201): pages move like pages (popup.js, PG) ===== */
+html:root:root[data-theme]:not([data-fp-dash="1"]) #panel .pane:not(.as-sheet):not(.grow) { transform: translate3d(100%, 0, 0); opacity: 1; transition: transform 340ms cubic-bezier(.32, .72, 0, 1) !important; }
+html:root:root[data-theme]:not([data-fp-dash="1"]) #panel.in .pane:not(.as-sheet):not(.grow) { transform: none; opacity: 1; transition: none !important; }
+html:root:root[data-theme]:not([data-fp-dash="1"]) #root { transition: transform 340ms cubic-bezier(.32, .72, 0, 1), filter 280ms ease !important; }
+html:root:root[data-theme]:not([data-fp-dash="1"]) body.stacked:not(.x-sheet):not(.grow-open) #root:not(#z) { transform: translate3d(-24%, 0, 0) !important; transition-duration: 400ms, 280ms !important; }
+html:root:root:not([data-fp-dash="1"]) #panel::before { opacity: 0; transition: var(--pg-t, opacity 340ms cubic-bezier(.32, .72, 0, 1)); }
+html:root:root:not([data-fp-dash="1"]) body.stacked:not(.x-sheet):not(.grow-open) #panel::before { opacity: var(--pg-d, .34); }
+#panel > .pane { z-index: 1; } #panel > .pg-g { z-index: 1; pointer-events: none; } #panel > .pg-d { position: absolute; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; } #panel > .pane.pg-top { z-index: 2; }
+.tb.under { z-index: 5; } .tb.sink { opacity: 0; transform: translate(-50%, 14px); transition: opacity .15s ease-out, transform .17s ease-out; }
+/* the bar's light glides to the tab you tap */
+.tb nav { position: relative; } .tb nav > button { position: relative; } .tb nav button.on { background: none; }
+.tb-p { position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 4); border-radius: 27px; background: var(--tb-on); transform: translate3d(calc(var(--ti, 0) * 100%), 0, 0); transition: transform .34s cubic-bezier(.3, 1.25, .5, 1); }
+/* a page that has arrived is done: nothing keeps glinting or drawing after it */
+html:root:root:not([data-fp-dash="1"]) #panel .pane.trace *::after { animation: none !important; } html:root:root:not([data-fp-dash="1"]) #panel .pane.trace :is(.list, .tk-info, .ad-card, .sets, .tk-bal, .sscore, .note, .cool, .freeze-btn, .rev-l, .set-acct, .rev-card, .txd-card, .rq-card, .ob)::after { display: none !important; }
+html:root:root #panel .tk-chart.draw .tk-ln { animation-duration: .6s; } html:root:root #panel .tk-chart.draw .tk-ar { animation-duration: .7s; } html:root:root #panel .tk-chart.draw .tk-dot:not(#z) { animation-delay: calc(.5s + var(--tk-t, 0ms)); }
+@media (prefers-reduced-motion: reduce) { html:root:root[data-theme]:not([data-fp-dash="1"]) :is(#root, body.stacked:not(.x-sheet):not(.grow-open) #root:not(#z)) { transform: none !important; transition: none !important; } html:root:root[data-theme]:not([data-fp-dash="1"]) #panel .pane:not(.as-sheet):not(.grow) { transition: none !important; } .tb-p, .tb.sink { transition: none; } html:root:root:not([data-fp-dash="1"]) body.stacked #panel::before { opacity: 0; } }

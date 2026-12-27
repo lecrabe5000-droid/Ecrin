@@ -626,7 +626,7 @@ function keepFocus(box) {
 // frame, instead of one full redraw each. Right after Home appears they wait for its arrival motion to finish
 // (at launch five of them used to land on top of it, one after another, and made the diamond's drawing stutter).
 function arrivalLeft() {
-  const slide = 300 - (performance.now() - (S.slideT ?? -1e9)); if (slide > 16) return slide; // a page is sliding in or out: it gets the phone to itself
+  const slide = 420 - (performance.now() - (S.slideT ?? -1e9)); if (slide > 16) return slide; // a page is sliding in or out: it gets the phone to itself
   const since = S.screen === "home" && S.homeT0 ? performance.now() - S.homeT0 : 1e9; if (since > 2000) return 0;
   let left = 0; // until Home's opening animations end (they're timed, not looping), at most 2 s after it appeared
   for (const a of document.getElementById("root")?.getAnimations({ subtree: true }) || []) {
@@ -969,10 +969,14 @@ function syncTabbar() {
   if (S.typing && !document.activeElement?.matches?.("#panel [data-srch]")) { S.typing = false; document.body.classList.remove("typing"); } // the field left with its page (iPhone says nothing then)
   const P = S.panel, el = document.getElementById("panel"), cur = P ? P.p : "home";
   // hidden on pages, under a sheet, next to a page's own button, and while the phone's keyboard is up
-  const show = S.screen === "home" && !S.typing && (!P || (atTab() && !el.querySelector(".sheet, .pfoot")));
+  const show = S.screen === "home" && !S.typing && (!P || (atTab() && !el.querySelector(":scope > .sheet, :scope > .pane:not(.pg-g) .pfoot")));
   if (show && tb.hidden && !tb.classList.contains("enter")) { tb.classList.add("back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in"), 420); }
+  // a page opening covers the bar as it arrives; from a tab, the bar sinks away with that tab
+  clearTimeout(tb._go); tb.classList.remove("under", "sink"); tb.inert = !show;
+  if (!show && !tb.hidden && S.pg && S.screen === "home" && !S.typing) { tb.classList.add(S.pg.kind === "home" ? "under" : "sink"); tb._go = setTimeout(() => { tb.hidden = true; tb.classList.remove("under", "sink"); }, S.pg.kind === "home" ? PG.in : 170); return; }
   tb.hidden = !show; tb.classList.toggle("over", !!P); syncMini(); syncDesk(); NT.place(); NT.wake();
-  tb.querySelectorAll("button").forEach((b) => { const on = b.dataset.tab === cur; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  const bs = [...tb.querySelectorAll("button")], ti = bs.findIndex((b) => b.dataset.tab === cur); if (ti >= 0) tb.style.setProperty("--ti", ti);
+  bs.forEach((b) => { const on = b.dataset.tab === cur; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 }
 if (matchMedia("(pointer: coarse)").matches) { // a field in Search has the keyboard: the bar and Cancel trade places
   let t = 0; const set = (v) => { clearTimeout(t); t = setTimeout(() => { if (!!S.typing === v) return; S.typing = v; document.body.classList.toggle("typing", v); syncTabbar(); }, v ? 0 : 140); };
@@ -983,7 +987,7 @@ if (matchMedia("(pointer: coarse)").matches) { // a field in Search has the keyb
 function keepTab() { const P = S.panel; if (atTab(P)) (S.tabs ||= {})[P.p] = { P, y: $("#panel .pane")?.scrollTop || 0, at: Date.now(), sel: S.sel }; }
 function openTab(p) {
   if (S.panel?.p === p && atTab()) { $("#panel .pane")?.scrollTo({ top: 0, behavior: "smooth" }); if (p === "search") $("#panel [data-srch]")?.focus({ preventScroll: true }); return; }
-  keepTab(); const k = S.tabs?.[p], back = k && k.sel === S.sel && Date.now() - k.at < 600_000 ? k : null;
+  pgEnd(); keepTab(); const k = S.tabs?.[p], back = k && k.sel === S.sel && Date.now() - k.at < 600_000 ? k : null;
   S.pstack = []; S.panel = back?.P || { p, step: "form", asset: "native", amount: "", to: "", tab: true }; S.panel.picking = false;
   renderPanel(true);
   const pane = $("#panel .pane"), P = S.panel;
@@ -1322,7 +1326,7 @@ const AURA_T0 = performance.now();
 const auraT = () => `--at:${-Math.round(performance.now() - AURA_T0)}ms`;
 const DIA = '<svg viewBox="0 0 24 24"><path d="M12 2.6 19.6 12 12 21.4 4.4 12z" stroke-linejoin="round"/><path class="d-in" d="M12 8.4 14.9 12 12 15.6 9.1 12z"/></svg>';
 const COMPASS = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.9 8.1 13.9 13.9 8.1 15.9 10.1 10.1z" stroke-linejoin="round"/></svg>';
-const TABBAR = `<div id="tb" class="tb"><nav aria-label="Main">
+const TABBAR = `<div id="tb" class="tb"><nav aria-label="Main"><i class="tb-p" aria-hidden="true"></i>
       <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span>${DIA}</span><b>Wallet</b></button>
       <button data-tab="vault" data-act="tb-go" data-p="vault" aria-label="Safe"><span>${I.lock}</span><b>Safe</b></button>
       <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Explore"><span>${COMPASS}</span><b>Explore</b></button>
@@ -3132,7 +3136,50 @@ function dur(s) { if (s <= 0) return "ready"; const d = Math.floor(s / 86400), h
 // ------------------------------------------------------------------ panels (slide over the home screen)
 
 /** Screens remember where you came from, like any major wallet: back returns to the exact previous screen. */
-function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !== "sending") { P.backY = $("#panel .pane")?.scrollTop || 0; (S.pstack ||= []).push(P); if (S.pstack.length > 12) S.pstack.shift(); } }
+// ------------------------------------------------------------------ pages move like pages
+// A page comes in from the right, solid, and the one under it moves back a little and dims; Back is the exact reverse,
+// and a swipe from the edge shows the real page underneath. The same movement from Home and between inner pages.
+// If fresh numbers arrive halfway, the page is redrawn and the movement carries on from where it was.
+const PG = { in: 400, out: 340, ease: "cubic-bezier(.32, .72, 0, 1)", back: 24, dim: 0.34 };
+const PG_SECRET = /^(phrase|reveal|pkey|backup|acctNew|numbers|corec)$/; // never kept once left
+const pgOn = () => !pressReduced.matches && !wide() && !document.hidden;
+function pgStart(el, P, enter) {
+  const dir = S.pgDir; S.pgDir = null;
+  if (S.pg && performance.now() - S.pg.t0 >= S.pg.ms) pgEnd();
+  if (enter && !el.classList.contains("in")) { pgEnd(); if (!atTab(P) && !SHEET_PANES.has(P.p) && pgOn()) S.pg = { kind: "home", P, t0: 0, ms: PG.in }; return; }
+  if (!dir) { if (S.pg && S.pg.P !== P) pgEnd(); return; }
+  const old = el.querySelector(".pane"); pgEnd(); if (!old || !pgOn()) return;
+  const y = old.scrollTop, sheet = old.classList.contains("as-sheet"), prev = S.pstack?.at(-1);
+  if (dir === "in" && prev && !sheet && !PG_SECRET.test(prev.p)) prev.snap = { el: old, y, hid: S.hide };
+  if (SHEET_PANES.has(P.p) && !S.pstack?.length) return;
+  S.pg = { kind: dir, P, old: sheet ? null : old, y, t0: 0, ms: PG[dir] }; S.slideT = performance.now();
+}
+/** Puts a page that is only passing by (under or over the open one) in place: seen, never touched or read out. */
+function pgGhost(el, g, y) {
+  g.classList.add("pg-g"); g.classList.remove("fresh", "trace"); g.inert = true; g.setAttribute("aria-hidden", "true"); g.querySelectorAll("[id]").forEach((x) => { if (!x.ownerSVGElement) x.removeAttribute("id"); }); // (a logo's colours are found by their id: those stay)
+  el.append(g); g.scrollTo({ top: y, behavior: "instant" });
+}
+function pgPlay(el) {
+  const g = S.pg, pane = el.querySelector(":scope > .pane"); if (!g || !pane) return;
+  if (!g.t0) { g.t0 = performance.now(); clearTimeout(S.pgT); S.pgT = setTimeout(pgEnd, g.ms + 30); }
+  const at = performance.now() - g.t0, o = { duration: g.ms, easing: PG.ease, fill: "both" };
+  const run = (n, k) => { const a = n.animate(k, o); a.currentTime = at; (g.an ||= []).push(a); };
+  const X = (v) => ({ transform: `translate3d(${v}%, 0, 0)` });
+  pane.classList.add("pg-m");
+  if (g.kind === "home") return run(pane, [X(100), X(0)]);
+  const dim = document.createElement("i"); dim.className = "pg-d"; dim.setAttribute("aria-hidden", "true");
+  if (g.kind === "in") { if (g.old) { pgGhost(el, g.old, g.y); el.append(dim); run(g.old, [X(0), X(-PG.back)]); run(dim, [{ opacity: 0 }, { opacity: PG.dim }]); } pane.classList.add("pg-top"); run(pane, [X(100), X(0)]); }
+  else { el.append(dim); run(pane, [X(-PG.back), X(0)]); run(dim, [{ opacity: PG.dim }, { opacity: 0 }]); if (g.old) { g.old.classList.add("pg-top"); pgGhost(el, g.old, g.y); run(g.old, [X(0), X(100)]); } }
+}
+function pgEnd() {
+  const g = S.pg; if (!g) return; S.pg = null; clearTimeout(S.pgT);
+  g.an?.forEach((a) => a.cancel()); g.old?.remove(); document.querySelectorAll("#panel > .pg-d, #panel > .pg-g").forEach((x) => x.remove());
+  document.querySelectorAll("#panel > .pane").forEach((x) => x.classList.remove("pg-m", "pg-top"));
+}
+/** True when Back only changes a step inside the open page (see goBack): nothing to show under it. */
+const innerBack = (P) => !!(P.picking || P.pick || P.step === "review" || P.step === "to" || P.step === "receipt" || (P.p === "earn" && (P.step === "done" || ["stake", "unstake"].includes(P.mode))) || (P.p === "acctNew" && P.st && P.st !== "words")
+  || (P.p === "send" && ((P.whoPick && !P.whoDone) || (P.step === "form" && P.whoDone))) || (P.p === "pkey" && P.keys?.length > 1 && P.ki != null) || (P.p === "backup" && P.quiz));
+function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !== "sending") { S.pgDir = "in"; P.backY = $("#panel .pane")?.scrollTop || 0; (S.pstack ||= []).push(P); if (S.pstack.length > 12) S.pstack.shift(); } }
 // Earn picks a network that can stake, which may differ from the one you chose. That choice belongs to Earn: when you
 // leave Earn the wallet goes back to your network, so Receive, Send and Home never change under you.
 function earnKeep() { if (S.earnNet == null && S.panel?.p !== "earn" && !(S.pstack || []).some((x) => x.p === "earn")) S.earnNet = S.net; }
@@ -3169,7 +3216,7 @@ function goBack() {
   const prev = S.pstack?.pop();
   if (prev) {
     const wasDone = P.step === "done";
-    S.panel = prev; if (prev.step === "done") prev.step = "form";
+    S.panel = prev; if (prev.step === "done") prev.step = "form"; prev.snap = null; S.pgDir = S.pgSwiped ? null : "out";
     if (prev.p === "earn") { prev.st = undefined; prev.mode = prev.mode === "stake" || prev.mode === "unstake" ? "home" : prev.mode; }
     if (wasDone || ["all", "vault", "rules"].includes(prev.p)) loadAll();
     if (S.earnNet != null && prev.p !== "earn" && !S.pstack.some((x) => x.p === "earn")) earnLeave();
@@ -3185,7 +3232,7 @@ function goBack() {
 // page instead, so it jumps up over the first token rows: a blank or faded strip until the slide ends. body.stacked
 // and body.settling hide it while home is moved, and it fades back once home is still.
 function settleHome() { const b = document.body; clearTimeout(S.settleT); b.classList.add("settling"); S.settleT = setTimeout(() => b.classList.remove("settling"), 460); }
-function closePanel() { if (S.earnNet != null) earnLeave(); if (atTab()) return leaveTab(); $("#panel").classList.remove("tabbed"); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
+function closePanel() { pgEnd(); if (S.earnNet != null) earnLeave(); if (atTab()) return leaveTab(); $("#panel").classList.remove("tabbed"); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
   // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
   const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
   syncTabbar(); // the bottom bar rises back in under the page leaving, at once, not after Home's update
@@ -3340,11 +3387,12 @@ function renderPanel(enter = false) {
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
   // A coin's page grows out of the row you tapped (the home screen stays where it is); other pages slide in.
-  if (enter) { P.grow = S.grow || null; S.grow = null; }
+  if (enter) { P.grow = pgOn() ? null : S.grow || null; S.grow = null; }
   const grow = P.grow && performance.now() - (P.openedAt || 0) < 700 ? P.grow : null;
   const was = enter ? 0 : el.querySelector(".pane")?.scrollTop || 0;
   const kf = enter ? () => {} : keepFocus(el); // a new screen starts fresh; a redraw of this one keeps focus
   const cross = enter ? null : sealFrom(el, P, was), ghost = enter || cross ? null : el.querySelector(".seal-ghost");
+  pgStart(el, P, enter);
   el.innerHTML = `<div class="pane${was > 6 ? " scrolled" : ""}${enter || P.fresh ? " fresh" : ""}${since < 2300 ? " trace" : ""}${grow ? " grow" : ""}${atTab(P) ? " as-tab" : ""}${SHEET_PANES.has(P.p) && !S.pstack?.length ? " as-sheet" : ""}" style="--tt:${-Math.round(since)}ms${grow ? `;--gx:${Math.round(grow.x)}px;--gy:${Math.round(grow.y)}px` : ""}">${SHEET_PANES.has(P.p) && !S.pstack?.length ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : ""}${body}</div>${sheetHTML(P)}`; translate(el, S.lang);
   kf(); globalThis.__pm?.("p:dom");
   el.classList.toggle("sheeted", SHEET_PANES.has(P.p) && !S.pstack?.length);
@@ -3359,7 +3407,7 @@ function renderPanel(enter = false) {
   if (P.seal && P.step === "done") { if (!P.sealDone) markHas(); /* the page's final layout, before the diamond is placed on it */ if (P.sealDone) sealPose(420); else if (P.sealing) sealPose(P.sealMs || 0); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
   const pane = el.querySelector(".pane"); stepIn(pane, P, enter || !!cross); if (pane) { const sync = () => { const y = pane.scrollTop; pane.classList.toggle("scrolled", y > 6); if (P.p === "vault") vtSync(pane, y); }; if (P.p === "vault" && was) vtSync(pane, was); pane.addEventListener("scroll", sync, { passive: true }); } // (a page just built is at the top: reading its scroll here forced a full layout mid-tap)
-  const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
+  const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), S.pg ? PG.in + 20 : 200); // (the keyboard comes up once the page is there)
   // a screen whose content fits never scrolls (no drift, no rubber band); re-checked on every redraw, so one that grows can
   // (checked just after the first frame is shown, so the measuring doesn't hold it)
   if (FULL) { const H = document.documentElement, menu = pane && /^menu/.test(H.dataset.dwp || ""); if (menu) { el.style.setProperty("--mh", "60px"); el.style.setProperty("--mh", `${Math.ceil(pane.scrollHeight)}px`); } }
@@ -3369,6 +3417,7 @@ function renderPanel(enter = false) {
   const key = `${P.p}:${P.step}:${P.whoDone ? 1 : 0}:${P.mode || ""}:${P.pick || ""}:${["backup", "pkey", "reveal"].includes(P.p) ? stepPhase(P) : ""}`;
   if (key !== S.panelKey) { S.panelKey = key; if (pane) pane.classList.remove("scrolled"); /* a page just built is already at the top */ if (globalThis.ECRIN_WEB && !el.contains(document.activeElement)) window.scrollTo(0, 0); }
   else if (pane && was) { const at = () => pane.scrollTo({ top: was, behavior: "instant" }); at(); requestAnimationFrame(() => { if (pane.isConnected && Math.abs(pane.scrollTop - was) > 1) at(); }); } // same screen redrawn (a switch flipped): stay where you were, at once (the phone scrolls smoothly otherwise)
+  pgPlay(el);
 }
 // The keyboard (or a rotation) changes how much fits: re-check whether the open screen may scroll.
 { const refit = () => { const pane = document.querySelector("#panel .pane"); if (pane) pane.classList.toggle("fits", pane.scrollHeight - pane.clientHeight < 4); };
@@ -6308,6 +6357,7 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   // 25% / 50% / Max fill the amount field: let go of it first (a phone keeps it focused), or the new amount can't show.
   if (/^(pct|swap-pct|br-pct|key)$/.test(el.dataset.act) && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) document.activeElement.blur();
+  if (el.matches("#tb button, .hx-acts button, .hs-p, nav.acts button, .btn.primary")) haptic("select"); // the lightest tap, with the press (a stronger one from the action itself takes over)
   globalThis.__pm?.("act0");actions[el.dataset.act]?.(el); globalThis.__pm?.("act1");
   if (ACCT) touch(); globalThis.__pm?.("touch");
 });
@@ -6372,6 +6422,16 @@ document.addEventListener("input", (e) => {
   // a flick counts as a flick, and a flick that stopped before lifting doesn't.
   const trk = (G, t) => { const now = performance.now(); (G.s ||= []).push([now, t.clientX, t.clientY]); while (G.s.length > 2 && now - G.s[0][0] > 80) G.s.shift(); };
   const vel = (G, k) => { const a = G.s?.[0], b = G.s?.at(-1); if (!a || b === a || performance.now() - b[0] > 60) return 0; return (b[k] - a[k]) / Math.max(8, b[0] - a[0]); };
+  // The page underneath: the previous one as you left it, or Home. It comes forward with your finger.
+  const under = (G) => {
+    if (G.inner || !pgOn()) return; pgEnd(); const el = document.getElementById("panel"), prev = S.pstack?.at(-1), k = prev?.snap;
+    if (prev) { if (!k || k.hid !== S.hide) return; G.dim = document.createElement("i"); G.dim.className = "pg-d"; G.pane.classList.add("pg-top"); pgGhost(el, k.el, k.y); el.append(G.dim); G.un = k.el; }
+    else if (S.screen === "home") { G.un = document.getElementById("root"); G.home = true; }
+  };
+  const follow = (G, f, tr = "none") => { if (!G.un) return; f = Math.min(1, Math.max(0, f));
+    G.un.style.setProperty("transition", tr, "important"); G.un.style.setProperty("transform", `translate3d(${(-PG.back * (1 - f)).toFixed(2)}%, 0, 0)`, "important");
+    const o = (PG.dim * (1 - f)).toFixed(3); if (G.dim) { G.dim.style.transition = tr.replace("transform", "opacity"); G.dim.style.opacity = o; } else { const p = document.getElementById("panel"); p.style.setProperty("--pg-t", tr === "none" ? "none" : tr.replace("transform", "opacity")); p.style.setProperty("--pg-d", o); } };
+  const clear = (G) => { if (!G.un) return; G.un.style.removeProperty("transition"); G.un.style.removeProperty("transform"); if (G.dim) { G.dim.remove(); G.un.remove(); G.pane.classList.remove("pg-top"); } else { const p = document.getElementById("panel"); p.style.removeProperty("--pg-t"); p.style.removeProperty("--pg-d"); } };
   const reset = (pane) => { if (!pane) return; pane.style.transition = ""; pane.style.transform = ""; pane.style.boxShadow = ""; };
   document.addEventListener("touchstart", (e) => {
     g = null; if (e.touches.length !== 1) return; const t = e.touches[0], panel = document.getElementById("panel");
@@ -6383,16 +6443,16 @@ document.addEventListener("input", (e) => {
       let n = e.target, top = true; while (n && n !== sh.parentElement) { if (n.scrollTop > 0) { top = false; break; } n = n.parentElement; }
       if (top) { g = { kind: "pull", el: sh, pane: sh.closest(".pane"), y0: t.clientY, x0: t.clientX, t0: performance.now(), dy: 0 }; return; }
     }
-    if (S.panel && panel?.classList.contains("in") && t.clientX < 36 && !atTab() && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0 }; return; }
+    if (S.panel && panel?.classList.contains("in") && t.clientX < 36 && !atTab() && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0, inner: innerBack(S.panel) }; return; }
     if (S.screen === "home" && !S.panel && document.querySelector(".home .hx-tabs") && e.target.closest(".home .tab-body, .home .hx-tabs") && !e.target.closest(".bx-nets, .slide, .tk-chart, input, .spark")) g = { kind: "tabs", x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0 };
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!g) return; const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
     if (g.kind === "pull") { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; if (dy > 0 && dy > Math.abs(dx) * 1.2) { g.kind = "sheet"; g.t0 = performance.now(); } else { g = null; return; } }
     if (g.kind === "sheet") { g.dy = Math.max(0, dy); trk(g, t); g.el.style.transition = "none"; g.el.style.transform = `translate3d(0, ${g.dy}px, 0)`; return; }
-    if (!g.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"; if (g.lock === "y") { g = null; return; } }
+    if (!g.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"; if (g.lock === "y") { g = null; return; } if (g.kind === "back") under(g); }
     g.dx = dx; trk(g, t);
-    if (g.kind === "back" && g.pane) { const x = Math.max(0, dx); g.pane.style.transition = "none"; g.pane.style.transform = `translate3d(${x}px, 0, 0)`; g.pane.style.boxShadow = `-24px 0 48px rgba(0, 0, 0, ${(0.4 * (1 - x / innerWidth)).toFixed(2)})`; }
+    if (g.kind === "back" && g.pane) { const x = Math.max(0, dx); g.pane.style.transition = "none"; g.pane.style.transform = `translate3d(${x}px, 0, 0)`; g.pane.style.boxShadow = `-24px 0 48px rgba(0, 0, 0, ${(0.4 * (1 - x / innerWidth)).toFixed(2)})`; follow(g, x / innerWidth); }
   }, { passive: true });
   document.addEventListener("touchend", () => {
     if (!g) return; const G = g; g = null; const v = G.dx / Math.max(1, performance.now() - G.t0);
@@ -6411,7 +6471,8 @@ document.addEventListener("input", (e) => {
       const go = (dx > w * 0.4 && vx > -0.1) || (vx > 0.35 && dx > 30); // past ~40 % (not being pulled back), or flicked
       const left = go ? w - dx : dx, v0 = left > 1 ? ((go ? vx : -vx) * 1000) / left : 0, d = go ? 0.3 : 0.36;
       G.pane.style.transition = `transform ${d}s ${springEase(v0, d)}, box-shadow ${d}s`; G.pane.style.transform = go ? `translate3d(${w}px, 0, 0)` : "translate3d(0, 0, 0)";
-      setTimeout(() => { if (go) { haptic("light"); goBack(); } requestAnimationFrame(() => reset(G.pane)); }, go ? 280 : 360);
+      follow(G, go ? 1 : 0, `transform ${d}s ${springEase(v0, d)}`); if (go) haptic("light");
+      setTimeout(() => { if (go) { S.pgSwiped = true; try { goBack(); } finally { S.pgSwiped = false; } } requestAnimationFrame(() => { clear(G); reset(G.pane); }); }, go ? 280 : 360);
     }
     if (G.kind === "tabs" && Math.abs(G.dx) > 60 && Math.abs(v) > 0.15) {
       const tabs = [...document.querySelectorAll('.home .hx-tabs [data-act="tab"]')], cur = tabs.findIndex((b) => b.getAttribute("aria-selected") === "true"), nx = tabs[cur + (G.dx < 0 ? 1 : -1)];
@@ -6421,7 +6482,7 @@ document.addEventListener("input", (e) => {
   // An interrupted drag (a system gesture, a call, the app leaving the screen) puts the page or sheet back where it was,
   // and the next drag starts clean.
   const abort = () => { if (!g) return; const G = g; g = null;
-    if (G.kind === "back") reset(G.pane);
+    if (G.kind === "back") { clear(G); reset(G.pane); }
     if (G.kind === "sheet" && G.el) { G.el.style.transition = "transform .28s cubic-bezier(.2, .8, .2, 1)"; G.el.style.transform = "translate3d(0, 0, 0)"; setTimeout(() => { G.el.style.transition = ""; G.el.style.transform = ""; }, 300); } };
   document.addEventListener("touchcancel", abort, { passive: true });
   document.addEventListener("visibilitychange", () => { if (document.hidden) abort(); });
@@ -6435,7 +6496,7 @@ const PRESS_SEL = "button, a[href], [data-act], summary, label.chip, .arow";
 const PRESS_OFF = ".slide, .hold, [data-nopress], input, textarea, .tk-chart, svg.lk-lz";
 const pressReduced = matchMedia("(prefers-reduced-motion: reduce)");
 const PRESS_UP = ["pointerup", "pointercancel", "pointerleave"];
-function pressOf(w) { return w > 280 ? 0.98 : w > 160 ? 0.97 : w > 70 ? 0.94 : 0.9; }
+function pressOf(w) { return w > 280 ? 0.97 : w > 160 ? 0.955 : w > 70 ? 0.925 : 0.86; }
 /** Where a row's light goes: to the edges of the card it sits in, following its round corners, or a soft rounded shape
  *  a little wider than the row when it isn't in a card. */
 function pressShape(el, r) {
@@ -6473,13 +6534,13 @@ document.addEventListener("pointerdown", (e) => {
     const now = getComputedStyle(el), from = {}; for (const k in up) from[k] = now[k] === "none" ? rest[k] : now[k]; // from wherever the last one left it
     el._press?.cancel(); el._tint?.cancel();
     if (tint) { pressShape(el, box); el.classList.add("pr-t"); el._tint = el.animate({ "--pr": [peak, peak] }, { duration: 1, fill: "forwards" }); }
-    el._press = Object.keys(up).length ? el.animate([from, up], { duration: 70, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "forwards" }) : null;
+    el._press = Object.keys(up).length ? el.animate([from, up], { duration: 90, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "forwards" }) : null;
   };
   const back = () => {
     if (el._pressId !== mine) return;
     const from = {}, c = getComputedStyle(el), a = el._press, t = el._tint;
     for (const k in up) from[k] = c[k] === "none" ? rest[k] : c[k];
-    if (a) { a.cancel(); const b = el._press = el.animate([from, rest], { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" }); b.onfinish = () => { if (el._press === b) el._press = null; }; }
+    if (a) { a.cancel(); const b = el._press = el.animate([from, rest], { duration: 340, easing: "cubic-bezier(.3, 1.9, .5, 1)" }); b.onfinish = () => { if (el._press === b) el._press = null; }; }
     if (t) { t.cancel(); const b = el._tint = el.animate({ "--pr": [peak, 0] }, { duration: 280, easing: "ease-out" }); b.onfinish = () => { if (el._tint === b) { el._tint = null; el.classList.remove("pr-t"); el.style.removeProperty("--pr-out"); el.style.removeProperty("--pr-clip"); } }; }
   };
   const release = (ev) => {

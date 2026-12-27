@@ -43,7 +43,7 @@ approve some changes early; it can't block (the Safe v2 watcher can cancel). Pro
   and Cloudflare settings; the workflow files show which ones each job needs.
 - Release routine: see CLAUDE.md. Short form: bump extension/manifest.json and the cache name in app/sw.js;
   `cd native && node sync-version.mjs`; `cd extension && node build.mjs` (0 ✘) and `npm test` (6 passed); commit;
-  pull; push; dispatch ios-release and android-release; wait; retry a flaky run once; push notification.
+  pull; push; dispatch ios-release (store off) and android-release (track=internal, status=completed, store=true: Google Play refuses the lower build number without it); wait; retry a flaky run once; push notification.
 
 ## State on Dec 18, 2026
 - Wallet 0.30.125 building: safety fix. Protect, "Open my Safe" and the confirm slide refuse networks without a Safe,
