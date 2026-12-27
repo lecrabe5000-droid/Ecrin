@@ -34,7 +34,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      contracts: evm-pauser unpause, and `noDeposits` in extension/src/sui.js.
   2. **[P0] Security reports: DONE Dec 26.** The first reply is sent; credit the reporter once the contracts are replaced.
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
-  3. **[P0] Other emails:** five received Dec 26, all checked; replies written for the owner to send (the one about the approval screen only once 0.30.197 is out). Fixes for contracts not on main networks go with the review branch.
+  3. **[P0] Other emails: DONE Dec 26** (owner sent all five replies). Fixes for contracts not on main networks go with the review branch; tell each reporter to retest and credit them once they are published.
   4. **[P0] Reown dashboard: DONE Dec 26** (owner).
   5. **[P1] 0.30.196: phone test DONE Dec 26 (owner: everything works); sent to Google Play production the same day on the owner's yes (Google reviews it first).** Left to check on a phone when there's a moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
@@ -59,7 +59,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   - DONE Dec 25 (late evening), 0.30.193, on the owner's yes (TestFlight and Android testers, not Google Play): Protect, Withdraw and Send
     confirmations glide (no empty screen after the slide, no receipt flash, the diamond moves instead of jumping); Max in Swap sends a
     token's exact balance, so nothing is left behind. The phone test in item 5 moved to 0.30.194.
-  10. **[P2] In-app notifications: DONE Dec 26, 0.30.198 to testers.** One slim notice that changes in place; copy feedback inside the button; a question on Home when a withdrawal or rule change was not started on this device. Next: owner tests it on the phone, then a yes for Google Play.
+  10. **[P2] In-app notifications: DONE Dec 26, 0.30.198 to testers.** One slim notice that changes in place; copy feedback inside the button; a question on Home when a withdrawal or rule change was not started on this device. Phone test DONE Dec 26 (owner: animations work perfectly). Next: Google Play production.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
   13. **[P1] LAST, once everything else is done (owner's order, Dec 26): Chrome Web Store, new version and new pictures together, about 10 min, by hand.**
