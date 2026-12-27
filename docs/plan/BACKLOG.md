@@ -62,6 +62,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   10. **[P2] In-app notifications: DONE Dec 26, 0.30.198 to testers.** One slim notice that changes in place; copy feedback inside the button; a question on Home when a withdrawal or rule change was not started on this device. Phone test DONE Dec 26 (owner: animations work perfectly). Next: Google Play production.
   11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
   12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
+  12b. **[P1] Chrome extension (owner, Dec 26): side panel by default, and a real full-screen desktop wallet in the wallet's own style.** Left menu, whole window, actions open beside the coins; a full-screen button in the panel; Settings: open in side panel, full screen or popup. Mockups sent Dec 26, waiting for the owner's yes. Goes in the same Chrome upload as item 13.
   13. **[P1] LAST, once everything else is done (owner's order, Dec 26): Chrome Web Store, new version and new pictures together, about 10 min, by hand.**
      Version: the newest one, 0.30.197 or later (safer approval screen for websites). Pictures: extension/store/*.png (5 screenshots, 2 banners, icon).
      First check that 0.30.172's review has ended. Claude sends the zip and the pictures when it's time.
