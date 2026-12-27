@@ -1,5 +1,6 @@
 import { solConnection, evmProvider as makeEvmProvider, SOLM_RPC_BACKUPS } from "./chains.js";
 import { evmByChain, solIsMain, SOL_RPC } from "./netmode.js";
+import { readTyped } from "./typed.js";
 // Requests from websites: what Ecrin shows before you approve, and how it signs once you do.
 // The rule: show exactly what would leave your wallet, in plain words, before anything is signed. Solana
 // transactions are simulated against the network (your balances before and after); Ethereum transactions and
@@ -170,21 +171,27 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     return out;
   }
 
-  function previewTyped(req, host) {
-    let d; try { d = JSON.parse(req.data); } catch (_) { return { danger: ["This signature request is malformed."], fields: [] }; }
-    const out = { danger: [], notes: [], fields: [], title: d.primaryType || "Signature" };
-    const m = d.message || {}, dom = d.domain || {};
-    if (dom.chainId && Number(dom.chainId) !== Number(req.chainId)) out.notes.push(`It names another network (chain ${Number(dom.chainId)}).`);
-    const pt = String(d.primaryType || "");
-    if (/^Permit/.test(pt) || "spender" in m) {
-      const spender = m.spender || m.details?.spender, token = m.details?.token || (pt === "Permit" ? dom.verifyingContract : null);
-      const v = m.value ?? m.details?.amount ?? m.permitted?.amount;
-      const big = v != null && BigInt(v) >= MAX;
-      out.danger.push(`This is a permit: it lets ${short(spender || "someone")} take ${big ? "ALL your" : v != null ? `up to ${v} units of your` : "your"} ${token ? `tokens (${short(token)})` : "tokens"} without another approval${m.deadline || m.details?.expiration ? `, until ${new Date(Number(m.deadline || m.details.expiration) * 1000).toLocaleDateString()}` : ""}. Scammers use these to empty wallets.`);
+  async function previewTyped(req) {
+    const t = readTyped(ethers, req.data, req.chainId), m = t.shown, dom = t.domain, pt = t.primary;
+    const out = { danger: [], notes: [], fields: [], title: pt }, at = (x) => (x && Number(x) > 0 && Number(x) < 8.64e12 ? `, until ${new Date(Number(x) * 1000).toLocaleDateString()}` : "");
+    if (t.chain === null) out.danger.push("This signature names no network, so it could be used on any of them. Only sign it if you fully trust this site.");
+    const meta = async (token) => { try { return await Promise.race([tokenMeta((await evmProvider(req.chainId)).provider, token), new Promise((ok) => setTimeout(ok, 5000, null))]).then((k) => (k?.known && k.decimals != null ? k : null)); } catch (_) { return null; } };
+    const much = async (v, token) => { const k = token ? await meta(token) : null; return k ? `${amountText(BigInt(v), k)} ${k.symbol}` : `${v} units of a token${token ? ` (${short(token)})` : ""}`; };
+    // A signed transfer (USDC and others, EIP-3009): whoever holds the signature sends the money, with no other approval.
+    if (/^(Transfer|Receive)WithAuthorization$/.test(pt) || ("from" in m && "to" in m && "value" in m && "validBefore" in m)) {
+      out.danger.push(`This sends ${await much(m.value, dom.verifyingContract)} from your wallet to ${short(m.to)}. Once signed, anyone can carry it out, without asking you again.`);
+    } else if (/^Permit/.test(pt) || "spender" in m) {
+      const spender = m.spender || m.details?.spender, token = m.details?.token || m.permitted?.token || (pt === "Permit" ? dom.verifyingContract : null);
+      const v = m.value ?? m.details?.amount ?? m.permitted?.amount, all = m.allowed === true || (v != null && BigInt(v) >= MAX), k = token && (all || v == null) ? await meta(token) : null;
+      const what = all ? `ALL your ${k ? k.symbol : `tokens${token ? ` (${short(token)})` : ""}`}` : v != null ? `up to ${await much(v, token)}` : "your tokens";
+      out.danger.push(`This is a permit: it lets ${short(spender || "someone")} take ${what} without another approval${at(m.deadline || m.expiry || m.details?.expiration)}. Scammers use these to empty wallets.`);
     }
+    if ("functionSignature" in m) out.danger.push("This lets someone else run a hidden action from your wallet. It could move your tokens.");
     if (/Order/.test(pt)) out.danger.push("This is a marketplace order: signing it can sell or hand over your items.");
     const flat = (o, p = "") => Object.entries(o || {}).flatMap(([k, v]) => (v && typeof v === "object" ? flat(v, p + k + ".") : [[p + k, String(v)]]));
-    out.fields = [["Signing for", [dom.name, dom.version && `v${dom.version}`].filter(Boolean).join(" ") || "—"], ...(dom.verifyingContract ? [["Contract", dom.verifyingContract]] : []), ...flat(m).slice(0, 24)];
+    const all = flat(m), SHOW = 40;
+    if (all.length > SHOW) out.danger.push(`This request has ${all.length - SHOW} more details than Ecrin can show here. Only sign it if you fully trust this site.`);
+    out.fields = [["Signing for", [dom.name, dom.version && `v${dom.version}`].filter(Boolean).join(" ") || "—"], ...(dom.verifyingContract ? [["Contract", dom.verifyingContract]] : []), ...all.slice(0, SHOW)];
     return out;
   }
 
@@ -211,7 +218,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
       if (dom !== host) out.danger.push(`This sign-in is for ${dom}, but the request comes from ${host}. A site is trying to sign in somewhere else as you.`);
     }
     if (raw) out.notes.push("This isn't readable text. Signing unreadable data can authorize things you can't see.");
-    if (fam === "sol" && looksLikeSolTx(Uint8Array.from(bytesOrHex))) out.danger.push("This \"message\" is really a Solana transaction in disguise. Ecrin won't sign it.");
+    if (fam === "sol" && looksLikeSolTx(Uint8Array.from(bytesOrHex))) out.blocked = "This \"message\" is really a Solana transaction in disguise. Ecrin won't sign it.";
     return out;
   }
 
@@ -294,7 +301,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     if (req.kind === "connect" || req.kind === "mode") return true;
     if (req.fam === "evm") {
       if (req.kind === "sign") { const s = String(req.message ?? ""); return A.evm.signMessage(/^0x[0-9a-f]*$/i.test(s) ? ethers.getBytes(s) : s); }
-      if (req.kind === "typed") { const d = JSON.parse(req.data), types = { ...d.types }; delete types.EIP712Domain; return A.evm.signTypedData(d.domain || {}, types, d.message || {}); }
+      if (req.kind === "typed") { const t = readTyped(ethers, req.data, req.chainId); return A.evm.signTypedData(t.domain, t.types, t.message); } // checked again here, whatever the screen said
       if (req.kind === "tx") {
         const { provider, N } = await evmProvider(req.chainId), t = req.tx, w = A.evm.connect(provider);
         const sent = await w.sendTransaction({ to: t.to || null, data: t.data || t.input || "0x", value: BigInt(t.value || 0), chainId: N.chainId, ...(t.gas || t.gasLimit ? { gasLimit: BigInt(t.gas || t.gasLimit) } : {}), ...(t.nonce != null ? { nonce: Number(t.nonce) } : {}) });
@@ -321,7 +328,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
   async function preview(req) {
     if (req.kind === "connect" || req.kind === "mode") return {};
     if (req.kind === "sign" || req.kind === "solmsg") return previewMessage(req.fam === "evm" ? req.message : req.message, req.fam, req.site.host);
-    if (req.kind === "typed") return previewTyped(req, req.site.host);
+    if (req.kind === "typed") { try { return await previewTyped(req); } catch (e) { return { blocked: readable(e), danger: [], notes: [], fields: [] }; } }
     if (req.kind === "tx") return previewEvmTx(req);
     if (req.kind === "soltx") return previewSolTx(req);
     return {};
@@ -329,6 +336,8 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
   return { preview, sign };
 }
 
+// Ecrin's own refusals read as they are; anything a library says about broken data is one plain line.
+const readable = (e) => (/^This (signature|request) /.test(e?.message || "") ? e.message : "This signature request is malformed.");
 const short = (a) => (a ? `${String(a).slice(0, 6)}…${String(a).slice(-4)}` : "");
 function shortErr(e) {
   const m = e?.shortMessage || e?.info?.error?.message || e?.message || String(e);

@@ -9,7 +9,7 @@ import { ethers } from "ethers";
 import qrcode from "qrcode-generator";
 import { newPhrase, isPhrase, normalize, seal, open, deriveAccount, strength, WORDS } from "./keyring.js";
 import { NETS, BASE, USDC_BASE, engine as engine0, modeNets, setPendingHook, setSafeTokens } from "./chains.js";
-import { txEvents, setPrivate, PROXY, solIsMain } from "./netmode.js";
+import { txEvents, setPrivate, PROXY, solIsMain, evmOfMode } from "./netmode.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
 import { bioEnable, bioUnlock, bioName, bioPossible, bioForget } from "./bio.js";
@@ -6848,6 +6848,11 @@ async function wcRequest(r) {
   if (S.screen === "approve" && S.req) return c.refuse(r, "Ecrin Wallet is showing another request. Try again in a moment.");
   if (!ACCT) return c.refuse(r, "Ecrin Wallet is locked.");
   let req; try { req = c.m.toRequest(r.method, r.params, r.chainId, ACCT?.evm?.address); } catch (e) { return c.refuse(r, e.message); }
+  // Only the networks of the chosen mode, as for websites: an app connected on Mainnet asks for nothing while you're on Testnet.
+  if (req.fam === "sol" ? req.chain && solIsMain(req.chain) !== isMain() : !evmOfMode(S.mode || DEFAULT_MODE).some((n) => n.chainId === req.chainId)) {
+    toast(isMain() ? "A connected app asked for a test network. Ecrin is on Mainnet, so it refused." : "A connected app asked for a real-money network. Ecrin is on Testnet, so it refused.", "bad");
+    return c.refuse(r, `Ecrin Wallet is on ${isMain() ? "Mainnet" : "Testnet"}. Switch Settings → Networks to use that network.`);
+  }
   const R = { ...req, wc: "request", r, site: await wcSite(r.meta, r.verify), origin: r.meta?.url };
   S.req = R; S.reqBack = S.screen === "approve" ? "home" : S.screen; S.screen = "approve"; render();
   try { R.pv = await APX.preview(R); } catch (e) { R.pv = { fail: `Ecrin couldn't check this request: ${e?.message || e}` }; }
@@ -6909,6 +6914,7 @@ function approveView() {
   if (kind === "connect" && (S.guard?.bet || committed(COMMIT.bet)) && isBetting(site.host)) banners.push(["warn", "This looks like a betting site. You asked Ecrin to warn you about these."]);
   if (kind === "connect" && site.first && !site.phish && !site.like) banners.push(["note", "You haven't connected to this site before. Only connect to sites you trust."]);
   for (const d of pv?.danger || []) banners.push(["bad", esc(d)]);
+  if (pv?.blocked) banners.push(["bad", esc(pv.blocked)]);
   if (pv?.fail) banners.push(["warn", esc(pv.fail)]);
   for (const n of pv?.notes || []) banners.push(["note", esc(n)]);
   const risky = site.phish || site.like || (pv?.danger || []).length > 0 || ((kind === "tx" || kind === "soltx") && !!pv?.fail);
@@ -6919,6 +6925,7 @@ function approveView() {
   else if (kind === "connect") body = `<div class="ap-card"><div class="ap-li">${I.check}<span>See your ${R.fam === "sol" ? "Solana" : "Ethereum"} address and balances</span></div><div class="ap-li">${I.check}<span>Ask you to approve transactions</span></div><div class="ap-li no">${I.x}<span>Move anything without your approval</span></div></div>`;
   else if (loading) body = `<div class="ap-card ap-load"><span class="sk">&nbsp;</span><small>Checking exactly what this does…</small></div>`;
   else if (kind === "sign" || kind === "solmsg") body = `<div class="ap-lbl">${pv.signin ? "Sign-in message" : "Message"}</div><pre class="ap-msg">${esc(pv.text)}</pre><p class="ap-fine">Signing a message costs nothing and moves nothing${pv.raw ? ", unless the data is a hidden permission" : ""}.</p>`;
+  else if (kind === "typed" && pv.blocked) body = "";
   else if (kind === "typed") body = `<div class="ap-lbl">${esc(pv.title)}</div><div class="ap-card ap-fields">${(pv.fields || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v.length > 46 ? short(v) : v)}</b></div>`).join("")}</div>`;
   else {
     const lv = pv.leaves || [], gt = pv.gets || [];
@@ -6935,7 +6942,7 @@ function approveView() {
     ${R.err ? `<div class="ap-b bad">${I.warn}<span>${esc(R.err)}</span></div>` : ""}
     <div class="ap-foot">
       ${risky ? `<label class="ap-risk"><input type="checkbox" data-act="ap-risk" ${R.risk ? "checked" : ""}/> I understand the risk and still want to continue</label>` : ""}
-      <div class="ap-btns"><button class="btn" data-act="ap-no">Reject</button><button class="btn primary ${risky ? "risky" : ""}" data-act="ap-ok" ${R.busy || loading || (risky && !R.risk) ? "disabled" : ""}>${R.busy ? "Working…" : label}</button></div>
+      <div class="ap-btns"><button class="btn" data-act="ap-no">Reject</button>${pv?.blocked ? "" : `<button class="btn primary ${risky ? "risky" : ""}" data-act="ap-ok" ${R.busy || loading || (risky && !R.risk) ? "disabled" : ""}>${R.busy ? "Working…" : label}</button>`}</div>
     </div>
   </div>`;
 }

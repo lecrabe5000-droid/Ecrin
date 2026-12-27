@@ -19,10 +19,11 @@ const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** Turns a WalletConnect request into the request shape the approval screen and signer already understand. */
 export function toRequest(method, params, chainId, evmAddr) {
-  if (method === "personal_sign") { const [a, b] = params; return { fam: "evm", kind: "sign", message: String(a).toLowerCase() === evmAddr?.toLowerCase() ? b : a }; }
-  if (method === "eth_sign") return { fam: "evm", kind: "sign", message: params[1] };
-  if (method.startsWith("eth_signTypedData")) { const [a, b] = params, d = String(a).toLowerCase() === evmAddr?.toLowerCase() ? b : a; return { fam: "evm", kind: "typed", data: typeof d === "string" ? d : JSON.stringify(d) }; }
-  if (method === "eth_sendTransaction") return { fam: "evm", kind: "tx", tx: params[0] || {}, chainId: Number(String(chainId).split(":")[1]) };
+  const evmChain = Number(String(chainId).split(":")[1]);
+  if (method === "personal_sign") { const [a, b] = params; return { fam: "evm", kind: "sign", chainId: evmChain, message: String(a).toLowerCase() === evmAddr?.toLowerCase() ? b : a }; }
+  if (method === "eth_sign") return { fam: "evm", kind: "sign", chainId: evmChain, message: params[1] };
+  if (method.startsWith("eth_signTypedData")) { const [a, b] = params, d = String(a).toLowerCase() === evmAddr?.toLowerCase() ? b : a; return { fam: "evm", kind: "typed", data: typeof d === "string" ? d : JSON.stringify(d), chainId: evmChain }; }
+  if (method === "eth_sendTransaction") return { fam: "evm", kind: "tx", tx: params[0] || {}, chainId: evmChain };
   if (method === "solana_signMessage") return { fam: "sol", kind: "solmsg", message: Array.from(bs58.decode(params.message)) };
   if (method === "solana_signTransaction" || method === "solana_signAndSendTransaction") return { fam: "sol", kind: "soltx", txs: [Array.from(unb64(params.transaction))], send: method === "solana_signAndSendTransaction", chain: solChain(chainId) };
   if (method === "solana_signAllTransactions") return { fam: "sol", kind: "soltx", txs: params.transactions.map((t) => Array.from(unb64(t))), send: false, chain: solChain(chainId) };

@@ -7082,6 +7082,7 @@ html:root:root:not([data-fp-dash="1"]) body.stacked:not(.x-sheet):not(.grow-open
 html:root:root:not([data-fp-dash="1"]) #panel .pane.trace *::after { animation: none !important; } html:root:root:not([data-fp-dash="1"]) #panel .pane.trace :is(.list, .tk-info, .ad-card, .sets, .tk-bal, .sscore, .note, .cool, .freeze-btn, .rev-l, .set-acct, .rev-card, .txd-card, .rq-card, .ob)::after { display: none !important; }
 html:root:root #panel .tk-chart.draw .tk-ln { animation-duration: .6s; } html:root:root #panel .tk-chart.draw .tk-ar { animation-duration: .7s; } html:root:root #panel .tk-chart.draw .tk-dot:not(#z) { animation-delay: calc(.5s + var(--tk-t, 0ms)); }
 @media (prefers-reduced-motion: reduce) { html:root:root[data-theme]:not([data-fp-dash="1"]) :is(#root, body.stacked:not(.x-sheet):not(.grow-open) #root:not(#z)) { transform: none !important; transition: none !important; } html:root:root[data-theme]:not([data-fp-dash="1"]) #panel .pane:not(.as-sheet):not(.grow) { transition: none !important; } .tb-p, .tb.sink { transition: none; } html:root:root:not([data-fp-dash="1"]) body.stacked #panel::before { opacity: 0; } }
+.ap-btns > .btn:only-child { grid-column: 1 / -1; width: 100%; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

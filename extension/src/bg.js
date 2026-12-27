@@ -5,6 +5,7 @@
 //    approval opens an Ecrin window, which shows the site, what it asks and exactly what would leave, and signs
 //    only if you approve. The site's address always comes from Chrome (sender.url), never from the page.
 import { getMode, evmOfMode, solIsMain, solChainFor, SOL_RPC } from "./netmode.js";
+import { typedRefusal } from "./typed.js";
 import { check, refresh as refreshLists } from "./sitecheck.js";
 import { applyOpenIn, openFullTab, FULL_URL } from "./openin.js";
 
@@ -147,7 +148,10 @@ async function handleEvm(origin, method, params) {
       const [x, y] = params || [], pick = String(x).toLowerCase() === p.evm.toLowerCase() ? y : x;
       if (JSON.stringify(params || []).length > 32_768) throw err(-32602, "That request is too large.");
       if (kind === "sign") body = { message: method === "eth_sign" ? y : pick };
-      else if (kind === "typed") body = { data: typeof pick === "string" ? pick : JSON.stringify(pick) };
+      else if (kind === "typed") {
+        body = { data: typeof pick === "string" ? pick : JSON.stringify(pick) };
+        const why = typedRefusal(body.data, net.chainId); if (why) throw err(-32602, why);
+      }
       else {
         const tx = params?.[0] || {};
         if (tx.from && String(tx.from).toLowerCase() !== p.evm.toLowerCase()) throw err(4100, "That isn't the connected address.");
