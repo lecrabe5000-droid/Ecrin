@@ -5,10 +5,30 @@ const CH = "ecrin-wallet";
 const target = location.origin === "null" ? "*" : location.origin;
 const post = (d) => window.postMessage({ ch: CH, dir: "out", ...d }, target);
 
-window.addEventListener("message", (e) => {
+// The site's icon for the "connect" and "sign" screens: drawn here at 96 px, from the site's own files only.
+let icon;
+const ASKS = /^(eth_requestAccounts|wallet_requestPermissions|wallet_switchEthereumChain|wallet_addEthereumChain|personal_sign|eth_sign|eth_signTypedData.*|eth_sendTransaction|connect|signTransactions|signMessage)$/;
+async function siteIcon() {
+  if (icon !== undefined) return icon;
+  const size = (l) => (/svg/.test(l.type + l.href) ? 512 : Math.max(0, ...String(l.sizes || "").split(/\s+/).map((s) => parseInt(s, 10) || 0)) || (/apple/.test(l.rel) ? 180 : 16));
+  const urls = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].filter((l) => l.href).sort((a, b) => size(b) - size(a)).map((l) => l.href).slice(0, 3);
+  for (const u of [...urls, "/favicon.ico"]) {
+    try {
+      const url = new URL(u, location.href); if (url.protocol !== "data:" && url.origin !== location.origin) continue;
+      const im = new Image(); im.src = url.href;
+      await Promise.race([im.decode(), new Promise((_, no) => setTimeout(no, 700))]);
+      const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, 96, 96);
+      const d = c.toDataURL("image/png"); if (d.length < 60_000) return (icon = d);
+    } catch (_) {}
+  }
+  return (icon = null);
+}
+
+window.addEventListener("message", async (e) => {
   const d = e.data;
   if (e.source !== window || !d || d.ch !== CH || d.dir !== "in" || typeof d.id !== "string") return;
-  chrome.runtime.sendMessage({ type: "dapp", fam: d.fam === "sol" ? "sol" : "evm", method: String(d.method), params: d.params })
+  const pic = ASKS.test(d.method) ? await siteIcon().catch(() => null) : null;
+  chrome.runtime.sendMessage({ type: "dapp", ...(pic ? { icon: pic } : {}), fam: d.fam === "sol" ? "sol" : "evm", method: String(d.method), params: d.params })
     .then((r) => post({ id: d.id, ...(r || { error: { code: 4900, message: "Ecrin Wallet didn't answer." } }) }))
     .catch(() => post({ id: d.id, error: { code: 4900, message: "Ecrin Wallet was updated or restarted. Reload this page." } }));
 });

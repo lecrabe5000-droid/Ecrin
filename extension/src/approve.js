@@ -21,6 +21,7 @@ export function units(v, dec, keep = 6) {
   const s = v.toString().padStart(dec + 1, "0"), whole = s.slice(0, s.length - dec), frac = s.slice(s.length - dec).slice(0, keep).replace(/0+$/, "");
   return (neg ? "−" : "") + Number(whole).toLocaleString("en-US") + (frac ? "." + frac : "");
 }
+const tokenName = (s) => { const t = String(s ?? "").trim(); return /^[\p{L}\p{N}.$₮€£_+\-/ ]{1,16}$/u.test(t) ? t : ""; };
 const printable = (s) => !/[\u0000-\u0008\u000e-\u001f�]/.test(s);
 
 const b58 = (web3, d, at) => new web3.PublicKey(d.slice(at, at + 32)).toBase58();
@@ -74,7 +75,8 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
   async function tokenMeta(provider, addr) {
     const c = new ethers.Contract(addr, ["function symbol() view returns (string)", "function decimals() view returns (uint8)", "function name() view returns (string)"], provider);
     const [symbol, decimals] = await Promise.all([c.symbol().catch(() => null), c.decimals().catch(() => null)]);
-    return { symbol: symbol || "tokens", decimals: decimals == null ? null : Number(decimals), known: symbol != null };
+    const name = tokenName(symbol); // a contract names itself: only a short, plain name is shown
+    return { symbol: name || "tokens", decimals: decimals == null ? null : Number(decimals), known: !!name };
   }
   const amountText = (v, meta) => (v >= MAX ? "every" : meta.decimals == null ? v.toString() : units(v, meta.decimals));
 
@@ -154,7 +156,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
           let item;
           if (lg.topics.length === 4) item = { amt: "1", unit: `item #${BigInt(lg.topics[3]).toString().slice(0, 8)} (${short(lg.address)})` };
           else if (lg.address.toLowerCase() === NATIVE) item = { amt: units(BigInt(lg.data), 18), unit: N.unit };
-          else { const m = await tokenMeta(provider, lg.address); item = { amt: amountText(BigInt(lg.data), m), unit: m.symbol }; }
+          else { const m = await tokenMeta(provider, lg.address); item = { amt: amountText(BigInt(lg.data), m), unit: m.symbol, addr: lg.address }; }
           if (from === meL) leaves.push({ ...item, to: ethers.getAddress(to) }); else gets.push(item);
         }
         for (const g of await evmGrants(provider, call.logs || [], me, out.permit)) if (!out.danger.includes(g)) out.danger.push(g);
@@ -177,14 +179,19 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     if (t.chain === null) out.danger.push("This signature names no network, so it could be used on any of them. Only sign it if you fully trust this site.");
     const meta = async (token) => { try { return await Promise.race([tokenMeta((await evmProvider(req.chainId)).provider, token), new Promise((ok) => setTimeout(ok, 5000, null))]).then((k) => (k?.known && k.decimals != null ? k : null)); } catch (_) { return null; } };
     const much = async (v, token) => { const k = token ? await meta(token) : null; return k ? `${amountText(BigInt(v), k)} ${k.symbol}` : `${v} units of a token${token ? ` (${short(token)})` : ""}`; };
+    // The same fact in pieces, for the big line on the screen: how much of what, to whom, until when.
+    const when = (x) => (x && Number(x) > 0 && Number(x) < 8.64e12 ? Number(x) * 1000 : null);
+    const big = async (t, v, token, to, until, all = false) => { const k = token ? await meta(token) : null; out.ask = { t, all, amt: all || v == null ? null : k ? amountText(BigInt(v), k) : String(v), unit: k ? k.symbol : null, addr: token || null, to: to ? String(to) : null, until: when(until), said: out.danger.at(-1) }; };
     // A signed transfer (USDC and others, EIP-3009): whoever holds the signature sends the money, with no other approval.
     if (/^(Transfer|Receive)WithAuthorization$/.test(pt) || ("from" in m && "to" in m && "value" in m && "validBefore" in m)) {
       out.danger.push(`This sends ${await much(m.value, dom.verifyingContract)} from your wallet to ${short(m.to)}. Once signed, anyone can carry it out, without asking you again.`);
+      await big("send", m.value, dom.verifyingContract, m.to, m.validBefore);
     } else if (/^Permit/.test(pt) || "spender" in m) {
       const spender = m.spender || m.details?.spender, token = m.details?.token || m.permitted?.token || (pt === "Permit" ? dom.verifyingContract : null);
       const v = m.value ?? m.details?.amount ?? m.permitted?.amount, all = m.allowed === true || (v != null && BigInt(v) >= MAX), k = token && (all || v == null) ? await meta(token) : null;
       const what = all ? `ALL your ${k ? k.symbol : `tokens${token ? ` (${short(token)})` : ""}`}` : v != null ? `up to ${await much(v, token)}` : "your tokens";
       out.danger.push(`This is a permit: it lets ${short(spender || "someone")} take ${what} without another approval${at(m.deadline || m.expiry || m.details?.expiration)}. Scammers use these to empty wallets.`);
+      if (token) await big("permit", v, token, spender, m.deadline || m.expiry || m.details?.expiration, all);
     }
     if ("functionSignature" in m) out.danger.push("This lets someone else run a hidden action from your wallet. It could move your tokens.");
     if (/Order/.test(pt)) out.danger.push("This is a marketplace order: signing it can sell or hand over your items.");
@@ -215,6 +222,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     if (siwe) {
       out.signin = true;
       const dom = siwe[1].replace(/^https?:\/\//, "").replace(/:\d+$/, "");
+      out.siwe = plainSignIn(text, host, siwe[2] === "Solana" ? getAcct()?.sol?.publicKey?.toBase58() : getAcct()?.evm?.address);
       if (dom !== host) out.danger.push(`This sign-in is for ${dom}, but the request comes from ${host}. A site is trying to sign in somewhere else as you.`);
     }
     if (raw) out.notes.push("This isn't readable text. Signing unreadable data can authorize things you can't see.");
@@ -287,7 +295,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
           unit = k === usdcMint ? "USDC" : short(k);
           dec = k === usdcMint ? 6 : (await conn.getParsedAccountInfo(new web3.PublicKey(k)).then((r) => r.value?.data?.parsed?.info?.decimals).catch(() => null)) ?? 0;
         }
-        (dl < 0n ? out.leaves : out.gets).push({ amt: units(dl < 0n ? -dl : dl, dec), unit });
+        (dl < 0n ? out.leaves : out.gets).push({ amt: units(dl < 0n ? -dl : dl, dec), unit, ...(k !== "SOL" && k !== "stake" ? { addr: k } : {}) });
       }
     }
     out.fee = `${units(BigInt(feeTotal), 9)} SOL`;
@@ -336,6 +344,22 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
   return { preview, sign };
 }
 
+/** A sign-in in the standard form (EIP-4361) for this very site and this wallet, with nothing added: { says }. Anything
+ *  else (another site or address, extra lines, permissions listed under "Resources") gives null: the full text is shown. */
+export function plainSignIn(text, host, me) {
+  const L = String(text).replace(/\n+$/, "").split("\n"), m = L[0].match(/^(?:https?:\/\/)?(\S+) wants you to sign in with your (?:Ethereum|Solana) account:$/), who = L[1] || "";
+  if (!m || !me || m[1].replace(/:\d+$/, "") !== host) return null;
+  if (/^0x/i.test(me) ? who.toLowerCase() !== me.toLowerCase() : who !== me) return null;
+  let says = ""; const seen = new Set();
+  for (const l of L.slice(2)) {
+    if (!l) continue;
+    const f = l.match(/^(URI|Version|Chain ID|Nonce|Issued At|Expiration Time|Not Before|Request ID): (.{1,300})$/);
+    if (!f) { if (says || seen.size || l.length > 200) return null; says = l; continue; } // one sentence, before the details
+    if (seen.has(f[1])) return null; seen.add(f[1]);
+    if (f[1] === "URI") { try { if (new URL(f[2]).hostname !== host) return null; } catch (_) { return null; } }
+  }
+  return { says };
+}
 // Ecrin's own refusals read as they are; anything a library says about broken data is one plain line.
 const readable = (e) => (/^This (signature|request) /.test(e?.message || "") ? e.message : "This signature request is malformed.");
 const short = (a) => (a ? `${String(a).slice(0, 6)}…${String(a).slice(-4)}` : "");

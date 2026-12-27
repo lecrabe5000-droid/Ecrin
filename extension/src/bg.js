@@ -87,11 +87,15 @@ chrome.windows.onRemoved.addListener((wid) => {
   for (const [id, p] of pending) if (p.win === wid) { settle(id); p.reject(REJECT()); }
 });
 
+// The site's own icon, drawn small by content.js (a picture kept here: opening the wallet never contacts the site).
+const iconOk = (x) => typeof x === "string" && x.length < 60_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(x);
+const icons = new Map(); // origin → icon, for the request being asked
+const keepIcon = (origin) => (icons.has(origin) ? { icon: icons.get(origin) } : {});
 async function siteInfo(origin) {
   const u = new URL(origin);
   const c = await check(u.hostname);
   const sites = await getSites();
-  return { origin, host: u.hostname, https: u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1", phish: c.phish, like: c.like, first: !sites[origin] };
+  return { origin, host: u.hostname, https: u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1", phish: c.phish, like: c.like, first: !sites[origin], icon: icons.get(origin) || sites[origin]?.icon || null };
 }
 
 // Read-only calls a site may make through Ecrin's connection to the network.
@@ -122,7 +126,7 @@ async function handleEvm(origin, method, params) {
       if (!connected) {
         if (!p?.evm) throw err(4100, "Open Ecrin Wallet and create or import a wallet first.");
         await approve({ fam: "evm", kind: "connect", origin, site: await siteInfo(origin), chainId: net.chainId });
-        const s = await getSites(); s[origin] = { ...(s[origin] || {}), evm: true, chainId: net.chainId, at: Date.now() }; await setSites(s);
+        const s = await getSites(); s[origin] = { ...(s[origin] || {}), evm: true, chainId: net.chainId, at: Date.now(), ...keepIcon(origin) }; await setSites(s);
         broadcast(origin, "evm", "connect", { chainId: hex(net.chainId) });
       }
       return method === "wallet_requestPermissions" ? [{ parentCapability: "eth_accounts" }] : [p.evm];
@@ -174,7 +178,7 @@ async function handleSol(origin, method, params) {
       if (params?.silent) return null;
       if (!p?.sol) throw err(4100, "Open Ecrin Wallet and create or import a wallet first.");
       await approve({ fam: "sol", kind: "connect", origin, site: await siteInfo(origin) });
-      const s = await getSites(); s[origin] = { ...(s[origin] || {}), sol: true, at: Date.now() }; await setSites(s);
+      const s = await getSites(); s[origin] = { ...(s[origin] || {}), sol: true, at: Date.now(), ...keepIcon(origin) }; await setSites(s);
       return p.sol;
     }
     case "disconnect": { const s = await getSites(); if (s[origin]) { s[origin].sol = false; await setSites(s); } return null; }
@@ -202,6 +206,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     let origin;
     try { origin = new URL(sender.url).origin; } catch (_) { reply({ error: { code: 4100, message: "Unknown page." } }); return; }
     if (!/^https?:/.test(origin)) { reply({ error: { code: 4100, message: "Ecrin Wallet only works on web pages." } }); return; }
+    if (iconOk(m.icon)) { if (icons.size > 40) icons.clear(); icons.set(origin, m.icon); }
     (m.fam === "sol" ? handleSol : handleEvm)(origin, m.method, m.params)
       .then((result) => reply({ result }), (e) => reply({ error: { code: e.code ?? -32603, message: e.message } }));
     return true;

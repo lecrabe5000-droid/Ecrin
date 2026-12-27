@@ -10,6 +10,7 @@ import qrcode from "qrcode-generator";
 import { newPhrase, isPhrase, normalize, seal, open, deriveAccount, strength, WORDS } from "./keyring.js";
 import { NETS, BASE, USDC_BASE, engine as engine0, modeNets, setPendingHook, setSafeTokens } from "./chains.js";
 import { txEvents, setPrivate, PROXY, solIsMain, evmOfMode } from "./netmode.js";
+import { SOL_USDC } from "../../app/config-tokens.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
 import { bioEnable, bioUnlock, bioName, bioPossible, bioForget } from "./bio.js";
@@ -1404,6 +1405,7 @@ function render() {
   depth(root);
   bindChart(root); if (S.screen === "home") { bindAcctSwipe(); if (wide() && !S.panel) keepCard(root); }
   if (S.screen === "welcome") mountVault3d(root);
+  if (S.screen === "approve") { const b = root.querySelector(".cx-body"); if (b && S.req?.y) b.scrollTop = S.req.y; cxCue(); } // a redraw keeps your place
   if (S.screen === "home") { scrollWatch(); S.prevPx = Object.fromEntries(Object.entries(S.prices).map(([k, v]) => [k, v?.usd])); }
   // The home arrives in a cascade once per unlock.
   // Home's first appearance this unlock is its entrance (Astra: one settle, no cascade). Balances arriving a moment
@@ -3380,7 +3382,7 @@ function renderPanel(enter = false) {
   const el = $("#panel"), P = S.panel; guardScreen();
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
-  let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
@@ -4665,7 +4667,7 @@ function setSecView() {
 function setAccView() {
   const people = Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0);
   return `${phead("Accounts & apps")}<div class="set2">${setGrp(`${setTo("accts", I.users, "Switch account", `<span data-notr>${esc(acNm(curAcct().name))}</span>`)}${setTo("contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', "Contacts", people || "")}${setRow("report", I.bars, "Monthly report")}`)}
-    ${setGrp(`${setRow("perms", I.ban, "Token permissions")}${globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? "" : setTo("sites", I.link, "Connected sites")}${globalThis.ECRIN_WEB ? setTo("wc", I.link, "Connected apps (WalletConnect)") : ""}`)}
+    ${setGrp(`${setRow("perms", I.ban, "Token permissions")}${globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? "" : setTo("sites", I.link, "Connected apps")}${globalThis.ECRIN_WEB ? setTo("wc", I.link, "Connected apps") : ""}`)}
     ${STORE ? `<p class="set-note">The Safe works on ${earlyList()}. It has not been audited yet.</p>` : ""}</div>`;
 }
 function setNetView() {
@@ -5092,7 +5094,13 @@ const actions = {
   "copy-req": async (el) => { const P = S.panel; try { await navigator.clipboard.writeText(payLink(S.net, P.asset || "native", Number(P.amount) > 0 ? P.amount : "", P.label || "")); if (!copied(el, "Link copied")) copyNote("", "Payment link copied"); } catch (_) { toast("Couldn't copy", "err"); } },
   "share-req": async () => { const P = S.panel; try { await navigator.share({ text: payLink(S.net, P.asset || "native", Number(P.amount) > 0 ? P.amount : "", P.label || "") }); } catch (_) {} },
   "wc-paste": () => { const v = ($("#panel [data-wcuri]")?.value || "").trim(); if (!/^wc:/i.test(v)) return toast("Paste the WalletConnect link that starts with wc:", "err"); wcPair(v); },
-  "wc-off": async (el) => { const c = await wcClient(); await c.disconnect(el.dataset.t); S.panel.list = c.sessions(); renderPanel(); toast("Disconnected"); },
+  "wc-link": () => { S.panel.paste = true; renderPanel(); $("#panel [data-wcuri]")?.focus(); },
+  "dapp-off": async (el) => { if (el.disabled) return; el.disabled = true; try { await dappOff(el.dataset.o); } catch (_) { el.disabled = false; return toast("Couldn't disconnect. Check your connection and try again.", "err"); } S.dapps = (S.dapps || []).filter((d) => d.id !== el.dataset.o); toast("Disconnected", "win"); goBack(); loadDapps(); },
+  "dapps-off": async () => {
+    const L = S.dapps || []; if (!L.length || !(await ask("They won't see your address or be able to ask you for anything until you connect again.", { title: "Disconnect every app?", ok: "Disconnect all", danger: true }))) return;
+    let left = 0; for (const d of L) try { await dappOff(d.id); } catch (_) { left++; }
+    toast(left ? "Some apps couldn't be disconnected. Check your connection and try again." : "Disconnected", left ? "err" : "win"); loadDapps();
+  },
   scan: async () => {
     // Phone app: read an address from a QR code with the camera. Nothing leaves the phone.
     const ov = document.createElement("div"); ov.className = "scan-ov"; ov.innerHTML = `<video playsinline muted></video><div class="scan-box"></div><p>Point at a QR code</p><button class="btn">Cancel</button>`; (document.querySelector(".device") || document.body).append(ov);
@@ -5808,14 +5816,17 @@ const actions = {
       const from = R.fam === "sol" ? ACCT.sol?.publicKey.toBase58() : ACCT.evm?.address, { apLog = [] } = await local.get("apLog");
       const permit = R.pv?.permit ? { spender: R.pv.permit.spender, token: R.pv.permit.token, chainId: R.chainId } : null;
       await local.set({ apLog: [{ t: "ap", at: Date.now(), origin: R.origin, kind: R.kind, fam: R.fam, from, permit, sig: typeof result === "string" && R.kind === "tx" ? result : null, k: R.fam === "sol" ? "sol" : Object.values(NETS).find((x) => x.E?.chainId === Number(R.chainId))?.key }, ...apLog].slice(0, 200) });
-      await chrome.runtime.sendMessage({ type: "approval-done", id: R.id, ok: true, result }); window.close();
+      await chrome.runtime.sendMessage({ type: "approval-done", id: R.id, ok: true, result });
+      if (R.kind === "connect") { R.busy = false; R.done = true; render(); setTimeout(() => window.close(), 1200); } else window.close();
     }
     catch (e) { R.busy = false; R.err = e?.shortMessage || e?.message || String(e); render(); }
   },
   "ap-no": async () => { if (S.req?.wc) return wcNo(S.req); await chrome.runtime.sendMessage({ type: "approval-done", id: S.req?.id, ok: false }).catch(() => {}); window.close(); },
-  "ap-risk": () => { S.req.risk = !S.req.risk; render(); },
-  "site-off": async (el) => { await chrome.runtime.sendMessage({ type: "site-disconnect", origin: el.dataset.o }); toast("Disconnected", "win"); renderPanel(); loadSites(); },
-  "lists-refresh": async (el) => { el.disabled = true; const r = await chrome.runtime.sendMessage({ type: "lists-refresh" }).catch(() => null); toast(r ? `Updated: ${r.count.toLocaleString(numLoc())} scam sites` : "Couldn't download the lists right now", r ? "win" : "err"); loadSites(); },
+  "ap-risk": (el) => { // in place: the page keeps its scroll and what's open
+    const R = S.req; R.risk = !R.risk; el.setAttribute("aria-checked", String(R.risk)); const ok = el.parentElement.querySelector('[data-act="ap-ok"]'); if (ok) ok.disabled = !R.risk || !!ok.dataset.off;
+  },
+  "ap-done": () => wcDone(),
+  "lists-refresh": async (el) => { el.disabled = true; const r = await chrome.runtime.sendMessage({ type: "lists-refresh" }).catch(() => null); toast(r ? `Updated: ${r.count.toLocaleString(numLoc())} scam sites` : "Couldn't download the lists right now", r ? "win" : "err"); loadDapps(); },
   "start-create": () => { S.setupFlow = FULL; go("createPw", { phrase: newPhrase(), revealed: false, wrote: false }); },
   "start-import": () => { S.setupFlow = FULL; go("importPhrase"); },
   "open-full": () => openFull(),
@@ -5918,7 +5929,7 @@ const actions = {
     else openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who });
     if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); }
     if (p === "all" || p === "vault" || p === "rules") loadAll();
-    if (p === "sites") loadSites();
+    if (p === "sites" || p === "wc") loadDapps();
   },
   // the Safe's gem turns over to show its rules, and back (only a class: the turn itself is CSS)
   "sz-flip": (el) => {
@@ -6822,13 +6833,13 @@ function payreqView() {
 let WC = null;
 const wcClient = () => (WC ||= import("./wc.js").then((m) => m.startWC({
   solAddr: ACCT?.sol?.publicKey?.toBase58?.(), evmAddr: ACCT?.evm?.address,
-  onProposal: wcProposal, onRequest: wcRequest, onChange: () => { if (S.panel?.p === "wc") renderPanel(); }, getMode: () => S.mode || DEFAULT_MODE,
+  onProposal: wcProposal, onRequest: wcRequest, onChange: () => { if (["wc", "dapp"].includes(S.panel?.p)) loadDapps(); }, getMode: () => S.mode || DEFAULT_MODE,
 }).then((c) => ({ ...c, m }))).catch((e) => { WC = null; throw e; }));
 async function wcSite(meta, verify) {
   let host = "unknown app", https = false;
   try { const u = new URL(meta?.url || ""); host = u.hostname; https = u.protocol === "https:"; } catch (_) {}
   const { check } = await import("./sitecheck.js"), c = await check(host).catch(() => ({})), { wcSeen = {} } = await local.get("wcSeen");
-  return { host, https, phish: c.phish || verify === "INVALID", like: c.like, first: !wcSeen[host], name: meta?.name };
+  return { host, https, phish: c.phish || verify === "INVALID", like: c.like, first: !wcSeen[host], name: meta?.name, icon: (await import("./wc.js")).appIcon(meta) };
 }
 async function wcPair(uri) {
   if (!globalThis.ECRIN_WEB) return toast("Use the phone app to connect with WalletConnect.", "err");
@@ -6837,15 +6848,15 @@ async function wcPair(uri) {
   catch (e) { toast(/expired|already/i.test(e?.message) ? "That code has expired. Refresh it on the site and scan again." : "Couldn't connect. Check your connection and try a fresh code.", "err"); }
 }
 async function wcProposal(p) {
-  if (S.screen === "approve" && S.req) { try { (await wcClient()).reject(p); } catch (_) {} return; }
+  if (S.screen === "approve" && S.req && !S.req.done) { try { (await wcClient()).reject(p); } catch (_) {} return; }
   const site = await wcSite(p.meta, p.verify);
   S.req = { wc: "proposal", p, kind: "connect", fam: p.ns?.solana ? "sol" : "evm", site, origin: p.meta?.url, err: p.ns ? null : (isMain() ? "This app asks for networks Ecrin doesn't have on Mainnet." : "This app asks for networks Ecrin doesn't have on Testnet (Solana Devnet and the EVM test networks). Switch Settings → Networks to Mainnet for real networks.") };
-  S.reqBack = S.screen; S.screen = "approve"; render();
+  S.reqBack = S.screen === "approve" ? "home" : S.screen; S.screen = "approve"; render();
 }
 async function wcRequest(r) {
   const c = await wcClient();
   // One request at a time: a second one while you're deciding on the first is refused, never swapped in under you.
-  if (S.screen === "approve" && S.req) return c.refuse(r, "Ecrin Wallet is showing another request. Try again in a moment.");
+  if (S.screen === "approve" && S.req && !S.req.done) return c.refuse(r, "Ecrin Wallet is showing another request. Try again in a moment.");
   if (!ACCT) return c.refuse(r, "Ecrin Wallet is locked.");
   let req; try { req = c.m.toRequest(r.method, r.params, r.chainId, ACCT?.evm?.address); } catch (e) { return c.refuse(r, e.message); }
   // Only the networks of the chosen mode, as for websites: an app connected on Mainnet asks for nothing while you're on Testnet.
@@ -6861,7 +6872,7 @@ async function wcRequest(r) {
 function wcDone(msg) { S.req = null; S.screen = S.reqBack && S.reqBack !== "approve" ? S.reqBack : "home"; render(); if (msg) toast(msg, "win"); }
 async function wcOk(R) {
   const c = await wcClient();
-  if (R.wc === "proposal") { await c.approve(R.p); const { wcSeen = {} } = await local.get("wcSeen"); wcSeen[R.site.host] = Date.now(); await local.set({ wcSeen }); return wcDone(`Connected to ${R.site.name || R.site.host}`); }
+  if (R.wc === "proposal") { await c.approve(R.p); const { wcSeen = {} } = await local.get("wcSeen"); wcSeen[R.site.host] = Date.now(); await local.set({ wcSeen }); if (S.req === R) { R.busy = false; R.done = true; render(); haptic("success"); } return; }
   const out = await APX.sign(R); await c.answer(R.r, c.m.toResult(R.r.method, out));
   const from = R.fam === "sol" ? ACCT.sol?.publicKey.toBase58() : ACCT.evm?.address, { apLog = [] } = await local.get("apLog");
   await local.set({ apLog: [{ t: "ap", at: Date.now(), origin: R.origin, kind: R.kind, fam: R.fam, from, via: "walletconnect" }, ...apLog].slice(0, 200) });
@@ -6870,18 +6881,46 @@ async function wcOk(R) {
 async function wcNo(R) { try { const c = await wcClient(); if (R.wc === "proposal") await c.reject(R.p); else await c.refuse(R.r); } catch (_) {} wcDone(); }
 // Sessions you approved stay connected: start listening again whenever the wallet opens.
 async function wcResume() { if (!globalThis.ECRIN_WEB || WC || !ACCT) return; if ((await local.get("wcOn")).wcOn) wcClient().catch(() => {}); }
-function wcView() {
-  const P = S.panel, list = P.list || [];
-  if (!P.loaded) { P.loaded = true; wcClient().then((c) => { P.list = c.sessions(); renderPanel(); }).catch(() => { P.list = []; P.off = true; renderPanel(); }); }
-  return `${phead("Connected apps")}
-    <div class="wc">
-      <p class="sub">Connect Ecrin to any app or site that shows a <b>WalletConnect QR code</b>. Every request still shows you exactly what would leave your wallet before you approve.</p>
-      <button class="btn primary xl" data-act="scan">${I.qr}Scan a code</button>
-      <div class="wc-paste"><input data-wcuri placeholder="or paste a wc: link" autocomplete="off"/><button class="btn" data-act="wc-paste">Connect</button></div>
-      ${P.off ? `<p class="note">${I.warn}<span>Couldn't reach WalletConnect right now. Check your connection.</span></p>` : ""}
-      <div class="list-h"><b>Connected</b><span>${list.length || ""}</span></div>
-      ${list.length ? `<section class="list">${list.map((x) => `<div class="arow wc-s"><span class="coin tk">${esc((x.name || "?").slice(0, 1))}</span><span class="ar-t"><b>${esc(x.name || "App")}</b><small>${esc(String(x.url || "").replace(/^https?:\/\//, ""))}</small></span><button class="btn sm" data-act="wc-off" data-t="${esc(x.topic)}">Disconnect</button></div>`).join("")}</section>` : `<p class="fine pad">${P.list ? "No apps connected yet." : "Loading…"}</p>`}
-    </div>`;
+/** Every app this wallet is connected to, one shape for both: WalletConnect sessions (phone, web) and sites (extension). */
+const netOfChain = (c) => { const [f, id] = String(c).split(":"); return f === "solana" ? (solIsMain(c) ? "solm" : "sol") : Object.values(NETS).find((n) => n.E?.chainId === Number(id))?.key || "eth"; };
+async function loadDapps() {
+  try {
+    if (globalThis.ECRIN_WEB) {
+      const c = await wcClient(), { wcSeen = {} } = await local.get("wcSeen");
+      S.dapps = c.sessions().map((x) => { let host = "unknown app"; try { host = new URL(x.url).hostname; } catch (_) {} return { id: x.topic, host, name: x.name || host, icon: x.icon, at: wcSeen[host] || 0, nets: [...new Set((x.chains || []).map(netOfChain))] }; });
+    } else {
+      const { sites = {} } = await local.get("sites"), pl = await local.get("phishList").then((x) => x.phishList).catch(() => null);
+      S.dapps = Object.entries(sites).filter(([, v]) => v.sol || v.evm).map(([o, v]) => { const host = new URL(o).hostname; return { id: o, host, name: host, icon: v.icon, at: v.at || 0, nets: [v.sol && (isMain() ? "solm" : "sol"), v.evm && netOfChain(`eip155:${v.chainId}`)].filter(Boolean) }; });
+      S.phishInfo = pl ? { at: pl.at, count: pl.count } : null;
+    }
+    S.dapps.sort((a, b) => b.at - a.at); S.dappsOff = false;
+  } catch (_) { S.dapps ||= []; S.dappsOff = true; }
+  if (["wc", "sites", "dapp"].includes(S.panel?.p)) renderPanel();
+}
+const dappOff = async (id) => { if (globalThis.ECRIN_WEB) await (await wcClient()).disconnect(id); else await chrome.runtime.sendMessage({ type: "site-disconnect", origin: id }); };
+function dappsView() {
+  const web = globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO, P = S.panel, L = S.dapps;
+  const nets = (d) => `<span class="cx-nets">${d.nets.slice(0, 3).map((k) => coin(k)).join("")}${d.nets.length > 3 ? `<em data-notr>+${d.nets.length - 3}</em>` : ""}</span>`;
+  const ph = S.phishInfo;
+  return `${phead("Connected apps")}<div class="cx-pg">
+    ${web ? `<button class="cx-scan" data-act="scan"><i>${CXI.scan}</i><span><b>Connect an app</b><small>Scan its WalletConnect code</small></span>${CXI.go}</button>
+    ${P.paste ? `<div class="cx-paste"><input data-wcuri placeholder="wc:…" aria-label="WalletConnect link" autocomplete="off" autocapitalize="off" spellcheck="false"/><button class="btn primary" data-act="wc-paste">Connect</button></div>` : `<button class="cx-link" data-act="wc-link">Paste a link instead</button>`}`
+      : ""}
+    ${S.dappsOff ? `<div class="cx-b warn">${CXI.warn}<span>Couldn't reach WalletConnect right now. Check your connection.</span></div>` : ""}
+    ${!L ? `<div class="cx-c cx-load"><span class="sk">&nbsp;</span><span class="sk">&nbsp;</span></div>` : L.length ? `<div class="cx-l"><span>${L.length === 1 ? "1 connected" : `${L.length} connected`}</span>${L.length > 1 ? '<button data-act="dapps-off">Disconnect all</button>' : ""}</div>
+    <div class="cx-c apps">${L.map((d) => `<button class="cx-r" data-act="panel" data-p="dapp" data-o="${esc(d.id)}">${cxApp(d.host, d.icon)}<span class="g"><b data-notr>${esc(d.name)}</b>${d.name === d.host ? "" : `<small data-notr>${esc(d.host)}</small>`}</span>${nets(d)}${CXI.go}</button>`).join("")}</div>`
+      : `<div class="cx-none"><span class="cx-lone">${I.link}</span><b>No connected apps</b><span>${web ? "Scan the code an app shows to connect it." : "Open an app, press Connect and choose Ecrin Wallet. It asks you here first."}</span></div>`}
+    ${web ? "" : `<div class="cx-c"><button class="cx-r" data-act="lists-refresh">${CXI.shield}<span class="g"><b>Scam protection</b><small>${ph ? `${ph.count.toLocaleString(numLoc())} known scam sites · updated ${new Date(ph.at).toLocaleDateString(numLoc())}` : "Tap to download the lists of known scam sites"}</small></span><span class="cx-act">Update</span></button></div>`}
+  </div>`;
+}
+function dappView() {
+  const P = S.panel, d = (S.dapps || []).find((x) => x.id === P.o) || P.was; if (!d) return `${phead("")}<div class="cx-pg"><div class="cx-none"><b>No longer connected</b></div></div>`;
+  P.was = d; const k = d.nets[0] || "eth", fam = NETS[k]?.fam === "sol" ? "sol" : "evm";
+  return `${phead("")}<div class="cx-pg one"><div class="cx-tiles solo">${cxApp(d.host, d.icon, "t")}</div><h2 class="cx-h" data-notr>${esc(d.name)}</h2>${d.name === d.host ? "" : `<p class="cx-p" data-notr>${esc(d.host)}</p>`}
+    <div class="cx-c">${cxWallet(fam, k, d.nets.length === 1 ? cxNetName(k) : "")}${d.nets.length > 1 ? `<div class="cx-r"><span class="m">Networks</span><span class="cx-nets v">${d.nets.slice(0, 6).map((n) => coin(n)).join("")}${d.nets.length > 6 ? `<em data-notr>+${d.nets.length - 6}</em>` : ""}</span></div>` : ""}${d.at ? `<div class="cx-r"><span class="m">Connected on</span><span class="v" data-notr>${esc(cxDay(d.at))}</span></div>` : ""}
+      <button class="cx-r" data-act="panel" data-p="perms"><span class="g">Token permissions</span>${CXI.go}</button></div>
+    <p class="cx-fine c">It can see your address and ask for approvals. It can't move anything on its own.</p>
+    <button class="btn cx-cut" data-act="dapp-off" data-o="${esc(d.id)}">Disconnect</button></div>`;
 }
 
 /* ------------------------------------------------------------------ requests from websites */
@@ -6899,69 +6938,80 @@ async function startApproval() {
   if (S.req === r) render();
 }
 
+/* The connect, sign and approve screens, and the apps you're connected to. The site's address is always written out: an
+   icon or a name can be copied, an address can't. */
+const CX_DIA = '<svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"><path d="M16 5 25.5 16 16 27 6.5 16z"/><path d="M16 11.5 19.9 16 16 20.5 12.1 16z"/></svg>';
+const CX_SVG = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const CXI = { ok: CX_SVG('<path d="m5.5 12.5 4.2 4.2L18.5 8"/>'), lock: CX_SVG('<rect x="5.5" y="10.5" width="13" height="9" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'), shield: CX_SVG('<path d="M12 3.5 5.5 6v5.2c0 4.2 2.7 7.6 6.5 9.3 3.8-1.700 6.5-5.1 6.5-9.3V6z"/><path d="m9.300 12 2 2 3.600-4"/>'), go: '<svg class="ch" viewBox="0 0 24 24"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></svg>', down: CX_SVG('<path d="M12 6v12M7 13l5 5 5-5"/>'), warn: CX_SVG('<path d="M12 4 3.500 19h17z"/><path d="M12 10v4M12 16.700v.1"/>'), scan: CX_SVG('<path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15M8 12h8"/>') };
+const cxApp = (host, icon, cls = "") => { const l = esc(String(host || "?").replace(/^(www|app)\./, "").slice(0, 1).toUpperCase()); return `<span class="cx-a ${icon && (icon.startsWith("data:") || LOGO_OK.has(icon)) ? "ok" : ""} ${cls}" aria-hidden="true"><b data-notr>${l}</b>${icon && !LOGO_BAD.has(icon) ? `<img src="${esc(icon)}" alt="" decoding="sync" referrerpolicy="no-referrer"/>` : ""}</span>`; };
+const cxNetName = (k) => { const N = NETS[k]; return !N ? "Ethereum" : N.fam === "sol" ? (k === "solm" ? "Solana" : "Solana Devnet") : N.real ? N.name : `${N.name} ${N.net}`; };
+const cxNet = (k, name) => `<span class="cx-net">${coin(k)}${name ? `<span>${esc(name)}</span>` : ""}</span>`;
+const cxWallet = (fam, k, name) => { const a = fam === "sol" ? ACCT?.sol?.publicKey?.toBase58() : ACCT?.evm?.address; return `<div class="cx-r">${acctIc(curAcct())}<span class="g"><b data-notr>${esc(acNm(curAcct()?.name))}</b><small data-notr>${esc(a ? cxShort(a) : "")}</small></span>${cxNet(k, name)}</div>`; };
+const cxTiles = (host, icon, st = "") => `<div class="cx-tiles ${st}">${cxApp(host, icon, "t")}<span class="cx-ln"><i>${st === "on" ? CXI.ok : st === "bad" ? CXI.warn : CXI.lock}</i></span><span class="cx-a t e" aria-hidden="true">${CX_DIA}</span></div>`;
+const cxUsdc = (k, ad) => { const N = NETS[k], real = N?.fam === "sol" ? String(N.usdcMint || (N.real ? SOL_USDC.mainnet : SOL_USDC.devnet)) : N?.E?.usdc; return !!real && String(ad).toLowerCase() === String(real).toLowerCase(); };
+const cxKnown = (k, ad) => cxUsdc(k, ad) || !!OWN_LOGO[logoKeyOf(k, ad)]; // any other token shows its address: a name can be copied
+/** A coin on this screen: the real logo only when its address is the real one (a fake "USDC" shows a letter). */
+function cxCoin(k, x) {
+  const N = NETS[k]; if (x.addr && cxUsdc(k, x.addr)) return coin("usdc"); if (!x.addr) return /SOL$/.test(x.unit) ? coin("sol") : x.unit === N?.unit ? coin(N.unit === "ETH" ? "eth" : k) : `<span class="coin tk">${esc(String(x.unit).slice(0, 1))}</span>`;
+  return tokPic(k, x.addr, x.unit || "?");
+}
+const cxShort = (a) => (/^0x/i.test(a) ? `${a.slice(0, 6)}…${a.slice(-4)}` : short(a));
+const cxNum = (v) => esc(S.lang === "fr" ? String(v).replace(/,/g, "\u202f").replace(".", ",") : v), cxDay = (ms) => new Date(ms).toLocaleDateString(numLoc(), { year: "numeric", month: "short", day: "numeric" });
+
 function approveView() {
   const R = S.req;
   if (!R) return `<div class="splash">${LOGO}</div>`;
-  if (R.gone) return `<div class="ap"><div class="ap-gone">${I.clock}<b>${R.nowallet ? "No wallet yet" : "This request has ended"}</b><span>${R.nowallet ? "Open Ecrin Wallet from the toolbar to create or import a wallet, then try again on the site." : "The site withdrew it, or it was already answered."}</span><button class="btn" onclick="window.close()">Close</button></div></div>`;
-  const site = R.site, pv = R.pv, kind = R.kind;
-  const netName = R.fam === "sol" ? (R.chain ? solIsMain(R.chain) : isMain()) ? "Solana Mainnet" : "Solana Devnet" : (() => { const n = Object.values(NETS).find((x) => x.E?.chainId === Number(R.chainId)); return n ? `${n.name} ${n.net}` : "Ethereum"; })();
-  const netKey = R.fam === "sol" ? "sol" : (Object.values(NETS).find((x) => x.E?.chainId === Number(R.chainId))?.key || "eth");
-  const title = { mode: "Switch Ecrin to Mainnet?", connect: "Connect to this site?", sign: "Sign a message", solmsg: "Sign a message", typed: "Sign a permission", tx: "Approve a transaction", soltx: R.send ? "Approve a transaction" : "Sign a transaction" }[kind];
-  const banners = [];
-  if (site.phish) banners.push(["bad", `<b>Known scam site.</b> ${esc(site.host)} is on a phishing list. Sites like this copy real apps to steal money. Ecrin strongly advises you to reject.`]);
-  if (site.like) banners.push(["bad", site.like.kind === "chars" ? `<b>Look-alike address.</b> ${esc(site.host)} uses letters that imitate other letters, a common phishing trick.` : `<b>Look-alike site.</b> ${esc(site.host)} looks like <b>${esc(site.like.like)}</b>, but it isn't. Check the address bar carefully.`]);
+  if (R.gone) return `<div class="cx"><div class="cx-mid"><span class="cx-lone">${I.clock}</span><h2 class="cx-h">${R.nowallet ? "No wallet yet" : "This request has ended"}</h2><p class="cx-p">${R.nowallet ? "Open Ecrin Wallet from the toolbar to create or import a wallet, then try again on the site." : "The site withdrew it, or it was already answered."}</p></div><div class="cx-f one"><button class="btn primary" onclick="window.close()">Close</button></div></div>`;
+  const site = R.site, pv = R.pv, kind = R.kind, host = esc(site.host), H = `<span class="cx-host" data-notr>${host}</span>`;
+  const at = R.fam === "sol" ? null : Object.values(NETS).find((x) => x.E?.chainId === Number(R.chainId)), mainSol = R.chain ? solIsMain(R.chain) : isMain();
+  const netKey = R.fam === "sol" ? (mainSol ? "solm" : "sol") : at?.key || "eth", netName = R.fam !== "sol" && !at ? "Ethereum" : cxNetName(netKey);
+  if (R.done) return `<div class="cx"><div class="cx-mid">${cxTiles(site.host, site.icon, "on")}<h2 class="cx-h">You're connected</h2><p class="cx-p">${R.wc ? "Go back to the app to continue. You can disconnect any time in Settings." : "You can disconnect any time in Settings."}</p></div>${R.wc ? '<div class="cx-f one"><button class="btn primary" data-act="ap-done">Done</button></div>' : ""}</div>`;
+  const bad = site.phish || site.like, icon = bad ? null : site.icon, banners = [];
+  if (site.phish) banners.push(["bad", `<b>Known scam site.</b> ${host} is on a phishing list. Sites like this copy real apps to steal money. Ecrin strongly advises you to reject.`]);
+  if (site.like) banners.push(["bad", site.like.kind === "chars" ? `<b>Look-alike address.</b> ${host} uses letters that imitate other letters, a common phishing trick.` : `<b>Look-alike site.</b> ${host} looks like <b>${esc(site.like.like)}</b>, but it isn't. Check the address bar carefully.`]);
   if (!site.https) banners.push(["warn", "This site isn't secure (no https). Anyone on your network could change what it shows you."]);
   if (kind === "connect" && (S.guard?.bet || committed(COMMIT.bet)) && isBetting(site.host)) banners.push(["warn", "This looks like a betting site. You asked Ecrin to warn you about these."]);
-  if (kind === "connect" && site.first && !site.phish && !site.like) banners.push(["note", "You haven't connected to this site before. Only connect to sites you trust."]);
-  for (const d of pv?.danger || []) banners.push(["bad", esc(d)]);
+  const A = pv?.ask;
+  for (const d of pv?.danger || []) banners.push(["bad", d === A?.said ? (A.t === "send" ? "<b>This moves money.</b> Once you sign, anyone can carry it out, without asking you again." : "<b>Only sign if you trust this site.</b> Scammers use this kind of permission to empty wallets.") : esc(d)]);
   if (pv?.blocked) banners.push(["bad", esc(pv.blocked)]);
   if (pv?.fail) banners.push(["warn", esc(pv.fail)]);
-  for (const n of pv?.notes || []) banners.push(["note", esc(n)]);
-  const risky = site.phish || site.like || (pv?.danger || []).length > 0 || ((kind === "tx" || kind === "soltx") && !!pv?.fail);
-  const loading = kind !== "connect" && kind !== "mode" && !pv;
-  const row = (sign, x) => `<div class="ap-r">${/^(staked )?SOL$/.test(x.unit) ? coin("sol") : x.unit === "USDC" ? coin("usdc") : x.unit === "ETH" ? coin("eth") : x.unit === "POL" ? coin("pol") : `<span class="coin tk">${esc(String(x.unit).slice(0, 1))}</span>`}<b class="${sign === "−" ? "out" : "in"}">${sign}${esc(frNum(x.amt))} ${esc(x.unit)}</b>${x.to ? `<small>to ${esc(short(x.to))}</small>` : ""}</div>`;
-  let body = "";
-  if (kind === "mode") body = `<div class="ap-card"><div class="ap-li">${I.warn}<span>${esc(site.host)} uses <b>${esc(R.netName || "a Mainnet network")}</b>, a real-money network. Ecrin is in <b>Testnet</b> mode, so it can't connect there.</span></div><div class="ap-li">${I.check}<span>Switching shows your real balances and lets this site ask for approvals on Mainnet. You can switch back any time in Settings → Networks.</span></div></div>`;
-  else if (kind === "connect") body = `<div class="ap-card"><div class="ap-li">${I.check}<span>See your ${R.fam === "sol" ? "Solana" : "Ethereum"} address and balances</span></div><div class="ap-li">${I.check}<span>Ask you to approve transactions</span></div><div class="ap-li no">${I.x}<span>Move anything without your approval</span></div></div>`;
-  else if (loading) body = `<div class="ap-card ap-load"><span class="sk">&nbsp;</span><small>Checking exactly what this does…</small></div>`;
-  else if (kind === "sign" || kind === "solmsg") body = `<div class="ap-lbl">${pv.signin ? "Sign-in message" : "Message"}</div><pre class="ap-msg">${esc(pv.text)}</pre><p class="ap-fine">Signing a message costs nothing and moves nothing${pv.raw ? ", unless the data is a hidden permission" : ""}.</p>`;
-  else if (kind === "typed" && pv.blocked) body = "";
-  else if (kind === "typed") body = `<div class="ap-lbl">${esc(pv.title)}</div><div class="ap-card ap-fields">${(pv.fields || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v.length > 46 ? short(v) : v)}</b></div>`).join("")}</div>`;
-  else {
-    const lv = pv.leaves || [], gt = pv.gets || [];
-    body = `<div class="ap-lbl">What leaves your wallet${pv.simulated || (kind === "soltx" && !pv.unseen) ? `<span class="ap-sim">${I.check}Simulated</span>` : ""}</div><div class="ap-card">${lv.length ? lv.map((x) => row("−", x)).join("") : `<div class="ap-r none">Nothing${pv.fail || (pv.unseen && !pv.simulated) ? " that Ecrin could see" : ""}</div>`}</div>
-      ${gt.length ? `<div class="ap-lbl">What you receive</div><div class="ap-card">${gt.map((x) => row("+", x)).join("")}</div>` : ""}
-      <div class="ap-kv">${pv.to ? `<div><span>To</span><b>${esc(short(pv.to))}</b></div>` : ""}<div><span>Network fee</span><b>${esc(pv.fee || "—")}</b></div></div>`;
+  for (const n of pv?.notes || []) banners.push(["nt", esc(n)]);
+  const risky = bad || (pv?.danger || []).length > 0 || ((kind === "tx" || kind === "soltx") && !!pv?.fail), loading = kind !== "connect" && kind !== "mode" && !pv;
+  const ban = banners.map(([k, t]) => `<div class="cx-b ${k}">${k === "nt" ? CXI.shield : CXI.warn}<span>${t}</span></div>`).join("");
+  const head = (t) => `<header class="cx-top">${cxApp(site.host, icon, bad ? "bad" : "")}<div><b data-notr>${host}</b><small>${t}</small></div>${cxNet(netKey, netName)}</header>`;
+  const card = (...rows) => `<div class="cx-c">${rows.filter(Boolean).join("")}</div>`, li = (ic, t) => `<div class="cx-r">${ic}<span class="g">${t}</span></div>`, kv = (k, v) => `<div class="cx-r"><span class="m">${k}</span><span class="v" data-notr>${v}</span></div>`;
+  const more = (label, html) => `<details class="cx-more" ${R.more ? "open" : ""}><summary class="cx-r"><span class="g m">${label}</span>${CXI.go}</summary>${html}</details>`;
+  const plain = (v) => (/^0x[0-9a-fA-F]{40}$/.test(v) ? `<span class="ad">${esc(v)}</span>` : esc(v.length > 160 ? v.slice(0, 120) + "…" + v.slice(-20) : v));
+  const fields = (f) => `<div class="cx-kvs">${(f || []).map(([k, v]) => `<div><span${/^(Signing for|Contract)$/.test(k) ? "" : " data-notr"}>${esc(k)}</span><b data-notr>${plain(String(v))}</b></div>`).join("")}</div>`;
+  let body;
+  if (loading) body = `${head({ sign: "wants a signature", solmsg: "wants a signature", typed: "wants a signature" }[kind] || "wants to make a transaction")}<div class="cx-c cx-load"><span class="sk">&nbsp;</span><span class="sk">&nbsp;</span><small>Checking exactly what this does…</small></div>`;
+  else if (kind === "mode") body = `${cxTiles(site.host, icon, bad ? "bad" : "")}<h2 class="cx-h">Switch Ecrin to Mainnet?</h2><p class="cx-p">${H} <span>uses a real-money network:</span> <b${R.netName ? " data-notr" : ""}>${esc(R.netName || "Mainnet")}</b></p>${ban}${card(li(CXI.ok, "Shows your real balances"), li(CXI.ok, "Lets this site ask to connect there"), li(CXI.lock, "Nothing moves without your approval"))}`;
+  else if (kind === "connect") body = `${cxTiles(site.host, icon, bad ? "bad" : "")}<h2 class="cx-h"><span>Connect to</span>${H}</h2>${site.first && !bad && site.https ? `<span class="cx-chip">${CXI.shield}First time here. Check the address.</span>` : ""}${ban}
+    ${card(cxWallet(R.fam, netKey, netName))}${card(li(CXI.ok, "See your address and balances"), li(CXI.ok, "Ask you to approve transactions"), li(CXI.lock, "Nothing moves without your approval"))}`;
+  else if ((kind === "sign" || kind === "solmsg") && pv.siwe && !ban) body = `${cxTiles(site.host, icon)}<h2 class="cx-h"><span>Sign in to</span>${H}</h2><p class="cx-p">This proves the wallet is yours.</p>${card(cxWallet(R.fam, netKey, netName))}
+    ${card(pv.siwe.says && `<div class="cx-r"><span class="g cx-says" data-notr>“${esc(pv.siwe.says)}”</span></div>`, li(CXI.ok, "Costs nothing, moves nothing"), li(CXI.ok, "Made for this site and this wallet"), more("Read the full message", `<pre class="cx-msg" data-notr>${esc(pv.text)}</pre>`))}`;
+  else if (kind === "sign" || kind === "solmsg") body = `${head("wants a signature")}<h2 class="cx-h l">Sign this message?</h2>${ban}<div class="cx-c"><pre class="cx-msg" data-notr>${esc(pv.text)}</pre></div>${pv.blocked || (pv.danger || []).length ? "" : `<p class="cx-fine">${pv.raw ? "Signing a message costs nothing and moves nothing, unless the data is a hidden permission." : "Signing a message costs nothing and moves nothing."}</p>`}`;
+  else if (kind === "typed" && pv.blocked) body = `${head("wants a signature")}<h2 class="cx-h l">Ecrin blocked this request</h2>${ban}`;
+  else if (kind === "typed" && A) {
+    const amt = A.all ? `<b>${A.unit ? "All your" : "All your tokens"}</b>${A.unit ? `<b data-notr>${esc(A.unit)}</b>` : ""}` : A.amt == null ? "<b>Your tokens</b>" : `<b data-notr>${cxNum(A.amt)}${A.unit ? ` ${esc(A.unit)}` : ""}</b>`, L = String(A.amt || "").length + String(A.unit || "").length;
+    body = `${head(A.t === "send" ? "wants to move money" : "wants a permission")}<div class="cx-big ${L > 24 ? "xs" : L > 13 ? "sm" : ""}"><span>${A.t === "send" ? "Send from your wallet" : "Let it take, without asking again"}</span><div class="n">${cxCoin(netKey, { addr: A.addr, unit: A.unit || "?" })}${amt}</div>${!A.unit && !A.all && A.amt != null ? "<small>raw units: Ecrin couldn't read this token</small>" : ""}</div>${ban}
+    ${card(A.to && kv(A.t === "send" ? "To" : "Who can take it", esc(cxShort(A.to))), A.addr && !A.unit && kv("Token", esc(cxShort(A.addr))), A.until && (A.until < Date.now() ? `<div class="cx-r"><span class="m">Until</span><span class="v">Already expired</span></div>` : kv("Until", esc(cxDay(A.until)))), more("All the details", fields(pv.fields)))}`;
   }
-  const label = kind === "mode" ? "Switch to Mainnet" : kind === "connect" ? "Connect" : kind === "tx" || (kind === "soltx" && R.send) ? "Approve" : "Sign";
-  return `<div class="ap">
-    <header class="ap-top"><span class="ap-site"><i class="${site.phish || site.like ? "bad" : ""}">${esc(site.host.replace(/^www\./, "").slice(0, 1).toUpperCase())}</i><span><b>${esc(site.host)}</b><small>${site.https ? "wants to use Ecrin Wallet" : "not secure"}</small></span></span><span class="ap-net">${coin(netKey)}${esc(netName)}</span></header>
-    <h2 class="ap-h">${title}</h2>
-    ${banners.map(([k, t]) => `<div class="ap-b ${k}">${k === "note" ? I.shield : I.warn}<span>${t}</span></div>`).join("")}
-    ${body}
-    ${R.err ? `<div class="ap-b bad">${I.warn}<span>${esc(R.err)}</span></div>` : ""}
-    <div class="ap-foot">
-      ${risky ? `<label class="ap-risk"><input type="checkbox" data-act="ap-risk" ${R.risk ? "checked" : ""}/> I understand the risk and still want to continue</label>` : ""}
-      <div class="ap-btns"><button class="btn" data-act="ap-no">Reject</button>${pv?.blocked ? "" : `<button class="btn primary ${risky ? "risky" : ""}" data-act="ap-ok" ${R.busy || loading || (risky && !R.risk) ? "disabled" : ""}>${R.busy ? "Working…" : label}</button>`}</div>
-    </div>
+  else if (kind === "typed") body = `${head("wants a signature")}<h2 class="cx-h l">Sign this?</h2>${ban}<div class="cx-c"><div class="cx-ttl" data-notr>${esc(pv.title)}</div>${fields(pv.fields)}</div>`;
+  else {
+    const lv = pv.leaves || [], gt = pv.gets || [], side = (sign, l, x) => `<div class="${sign}">${cxCoin(netKey, x)}<span class="g"><small><span>${l}</span>${x.addr && !cxKnown(netKey, x.addr) ? `<span data-notr> · ${esc(cxShort(x.addr))}</span>` : ""}</small><b data-notr>${cxNum(x.amt)} ${esc(x.unit)}</b></span></div>`;
+    const seen = pv.simulated || (kind === "soltx" && !pv.unseen), none = `<div class="none">${CXI.lock}<span class="g"><small>You send</small><b>${pv.fail || (pv.unseen && !pv.simulated) ? "Nothing that Ecrin can see" : "Nothing"}</b></span></div>`;
+    body = `${head("wants to make a transaction")}<div class="cx-sw ${gt.length ? "" : "solo"}"><div class="side">${lv.length ? lv.map((x) => side("out", "You send", x)).join("") : none}</div>${gt.length ? `<div class="ar">${CXI.down}</div><div class="side">${gt.map((x) => side("in", "You receive", x)).join("")}</div>` : ""}</div>${seen && !pv.fail && !(pv.danger || []).length ? `<div class="cx-ok">${CXI.shield}<span>Tested on a copy of the network first</span></div>` : ""}${ban}
+    ${card((pv.to || lv[0]?.to) && kv("To", esc(cxShort(pv.to || lv[0].to))), kv("Network fee", esc(frNum(pv.fee ? trText(pv.fee, S.lang) : "—"))))}`;
+  }
+  const label = kind === "mode" ? "Switch to Mainnet" : kind === "connect" ? "Connect" : kind === "tx" || (kind === "soltx" && R.send) ? "Approve" : pv?.siwe && !ban ? "Sign in" : "Sign";
+  const off = R.busy || loading;
+  return `<div class="cx"><div class="cx-body">${body}${R.err ? `<div class="cx-b bad">${CXI.warn}<span>${esc(R.err)}</span></div>` : ""}</div>
+    <div class="cx-foot"><i class="cx-cue" aria-hidden="true">${CXI.down}</i>${risky && !pv?.blocked ? `<button class="cx-ck" role="checkbox" aria-checked="${!!R.risk}" data-act="ap-risk"><i>${CXI.ok}</i><span>I understand the risk and still want to continue</span></button>` : ""}
+    <div class="cx-f ${pv?.blocked ? "one" : ""}"><button class="btn" data-act="ap-no">Reject</button>${pv?.blocked ? "" : `<button class="btn primary ${risky ? "risky" : ""}" data-act="ap-ok" data-off="${off ? 1 : ""}" ${off || (risky && !R.risk) ? "disabled" : ""}>${R.busy ? "Working…" : label}</button>`}</div></div>
   </div>`;
 }
 
-async function loadSites() {
-  const { sites = {} } = await local.get("sites");
-  const stats = await local.get("phishList").then((x) => x.phishList).catch(() => null);
-  if (S.panel?.p === "sites") { S.panel.sites = sites; S.panel.list = stats ? { at: stats.at, count: stats.count } : null; renderPanel(); }
-}
-function sitesView() {
-  const P = S.panel, list = Object.entries(P.sites || {}).filter(([, v]) => v.sol || v.evm).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-  return `${phead("Connected sites")}
-    <p class="p-intro">Sites you allowed to see your address and ask for approvals. Disconnecting stops them asking.</p>
-    <section class="list">${list.length ? list.map(([o, v]) => `<div class="arow"><span class="coin tk">${esc(new URL(o).hostname.slice(0, 1).toUpperCase())}</span><span class="ar-t"><b>${esc(new URL(o).hostname)}</b><small>${[v.sol && "Solana", v.evm && "Ethereum"].filter(Boolean).join(" · ")}</small></span><button class="btn sm" data-act="site-off" data-o="${esc(o)}">Disconnect</button></div>`).join("")
-      : `<div class="empty">${I.link}<b>No connected sites</b><span>When a site asks to connect, Ecrin shows it here.</span></div>`}</section>
-    <div class="list-h"><b>Phishing protection</b><span>${P.list ? `updated ${new Date(P.list.at).toLocaleDateString(numLoc())}` : "not downloaded yet"}</span></div>
-    <p class="sub pad">${P.list ? `${P.list.count.toLocaleString("en-US")} known scam sites are blocked before they can ask for anything.` : "Ecrin downloads public lists of scam sites (MetaMask and ScamSniffer) once a day."} Look-alike addresses of popular apps are flagged too.</p>
-    <div class="vacts"><button class="btn" data-act="lists-refresh">Update now</button></div>`;
-}
 
 /* ------------------------------------------------------------------ swap (Jupiter) and staking: coming soon */
 
@@ -7976,10 +8026,13 @@ const BR_ORDER = Object.keys(BR_COINS);
 const bxCoins = (all) => { const m = new Map(); for (const id of all) { const k = brGrp(id); if (!m.has(k)) m.set(k, []); m.get(k).push(id); } for (const v of m.values()) v.sort((a, b) => BR_ORDER.indexOf(brK(a)) - BR_ORDER.indexOf(brK(b))); return m; };
 // A coin logo that doesn't load (blocked, moved) turns into the coin's first letter instead of a broken picture.
 // (a token's logo first tries its second address; a letter comes only when neither has a picture)
-document.addEventListener("error", (e) => { const im = e.target; if (im?.tagName !== "IMG") return; const c = im.closest(".coin.img"); if (!c) return;
-  LOGO_BAD.add(im.getAttribute("src")); const u2 = im.dataset.u2; if (u2 && !LOGO_BAD.has(u2)) { delete im.dataset.u2; im.src = u2; return; }
+document.addEventListener("error", (e) => { const im = e.target; if (im?.tagName !== "IMG") return; const cx = im.closest(".cx-a"), c = im.closest(".coin.img"); if (!c && !cx) return;
+  LOGO_BAD.add(im.getAttribute("src")); if (cx) return im.remove(); const u2 = im.dataset.u2; if (u2 && !LOGO_BAD.has(u2)) { delete im.dataset.u2; im.src = u2; return; }
   c.className = "coin letter"; c.style.setProperty("--h", String((String(im.dataset.l || "?").charCodeAt(0) * 47) % 360)); c.textContent = im.dataset.l || "?"; }, true);
-document.addEventListener("load", (e) => { const c = e.target?.tagName === "IMG" && e.target.closest(".coin.img.ld"); if (c) { c.classList.remove("ld"); LOGO_OK.add(e.target.getAttribute("src")); } }, true);
+// Connect and sign screens: while there is more to read below, the edge above the buttons fades, and an arrow says so.
+const cxCue = () => { const b = document.querySelector(".cx-body"); if (b) b.classList.toggle("more", b.scrollHeight - b.clientHeight - b.scrollTop > 6); };
+document.addEventListener("scroll", (e) => { if (e.target?.classList?.contains("cx-body")) { if (S.req) S.req.y = e.target.scrollTop; cxCue(); } }, { capture: true, passive: true }); document.addEventListener("toggle", (e) => { if (S.req && e.target?.classList?.contains("cx-more")) { S.req.more = e.target.open; cxCue(); } }, true); addEventListener("resize", cxCue);
+document.addEventListener("load", (e) => { const a = e.target?.tagName === "IMG" && e.target.closest(".cx-a"); if (a) { a.classList.add("ok"); LOGO_OK.add(e.target.getAttribute("src")); } const c = e.target?.tagName === "IMG" && e.target.closest(".coin.img.ld"); if (c) { c.classList.remove("ld"); LOGO_OK.add(e.target.getAttribute("src")); } }, true);
 addEventListener("online", () => LOGO_BAD.clear());
 /** The coin's own logo, without a network badge (the network is chosen with the toggles). */
 const bxLogo = (id) => (brIsTok(id) ? tokIc(id) : coin(brLogo(id)));

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import * as web3 from "@solana/web3.js";
 import * as ethers from "ethers";
-import { makeApprovals, solRights } from "../src/approve.js";
+import { makeApprovals, solRights, plainSignIn } from "../src/approve.js";
 
 const TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", STAKE = "Stake11111111111111111111111111111111111111", SYS = "11111111111111111111111111111111";
 const kp = web3.Keypair.generate(), me = kp.publicKey, evil = web3.Keypair.generate().publicKey, mint = web3.Keypair.generate().publicKey, acct = web3.Keypair.generate().publicKey, prog = web3.Keypair.generate().publicKey;
@@ -78,4 +78,14 @@ const p2 = "0x87517c45" + c.encode(["address", "address", "uint160", "uint48"], 
 noSim = true; red(await evm(p2, P2), /take ALL your TST/); o = await evm(); assert.ok(o.unseen && !o.simulated);
 const ap = "0x095ea7b3" + c.encode(["address", "uint256"], [evilE, ethers.MaxUint256]).slice(2); red(await evm(ap), /take ALL/); noSim = false; logs = [appr(ethers.MaxUint256)]; red(await evm(ap), /take ALL/);
 console.log("approve: Ethereum permissions seen inside other contracts, Permit2 included ✓");
+
+// A sign-in is shown short only when it is in the standard form, for this very site and wallet, with nothing added.
+{
+  const A = "0x71C7656EC7ab88b098defB751B7401B5f6d8976F", H = "app.uniswap.org", S = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+  const m = ({ h = H, a = A, says = "Sign in to Uniswap.", end = "", uri = `https://${H}` } = {}) => `${h} wants you to sign in with your Ethereum account:\n${a}\n\n${says ? says + "\n\n" : ""}URI: ${uri}\nVersion: 1\nChain ID: 1\nNonce: 8fj2k1\nIssued At: 2026-12-27T20:00:00Z${end}`;
+  assert.equal(plainSignIn(m(), H, A).says, "Sign in to Uniswap."); assert.equal(plainSignIn(m({ says: "", a: A.toLowerCase() }), H, A).says, "");
+  assert.ok(plainSignIn(m({ end: "\nExpiration Time: 2026-12-28T00:00:00Z" }), H, A)); assert.ok(plainSignIn(`jup.ag wants you to sign in with your Solana account:\n${S}\n\nHello`, "jup.ag", S));
+  for (const o of [{ h: "evil.example" }, { uri: "https://evil.example" }, { a: "0x" + "1".repeat(40) }, { says: "One\nTwo" }, { end: "\nSomething more" }, { end: "\nNonce: again" }, { end: "\nResources:\n- urn:recap:x" }]) assert.equal(plainSignIn(m(o), H, A), null, JSON.stringify(o));
+}
+console.log("approve: only a plain sign-in for this site and wallet is shown short ✓");
 process.exit(0);

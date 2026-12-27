@@ -17,6 +17,8 @@ const SOL_METHODS = ["solana_signTransaction", "solana_signAndSendTransaction", 
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
+/** The app's own icon, https only (its address is always shown next to it). */
+export const appIcon = (m) => (m?.icons || []).find((u) => /^https:\/\/[^\s"'<>]{4,400}$/.test(u)) || null;
 /** Turns a WalletConnect request into the request shape the approval screen and signer already understand. */
 export function toRequest(method, params, chainId, evmAddr) {
   const evmChain = Number(String(chainId).split(":")[1]);
@@ -63,7 +65,7 @@ export async function startWC({ solAddr, evmAddr, onProposal, onRequest, onChang
     reject: (p) => kit.rejectSession({ id: p.id, reason: getSdkError("USER_REJECTED") }),
     answer: (r, result) => kit.respondSessionRequest({ topic: r.topic, response: { id: r.id, jsonrpc: "2.0", result } }),
     refuse: (r, msg) => kit.respondSessionRequest({ topic: r.topic, response: { id: r.id, jsonrpc: "2.0", error: { code: 5000, message: msg || "The user rejected the request." } } }),
-    sessions: () => Object.values(kit.getActiveSessions()).map((s) => ({ topic: s.topic, name: s.peer.metadata.name, url: s.peer.metadata.url, icon: s.peer.metadata.icons?.[0] })),
+    sessions: () => Object.values(kit.getActiveSessions()).map((s) => ({ topic: s.topic, name: s.peer.metadata.name, url: s.peer.metadata.url, icon: appIcon(s.peer.metadata), chains: [...new Set(Object.entries(s.namespaces || {}).flatMap(([k, n]) => n.chains || (n.accounts || []).map((a) => a.split(":").slice(0, 2).join(":")) || [k]))] })),
     disconnect: async (topic) => { await kit.disconnectSession({ topic, reason: getSdkError("USER_DISCONNECTED") }); onChange?.(); },
   };
 }
