@@ -1,7 +1,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { findToken, fromLifi, TOKEN_ADDR } from "./tokenfind.js";
 const T = "0xdAC17F958D2ee523a2206206994597C13D831ec7", S = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", X = "0x514910771AF9Ca656af840dff83E8264EcF986CA";
 const pair = (chainId, address, usd, liq, quote = T) => ({ chainId, baseToken: { address, name: "Chainlink", symbol: "LINK" }, quoteToken: { address: quote }, priceUsd: usd, liquidity: { usd: liq } });
-const KNOWN = { [`1/${T}`]: { address: T, symbol: "USDT", name: "USDT", priceUSD: "0.9995" }, [`1151111081099710/${S}`]: { address: S, symbol: "USDC", name: "USD Coin", priceUSD: "1" } };
+const KNOWN = { [`1/${T.toLowerCase()}`]: { address: T, symbol: "USDT", name: "USDT", priceUSD: "0.9995" }, [`1151111081099710/${S}`]: { address: S, symbol: "USDC", name: "USD Coin", priceUSD: "1" } };
 const web = async (u) => { const x = new URL(u).searchParams, t = KNOWN[`${x.get("chain")}/${x.get("token")}`]; return t ? Response.json(t) : new Response("{}", { status: 400 }); };
 const lifi = (q, get = web) => () => fromLifi(q, {}, get), down = async () => new Response("", { status: 503 });
 const never = () => { throw Error("not needed"); };

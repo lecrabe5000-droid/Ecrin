@@ -20,7 +20,7 @@ export function fromMarkets(d, q) {
 export async function fromLifi(q, env = {}, get = fetch) {
   const evm = /^0x[0-9a-f]{40}$/i.test(q), nets = Object.entries(LIFI).filter(([, c]) => (c === "solana") !== evm); if (/::/.test(q)) return [];
   const got = await Promise.all(nets.map(async ([id, chain]) => {
-    const r = await get(`https://li.quest/v1/token?chain=${id}&token=${encodeURIComponent(q)}`, { headers: env.LIFI_API_KEY ? { "x-lifi-api-key": env.LIFI_API_KEY } : {}, signal: AbortSignal.timeout(5000) }).catch(() => null);
+    const r = await get(`https://li.quest/v1/token?chain=${id}&token=${encodeURIComponent(evm ? q.toLowerCase() : q)}`, { headers: env.LIFI_API_KEY ? { "x-lifi-api-key": env.LIFI_API_KEY } : {}, signal: AbortSignal.timeout(5000) }).catch(() => null);
     if (r?.status === 400 || r?.status === 404) return false; // not a token there
     const t = r?.ok ? await r.json().catch(() => null) : null; if (!t) return null;
     return same(t.address, q) ? coin(chain, t.address, { name: t.name, symbol: t.symbol, thumb: t.logoURI, usd: t.priceUSD }) : false;
