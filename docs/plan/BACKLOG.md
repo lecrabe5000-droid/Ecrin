@@ -64,7 +64,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
      contracts: evm-pauser unpause, and `noDeposits` in extension/src/sui.js.
   2. **[P0] Security reports: DONE Dec 26.** The first reply is sent; credit the reporter once the contracts are replaced.
      The second report (Dec 26, test networks only) is confirmed and answered Dec 26; publish its fix with the review branch, then tell the reporter to retest and credit them.
-  3. **[P0] Security replies:** the first seven are SENT (owner, Dec 27). Two more to send tonight, texts in chat; one other email was a copy of the Dec 22 report, already fixed and answered. Tell each reporter to retest, and credit them, once their fix is published.
+  3. **[P0] Security replies:** ALL SENT (owner, Dec 27), the last two included; one other email was a copy of the Dec 22 report, already fixed and answered. Tell each reporter to retest, and credit them, once their fix is published.
   4. **[P0] Reown dashboard: DONE Dec 26, confirmed Dec 27** (owner).
   5. **[P1] 0.30.196: phone test DONE Dec 26 (owner: everything works); public on Google Play since Dec 26.** Left to check on a phone when there's a moment:
      copied words and keys leave the clipboard after 60 s, Android refuses screenshots of them, the moving Safe cards are smooth.
