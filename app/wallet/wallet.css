@@ -7230,6 +7230,9 @@ html:root:root[data-theme] #panel .pfoot.rv-foot:not(#z) { grid-template-columns
 .iv-c { white-space: nowrap; color: var(--ink); }
 .iv-say .mono { white-space: nowrap; }
 
+/* From what amount a watcher hears about a withdrawal */
+.ex-f.w-am { flex-wrap: wrap; margin: 8px 0 8px; padding: 0; overflow: visible; } .w-am button:disabled { opacity: .5; } .w-amn { margin: 0 2px 14px; font-size: 15.5px; line-height: 1.45; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

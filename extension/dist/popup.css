@@ -7229,3 +7229,6 @@ html:root:root[data-theme] :is(#panel, #under) .pfoot.rv-foot:not(#z) { grid-tem
 :is(#panel, #under) .pfoot.iv-foot:not(#z) { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 10px; } :is(#panel, #under) .iv-foot .btn { width: 100%; margin: 0; }
 .iv-c { white-space: nowrap; color: var(--ink); }
 .iv-say .mono { white-space: nowrap; }
+
+/* From what amount a watcher hears about a withdrawal */
+.ex-f.w-am { flex-wrap: wrap; margin: 8px 0 8px; padding: 0; overflow: visible; } .w-am button:disabled { opacity: .5; } .w-amn { margin: 0 2px 14px; font-size: 15px; line-height: 1.45; }

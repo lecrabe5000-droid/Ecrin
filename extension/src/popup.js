@@ -11,6 +11,7 @@ import { newPhrase, isPhrase, normalize, seal, open, deriveAccount, strength, WO
 import { NETS, BASE, USDC_BASE, engine as engine0, modeNets, setPendingHook, setSafeTokens } from "./chains.js";
 import { txEvents, setPrivate, PROXY, solIsMain, evmOfMode } from "./netmode.js";
 import { SOL_USDC } from "../../app/config-tokens.js";
+import { AMOUNTS, setText, askText } from "../../app/alert-amount.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
 import { bioEnable, bioUnlock, bioName, bioPossible, bioForget } from "./bio.js";
@@ -5886,6 +5887,8 @@ const actions = {
     S.backup = { ...S.backup, done: true }; await local.set({ backup: S.backup }); P.words = P.quiz = null; P.step = "done"; renderPanel(); render(); haptic("success"); },
   // Back to where the check was started: Recovery phrase, or Home when it came from the reminder.
   "watch-retry": () => { const P = S.panel; if (P?.p !== "watch") return; P.err = null; P.data = null; P.toks = null; renderPanel(); },
+  "watch-min": (el) => watchAmount(S.panel, Number(el.dataset.v)),
+  "watch-min-retry": () => watchAmount(S.panel),
   "watch-toks": () => { const P = S.panel; if (P?.p !== "watch") return; watchToks(P); renderPanel(); },
   "bk-close": () => { S.panel.step = "form"; goBack(); },
   "pk-open": (el) => { S.panel.ki = +el.dataset.i; renderPanel(); }, "pk-list": () => { S.panel.ki = null; renderPanel(); },
@@ -9135,13 +9138,31 @@ async function watchToks(P) {
   } catch (_) { err = true; }
   P.toks = { list: list.sort((a, b) => a.sym.localeCompare(b.sym)), err, busy: false }; if (S.panel === P) renderPanel();
 }
+/** From what amount this watcher hears about a withdrawal: read back, or set (usd given). Their wallet signs it, so nobody
+ *  holding the owner's key can raise it. Kept by the alert server, which is what sends the alerts. */
+async function watchAmount(P, usd) {
+  if (P?.p !== "watch" || P.amBusy) return; const was = P.am; P.amBusy = true; P.amErr = null; if (usd != null) P.am = usd; if (S.panel === P && usd != null) renderPanel();
+  try {
+    if (globalThis.ECRIN_DEMO) P.am = usd ?? P.am ?? 0;
+    else {
+      const me = ACCT.evm.address, at = now(), sig = await ACCT.evm.signMessage(usd == null ? askText(me, P.o, at) : setText(me, P.o, usd, at));
+      const res = await fetch(`${globalThis.ECRIN_WEB ? "" : "https://ecrinprotocol.app"}/api/alerts/amount`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ watcher: me, owner: P.o, at, sig, ...(usd == null ? {} : { usd }) }) });
+      const j = await res.json().catch(() => ({})); if (!res.ok || typeof j.usd !== "number") throw new Error(j.error || "Your alert amount can't be reached right now. Try again in a minute."); P.am = j.usd;
+    }
+    if (usd != null) haptic("light");
+  } catch (e) { P.am = was; P.amErr = e instanceof TypeError ? "Your alert amount can't be reached right now. Try again in a minute." : e.message; }
+  P.amBusy = false; if (S.panel === P) renderPanel();
+}
+const watchAmountCard = (P) => `<div class="set-h">Alert me about</div>
+  <div class="ex-f w-am" role="group" aria-label="Alert me about">${AMOUNTS.map((v) => `<button data-act="watch-min" data-v="${v}" aria-pressed="${P.am === v}" ${P.am == null && !P.amErr ? "disabled" : ""}>${v ? `$${v.toLocaleString(numLoc())} or more` : "Every withdrawal"}</button>`).join("")}</div>
+  ${P.amErr ? `<p class="co-err" role="alert">${esc(P.amErr)}</p>${P.am == null ? `<button class="btn sm" data-act="watch-min-retry">Try again</button>` : ""}` : `<p class="sub w-amn">${P.am ? "Smaller ones in the same day are added up. Rule changes, rescues and claims always alert you. In US dollars; only you can change this." : "Rule changes, rescues and claims always alert you too. Only you can change this."}</p>`}`;
 function watchView() {
   const P = S.panel, N = NETS[P.k], title = P.as === "watcher" ? "Watching a Safe" : "A Safe you'd inherit";
   const me = ACCT?.evm?.address;
   // the network's own clock (what the contract checks), not the phone's
   const t = P.data ? P.data.t0 + Math.floor((Date.now() - P.data.at) / 1000) : now();
   if (!P.data) { if (!P.loading && !P.err) { P.loading = true; // a failed read waits for "Try again": retrying on every redraw froze the screen
-    (async () => { try { const e = await v2Eng(P.k); const [roles, v, t0] = await Promise.all([e.v2.fetch(P.o), e.v2.vault(P.o), e.chainTime().catch(() => now())]); P.data = { roles, v, t0, at: Date.now() }; if (P.as === "watcher") watchToks(P); } catch (e) { P.err = errText(e).replace(/ and nothing was sent\. Try again in a moment\.$/, ". Try again in a moment."); } P.loading = false; if (S.panel === P) renderPanel(); })(); }
+    (async () => { try { const e = await v2Eng(P.k); const [roles, v, t0] = await Promise.all([e.v2.fetch(P.o), e.v2.vault(P.o), e.chainTime().catch(() => now())]); P.data = { roles, v, t0, at: Date.now() }; if (P.as === "watcher") { watchToks(P); if (P.am == null && String(roles?.watcher || "").toLowerCase() === String(me || "").toLowerCase()) watchAmount(P); } } catch (e) { P.err = errText(e).replace(/ and nothing was sent\. Try again in a moment\.$/, ". Try again in a moment."); } P.loading = false; if (S.panel === P) renderPanel(); })(); }
     return `${phead(title)}${P.err ? `<p class="co-err pad">${esc(P.err)}</p><button class="btn" data-act="watch-retry">Try again</button>` : `<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`}`; }
   const { roles: r, v } = P.data, day = (s) => new Date(s * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const b = (act, label, extra = "", pri = false) => `<button class="btn ${pri ? "primary" : ""}" data-act="${act}" ${extra} ${P.busy ? "disabled" : ""}>${label}</button>`;
@@ -9162,6 +9183,7 @@ function watchView() {
       ${r.claimReadyAt ? `<div class="ap-card w-alert"><b>Someone is claiming this Safe</b><p class="sub">Their heir can take it over on ${day(r.claimReadyAt)}.</p>${r.claimVetoed ? `<p class="fine">You already stopped one claim; this one can only be stopped by the owner using their Safe.</p>` : b("wt-do", "Stop the claim", 'data-op="cancelClaim"', true)}</div>` : ""}
       <div class="set-h">Leaving the Safe</div>${ws.length ? `<div class="sets">${ws.map((w) => `<div class="srow w-row"><span class="ar-t"><b>${esc(w.txt)}</b>${w.tag ? `<small class="mono">${esc(w.tag)}</small>` : ""}<small><span>${esc(whereTo(w.dest))}</span> · <span>${w.readyAt > t ? clockTxt(w.readyAt - t) : "ready"}</span></small></span>${b("wt-do", "Cancel", `data-op="${w.tok ? "cancelTokenWithdrawal" : "cancelWithdrawal"}" data-id="${w.id}" ${w.tok ? `data-t="${esc(w.tok)}"` : ""} aria-label="${esc(trText("Cancel", S.lang))} ${esc(w.txt)}"`)}</div>`).join("")}</div>` : more ? "" : `<p class="sub pad-s">Nothing is leaving.</p>`}${more}
       ${cs.length ? `<div class="set-h">Rule changes waiting</div><div class="sets">${cs.map((c) => `<div class="srow w-row"><span class="ar-t"><b>${esc(c.txt)}</b><small>${c.readyAt > t ? clockTxt(c.readyAt - t) : "ready"}</small>${c.fixed ? `<small>Only the owner can stop this one.</small>` : ""}</span>${c.fixed ? "" : b("wt-do", "Cancel", `data-op="${c.tok ? "cancelTokenChange" : "cancelChange"}" data-id="${c.id}" ${c.tok ? `data-t="${esc(c.tok)}"` : ""}`)}</div>`).join("")}</div>` : ""}
+      ${watchAmountCard(P)}
       <div class="co-pts"><p>You can stop withdrawals and rule changes, and freeze the Safe for 72 hours once a week. You can never move the money or change the rules.</p></div>
       <div class="pfoot w-acts">${b("wt-do", canFreeze ? "Freeze for 72 hours" : "Freeze used this week", `data-op="freeze" ${canFreeze ? "" : "disabled"}`)}${canOff ? b("wt-do", "Switch off their rescue key", 'data-op="disableRescueKey"') : ""}</div>`;
   } else {

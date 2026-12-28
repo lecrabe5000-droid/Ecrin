@@ -40,6 +40,7 @@ import { TRON_DEPLOYED } from "../app/deployments-tron.js";
 import { faucetSend } from "./faucet.js";
 import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from "./relay.js";
 import { handlePrices } from "./prices.js";
+import { readAmount, usdOfEvent, staysQuiet } from "./alertmin.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
 import { emailFrom, emailPage, webPage } from "./email.js";
 import { RECV, goodAddr, readBalances, step as recvStep, receivedText, assetKey } from "./received.js";
@@ -146,6 +147,8 @@ export class AlertHub extends DurableObject {
     try { this.sql.exec("ALTER TABLE pending ADD COLUMN also TEXT"); } catch (_) {}
     this.sql.exec("CREATE TABLE IF NOT EXISTS faucet (addr TEXT, ip TEXT, at INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS relay_log (k TEXT, at INTEGER)");
+    // Safe v2: the amount from which a watcher wants alerts, and what started leaving each watched Safe in the last day
+    this.sql.exec("CREATE TABLE IF NOT EXISTS watch_min (watcher TEXT, owner TEXT, usd INTEGER, at INTEGER, PRIMARY KEY (watcher, owner)); CREATE TABLE IF NOT EXISTS watch_day (owner TEXT, k TEXT, usd REAL, at INTEGER, PRIMARY KEY (owner, k));");
     this.sql.exec("CREATE TABLE IF NOT EXISTS relay_finish (net TEXT, owner TEXT, at INTEGER, PRIMARY KEY (net, owner))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS reports (at INTEGER, ip TEXT, text TEXT, contact TEXT, info TEXT)");
     // Price alerts: one notification when a coin goes above or below a price, then the alert is gone.
@@ -396,6 +399,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/cosafe" && request.method === "POST") return await this.cosafe(request);
       if (url.pathname === "/rampset" && request.method === "POST") { const { ext, data } = await request.json(); const now = Date.now(); this.sql.exec("DELETE FROM ramp WHERE at < ?", now - 7 * 86400_000); this.sql.exec("INSERT OR REPLACE INTO ramp (ext, data, at) VALUES (?, ?, ?)", String(ext).slice(0, 80), JSON.stringify(data).slice(0, 4000), now); return json({ ok: true }); }
       if (url.pathname === "/rampget") { const r = this.sql.exec("SELECT data, at FROM ramp WHERE ext = ?", url.searchParams.get("ext") || "").toArray()[0]; return json(r ? { ...JSON.parse(r.data), at: r.at } : null); }
+      if (url.pathname === "/watchmin" && request.method === "POST") return this.watchMin(await request.json());
       if (url.pathname === "/pushkey") return json({ key: vapidPublic((await this.vapid()).publicJwk) });
       if (url.pathname === "/pushsub" && request.method === "POST") return this.pushSubscribe(await request.json());
       if (url.pathname === "/pushtest" && request.method === "POST") return this.pushTest(await request.json());
@@ -961,6 +965,7 @@ export class AlertHub extends DurableObject {
     const E = WATCH_EVM[net], V = E?.safeV2;
     if (!V?.address || E.real) return;
     const ck = `cursor2_${net}_${V.address.toLowerCase()}`; // a new contract starts from its own fresh cursor
+    let prices = null;
     const subs = new Set(this.watched(net, "owner").map((a) => String(a).toLowerCase()));
     await this.scan(net, E, ck, async (from, to, url) => {
     if (subs.size) {
@@ -977,9 +982,18 @@ export class AlertHub extends DurableObject {
           if (q) { Object.assign(d.event, { amount: JSON.parse(q.data).amount }); this.sql.exec("DELETE FROM snaps WHERE net = ? AND k = ?", net, key); }
         }
         const who = v2Recipients(d.event, d.owner, await rolesOf(d.event.type === "moved" ? d.event.to : d.owner));
+        // what it's worth, added to the last day's (each withdrawal once): for the watcher's alert amount
+        let worth = null;
+        if (d.event.type === "requested") {
+          prices ||= await handlePrices(new Request("https://hub/api/prices"), this.env).then((x) => x.json()).then((j) => j?.prices || {}).catch(() => ({}));
+          worth = usdOfEvent(d.event, E.unit, prices);
+          this.sql.exec("DELETE FROM watch_day WHERE at < ?", now - 2 * 86400);
+          if (worth != null) this.sql.exec("INSERT OR IGNORE INTO watch_day (owner, k, usd, at) VALUES (?, ?, ?, ?)", d.owner.toLowerCase(), `${net}:${d.event.asset?.unit || ""}:${d.event.id}`, worth, now);
+        }
         for (const [addr, role] of who) {
           const a = addr.toLowerCase();
           if (!subs.has(a)) continue;
+          if (role === "watcher" && this.watchQuiet(d.event, d.owner, a, worth, now)) continue;
           // (a new owner opens their own Safe; a watcher or an heir opens the wallet's page about this one)
           const open = (lang) => [role === "newOwner" ? { label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/wallet/?net=${net}&go=vault` } : lookLink(d.event, net, SITE, d.event.type === "moved" ? d.event.to : d.owner, role, lang)];
           await this.notify(net, { col: "owner", val: a }, (lang) => {
@@ -990,6 +1004,24 @@ export class AlertHub extends DurableObject {
       }
     }
     });
+  }
+
+  /** Safe v2: a watcher sets, or reads back, the amount from which withdrawals alert them. Signed by their own wallet, and
+   *  never older than what's kept, so an earlier choice can't be sent again by someone else. */
+  watchMin(b, now = Math.floor(Date.now() / 1000)) {
+    const q = readAmount(b, now); if (q.error) return json({ error: q.error }, 400);
+    const cur = this.sql.exec("SELECT usd, at FROM watch_min WHERE watcher = ? AND owner = ?", q.watcher, q.owner).toArray()[0];
+    if (q.usd === undefined) return json({ usd: cur?.usd || 0 });
+    if (cur && q.at <= cur.at) return json({ error: "That was changed a moment ago. Try again." }, 409);
+    if (!cur && (this.sql.exec("SELECT COUNT(*) AS n FROM watch_min WHERE watcher = ?", q.watcher).one().n >= 50 || this.sql.exec("SELECT COUNT(*) AS n FROM watch_min").one().n >= 50_000)) return json({ error: "Too many Safes right now." }, 429);
+    this.sql.exec("INSERT OR REPLACE INTO watch_min (watcher, owner, usd, at) VALUES (?, ?, ?, ?)", q.watcher, q.owner, q.usd, q.at);
+    return json({ usd: q.usd });
+  }
+  /** Whether this withdrawal is below what the watcher asked to hear about, all of the last 24 hours added up. */
+  watchQuiet(event, owner, watcher, usd, now) {
+    if (event.type !== "requested") return false;
+    const min = this.sql.exec("SELECT usd FROM watch_min WHERE watcher = ? AND owner = ?", watcher.toLowerCase(), owner.toLowerCase()).toArray()[0]?.usd || 0;
+    return min > 0 && staysQuiet(event, min, usd, this.sql.exec("SELECT SUM(usd) AS n FROM watch_day WHERE owner = ? AND at > ?", owner.toLowerCase(), now - 86400).one().n);
   }
 
   /** Reads new contract events on one Ethereum-style network for the owners someone watches. */
