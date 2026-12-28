@@ -32,8 +32,8 @@ require('./h.js')(store,async h=>{const p=h.p;await O.onboard(h);console.log(TAG
    case'load':all=null;break;}
   const vals={all,vault:undefined,activity:act,people:{at:Date.now(),list:people},rescues:resc,upgrades:ups,allWait:st==='load'?new Set(['eth']):new Set(),allSlow:new Set()};
   for(const k in vals)Object.defineProperty(S,k,{configurable:true,get:()=>vals[k],set(){}});
-  S.vtOpen={};S.vtTip=st==='multi'?{delay:true,limit:true}:{};
-  if(S.panel?.p!=='vault')document.querySelector('[data-act="tb-go"][data-p="vault"]')?.click();else{S.panel.vtMore=st==='multi';renderPanel()}
+  S.vtOpen=st==='multi'?{hist:true}:{};S.vtTile=null;
+  if(S.panel?.p!=='vault')document.querySelector('[data-act="tb-go"][data-p="vault"]')?.click();else renderPanel()
  },st);
  for(const st of (process.env.ONLY||'asked,frozen,frozen2,rescueout,rescuein,heir,checkin,upgrading,upgrade,multi,big,protected-now,done,stale,down,load').split(',')){
   await p.setViewportSize({width:390,height:844});await put(st);await h.W(st==='asked'?2600:350);const bad=[];

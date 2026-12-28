@@ -25,7 +25,7 @@ require('./h.js')(store,async h=>{const p=h.p;p.on('dialog',d=>d.accept());
  if(!process.env.FAST)await open('nosafe');
  await (await s.createVault(0,K.ethers.ZeroAddress,0)).wait();if(!process.env.FAST)await open('empty');
  await (await s.deposit({value:K.ethers.parseEther('5')})).wait();await open('protected',{low:1});
- await p.evaluate(()=>document.querySelectorAll('.vt-rule .vt-row').forEach(b=>b.click()));await h.W(400);console.log('CHECK tips',(await check()).join(' | ')||'ok');
+ await p.evaluate(()=>document.querySelectorAll('.vq-t').forEach(b=>b.click()));await h.W(400);console.log('CHECK tips',(await check()).join(' | ')||'ok');
  await (await s.requestWithdrawal(A0,K.ethers.parseEther('0.25'))).wait();await open('one',{low:1});
  await (await s.requestWithdrawal(K.ethers.Wallet.createRandom().address,K.ethers.parseEther('0.85'))).wait();await open('two');
  await p.evaluate(()=>document.querySelector('.vt-hd [data-act=hide]').click());await h.W(600);console.log('hidden leaks:',(await p.evaluate(()=>document.querySelector('#panel .vt').innerText)).match(/\$[\d,.]+|\d[\d.,]* ETH|\d+%/g));await see('hidden');await p.evaluate(()=>document.querySelector('.vt-hd [data-act=hide]').click());await h.W(500);

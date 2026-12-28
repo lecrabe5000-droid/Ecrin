@@ -1,6 +1,7 @@
 // Ecrin Wallet popup. Two accounts on every network: Wallet (spend instantly) and Safe (the
 // Ecrin vault: anything leaving waits its delay and can be cancelled). One recovery phrase, encrypted on disk;
 // while unlocked it sits only in the browser's memory (chrome.storage.session) and is wiped by auto-lock.
+import { safeListRows } from "./safelist.js";
 import { recvTokenKey } from "../../app/config-tokens.js";
 import { startCrashReports, reportMessage } from "./crash.js";
 import { usedIndexes } from "./discover.js";
@@ -4601,6 +4602,8 @@ const vtNote = (title, body, btn = "", info = "", tone = "wait") => `<article cl
 const vtLeft = (at, t) => at <= t ? "Ready" : `<span data-until="${at}" data-fmt="until">${untilTxt(at - t)}</span>`;
 const vtSec = (title, side, body, cls = "") => `<section class="vt-sec ${cls}"><div class="vt-ln vt-sh"><h2>${title}</h2>${side}</div>${body}</section>`;
 const vtRow = (icon, title, sub, act) => `<button class="vt-row" ${act}><span class="vt-bdg">${vtI(icon, 19)}</span><span class="vt-st"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="vt-ch">${vtI("go", 16)}</span></button>`;
+/** One row that opens: a title and one line, the rest inside. */
+const vtFold = (key, icon, title, sub, body, cls = "") => { const on = !!S.vtOpen?.[key]; return `<article class="vt-rec vqp vq-f ${cls}${on ? " open" : ""}"><button class="vq-fb" data-act="vt-rec" data-k="${key}" aria-expanded="${on}"><span class="vt-ch0">${vtI(icon, 20)}</span><span class="vt-st"><b>${title}</b><small>${sub}</small></span><span class="vt-ch">${vtI("go", 16)}</span></button><div class="vt-det" ${on ? "" : "inert"}><div>${body}</div></div></article>`; };
 /** "24 h", "72 h", "7 days": a delay as people say it. */
 const vtDelay = (s) => delay(s);
 const vtAt = (ms) => { const d = new Date(ms); return `${d.toLocaleDateString(numLoc(), { month: "short", day: "numeric" })} · ${d.toLocaleTimeString(numLoc(), { hour: "numeric", minute: "2-digit" })}`; };
@@ -4657,11 +4660,11 @@ function vaultView() {
   const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.noPx = g.noPx !== false && i.usd == null; g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
   const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
   const ageMin = S.snapAt ? Math.round((Date.now() - S.snapAt) / 60000) : 0;
-  const assets = coins.map((c) => {
+  const coinRow = (c) => {
     const fd = c.noPx ? 4 : Math.min(4, c.dec || 4), n = `${mask((Math.floor(c.sav * 10 ** fd + 1e-6) / 10 ** fd).toLocaleString(numLoc(), { maximumFractionDigits: fd }))} ${esc(c.unit)}`, old = c.nets.some((x) => slowNames.includes(x)) && ageMin >= 10;
     const sub = old ? `Updated ${ageMin} min ago` : c.nets.length > 1 ? `<span data-notr>${n}</span> · <span>${c.nets.length} networks</span>` : `<span data-notr>${n}</span>`;
     const sh = (c.val / cv) * 100, pc = `${sh < 1 ? "<1" : coins.length > 1 && sh > 99 ? ">99" : Math.round(sh)}${S.lang === "fr" ? "\u00a0" : ""}%`;
-    return `<button class="vt-row" data-act="tok" data-u="${c.unit}">${coin(c.tok ? c.coin : c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="vt-st"><b>${c.name}</b><small>${sub}</small></span><span class="vt-st r"><b>${c.noPx ? "—" : mask(money(c.val))}</b>${coins.length > 1 && !c.noPx ? `<small>${mask(pc)}</small>` : ""}</span></button>`; }).join("");
+    return `<button class="vq-r" data-act="tok" data-u="${c.unit}"><span class="vq-ic">${coin(c.tok ? c.coin : c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}</span><span class="vt-st"><b>${c.name}</b><small>${sub}</small></span><span class="vt-st r"><b>${c.noPx ? "—" : mask(money(c.val))}</b>${coins.length > 1 && !c.noPx ? `<small>${mask(pc)}</small>` : ""}</span></button>`; };
 
   // ---- state
   const frozen = safes.filter((r) => r.v.main.lockedUntil && r.v.main.lockedUntil > t), allFrozen = safes.length && frozen.length === safes.length;
@@ -4688,42 +4691,53 @@ function vaultView() {
   const urgent = `${fzNote}${ownerCards()}${rescueCards()}${upgradeCard("running")}`;
   const acts = vtActs(vtBtn("Protect", `data-act="safe-pick" data-n="${S.net}" data-p="protect"`, { pri: !ready.length }) + vtBtn("Withdraw", `data-act="safe-pick" data-p="withdraw"`, { off: stale }));
 
-  // ---- withdrawals: one card each. Cancel is always there; Release only once it's ready.
-  const only1 = pend.length + done.length === 1, open = (key) => S.vtOpen?.[key] ?? false;
+  // ---- one list: everything in your Safe, coin by coin, and under each coin what's on its way out of it. A coin is
+  // always there until its money has left: on its own row, or on its withdrawal's when the whole of it is leaving.
+  // Cancel is always there; Release only once it's ready.
+  const isOpen = (key) => S.vtOpen?.[key] ?? false;
   const line = (l, v) => `<div class="vt-ln"><span>${l}</span><b data-notr>${v}</b></div>`;
-  const record = ({ key, title, sub, tone = "", lines, side = "", btns = "" }) => `<article class="vt-rec${open(key) ? " open" : ""}"><div class="vt-ln"><button class="vt-sm" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${open(key)}"><b>${title}<i class="vt-ch">${vtI("go", 13)}</i></b><small class="${tone}">${sub}</small></button>${side}</div><div class="vt-det" ${open(key) ? "" : "inert"}><div>${lines}</div></div>${btns}</article>`;
-  const recs = pend.map((x) => {
-    const left = x.readyAt - t, ready = left <= 0, co = isCo(x.r.k), asked = vtAsked(x), off = !!x.r.stale;
-    const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
-    const to = own ? "<span>to your Wallet</span>" : `<span data-notr>${S.lang === "fr" ? "vers" : "to"} ${esc(nm || (x.dest === undefined ? x.ds || "" : short(String(x.dest))))}</span>`;
+  const ringOf = (x, left) => { const D = Number(x.r.v?.main?.withdrawDelay) || 0, f = left <= 0 ? 1 : D ? Math.max(0.03, Math.min(1, 1 - left / D)) : 0.03; return `<svg class="vq-ring${left <= 0 ? " go" : ""}" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19.6"/><circle cx="21" cy="21" r="19.6" pathLength="100" style="--f:${(f * 100).toFixed(1)}"/></svg>`; };
+  const record = ({ key, ic, title, sub, tone = "", lines, side = "", btns = "", val = "" }) => `<article class="vt-rec vq-w${isOpen(key) ? " open" : ""}"><div class="vq-r">${ic}<button class="vt-sm" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${isOpen(key)}"><b>${title}</b><small class="${tone}">${sub}</small></button><span class="vq-e">${val ? `<b class="vq-v">${val}</b>` : ""}${side}</span></div><div class="vt-det" ${isOpen(key) ? "" : "inert"}><div>${lines}</div></div>${btns}</article>`;
+  const numOf = (x) => Number(x.amount) / (x.a === "usdc" ? USDC_BASE : isTokA(x.a) ? 10 ** tokMeta(x.r.k, tokAddrOf(x.a)).dec : BASE);
+  // short in the list (never rounded up), in full inside
+  const amtShort = (x) => { const n = numOf(x), d = n >= 1000 ? 2 : 4; return n && n < 10 ** -d ? amtOn(x.amount, x.a, x.r.k) : (Math.floor(n * 10 ** d + 1e-6) / 10 ** d).toLocaleString(numLoc(), { maximumFractionDigits: d }); };
+  const wdRow = (x, part) => {
+    const left = x.readyAt - t, ready = left <= 0, co = isCo(x.r.k), asked = vtAsked(x), off = !!x.r.stale, unit = unitOfA(x.a, x.r.k), usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
+    const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null, who = esc(nm || (x.dest === undefined ? x.ds || "" : short(String(x.dest))));
     const at = `data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"`;
     const cancel = vtBtn("Cancel", `data-act="cancel-w" ${at}`, { off }), rel = ready && !co;
-    return record({ key: pendKey(x), title: `<span data-notr>${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}</span> ${to}`, tone: only1 && !co ? "" : ready ? "go" : "wait",
-      sub: only1 && !co ? "Still in your Safe until you release it" : `${ready ? `<span>${co ? "Ready to leave" : "Ready to release"}</span>` : `<span>${co ? "Leaves in" : "Ready in"}</span> <span data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`} · <span>${netOf(x.r.k)}</span>`,
-      lines: `${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}`,
+    const when = ready ? `<span>${co ? "Ready to leave" : "Ready to release"}</span>` : `<span>${co ? "Leaves in" : "Ready in"}</span> <span data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`;
+    return record({ key: pendKey(x), ic: `<button class="vq-ic" data-act="tok" data-u="${esc(unit)}" data-n="${x.r.k}" aria-label="${esc(unit)}">${ringOf(x, left)}${assetCoinOn(x)}</button>`,
+      title: `<span data-notr>${mask(amtShort(x))} ${esc(unit)}</span>${part ? " <span>leaving</span>" : ""}`, tone: ready ? "go" : "wait", val: usd && (!part || rel) ? mask(money(usd)) : "", // part of a coin: its own row says what it is worth
+      // anywhere but your own Wallet, where it goes is said first
+      sub: `${own || !who ? "" : `<span class="vq-to" data-notr>${S.lang === "fr" ? "Vers" : "To"} ${who}</span>`}${when}`,
+      lines: `${line("Amount", `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unit)}`)}${usd ? line("Value", mask(money(usd))) : ""}${own || who ? line("Going to", own ? trText("Your Wallet", S.lang) : who) : ""}${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}${co ? "" : `<p>Funds stay in your Safe until you release them.</p>`}`,
       side: rel ? "" : cancel, btns: rel ? vtActs(cancel + vtBtn("Release", `data-act="execute" ${at} data-d="${esc(String(x.dest))}"`, { pri: true, off })) : "" });
-  }).join("");
+  };
+  const inSafe = safeListRows(coins, pend, (x) => unitOfA(x.a, x.r.k), numOf).map((o) => (o.c ? coinRow(o.c) : wdRow(o.w, o.part))).join("");
   const recsDone = done.map((e) => {
     const c = e.t === "cancel", a = e.a || "native", own = isMine(e.w.dest);
-    return record({ key: `done:${e.k}:${a}:${e.w.id}`, title: `<span data-notr>${mask(amtE({ ...e, n: e.n ?? e.w.n }))} ${esc(e.sym || unitOfA(a, e.k))}</span> <span>${c ? "kept in your Safe" : "released"}</span>`, tone: "ok",
+    return record({ key: `done:${e.k}:${a}:${e.w.id}`, ic: `<span class="vq-ic ok">${vtI("check", 18)}</span>`, title: `<span data-notr>${mask(amtE({ ...e, n: e.n ?? e.w.n }))} ${esc(e.sym || unitOfA(a, e.k))}</span> <span>${c ? "kept in your Safe" : "released"}</span>`, tone: "ok",
       sub: `<span>${c ? "Cancelled" : own ? "Now in your Wallet" : "Released"}</span> · <span>${netOf(e.k)}</span>`,
       lines: `${!c && !own ? line("To", esc(short(String(e.w.dest || "")))) : ""}${e.w.at ? line(c ? "Original ready time" : "Eligible for release", vtAt(e.w.at * 1000)) : ""}${line(c ? "Cancelled" : "Released", vtAt(e.at))}` });
-  }).join("");
-  const stays = !only1 && pend.some((x) => !isCo(x.r.k)) ? `<p class="vt-hint">Funds stay in your Safe until you release them.</p>` : "";
+  }).join(""), doneSec = recsDone ? `<div class="vqp vq-done">${recsDone}</div>` : "";
   const protNote = prot ? vtNote("Funds protected", `<span data-notr>${mask(amtE(prot))} ${esc(prot.sym || (prot.a === "usdc" ? "USDC" : NETS[prot.k]?.unit || ""))}</span> <span>added to your Safe on ${netOf(prot.k)}.</span>`, "", vtI("check", 18), "ok") : "";
 
-  // ---- the rules in force. One value when every network has the same; otherwise "Varies", with each network inside.
-  const rule = (id, title, vals, info) => { const u = uniq(vals.map((v) => v[1])), on = !!S.vtTip?.[id];
-    return `<div class="vt-rule"><button class="vt-row" data-act="vt-tip" data-k="${id}" aria-expanded="${on}"><span class="vt-st"><b>${title}</b></span><span class="vt-v">${u.length > 1 ? "Varies" : u[0]}</span><span class="vt-ch">${vtI("go", 15)}</span></button><div class="vt-tip"${on ? "" : " hidden"}><p>${info}</p>${u.length > 1 ? vals.map(([k, v]) => `<div class="vt-ln"><span>${netOf(k)}</span><b>${v}</b></div>`).join("") : ""}<button class="vt-lk" data-act="panel" data-p="rules">Change in Rules</button></div></div>`; };
+  // ---- the rules in force, as tiles. One value when every network has the same; otherwise "Varies", with each network
+  // in the explanation that opens below.
+  let tip = ""; const tileOn = S.vtTile;
+  const rule = (id, title, vals, info) => { const u = uniq(vals.map((v) => v[1])), on = tileOn === id;
+    if (on) tip = `<div class="vqp vq-tip"><p>${info}</p>${u.length > 1 ? vals.map(([k, v]) => `<div class="vt-ln"><span>${netOf(k)}</span><b>${v}</b></div>`).join("") : ""}<button class="vt-lk" data-act="panel" data-p="rules">Change in Rules</button></div>`;
+    return `<button class="vq-t${on ? " on" : ""}" data-act="vt-tile" data-k="${id}" aria-expanded="${on}"><b>${u.length > 1 ? "Varies" : u[0]}</b><small>${title}</small></button>`; };
   const v2s = safes.filter((r) => r.v.v2 && r.v.roles), known = safes.filter((r) => r.v.main.withdrawDelay != null), each = (l, f) => l.map((r) => [r.k, f(r)]);
-  const rules = known.length ? `<div class="vt-rules">${rule("delay", "Withdrawal delay", each(known, (r) => vtDelay(r.v.main.withdrawDelay)), "Every withdrawal waits this long before you can release it. You can cancel until then.")}${rule("limit", "Daily limit", each(known, (r) => (r.v.main.dailyLimit ? `${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}` : "No limit")), "The most that can leave your Safe in one day.")}${rule("trust", "Trusted addresses", each(known, (r) => String(r.v.main.trusted?.length ?? r.v.main.tn ?? 0)), "Addresses you approved in your Safe rules.")}${v2s.length ? rule("rescue", "Rescue key", each(v2s, (r) => (r.v.roles.rescueKey ? "On" : "Not set")), "12 words on paper that can move your Safe to a new wallet. Never share them.") + rule("watch", "Watcher", each(v2s, (r) => (r.v.roles.watcher ? "On" : "Not set")), "Your watcher can stop withdrawals. They can never move your funds.") : ""}</div>` : "";
+  const rules = known.length ? `<div class="vq-ts">${rule("delay", "Delay", each(known, (r) => vtDelay(r.v.main.withdrawDelay)), "Every withdrawal waits this long before you can release it. You can cancel until then.")}${rule("limit", S.lang === "fr" ? "<span data-notr>Limite / jour</span>" : "Daily limit", each(known, (r) => (r.v.main.dailyLimit ? `${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}` : "None")), "The most that can leave your Safe in one day.")}${rule("trust", "Trusted", each(known, (r) => String(r.v.main.trusted?.length ?? r.v.main.tn ?? 0)), "Addresses you approved in your Safe rules.")}${v2s.length ? rule("rescue", "Rescue key", each(v2s, (r) => (r.v.roles.rescueKey ? "On" : "Not set")), "12 words on paper that can move your Safe to a new wallet. Never share them.") + rule("watch", "Watcher", each(v2s, (r) => (r.v.roles.watcher ? "On" : "Not set")), "Your watcher can stop withdrawals. They can never move your funds.") : ""}</div>${tip}` : "";
   const rescue = rescueNets().length ? vtRow("key", "Rescue a Safe", "Move a Safe here with your rescue key", `data-act="panel" data-p="rescue"`) : "";
-  const protection = rules ? vtSec("Protection", `<button class="vt-lk" data-act="panel" data-p="rules">Rules</button>`, rules + rescue) : rescue ? `<section class="vt-sec">${rescue}</section>` : "";
+  const rescueP = rescue ? `<div class="vqp vq-one">${rescue}</div>` : "", protection = rules ? vtSec("Protection", `<button class="vt-lk" data-act="panel" data-p="rules">Rules</button>`, rules + rescueP) : rescueP;
 
   // ---- history
   const K = { vault: ["Safe opened", "lock"], protect: ["Protected", "shield"], auto: ["Protected automatically", "shield"], withdraw: ["Withdrawal started", "clock"], cancel: ["Withdrawal cancelled", "undo"], release: ["Released to Wallet", "up"], freeze: ["Safe frozen", "lock"] };
-  const ev = (S.activity || []).filter((e) => K[e.t]), more = !!S.panel.vtMore;
-  const hist = ev.slice(0, more ? 40 : 3).map((e) => { const n = e.n ?? e.w?.n, unit = esc(e.sym || unitOfA(e.a || "native", e.k)); return `<div class="vt-row"><span class="vt-bdg">${vtI(K[e.t][1], 17)}</span><span class="vt-st"><b>${e.t === "release" && e.w?.dest && !isMine(e.w.dest) ? "Released" : K[e.t][0]}</b><small>${n ? `<span data-notr>${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amtE({ ...e, n }))} ${unit}</span> · ` : ""}<span>${netOf(e.k)}</span></small></span><small data-notr>${e.at ? dayLabel(e.at) : ""}</small></div>`; }).join("");
+  const ev = (S.activity || []).filter((e) => K[e.t]), lastE = ev[0];
+  const hist = ev.slice(0, 40).map((e) => { const n = e.n ?? e.w?.n, unit = esc(e.sym || unitOfA(e.a || "native", e.k)); return `<div class="vt-row"><span class="vt-bdg">${vtI(K[e.t][1], 17)}</span><span class="vt-st"><b>${e.t === "release" && e.w?.dest && !isMine(e.w.dest) ? "Released" : K[e.t][0]}</b><small>${n ? `<span data-notr>${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amtE({ ...e, n }))} ${unit}</span> · ` : ""}<span>${netOf(e.k)}</span></small></span><small data-notr>${e.at ? dayLabel(e.at) : ""}</small></div>`; }).join("");
   // Cancelled withdrawals add up here, but never to more than the Safe holds now (cancelling the same money twice isn't twice the money).
   const cut = ev.filter((e) => e.t === "cancel"), saved = cut.reduce((x, e) => x + usdOfEntry(e), 0);
   const kept = cut.length ? `<div class="vt-kept">${vtI("shield", 18)}<span>Kept after cancellations</span><b>${saved >= 1 && saved <= total && cut.every((e) => e.n) ? mask(money(saved)) : cut.length === 1 ? "1 withdrawal" : `${cut.length} withdrawals`}</b></div>` : "";
@@ -4737,17 +4751,17 @@ function vaultView() {
     ${hero}
     ${urgent}${protection}${people}${foot}</div>`;
   }
-  const assetSec = vtSec("Assets", `<span class="vt-dim">All networks</span>`, `${assets || `<p class="vt-hint">No assets yet</p>`}<button class="vt-row add" data-act="safe-pick" data-p="protect"><span class="vt-bdg">${vtI("plus", 19)}</span><span class="vt-st"><b>Protect on another network</b></span><span class="vt-ch">${vtI("go", 16)}</span></button>`);
-  const histSec = hist ? vtSec("History", ev.length > 3 ? `<button class="vt-lk" data-act="vt-more" aria-expanded="${more}">${more ? "Show less" : "View all"}</button>` : "", hist + kept, "hist") : "";
-  if (wide()) return `<div class="vt vt-w">${vtHead("")}<div class="vt-L">${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}${acts}${urgent}${protNote}${recs}${recsDone}${stays}${foot}</div><div class="vt-R">${assetSec}${protection}${upgradeCard("offer")}${people}${histSec}</div></div>`;
+  const assetSec = vtSec("In your Safe", pend.length ? `<span class="vt-dim">${pend.length} leaving</span>` : "", `${inSafe ? `<div class="vqp">${inSafe}</div>` : `<div class="vqp"><p class="vt-hint">No assets yet</p></div>`}${doneSec}`);
+  const histSec = hist ? vtFold("hist", "clock", "History", `<span>${lastE.t === "release" && lastE.w?.dest && !isMine(lastE.w.dest) ? "Released" : K[lastE.t][0]}</span>${lastE.at ? ` · <span data-notr>${dayLabel(lastE.at)}</span>` : ""}`, hist + kept, "hist") : "";
+  if (wide()) return `<div class="vt vt-w">${vtHead("")}<div class="vt-L">${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}${acts}${urgent}${protNote}${foot}</div><div class="vt-R">${assetSec}${protection}<div class="vq-s">${upgradeCard("offer")}${histSec}</div>${people}</div></div>`;
   return `<div class="vt">${vtHead(mask(totTxt))}
     ${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}
     ${urgent ? `${urgent}<div class="vt-late">${acts}</div>` : acts}
-    ${protNote}${recs}${recsDone}${stays}
+    ${protNote}
     ${assetSec}
     ${protection}
-    ${upgradeCard("offer")}${people}
-    ${histSec}
+    <div class="vq-s">${upgradeCard("offer")}${histSec}</div>
+    ${people}
     ${foot}
   </div>`;
 }
@@ -6404,8 +6418,7 @@ const actions = {
     txRun(async () => (await eng()).staking.reclaim(x, to), () => { P.mode = "home"; P.st = undefined; }, { t: to === "wallet" ? "withdraw" : "reclaim", a: "native", n: x.amount }); },
   // The Safe screen: a withdrawal's details and a rule's explanation open in place (nothing is redrawn)
   "vt-rec": (el) => { const c = el.closest(".vt-rec"), on = c.classList.toggle("open"); (S.vtOpen ||= {})[el.dataset.k] = on; el.setAttribute("aria-expanded", on); c.querySelector(".vt-det").toggleAttribute("inert", !on); },
-  "vt-tip": (el) => { const p = el.nextElementSibling, on = p.hidden; p.hidden = !on; (S.vtTip ||= {})[el.dataset.k] = on; el.setAttribute("aria-expanded", on); },
-  "vt-more": () => { S.panel.vtMore = !S.panel.vtMore; renderPanel(); },
+  "vt-tile": (el) => { S.vtTile = S.vtTile === el.dataset.k ? null : el.dataset.k; haptic("select"); patchPanel(); },
   "cancel-w": async (el) => {
     // Cancelling gets the same sheet as every other money move: live steps, then a clear receipt.
     const k = el.dataset.n, a = el.dataset.a, id = Number(el.dataset.id), N = NETS[k];
@@ -9143,8 +9156,8 @@ function upgradeCard(want) { // "running": an upgrade under way (it comes first)
       ready ? vtBtn("Finish the upgrade", `data-act="up-finish"`, { pri: true }) : vtBtn("Cancel the upgrade", `data-act="up-cancel"`), vtLeft(at, t), ready ? "go" : "wait");
   }
   if (want !== "offer" || !upNets().length) return "";
-  if (upReal(upNets())) return vtNote("Move to the new Safe", "A newer Safe contract closes a gap in how rule changes wait. Your coins move there after your usual delay, and you can cancel until then.", vtBtn("Move my Safe", `data-act="up-start"`, { pri: true }), "Safety update", "go");
-  return vtNote("Upgrade your Safe", "Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.", vtBtn("Upgrade", `data-act="up-start"`, { pri: true }), "Safe v2", "go");
+  if (upReal(upNets())) return vtFold("offer", "shield", "Move to the new Safe", "Safety update", `<p>A newer Safe contract closes a gap in how rule changes wait. Your coins move there after your usual delay, and you can cancel until then.</p>${vtActs(vtBtn("Move my Safe", `data-act="up-start"`, { pri: true }))}`);
+  return vtFold("offer", "shield", "Upgrade your Safe", "Safe v2", `<p>Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.</p>${vtActs(vtBtn("Upgrade", `data-act="up-start"`, { pri: true }))}`);
 }
 // ---- Inviting someone to watch your Safe: a link out, a link back (see invite.js). Nothing goes through a server.
 const isNative = () => !!globalThis.Capacitor?.isNativePlatform?.();
@@ -9198,7 +9211,7 @@ function inviteCard() {
 function peopleCards() {
   loadPeople();
   const list = S.people?.list || []; if (!list.length) return "";
-  return vtSec("Safes you look after", "", list.map((x) => vtRow(x.as === "watcher" ? "eye" : "heir", esc(short(x.owner)), `<span>${x.as === "watcher" ? "You're their watcher" : "You'd inherit it"}</span> · <span>${esc(NETS[x.k].name)}</span>`, `data-act="panel" data-p="watch" data-k="${x.k}" data-o="${esc(x.owner)}" data-as="${x.as}"`)).join(""));
+  return vtSec("Safes you look after", "", `<div class="vqp vq-one">${list.map((x) => vtRow(x.as === "watcher" ? "eye" : "heir", esc(short(x.owner)), `<span>${x.as === "watcher" ? "You're their watcher" : "You'd inherit it"}</span> · <span>${esc(NETS[x.k].name)}</span>`, `data-act="panel" data-p="watch" data-k="${x.k}" data-o="${esc(x.owner)}" data-as="${x.as}"`)).join("")}</div>`);
 }
 /** A token amount from its exact base units, as shown. */
 const tokUnits = (raw, dec) => (Number(raw) / 10 ** Number(dec)).toLocaleString(numLoc(), { maximumFractionDigits: Math.min(Number(dec), 6) });

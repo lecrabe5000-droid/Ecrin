@@ -1028,11 +1028,12 @@ Object.assign(FR, {
   "The most that can leave your Safe in one day.": "Le maximum qui peut quitter votre Safe en une journée.", "Addresses you approved in your Safe rules.": "Les adresses que vous avez approuvées dans les règles du Safe.",
   "12 words on paper that can move your Safe to a new wallet. Never share them.": "12 mots sur papier qui peuvent déplacer votre Safe vers un nouveau portefeuille. Ne les partagez jamais.",
   "Your watcher can stop withdrawals. They can never move your funds.": "Votre veilleur peut arrêter des retraits. Il ne peut jamais déplacer vos fonds.",
+  "In your Safe": "Dans votre Safe", "leaving": "en sortie", "Trusted": "De confiance", "Going to": "Vers",
   "Trusted addresses": "Adresses de confiance", "Rescue key": "Clé de secours", "Released to Wallet": "Libéré vers le Wallet", "Kept after cancellations": "Conservé après annulation", "1 withdrawal": "1 retrait", "View all": "Tout voir",
   "Give yourself time to reconsider.": "Prenez le temps de réfléchir.", "Choose a withdrawal delay. Cancel any time before release.": "Choisissez un délai de retrait. Annulez à tout moment avant la libération.",
   "Your Safe is open. Move funds here to protect them.": "Votre Safe est ouvert. Déplacez-y des fonds pour les protéger.", "Protect funds": "Protéger des fonds", "On-chain · Code not audited": "Sur la blockchain · Code non audité",
 });
-FR_RE.unshift([/^(.+) withdrawal delay$/, (_, d) => `Délai de retrait de ${trText(d, "fr")}`], [/^(.+) frozen$/, "Gelé : $1"], [/^(\d+) days?$/, (_, n) => `${n} jour${n > 1 ? "s" : ""}`], [/^(\d+) networks$/, "$1 réseaux"], [/^(\d+) withdrawals$/, "$1 retraits"],
+FR_RE.unshift([/^(.+) withdrawal delay$/, (_, d) => `Délai de retrait de ${trText(d, "fr")}`], [/^(.+) frozen$/, "Gelé : $1"], [/^(\d+) days?$/, (_, n) => `${n} jour${n > 1 ? "s" : ""}`], [/^(\d+) networks$/, "$1 réseaux"], [/^(\d+) withdrawals$/, "$1 retraits"], [/^(\d+) leaving$/, "$1 en sortie"],
   [/^added to your Safe on (.+)\.$/, "ajoutés à votre Safe sur $1."], [/^Your Safe is open\. Move funds here to protect them with a (.+) delay\.$/, (_, d) => `Votre Safe est ouvert. Protégez vos fonds avec un délai de ${trText(d, "fr")}.`]);
 Object.assign(FR, {
   "Rescue a Safe": "Récupérer un Safe", "Safes you look after": "Safes sous votre garde", "You're their watcher": "Vous êtes son veilleur", "You'd inherit it": "Vous en hériteriez",
