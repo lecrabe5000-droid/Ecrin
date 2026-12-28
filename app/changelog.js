@@ -1,6 +1,16 @@
 // Written by tools/changelog/build.mjs (changelog workflow): every Safe contract deployment, with the date the chain records.
 export const CHANGES = [
  {
+  "chain": "hyperevm",
+  "network": "HyperEVM",
+  "mainnet": true,
+  "what": "Safe, tighter rule changes",
+  "v": 6,
+  "address": "0xB4C707Cb1812Fc6C8D4d6c5847CA591b457A55D0",
+  "url": "https://hyperevmscan.io/address/0xB4C707Cb1812Fc6C8D4d6c5847CA591b457A55D0",
+  "date": "2026-12-28"
+ },
+ {
   "chain": "optimism",
   "network": "Optimism",
   "mainnet": true,
