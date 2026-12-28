@@ -1091,6 +1091,7 @@ const COMMIT_LIST = [[1, "Trusted sends always wait", "Your trusted addresses lo
   [4, "No higher daily limits", "Your daily limits, for every coin, can only go down."],
   [8, "My guardian approves any loosening", "Anything looser also needs your guardian's approval, on top of the wait. Your guardian can be replaced with their approval, never removed."],
   [16, "Betting-site warning, for good", "Ecrin always warns you before a betting site connects. The warning can't be switched off."]];
+const COMMIT_WAITS = 2 | 4 | 8;
 /** Is this commitment on for any of your Safes? */
 const committed = (bit) => openVaults().some((r) => ((r.v?.roles?.commits) || 0) & bit);
 // Betting sites: a short list of the big crypto casinos plus the words they use. Only checked when you turn the warning on.
@@ -5500,22 +5501,25 @@ const actions = {
   },
   "up-start": async () => {
     const nets = upNets(); if (!nets.length) return;
-    if (!yesNo(`Upgrade your Safe to Safe v2?\n\nEverything in your Safe on ${andList(nets.map((r) => NETS[r.k].name))} starts coming back to your Wallet. It waits your usual delay, and you can cancel the whole time. Then one tap moves it into the new Safe, with your rules.`)) return;
-    const me = ACCT.evm.address, done = [], fails = [];
+    if (!yesNo(`${upReal(nets) ? "Move to the new Safe?" : "Upgrade your Safe to Safe v2?"}\n\nEverything in your Safe on ${andList(nets.map((r) => NETS[r.k].name))} starts coming back to your Wallet. It waits your usual delay, and you can cancel the whole time. Then one tap moves it into the new Safe, with your rules.`)) return;
+    const me = ACCT.evm.address, done = [], fails = []; let opened = 0, short = 0;
     for (const r of nets) {
       try {
-        const e = await v2Eng(r.k), m = r.v.main, rules = { withdrawDelay: m.withdrawDelay, ruleDelay: m.ruleDelay, dailyLimit: m.dailyLimit, trusted: (m.trusted || []).map(String) };
+        const e = await v2Eng(r.k), m = r.v.main, rules = { withdrawDelay: m.withdrawDelay, ruleDelay: m.ruleDelay, dailyLimit: m.dailyLimit, trusted: (m.trusted || []).map(String), guardian: m.guardian ? String(m.guardian) : null };
         if (m.available > 0) await e.request("native", me, m.available);
         if (r.v.usdc?.available > 0) await e.request("usdc", me, r.v.usdc.available);
         for (const [ad, t] of Object.entries(r.v.toks || {})) if (rawOf(t, "available") > 0n) await e.request(`tok:${ad}`, me, rawOf(t, "available")); // every other token too
         const v = await e.vault(), mine = (x) => String(x.dest).toLowerCase() === me.toLowerCase();
         const items = [...(v?.main?.withdrawals || []).filter(mine).map((w) => ({ a: "native", id: w.id, n: w.amount, at: w.readyAt })), ...(v?.usdc?.withdrawals || []).filter(mine).map((w) => ({ a: "usdc", id: w.id, n: w.amount, at: w.readyAt })),
           ...Object.entries(v?.toks || {}).flatMap(([ad, t]) => (t.withdrawals || []).filter(mine).map((w) => ({ a: `tok:${ad}`, id: w.id, n: String(w.raw ?? w.amount), at: w.readyAt })))]; // token amounts kept exact, as text
-        if (!items.length) throw new Error("Nothing to move.");
+        if (!items.length) { // an empty Safe has nothing to wait for: open the new one now, with the same rules
+          e.useNew(); if (!(await e.vault())) await e.createVault(rules.withdrawDelay > 86400 ? "strong" : "gentle"); short += await carryRules(e, rules) || 0; opened++; continue;
+        }
         done.push({ k: r.k, owner: me, items, readyAt: Math.max(...items.map((x) => x.at)), rules });
       } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
     }
     if (done.length) { S.upgrades = [...(S.upgrades || []).filter((u) => !done.some((d) => d.k === u.k && d.owner === u.owner)), ...done]; await local.set({ upgrades: S.upgrades }); toast("Upgrade started. Your coins wait your usual delay, then move to your new Safe.", "win"); }
+    if (opened && !done.length) toast(short ? UP_SHORT : "Your new Safe is open, with your rules.", "win");
     if (fails.length) toast(fails[0], "err");
     S.all = null; await refresh(); await loadAll(); renderPanel();
   },
@@ -5528,35 +5532,33 @@ const actions = {
     S.all = null; await refresh(); await loadAll(); renderPanel();
   },
   "up-finish": async (el) => {
-    el.disabled = true; const fails = [], moved = [];
+    el.disabled = true; const fails = [], moved = []; let short = 0;
     for (const u of upsHere()) {
       try {
         const e = await v2Eng(u.k);
         // 1. out of the v1 Safe, into your Wallet (skipping any you already released with the withdrawal card's Release)
         const v1 = await e.vault(), left = (a) => new Set((safeSide(a, v1)?.withdrawals || []).map((w) => w.id));
         for (const x of u.items) if (left(x.a).has(x.id)) await e.execute(x.a, x.id);
-        e.useV2();                                                        // 2. from here on: the v2 contract
+        e.useNew();                                                       // 2. from here on: the newest contract
         if (!(await e.vault())) await e.createVault(u.rules.withdrawDelay > 86400 ? "strong" : "gentle");
         const nat = u.items.filter((x) => x.a === "native").reduce((s, x) => s + x.n, 0), usd = u.items.filter((x) => x.a === "usdc").reduce((s, x) => s + x.n, 0);
+        // (what already went in is remembered: finishing again after a failed step never puts the same coins in twice)
+        const put = async (a, go) => { if (u.put?.includes(a)) return; await go(); u.put = [...(u.put || []), a]; await local.set({ upgrades: S.upgrades }); };
         const fee = await e.reserve("native");
-        if (nat - fee > 0) await e.protect("native", nat - fee);           // 3. into the new Safe (keeping a little for fees)
-        if (usd > 0) await e.protect("usdc", usd);
+        if (nat - fee > 0) await put("native", () => e.protect("native", nat - fee)); // 3. into the new Safe (keeping a little for fees)
+        if (usd > 0) await put("usdc", () => e.protect("usdc", usd));
         // every other token: what came back (a token that keeps a fee on transfers brings back a little less)
         for (const a of [...new Set(u.items.filter((x) => isTokA(x.a)).map((x) => x.a))]) {
           const want = u.items.filter((x) => x.a === a).reduce((s, x) => s + BigInt(x.n), 0n), have = await e.tokWallet(a), n = want < have ? want : have;
-          if (n > 0n) { await e.protect(a, n); await rememberSafeTok(u.k, tokAddrOf(a)); }
+          if (n > 0n) await put(a, async () => { await rememberSafeTok(u.k, tokAddrOf(a)); await e.protect(a, n); });
         }
         // 4. your rules come along: stricter ones apply now; trusted addresses wait your rule delay, as always
-        const v = (await e.vault())?.main;
-        if (v && u.rules.withdrawDelay > v.withdrawDelay) await e.propose({ kind: "SetWithdrawDelay", value: u.rules.withdrawDelay });
-        if (v && u.rules.ruleDelay > v.ruleDelay) await e.propose({ kind: "SetRuleDelay", value: u.rules.ruleDelay });
-        if (u.rules.dailyLimit) await e.propose({ kind: "SetDailyLimit", value: u.rules.dailyLimit });
-        for (const a of u.rules.trusted) await e.propose({ kind: "AddTrusted", value: a });
+        short += await carryRules(e, u.rules) || 0;
         moved.push(u);
       } catch (e) { fails.push(`${NETS[u.k].name}: ${errText(e)}`); }
     }
     S.upgrades = (S.upgrades || []).filter((u) => !moved.includes(u)); await local.set({ upgrades: S.upgrades });
-    toast(fails[0] || "Your Safe is upgraded. Set up your rescue key in Safe settings → People and keys.", fails.length ? "err" : "win");
+    toast(fails[0] || (short ? UP_SHORT : moved.length && moved.every((u) => NETS[u.k].real) ? "Your Safe has moved, with your rules." : "Your Safe is upgraded. Set up your rescue key in Safe settings → People and keys."), fails.length ? "err" : "win");
     S.all = null; await refresh(); await loadAll(); render();
   },
   "tx-speed": (el) => pendingAct(el.dataset.h, "speed"),
@@ -5677,7 +5679,8 @@ const actions = {
       if (k === "strict") jobs.push(["strict", { kind: el.dataset.w === "tw" ? "SetTrustedWaits" : "SetNoExit", value: el.dataset.v === "1" }]);
       if (k === "commit") {
         const bit = Number(el.dataset.v), c = COMMIT_LIST.find((x) => x[0] === bit);
-        if (!c || !confirm(`${trText(c[1], S.lang)}\n\n${trText("This can never be undone: not by you, not by Ecrin, not after any delay. It applies now, on every network where your Safe has commitments.", S.lang)}`)) return;
+        const slow = COMMIT_WAITS & bit; // the ones that could hold the money for good wait first, so a thief can't turn them on
+        if (!c || !confirm(`${trText(c[1], S.lang)}\n\n${trText(slow ? "Once on, this can never be undone: not by you, not by Ecrin. It waits like a looser rule first, and you can cancel it until then." : "This can never be undone: not by you, not by Ecrin, not after any delay. It applies now, on every network where your Safe has commitments.", S.lang)}`)) return;
         // each network adds the switch to the ones it already has (the contract refuses anything that drops one)
         jobs.push(["v2", async (e) => { const r = await e.roles.fetch(ACCT.evm.address); return { kind: "SetCommit", value: ((r?.commits) || 0) | bit }; }]);
       }
@@ -6201,11 +6204,17 @@ const actions = {
       const e = await eng();
       if (m === "check") { if (await e.recovery.check(words)) P.msg = "These words are this Safe's recovery key."; else P.err = "These words aren't this Safe's recovery key."; }
       if (m === "release") { await e.recovery.release(words, el.dataset.id); await logActivity({ t: "release", k }); P.msg = "Released. It's on its way."; P.mode = null; loadAll(); }
-      if (m === "rescue") { const d = await e.recovery.rescueInto(words); P.msg = d.length ? `Moved from ${d.length === 1 ? "your old Safe" : `${d.length} old Safes`}. It arrives in a few minutes.` : "No other Safe of these words has anything to move."; P.mode = null; loadAll(); }
+      if (m === "rescue") { const d = await e.recovery.rescueInto(words); const n = d.done.length, at = Math.max(0, ...d.waiting);
+        P.msg = n ? `Moved from ${n === 1 ? "your old Safe" : `${n} old Safes`}. It arrives in a few minutes.` : at ? `Started. Come back with your words ${relWhen(at)} to finish. The old wallet can't take anything out meanwhile.` : "No other Safe of these words has anything to move."; P.mode = null; loadAll(); }
       haptic(P.err ? "error" : "success");
     } catch (x) { P.err = x.message; haptic("error"); }
     P.busy = false; if (S.panel === P) renderPanel();
   },
+  /** Your recovery key asked to move this Safe: this wallet can stop it during the 7 days. */
+  "co-stop": async (el) => { el.disabled = true; const k = el.dataset.n;
+    try { const { dev } = await local.get("dev"), e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} }); await e.stopRescue(); toast("Stopped. Your Safe stays with this wallet.", "win"); }
+    catch (x) { toast(errText(x), "err"); }
+    await refresh(); await loadAll(); render(); },
   "tc-go": async (el) => {
     const k = el.dataset.k; await useNet(k);
     if (k === "sol") return actions.faucet(el);
@@ -7706,7 +7715,7 @@ async function scanSafeToks(rows, dev) {
     let found = false;
     for (const r of rows || []) {
       const N = NETS[r.k]; if (N?.fam !== "evm" || !N.tokens || !r.ok || !r.v?.main) continue;
-      const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }), id = `${String(e.address).toLowerCase()}:${r.k}`;
+      const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }), id = `${String(e.address).toLowerCase()}:${r.k}${NETS[r.k].E?.prev?.length && e.safeAt?.address ? ":" + e.safeAt.address.toLowerCase() : ""}`; // (once a network has two contracts, each has its own search)
       const c = S.safeScan?.[id]; if (c?.done && Date.now() - c.at < 6 * 3600_000) continue; // finished: look again for new ones every few hours
       const res = await e.scanSafeToks?.(c?.next).catch(() => null); if (!res) continue;
       for (const a of res.found) if (!(S.safeToks?.[r.k] || []).includes(a.toLowerCase())) { await rememberSafeTok(r.k, a); found = true; }
@@ -8547,8 +8556,8 @@ function corecView() {
         <div class="pfoot"><button class="btn primary xl" data-act="co-run" data-m="release" data-id="${pick.id}" ${P.busy ? "disabled" : ""}>${P.busy ? "Releasing…" : "Release now"}</button></div>`
       : `<p class="sub co-c">No withdrawal is waiting in your ${coName(k)} Safe.</p>${ok}</div>`}`; }
   if (P.mode === "rescue") return `${phead("Move to a new Safe")}<div class="co pad-x">${chips}
-    <p class="sub co-c">For a lost or stolen phone. On your new wallet, open a ${coName(k)} Safe with the same recovery words, then come here: everything in your old Safe moves into this one.</p>${words}${err}${ok}</div>
-    <div class="pfoot"><button class="btn primary xl" data-act="co-run" data-m="rescue" ${P.busy ? "disabled" : ""}>${P.busy ? "Moving…" : "Move everything here"}</button></div>`;
+    <p class="sub co-c">For a lost or stolen phone. On your new wallet, open a ${coName(k)} Safe with the same recovery words, then come here: everything in your old Safe moves into this one. It waits 7 days, so a stolen paper alone can't empty a Safe at once. Then type your words here again to finish.</p>${words}${err}${ok}</div>
+    <div class="pfoot"><button class="btn primary xl" data-act="co-run" data-m="rescue" ${P.busy ? "disabled" : ""}>${P.busy ? "Moving…" : "Move here"}</button></div>`;
   if (P.mode === "check") return `${phead("Check my recovery key")}<div class="co pad-x">${chips}
     <p class="sub co-c">Type your words to see they're this Safe's recovery key.</p>${words}${err}${ok}</div>
     <div class="pfoot"><button class="btn primary xl" data-act="co-run" data-m="check" ${P.busy ? "disabled" : ""}>Check</button></div>`;
@@ -8880,6 +8889,20 @@ function wordsTag(kind, extra = "") {
 const rescueNets = () => (globalThis.ECRIN_DEMO ? [] : netKeys()).filter((k) => NETS[k].fam === "evm" && !NETS[k].real && (NETS[k].E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address));
 /** Rescues this wallet started, kept on the device until they finish: [{ k, from, at }] (at = when it can finish). */
 const rescuesHere = () => (S.rescues || []).filter((x) => x.to?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
+/** After a move to a newer contract: the same rules. Stricter ones apply at once; trusted addresses and a guardian wait the rule delay. What's already there or waiting is left alone, so this can run again. */
+async function carryRules(e, rules) {
+  const v = (await e.vault())?.main; if (!v) return;
+  const has = (l, a) => (l || []).some((x) => String(x).toLowerCase() === String(a).toLowerCase());
+  if (rules.withdrawDelay > v.withdrawDelay) await e.propose({ kind: "SetWithdrawDelay", value: rules.withdrawDelay });
+  if (rules.ruleDelay > v.ruleDelay) await e.propose({ kind: "SetRuleDelay", value: rules.ruleDelay });
+  if (rules.dailyLimit && !(v.dailyLimit && v.dailyLimit <= rules.dailyLimit)) await e.propose({ kind: "SetDailyLimit", value: rules.dailyLimit });
+  // Four rule changes can wait at once: what doesn't fit is counted, so the owner is told to add the rest later.
+  const wait = (v.changes || []).map((c) => c.change || c); let left = 0;
+  const add = (c) => e.propose(c).catch(() => { left++; });
+  if (rules.guardian && !v.guardian && !wait.some((c) => c.kind === "SetGuardian")) await add({ kind: "SetGuardian", value: rules.guardian });
+  for (const a of rules.trusted) if (!has(v.trusted, a) && !has(wait.filter((c) => c.kind === "AddTrusted").map((c) => c.value), a)) await add({ kind: "AddTrusted", value: a });
+  return left;
+}
 async function v2Eng(k) { const { dev } = await local.get("dev"); return engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} }); }
 /**
  * Sends a signed rescue: from this wallet when it has a little ETH for the fee there, otherwise through Ecrin's relay,
@@ -8889,7 +8912,9 @@ async function sendRescue(e, k, owner, action, to, p, done) {
   const bal = await e.balances().then((b) => b.native).catch(() => 0);
   if (bal >= 2_000_000) { await e.v2.ops.rescue(owner, action, to, p.next, p.pub, p.sig); return "wallet"; } // 0.002 ETH or more
   const base = globalThis.ECRIN_WEB ? "" : "https://ecrinprotocol.app";
-  const j = await fetch(base + "/api/rescue/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ net: k, owner, action, to, next: p.next, seed: p.pub, sig: p.sig }) }).then((r) => r.json()).catch(() => ({}));
+  // this wallet's signed yes to receiving the Safe, so the relay can finish the move too (this wallet has no coins for the fee)
+  const accept = action === 1 && e.v2.accept ? await e.v2.accept(owner).catch(() => null) : null;
+  const j = await fetch(base + "/api/rescue/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ net: k, owner, action, to, next: p.next, seed: p.pub, sig: p.sig, accept }) }).then((r) => r.json()).catch(() => ({}));
   if (!j.hash) throw new Error(j.error || "Ecrin's relay couldn't send it. Add a little ETH to this wallet and try again.");
   for (let i = 0; i < 45; i++) { await new Promise((r) => setTimeout(r, 2000)); if (await done().catch(() => false)) return "relay"; }
   throw new Error("Sent, but the network hasn't confirmed it yet. Check again in a few minutes.");
@@ -8912,9 +8937,12 @@ function loadPeople(force) {
 }
 /** Your own Safe v2, when something needs you: a rescue moving it, an heir's claim, or the "Still here?" reminder. */
 function ownerCards() {
-  const vs = openVaults().filter((r) => r.v?.v2 && r.v.roles), t = now() + (S.clockOff || 0); if (!vs.length) return "";
+  const vs = openVaults().filter((r) => r.v?.v2 && r.v.roles), t = now() + (S.clockOff || 0);
   const card = (k, info, txt, btn) => vtNote(k, txt, btn, info);
-  const out = [];
+  const out = openVaults().filter((r) => isCo(r.k) && r.v?.main?.rescue).map((r) => card(`Your ${coName(r.k)} Safe is being moved`, vtLeft(r.v.main.rescue.readyAt, t),
+    `To ${esc(short(String(r.v.main.rescue.to)))}, with your recovery key. Nothing else can leave meanwhile. Didn't ask for this? Stop it: someone has your 12 words.`,
+    vtBtn("Stop the move", `data-act="co-stop" data-n="${r.k}"`, { pri: true })));
+  if (!vs.length) return out.join("");
   const mv = vs.filter((r) => r.v.roles.rescueReadyAt);
   if (mv.length) { const r = mv[0].v.roles;
     out.push(card("Your Safe is being moved", vtLeft(r.rescueReadyAt, t),
@@ -8930,7 +8958,9 @@ function ownerCards() {
 // ---- Upgrading a v1 Safe to Safe v2 (where v2 is deployed). Nobody can move a Safe's money but its owner, and nothing
 // skips the delay: so an upgrade is a normal withdrawal of everything to your own Wallet (it waits your delay, and you can
 // cancel it the whole time), then one tap moves it into a new v2 Safe, with your rules.
-const upNets = () => openVaults().filter((r) => r.v && !r.v.v2 && r.v.v2avail && famOf(r.k) === "evm");
+const upNets = () => openVaults().filter((r) => r.v && !r.v.v2 && (r.v.v2avail || r.v.renew) && famOf(r.k) === "evm");
+const UP_SHORT = "Your new Safe is ready. Add your remaining trusted addresses again in Safe settings.";
+const upReal = (nets) => nets.length > 0 && nets.every((r) => r.v.renew); // a real network's newer contract (same Safe, a fixed rule), not Safe v2
 const upsHere = () => (S.upgrades || []).filter((u) => u.owner?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
 function upgradeCard(want) { // "running": an upgrade under way (it comes first); "offer": the optional upgrade
   if (globalThis.ECRIN_DEMO) return "";
@@ -8942,6 +8972,7 @@ function upgradeCard(want) { // "running": an upgrade under way (it comes first)
       ready ? vtBtn("Finish the upgrade", `data-act="up-finish"`, { pri: true }) : vtBtn("Cancel the upgrade", `data-act="up-cancel"`), vtLeft(at, t), ready ? "go" : "wait");
   }
   if (want !== "offer" || !upNets().length) return "";
+  if (upReal(upNets())) return vtNote("Move to the new Safe", "A newer Safe contract closes a gap in how rule changes wait. Your coins move there after your usual delay, and you can cancel until then.", vtBtn("Move my Safe", `data-act="up-start"`, { pri: true }), "Safety update", "go");
   return vtNote("Upgrade your Safe", "Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.", vtBtn("Upgrade", `data-act="up-start"`, { pri: true }), "Safe v2", "go");
 }
 function peopleCards() {
@@ -9027,7 +9058,7 @@ function rulesView() {
   const intro = (t) => `<p class="p-intro">${t}</p>`;
   const trusted = vs.flatMap((r) => (r.v.main.trusted || []).map((a) => [famOf(r.k), String(a)])).filter((x, i, a) => a.findIndex((y) => y[1] === x[1]) === i);
   const pending = vs.flatMap((r) => (r.v.main.changes || []).map((c) => ({ ...c, k: r.k })));
-  const label = (c) => ({ SetWithdrawDelay: `Withdrawal delay: ${delay(m.withdrawDelay)} → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off", SetWatcher: c.value ? `Watcher → ${short(String(c.value))}` : "Remove watcher", SetHeir: c.value ? `Lost access · ${months(c.value.inactivity)}` : "Remove lost access protection", SetRescueKey: c.value ? "New rescue key" : "Remove rescue key" }[c.kind] || c.kind);
+  const label = (c) => ({ SetWithdrawDelay: `Withdrawal delay: ${delay(m.withdrawDelay)} → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off", SetWatcher: c.value ? `Watcher → ${short(String(c.value))}` : "Remove watcher", SetHeir: c.value ? `Lost access · ${months(c.value.inactivity)}` : "Remove lost access protection", SetRescueKey: c.value ? "New rescue key" : "Remove rescue key", SetCommit: `Commitment: ${COMMIT_LIST.filter(([b]) => Number(c.value) & b && !committed(b)).map((x) => trText(x[1], S.lang)).join(", ")}` }[c.kind] || c.kind);
   // Strict options exist only on Safes opened on contracts that have them (for now: the newest Sui Safe).
   const sv = vs.filter((r) => r.v.main.strict), stOn = (key) => sv.length > 0 && sv.every((r) => r.v.main.strict[key]);
   // Safe v2's people and keys, read from the first Safe on v2 (they're set on every v2 network together).
@@ -9083,9 +9114,9 @@ function rulesView() {
           const on = stOn(key), forGood = w === "tw" && committed(COMMIT.tw);
           return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p>${forGood ? `<p class="cm-on">${I.lock}<span>On for good: a commitment</span></p>` : `<button class="btn ${on ? "" : "primary"}" data-act="rule-set" data-k="strict" data-w="${w}" data-v="${on ? "0" : "1"}">${on ? "Turn off (waits)" : "Turn on"}</button>`}</div>`; }).join("")}
         <p class="fine">On ${sv.map((r) => NETS[r.k].name).join(", ")}. Safes opened before these options existed keep their current rules.</p>`],
-      commit: ["Commitments", `${intro("Promises to yourself that can't be undone, for when you want protection from your own urges. Turning one on applies now. Nothing turns it off: not you, not Ecrin, not after any delay.")}
+      commit: ["Commitments", `${intro(`Promises to yourself that can't be undone, for when you want protection from your own urges. Once one is on, nothing turns it off: not you, not Ecrin. The ones marked "waits first" start after ${delay(m.ruleDelay)}, so nobody can lock your money with a stolen key.`)}
         ${COMMIT_LIST.map(([b, t, d]) => { const on = committed(b), noG = b === COMMIT.guardian && !v2s.some((r) => r.v.main?.guardian);
-          return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p>${on ? `<p class="cm-on">${I.lock}<span>On for good</span></p>` : noG ? `<p class="fine">Add a guardian first.</p>` : `<button class="btn primary" data-act="rule-set" data-k="commit" data-v="${b}">Turn on for good</button>`}</div>`; }).join("")}
+          return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p>${on ? `<p class="cm-on">${I.lock}<span>On for good</span></p>` : noG ? `<p class="fine">Add a guardian first.</p>` : `<button class="btn primary" data-act="rule-set" data-k="commit" data-v="${b}">${b & COMMIT_WAITS ? "Turn on (waits first)" : "Turn on for good"}</button>`}</div>`; }).join("")}
         <p class="fine">On ${v2s.map((r) => NETS[r.k].name).join(", ")}. If your heir ever takes over your Safe, it starts without them.</p>`],
       freeze: ["Freeze your Safe", `${intro("For when something feels wrong: until the date you pick, nothing leaves your Safe on any network, including withdrawals already waiting. Rule changes still waiting are cancelled. You can still cancel a withdrawal, and your guardian can still release an emergency. A freeze can't be ended early.")}
         <div class="presets p3">${[[1, "24 hours"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => `<button class="preset" data-act="rule-set" data-k="freeze" data-v="${d}"><b>${l}</b><small>until ${new Date((now() + d * 86400) * 1000).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { day: "numeric", month: "short" })}</small></button>`).join("")}</div>`],

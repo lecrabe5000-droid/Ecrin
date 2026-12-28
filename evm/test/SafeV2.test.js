@@ -27,6 +27,7 @@ async function setup() {
   await usdc.connect(owner).approve(await safe.getAddress(), 1_000_000n);
   await safe.connect(owner).createVault(Gentle, ZERO, 0, { value: eth(10) });
   await safe.connect(owner).depositToken(await usdc.getAddress(), 500_000n);
+  for (const w of [newWallet, heirNew]) await safe.connect(w).accept(owner.address); // see SafeReview.test.js for refusing
   return { safe, wots, usdc, owner, watcher, heir, thief, guardian, newWallet, dest, anyone, heirNew };
 }
 
@@ -440,7 +441,7 @@ describe("Safe v2: rescue key", () => {
     await useRescue(c, c.owner.address, R.Move, c.thief.address, 0);
     await expect(c.safe.connect(c.owner).proposeChange(change(K.SetRescueKey, 0))).to.be.revertedWithCustomError(c.safe, "RescuePending");
     await later(7 * DAY);
-    await c.safe.finishRescue(c.owner.address);
+    await c.safe.connect(c.thief).finishRescue(c.owner.address);
     expect(await c.safe.hasVault(c.thief.address)).to.equal(true);
     // Even then, the coins still wait the Safe's withdrawal delay: the alerts give one more chance to act off-chain.
     await c.safe.connect(c.thief).requestWithdrawal(c.thief.address, eth(1));
@@ -481,16 +482,21 @@ describe("Safe v2: rescue key", () => {
     await expect(c.safe.rescue(c.owner.address, R.Cancel, ZERO, cur, pub, sig)).to.be.revertedWithCustomError(c.safe, "InvalidValue");
   });
 
-  it("stricter rules still apply at once during a rescue; looser ones are refused", async () => {
+  it("nothing new during a rescue, stricter rules included; cancelling still works", async () => {
     const c = await setup();
     const usdc = await c.usdc.getAddress();
     await withRescueKey(c);
     await useRescue(c, c.owner.address, R.Move, c.newWallet.address, 0);
-    await c.safe.connect(c.owner).proposeChange(change(K.SetDailyLimit, eth(1)));
-    expect((await c.safe.getVault(c.owner.address))[3]).to.equal(eth(1));
-    await c.safe.connect(c.owner).proposeTokenLimit(usdc, 10n);
-    await expect(c.safe.connect(c.owner).proposeChange(change(K.SetDailyLimit, 0))).to.be.revertedWithCustomError(c.safe, "RescuePending");
-    await expect(c.safe.connect(c.owner).proposeTokenLimit(usdc, 0n)).to.be.revertedWithCustomError(c.safe, "RescuePending");
+    const before = await c.safe.getVault(c.owner.address), pending = (tx) => expect(tx).to.be.revertedWithCustomError(c.safe, "RescuePending");
+    for (const [k, x] of [[K.SetDailyLimit, 1n], [K.SetDailyLimit, 0], [K.SetLockedUntil, BigInt(await time.latest()) + 3000n * 86400n], [K.SetWithdrawDelay, 300n * 86400n], [K.SetRuleDelay, 300n * 86400n], [K.SetNoExit, 1], [K.SetTrustedWaits, 1], [12, 17]])
+      await pending(c.safe.connect(c.owner).proposeChange(change(k, x)));
+    await pending(c.safe.connect(c.owner).proposeTokenLimit(usdc, 10n));
+    await pending(c.safe.connect(c.owner).proposeTokenLimit(usdc, 0n));
+    await later(7 * DAY);
+    await c.safe.finishRescue(c.owner.address);
+    const after = await c.safe.getVault(c.newWallet.address);
+    for (const i of [0, 1, 2, 3, 4, 5]) expect(after[i]).to.equal(before[i]); // the Safe arrives as it was
+    await c.safe.connect(c.newWallet).proposeChange(change(K.SetDailyLimit, eth(1))); // and its new wallet sets the rules again
   });
 
   it("voided token withdrawals don't block the new wallet's own requests", async () => {
@@ -544,7 +550,7 @@ describe("Safe v2: staked ETH follows the Safe", () => {
     await useRescue(c, owner.address, R.Move, newWallet.address, 0);
     // The thief holding the old wallet key can still unstake (harmless: it can only come back inside), never take.
     await later(7 * DAY);
-    await safe.finishRescue(owner.address);
+    await safe.connect(newWallet).finishRescue(owner.address);
     const [w] = await safe.getStake(newWallet.address);
     expect(w).to.be.gt(0n);
     expect((await safe.getStake(owner.address))[0]).to.equal(0n);

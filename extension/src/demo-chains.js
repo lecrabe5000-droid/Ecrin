@@ -79,8 +79,8 @@ export function engine({ acct, net }) {
     ...(N.cosafe ? { cosafe: N.fam, finishSetup: async () => null, recovery: {
       check: async (w) => isRecoveryWords(w),
       release: (w, id) => { if (!isRecoveryWords(w)) throw new Error("Those aren't 12 valid recovery words. Check each word and its order."); return act(() => { const t = B.vault.main, x = t.withdrawals.find((y) => y.id === Number(id)); t.withdrawals = t.withdrawals.filter((y) => y.id !== Number(id)); t.balance -= x.amount; B.native += x.amount; }); },
-      rescueInto: async (w) => { if (!isRecoveryWords(w)) throw new Error("Those aren't 12 valid recovery words. Check each word and its order."); return []; },
-    } } : {}),
+      rescueInto: async (w) => { if (!isRecoveryWords(w)) throw new Error("Those aren't 12 valid recovery words. Check each word and its order."); return { done: [], waiting: [] }; },
+    }, stopRescue: () => act(() => { B.vault.main.rescue = null; }) } : {}),
   };
 }
 

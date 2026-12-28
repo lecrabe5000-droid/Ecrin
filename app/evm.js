@@ -15,7 +15,7 @@ export const ABI_V2 = [
   "function startClaim(address owner)", "function finishClaim(address owner, address to)",
   "function rescueDigest(address owner, uint8 action, address to, bytes32 next) view returns (bytes32)",
   "function rescue(address owner, uint8 action, address to, bytes32 next, bytes32 seed, bytes32[67] sig)",
-  "function finishRescue(address owner)",
+  "function finishRescue(address owner)", "function accept(address owner)", "function acceptFor(address to, address owner, uint8 v, bytes32 r, bytes32 s)", "function safeOf(address) view returns (uint256)", "error NotAccepted()",
   // commitments (one-way switches); Safe v2 contracts deployed before them answer with an error, read as none
   "function commitsOf(address owner) view returns (uint8)", "function getStrict(address owner) view returns (bool trustedWaits, bool noExit)", "error Committed()", "error NeedsGuardian()",
   "event ChangeQueued(address indexed owner, uint32 id, uint8 kind, uint256 value, address addr, uint64 readyAt)",
@@ -65,7 +65,7 @@ const LIDO_QUEUE = ["function getWithdrawalStatus(uint256[] ids) view returns ((
 const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey", "SetCommit"];
 const PRESETS = { gentle: 0, strong: 1, locked: 2 };
 const GWEI = 1_000_000_000n;
-const EXTRA_ERRORS = { Committed: "A commitment on this Safe rules that out, for good.", NeedsGuardian: "Your guardian must approve this change first.", StakingOff: "Staking isn't available on this network.", VaultExists: "This wallet already has a Safe.", TransferFailed: "The destination refused the transfer.", Reentered: "That call was refused." };
+const EXTRA_ERRORS = { NotAccepted: "The wallet receiving this Safe has to accept it first.", Committed: "A commitment on this Safe rules that out, for good.", NeedsGuardian: "Your guardian must approve this change first.", StakingOff: "Staking isn't available on this network.", VaultExists: "This wallet already has a Safe.", TransferFailed: "The destination refused the transfer.", Reentered: "That call was refused." };
 
 /** Turns a failed call into { code, message }. */
 export function explainEvmError(err, iface) {
@@ -251,6 +251,12 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
         commits: Number(await contract.commitsOf(o).catch(() => 0n)),
       };
     },
+    /** This wallet's signed yes to receiving `owner`'s Safe (Wots.acceptSigner), so Ecrin's relay can finish a rescue for it. */
+    acceptSig: async (owner, signer, to) => {
+      const id = await contract.safeOf(H(owner)), m = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["string", "uint256", "address", "uint256", "address"], ["Ecrin Safe accept v1", EVM.chainId, EVM.address, id, H(to)]));
+      const { v, r, s } = ethers.Signature.from(await signer.signMessage(ethers.getBytes(m)));
+      return { v, r, s };
+    },
     digest: async (owner, action, to, next) => contract.rescueDigest(H(owner), action, H(to), next),
     /** The wallet that owns the Safe whose rescue key was first set to `fp0` (key 0 of that network's chain), following
      *  any move since (a rescue or an heir's takeover). Null if none. Reads the contract's history in steps. */
@@ -301,6 +307,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       startClaim: (owner) => tx((c) => c.startClaim(H(owner))),
       finishClaim: (owner, to) => tx((c) => c.finishClaim(H(owner), H(to))),
       finishRescue: (owner) => tx((c) => c.finishRescue(H(owner))),
+      accept: (owner) => tx((c) => c.accept(H(owner))),
       rescue: (owner, action, to, next, seed, sig) => tx((c) => c.rescue(H(owner), action, H(to), next, seed, sig)),
     },
   } : null;

@@ -49,7 +49,7 @@ describe("Adversarial", () => {
     it("can't use the four change slots to block the real owner from tightening", async () => {
       const { vault, casino } = await loadFixture(deploy);
       await vault.createVault(Gentle, ZERO, 0, { value: eth(10) });
-      for (let i = 0; i < 4; i++) await vault.proposeChange(ch(K.SetWithdrawDelay, HOUR + i));
+      for (let i = 0; i < 4; i++) await vault.proposeChange(ch(K.AddTrusted, 0, ethers.Wallet.createRandom().address));
       await expect(vault.proposeChange(ch(K.AddTrusted, 0, casino.address))).to.be.revertedWithCustomError(vault, "TooManyPending");
       // stricter changes never need a slot: a freeze still goes through at once
       await expect(vault.proposeChange(ch(K.SetLockedUntil, (await time.latest()) + DAY))).to.emit(vault, "ChangeApplied");

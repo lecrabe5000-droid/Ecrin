@@ -93,10 +93,23 @@ describe("worker/relay.js on Safe v2", () => {
     let e; try { await send(await reqFor(owner.address, 1, owner.address)); } catch (x) { e = x; }
     expect(e.message).to.match(/new wallet/);
   });
+  it("without the new wallet's signed yes, or with someone else's, it starts the move but can't finish it", async () => {
+    const snap = await ethers.provider.send("evm_snapshot", []);
+    store = {};
+    const w = ethers.Wallet.createRandom(), other = ethers.Wallet.createRandom();
+    const bad = await me.roles.acceptSig(owner.address, other, w.address);
+    expect((await send({ ...(await reqFor(owner.address, 1, w.address)), accept: bad })).accepted).to.equal(false);
+    await time.increase(7 * DAY + 60);
+    let e; try { await R.relayFinish(owner.address, { N, rpc, key: RELAY_KEY }); } catch (x) { e = x; }
+    expect(e, "finished without the new wallet's yes").to.not.equal(undefined);
+    expect((await me.fetchVault(owner.address)).balance).to.equal(1e9);
+    await ethers.provider.send("evm_revert", [snap]);
+  });
   it("finishes a move only once its 7 days are over, and only to the wallet the key named", async () => {
     store = {};
-    const to = ethers.Wallet.createRandom().address;
-    await send(await reqFor(owner.address, 1, to));
+    const w = ethers.Wallet.createRandom(), to = w.address; // a new phone: no coins, it only signs
+    const req = await reqFor(owner.address, 1, to), accept = await me.roles.acceptSig(owner.address, w, to);
+    expect((await send({ ...req, accept })).accepted).to.equal(true);
     let e; try { await R.relayFinish(owner.address, { N, rpc, key: RELAY_KEY }); } catch (x) { e = x; }
     expect(e.status).to.equal(409);
     await time.increase(7 * DAY + 60);

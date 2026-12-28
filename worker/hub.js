@@ -189,7 +189,9 @@ export class AlertHub extends DurableObject {
       if (kind === "change") return head + (fr ? "Un changement de règle a été demandé. Il attend avant de s'appliquer.\nCe n'est pas vous ? Annulez-le dans Ecrin." : "A rule change was requested. It waits before it applies.\nNot you? Cancel it in Ecrin.");
       if (kind === "sent") return head + (fr ? `Retrait libéré : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code> sort du Safe.` : `Withdrawal released: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code> is leaving the Safe.`);
       if (kind === "trusted") return head + (fr ? `Envoyé à une adresse de confiance : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>.` : `Sent to a trusted address: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>.`);
-      if (kind === "rescue") return head + (fr ? "Votre clé de récupération déplace tout vers un nouveau Safe." : "Your recovery key is moving everything to a new Safe.");
+      if (kind === "rescue") return head + (fr ? `Votre clé de récupération a demandé de tout déplacer vers <code>${esc(short(d.to))}</code>. Ça partira dans ${when(d.readyAt)}.\nCe n'est pas vous ? Arrêtez-le dans Ecrin.` : `Your recovery key asked to move everything to <code>${esc(short(d.to))}</code>. It can leave in ${when(d.readyAt)}.\nNot you? Stop it in Ecrin.`);
+      if (kind === "rescueStopped") return head + (fr ? "Le déplacement a été arrêté. L'argent reste dans le Safe." : "The move was stopped. The money stays in the Safe.");
+      if (kind === "rescueDone") return head + (fr ? "Votre clé de récupération déplace tout vers un nouveau Safe." : "Your recovery key is moving everything to a new Safe.");
       return null;
     };
     await this.notify(s.net, { col: "owner", val: s.address }, (lang) => { const t = text(lang === "fr"); return t ? { text: t, links: [] } : null; }).catch((e) => console.error(e));
@@ -314,7 +316,7 @@ export class AlertHub extends DurableObject {
       try {
         const r = await relayRescue(req, { N: { chainId: E.chainId, safe: E.safeV2.address }, rpc: (m, p) => rpc(E.rpc, m, p), key: this.env.RELAY_EVM_KEY, ip, limits });
         // a move it started is finished by the relay too once its 7 days are over (see tickRelay), so nobody is stuck
-        if (req.action === 1 && r.readyAt) this.sql.exec("INSERT OR REPLACE INTO relay_finish (net, owner, at) VALUES (?, ?, ?)", req.net, req.owner, r.readyAt);
+        if (req.action === 1 && r.readyAt && r.accepted) this.sql.exec("INSERT OR REPLACE INTO relay_finish (net, owner, at) VALUES (?, ?, ?)", req.net, req.owner, r.readyAt);
         if (req.action === 2) this.sql.exec("DELETE FROM relay_finish WHERE net = ? AND owner = ?", req.net, req.owner);
         return json({ ok: true, hash: r.hash });
       } catch (e) { return json({ error: e instanceof RelayError ? e.message : "The relay couldn't send it right now. Try again in a minute." }, e.status || 502); }
@@ -997,15 +999,15 @@ export class AlertHub extends DurableObject {
     const owners = this.watched(net, "owner");
     await this.scan(net, E, ck, async (from, to, url) => {
     if (owners.length) {
-      const logs = await rpc(url, "eth_getLogs", [{ address: E.address, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16), topics: [null, owners.map(ownerTopic)] }]);
+      const logs = await rpc(url, "eth_getLogs", [{ address: E.prev?.length ? [E.address, ...E.prev.map((p) => p.address)] : E.address, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16), topics: [null, owners.map(ownerTopic)] }]);
       for (const log of logs) {
-        const d = decodeEvmLog(log, E.usdc);
+        const d = decodeEvmLog(log, E.usdc), older = E.prev?.length && String(log.address).toLowerCase() !== E.address.toLowerCase();
         if (!d) continue;
         if (d.event.asset?.token) d.event.asset = await tokenAsset(E.rpc, d.event.asset); // its real symbol and decimals
         const shown = tron ? await toTronAddr(d.owner) : d.owner; // what the alert shows (Tron: T…)
         if (tron && d.event.dest) d.event.dest = await toTronAddr(d.event.dest);
         this.noteRelease(net, d.owner, d.event);
-        const key = `wd:${d.owner}:${d.event.id}`;
+        const key = `wd:${d.owner}:${older ? String(log.address).slice(2, 10).toLowerCase() + ":" : ""}${d.event.id}`; // (each contract counts its own withdrawals)
         // Remember queued amounts so a cancel can say how much stayed (ids are unique across coins).
         if (d.event.type === "requested") this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES (?, ?, ?)", net, key, JSON.stringify(d.event));
         if (d.event.type === "cancelled") {

@@ -1,6 +1,6 @@
 // Ecrin's co-signer for the Bitcoin and XRP Safes (the second of each Safe's three keys). It keeps each Safe's rules
 // (./rules.js) and signs only what they allow: a withdrawal once its delay is over, a trusted send within the daily
-// limit, what the recovery key releases, or a rescue to another Safe of the same recovery key. It never starts a
+// limit, what the recovery key releases, or, after a week, a rescue to another Safe of the same recovery key. It never starts a
 // payment on its own and can't move anything alone: every Safe needs two of its three keys.
 // Its key for each Safe comes from one master secret (the COSIGNER_SEED secret in Cloudflare) and the Safe's other
 // two keys, so nothing secret is stored per Safe. Storage and the chains are passed in, so this is tested as is.
@@ -15,6 +15,7 @@ import * as R from "./rules.js";
 
 export const NETS = { btc: { fam: "btc", real: false }, btcm: { fam: "btc", real: true }, xrp: { fam: "xrp", real: false }, xrpm: { fam: "xrp", real: true } };
 const SKEW = 10 * 60 * 1000; // a request's time may be off by ten minutes
+export const RESCUE_WAIT = 7 * 24 * 3600; // a rescue waits a week, with alerts: the recovery key alone must never empty a Safe
 const RESIGN_FOR = 24 * 3600; // a signed payment may be signed again (a higher fee) for a day, only as a replacement
 
 /** Ecrin's key for the Safe of these two keys on this network (the same every time, from the master secret). */
@@ -77,9 +78,12 @@ export class CoSafe {
     const write = body.op !== "info";
     if (write) { if (!(Number(body.ts) > (s.lastTs || 0))) throw new R.RuleError("Expired", "That request was already used."); s.lastTs = Number(body.ts); }
     const need = (w) => { if (who !== w) throw new R.RuleError(w === "owner" ? "NotOwner" : "NotGuardian", w === "owner" ? "Only your wallet key can do this." : "Only your recovery key can do this."); };
+    // While a rescue is under way nothing else leaves or loosens; either key can stop it.
+    if (s.rescue && !["info", "rescue", "stopRescue"].includes(body.op)) throw new R.RuleError("RescuePending", "Your recovery key is moving this Safe. Stop the move first if it isn't you.");
     let out;
     switch (body.op) {
       case "info": break;
+      case "stopRescue": if (!s.rescue) throw new R.RuleError("NotFound", "Nothing is moving."); delete s.rescue; await this.alert(s, "rescueStopped", { by: who }); break;
       case "request": need("owner"); out = R.requestWithdrawal(s.rules, { dest: this.dest(s, body.dest), amount: body.amount, tag: tagOf(s, body.tag) }, { now, balance: await this.balance(s) });
         await this.alert(s, "request", out); break;
       case "cancel": R.cancelWithdrawal(s.rules, body.id); await this.alert(s, "cancel", { id: body.id }); break; // either key: cancelling only keeps coins in
@@ -114,7 +118,7 @@ export class CoSafe {
 
   async view(s) {
     const sealed = NETS[s.net].fam === "xrp" ? await this.sealed(s).catch(() => false) : true;
-    return { net: s.net, address: s.address, ecrin: s.ecrin, sealed, ...R.view(s.rules, await this.balance(s).catch(() => 0n)) };
+    return { net: s.net, address: s.address, ecrin: s.ecrin, sealed, ...(s.rescue ? { rescue: { ...s.rescue } } : {}), ...R.view(s.rules, await this.balance(s).catch(() => 0n)) };
   }
   async sealed(s) { const a = await this.chain.xrpAccount(s.net, s.address); return X.isSealed(a?.accountData, a?.signerLists, [s.owner, s.ecrin, s.recovery]); }
   dest(s, d) {
@@ -158,20 +162,31 @@ export class CoSafe {
     for (const [k, v] of Object.entries(s.done)) if (now - v.at > RESIGN_FOR) delete s.done[k];
   }
 
-  /** The recovery key moves everything to another Safe that the same recovery key protects (a lost or stolen phone). */
+  /**
+   * The recovery key moves everything to another Safe that the same recovery key protects (a lost or stolen phone).
+   * Asked once, it starts a 7-day wait (longer if the Safe is locked: never before the lock ends): whoever holds only the recovery words can open a Safe of their own with them,
+   * and there they would hold two of the three keys, so a rescue at once would let one stolen key take everything.
+   * Asked again once the wait is over, it signs. Meanwhile the wallet key or the recovery key can stop it.
+   */
   async rescue(s, body, now) {
     const to = await this.store.get(`${s.net}:${body.to}`);
     if (!to || to.recovery !== s.recovery || to.address === s.address) throw new R.RuleError("InvalidValue", "A rescue goes only to another Safe of the same recovery key.");
+    if (!s.rescue) {
+      s.rules.withdrawals = []; s.rules.changes = []; // nothing else leaves from here
+      s.rescue = { to: to.address, readyAt: Math.max(now + RESCUE_WAIT, s.rules.lockedUntil || 0) }; // a lock holds a rescue too, as it holds withdrawals
+      await this.alert(s, "rescue", s.rescue); return { rescue: { ...s.rescue } };
+    }
+    if (s.rescue.to !== to.address) throw new R.RuleError("RescuePending", "This Safe is already moving somewhere else. Stop that move first.");
+    if (now < s.rescue.readyAt) throw new R.RuleError("TooEarly", "Its waiting time isn't over yet.");
     const ecrin = this.key(s.net, s.owner, s.recovery);
-    s.rules.withdrawals = []; // nothing else leaves from here
     if (NETS[s.net].fam === "btc") {
       const safe = B.safeScript([s.owner, s.ecrin, s.recovery], NETS[s.net].real);
       let c; try { c = B.checkSafeTx(body.psbt, { safe, pays: [], toSafe: to.address, real: NETS[s.net].real }); } catch (e) { throw new R.RuleError("BadTx", e.message); }
-      await this.alert(s, "rescue", { to: to.address }); return { psbt: B.signSafeTx(c.tx, ecrin) };
+      await this.alert(s, "rescueDone", { to: to.address }); return { psbt: B.signSafeTx(c.tx, ecrin) };
     }
     if (!(await this.sealed(s))) throw new R.RuleError("NotSealed", "This XRP Safe isn't finished.");
     try { X.checkSafePayment(body.tx, { safe: s.address, dest: to.address, amount: BigInt(body.tx?.Amount ?? -1), tag: null }); } catch (e) { throw new R.RuleError("BadTx", e.message); }
-    await this.alert(s, "rescue", { to: to.address }); return X.multisign(body.tx, ecrin);
+    await this.alert(s, "rescueDone", { to: to.address }); return X.multisign(body.tx, ecrin);
   }
 }
 const tagOf = (s, t) => { if (NETS[s.net].fam !== "xrp" || t === undefined || t === null || t === "") return null; const n = Number(t); if (!(Number.isInteger(n) && n >= 0 && n <= 4294967295)) throw new R.RuleError("InvalidValue", "A destination tag is a whole number."); return n; };

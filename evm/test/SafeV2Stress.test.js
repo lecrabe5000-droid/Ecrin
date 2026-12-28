@@ -115,9 +115,9 @@ async function run(seed, steps) {
       const sg = W.sign(sd, k, digest);
       rc = await ok(safe.connect(stranger).rescue(owner, action, to, next, sg.pub, sg.sig));
       if (rc) { hit("rescue " + action); keyIdx[si] = k + 1; }
-    } else if (c === 8) { rc = await ok(safe.connect(stranger).finishRescue(owner)); if (rc) { hit("rescued"); nextFresh++; } }
+    } else if (c === 8) { const dest = bySigner[ro.rescueTo]; if (dest && r.chance(70)) await safe.connect(dest).accept(owner); rc = await ok(safe.connect(stranger).finishRescue(owner)); if (rc) { hit("rescued"); nextFresh++; } }
     else if (c === 9) { rc = await ok(safe.connect(heir).startClaim(owner)); if (rc) hit("claim"); }
-    else if (c === 10) { rc = await ok(safe.connect(heir).finishClaim(owner, fresh[nextFresh % fresh.length].address)); if (rc) { hit("takeover"); nextFresh++; } }
+    else if (c === 10) { if (r.chance(70)) await safe.connect(fresh[nextFresh % fresh.length]).accept(owner); rc = await ok(safe.connect(heir).finishClaim(owner, fresh[nextFresh % fresh.length].address)); if (rc) { hit("takeover"); nextFresh++; } }
     else if (c === 11 && v[8].length) rc = await ok(safe.connect(me).sendToTrusted(r.pick(v[8]), eth(1)));
     else if (c === 12) await time.increase(r.pick([HOUR, 12 * HOUR, DAY, 3 * DAY, 8 * DAY, 31 * DAY, 100 * DAY]));
     else if (c === 13) rc = await ok(safe.connect(me).ping());

@@ -301,6 +301,8 @@ contract EcrinVault {
     function proposeChange(Change calldata change) external returns (uint32 id) {
         Vault storage v = _vault(msg.sender);
         _checkChange(v, msg.sender, change);
+        // The newest request is the only one that counts: an older one for the same setting never comes back later.
+        _dropOlder(v.changes, change.kind, change.addr);
         if (isStricter(msg.sender, change)) {
             _apply(v, msg.sender, change);
             return 0;
@@ -366,6 +368,7 @@ contract EcrinVault {
     function guardianApproveChange(address owner, uint32 id) external {
         Vault storage v = _vault(owner);
         _guardianOnly(v);
+        if (v.noExit) revert NoExit(); // trusting an address early, then sending to it, would be an early exit
         uint256 i = _findC(v.changes, id);
         PendingChange memory c = v.changes[i];
         if (c.change.kind != Kind.AddTrusted) revert TooEarly();
@@ -453,12 +456,12 @@ contract EcrinVault {
     function proposeTokenLimit(address token, uint256 limit) external returns (uint32 id) {
         Vault storage v = _vault(msg.sender);
         TokenVault storage t = tokenVaults[msg.sender][token];
+        delete t.changes; // only limits wait here, and the newest request is the only one that counts
         if (_limitStricter(t.dailyLimit, limit)) {
             t.dailyLimit = limit;
             emit TokenLimitApplied(msg.sender, token, limit);
             return 0;
         }
-        if (t.changes.length >= MAX_PENDING_CHANGES) revert TooManyPending();
         uint64 readyAt = _max(uint64(block.timestamp) + v.ruleDelay, v.lockedUntil);
         id = _nextId(v);
         t.changes.push(PendingChange(id, Change(Kind.SetDailyLimit, limit, token), readyAt));
@@ -760,6 +763,18 @@ contract EcrinVault {
     function _removeC(PendingChange[] storage q, uint256 i) private {
         for (; i + 1 < q.length; i++) q[i] = q[i + 1];
         q.pop();
+    }
+
+    /// One waiting change per setting: a new request ends the older one of the same kind (for a trusted address, the same
+    /// address), whether it applies at once or waits. Otherwise an older change could quietly win later.
+    function _dropOlder(PendingChange[] storage q, Kind kind, address addr) private {
+        for (uint256 i = q.length; i > 0; ) {
+            Change storage p = q[--i].change;
+            if (kind == Kind.RemoveTrusted || kind == Kind.AddTrusted ? p.kind == Kind.AddTrusted && p.addr == addr : p.kind == kind) {
+                emit ChangeCancelled(msg.sender, q[i].id);
+                _removeC(q, i);
+            }
+        }
     }
 
     function _max(uint64 a, uint64 b) private pure returns (uint64) { return a > b ? a : b; }

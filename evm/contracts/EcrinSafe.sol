@@ -123,6 +123,7 @@ contract EcrinSafe {
     mapping(address => uint256) public safeOf;
     mapping(uint256 => address) public ownerOf;
     uint256 public safeCount;
+    mapping(address => uint256) private accepts; // the Safe a wallet agreed to receive
     mapping(uint256 => Vault) private vaults;
     mapping(uint256 => mapping(address => TokenVault)) private tokenVaults;
     mapping(uint256 => SafeStake.Stake) private stakes;
@@ -166,6 +167,7 @@ contract EcrinSafe {
     error WatcherChange();
     error Voided();
     error TooSoon();
+    error NotAccepted();
 
     event VaultCreated(address indexed owner, Preset preset, address guardian, uint64 lockedUntil);
     event Deposited(address indexed owner, uint256 amount);
@@ -336,7 +338,7 @@ contract EcrinSafe {
         if (amount > available(msg.sender)) revert InsufficientFunds();
         if (v.dailyLimit != 0 && amount > v.dailyLimit) revert DailyLimit();
         if (v.withdrawals.length >= MAX_PENDING_WITHDRAWALS) revert TooManyPending();
-        uint64 readyAt = _max(uint64(block.timestamp) + v.withdrawDelay, v.lockedUntil);
+        uint64 readyAt = _ready(v, v.withdrawDelay);
         wid = _nextId(v);
         v.withdrawals.push(Withdrawal(wid, amount, dest, readyAt));
         emit WithdrawalQueued(msg.sender, wid, dest, amount, readyAt);
@@ -350,18 +352,22 @@ contract EcrinSafe {
 
     function proposeChange(Change calldata change) external returns (uint32 cid) {
         (uint256 id, Vault storage v) = _own();
+        // Nothing new during a rescue, stricter included: a thief with the wallet key could otherwise lock the Safe for ten
+        // years just before it reaches the owner's new wallet. No money can leave while a rescue waits, so nothing is lost.
+        _notRescuing(id);
         _checkChange(v, msg.sender, change);
-        // Stricter always applies at once, even during a rescue; anything looser waits, and none can start mid-rescue.
+        // The newest request is the only one that counts: an older one for the same setting never comes back later.
+        if (change.kind != Kind.SetCommit) _dropOlder(v.changes, change.kind, change.addr);
+        // Stricter applies at once; anything looser waits.
         if (isStricter(msg.sender, change)) {
             _apply(id, v, msg.sender, change);
             return 0;
         }
-        _notRescuing(id);
         if (v.changes.length >= MAX_PENDING_CHANGES) revert TooManyPending();
         // A rescue key outranks the wallet: setting, changing or removing one waits at least a full week, whatever the
         // rule delay, so a thief holding the wallet can't plant their own without a week of alerts.
         uint64 wait = change.kind == Kind.SetRescueKey ? _max(v.ruleDelay, RESCUE_WAIT) : v.ruleDelay;
-        uint64 readyAt = _max(uint64(block.timestamp) + wait, v.lockedUntil);
+        uint64 readyAt = _ready(v, wait);
         cid = _nextId(v);
         v.changes.push(PendingChange(cid, change, readyAt));
         emit ChangeQueued(msg.sender, cid, change.kind, change.value, change.addr, readyAt);
@@ -396,9 +402,10 @@ contract EcrinSafe {
         // A lock added or extended after the change was queued still holds it back, as it does withdrawals.
         if (_isLocked(v)) revert Locked();
         // Committed to "the guardian approves any loosening": everything that waits needs them, but naming a first watcher.
-        // Replacing or removing a protection is looser, and a new heir or rescue key is a new way in.
+        // Replacing or removing a protection is looser, and a new heir or rescue key is a new way in. A commitment only adds.
         if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && !loosenOk[id][cid]
-            && !(c.change.kind == Kind.SetWatcher && roles[id].watcher == address(0))) revert NeedsGuardian();
+            && !(c.change.kind == Kind.SetWatcher && roles[id].watcher == address(0))
+            && c.change.kind != Kind.SetCommit) revert NeedsGuardian();
         _checkCommits(v, c.change);
         _removeC(v.changes, i);
         _apply(id, v, owner, c.change);
@@ -431,6 +438,7 @@ contract EcrinSafe {
             emit LooseningApproved(owner, cid);
             return;
         }
+        if (v.noExit) revert NoExit(); // trusting an address early, then sending to it, would be an early exit
         uint256 i = _findC(v.changes, cid);
         PendingChange memory c = v.changes[i];
         _live(id, cid);
@@ -476,7 +484,7 @@ contract EcrinSafe {
         if (amount > availableToken(msg.sender, token)) revert InsufficientFunds();
         if (t.dailyLimit != 0 && amount > t.dailyLimit) revert DailyLimit();
         if (t.withdrawals.length >= MAX_PENDING_WITHDRAWALS) revert TooManyPending();
-        uint64 readyAt = _max(uint64(block.timestamp) + v.withdrawDelay, v.lockedUntil);
+        uint64 readyAt = _ready(v, v.withdrawDelay);
         wid = _nextId(v);
         t.withdrawals.push(Withdrawal(wid, amount, dest, readyAt));
         emit TokenWithdrawalQueued(msg.sender, token, wid, dest, amount, readyAt);
@@ -518,17 +526,16 @@ contract EcrinSafe {
 
     function proposeTokenLimit(address token, uint256 limit) external returns (uint32 cid) {
         (uint256 id, Vault storage v) = _own();
+        _notRescuing(id);
         TokenVault storage t = tokenVaults[id][token];
-        if (_limitStricter(t.dailyLimit, limit)) {
+        delete t.changes; // only limits wait here, and the newest request is the only one that counts
+        _checkLimit(v, t.dailyLimit, limit);
+        if (_limitNow(v, t.dailyLimit, limit)) {
             t.dailyLimit = limit;
             emit TokenLimitApplied(msg.sender, token, limit);
             return 0;
         }
-        if (v.commits & COMMIT_NO_HIGHER_LIMIT != 0) revert Committed();
-        _notRescuing(id);
-        _sweep(id, token);
-        if (t.changes.length >= MAX_PENDING_CHANGES) revert TooManyPending();
-        uint64 readyAt = _max(uint64(block.timestamp) + v.ruleDelay, v.lockedUntil);
+        uint64 readyAt = _ready(v, v.ruleDelay);
         cid = _nextId(v);
         t.changes.push(PendingChange(cid, Change(Kind.SetDailyLimit, limit, token), readyAt));
         emit TokenLimitQueued(msg.sender, token, cid, limit, readyAt);
@@ -550,7 +557,7 @@ contract EcrinSafe {
         if (block.timestamp < c.readyAt) revert TooEarly();
         if (_isLocked(v)) revert Locked();
         if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && !loosenOk[id][cid]) revert NeedsGuardian();
-        if (v.commits & COMMIT_NO_HIGHER_LIMIT != 0 && !_limitStricter(t.dailyLimit, c.change.value)) revert Committed();
+        _checkLimit(v, t.dailyLimit, c.change.value);
         _removeC(t.changes, i);
         t.dailyLimit = c.change.value;
         emit TokenLimitApplied(owner, token, c.change.value);
@@ -762,7 +769,18 @@ contract EcrinSafe {
 
     function _refused(address owner, Rescue action) private { emit RescueRefused(owner, action); }
 
-    /// Finishes a rescue once its wait is over. Anyone may run it; the Safe can only go to the wallet the rescue key named.
+    /// This wallet agrees to receive `owner`'s Safe, so someone else can finish the move (an heir taking over at a new
+    /// address, or whoever pays the fee of a rescue). Not needed when this wallet finishes the move itself.
+    function accept(address owner) external { accepts[msg.sender] = safeOf[owner]; }
+
+    /// The same, signed by `to` (see Wots.acceptSigner) and sent by someone who pays the fee.
+    function acceptFor(address to, address owner, uint8 v, bytes32 r, bytes32 s) external {
+        uint256 id = safeOf[owner];
+        if (Wots.acceptSigner(id, to, v, r, s) != to) revert BadSignature(); // 0 (a broken signature) can never receive a Safe
+        accepts[to] = id;
+    }
+
+    /// Finishes a rescue once its wait is over: run by the wallet the rescue key named, or by anyone once it accepted.
     function finishRescue(address owner) external {
         (uint256 id, ) = _safe(owner);
         Roles storage r = roles[id];
@@ -814,7 +832,9 @@ contract EcrinSafe {
         Roles storage r = roles[id];
         if (c.kind == Kind.SetWithdrawDelay) return c.value >= v.withdrawDelay;
         if (c.kind == Kind.SetRuleDelay) return c.value >= v.ruleDelay;
-        if (c.kind == Kind.SetDailyLimit) return _limitStricter(v.dailyLimit, c.value);
+        // Committed to never raise it, a lower limit can't be undone: it waits too, or a thief with the wallet key could
+        // leave 1 wei a day for good.
+        if (c.kind == Kind.SetDailyLimit) return _limitNow(v, v.dailyLimit, c.value);
         if (c.kind == Kind.SetLockedUntil) {
             if (c.value == 0) return v.lockedUntil == 0;
             return v.lockedUntil == 0 || c.value >= v.lockedUntil;
@@ -822,7 +842,10 @@ contract EcrinSafe {
         if (c.kind == Kind.RemoveTrusted) return true;
         if (c.kind == Kind.SetTrustedWaits) return c.value == 1 || !v.trustedWaits;
         if (c.kind == Kind.SetNoExit) return c.value == 1 || !v.noExit;
-        if (c.kind == Kind.SetCommit) return true; // _checkChange refuses anything that drops a switch
+        // Three commitments could hold the money for good (a 1 wei limit that can never rise), so they wait the rule delay
+        // and can be cancelled: a thief with the wallet key can't freeze a Safe forever in one go. The other two can't.
+        if (c.kind == Kind.SetCommit) return uint8(c.value) & ~v.commits
+            & (COMMIT_NO_SHORTER_DELAY | COMMIT_NO_HIGHER_LIMIT | COMMIT_GUARDIAN_LOOSENS) == 0;
         // Every watcher change waits, the first one included: a watcher can cancel a rescue, so a thief with the wallet
         // key who could name themselves at once would block the owner's rescue. A rescue request voids a waiting one.
         if (c.kind == Kind.SetWatcher) return c.addr == address(0) && r.watcher == address(0);
@@ -898,6 +921,9 @@ contract EcrinSafe {
     /// Moves the Safe to `to`. `clean` (a takeover by the heir) clears the old owner's trusted addresses and roles.
     function _move(uint256 id, address from, address to, bool clean) private {
         if (to == address(0) || to == address(this) || safeOf[to] != 0) revert InvalidValue();
+        // The wallet that receives a Safe agrees to it: it finishes the move itself, or called accept() before. Otherwise
+        // anyone could put a Safe they still control on someone else's wallet, or take up the place a rescue is heading to.
+        if (msg.sender != to && accepts[to] != id) revert NotAccepted();
         Vault storage v = vaults[id];
         Roles storage r = roles[id];
         _voidAll(id, v);
@@ -917,6 +943,11 @@ contract EcrinSafe {
             r.inactivity = 0;
             r.claimDelay = 0;
             r.rescueKey = bytes32(0);
+        } else {
+            // The new owner can't also guard, watch over or inherit their own Safe (a guardian who owns it skips every wait).
+            if (v.guardian == to) { v.guardian = address(0); v.commits &= ~COMMIT_GUARDIAN_LOOSENS; }
+            if (r.watcher == to) r.watcher = address(0);
+            if (r.heir == to) { r.heir = address(0); r.inactivity = 0; r.claimDelay = 0; }
         }
         emit SafeMoved(id, from, to, clean);
         emit SafeOwner(id, to);
@@ -990,7 +1021,7 @@ contract EcrinSafe {
         if (k & COMMIT_TRUSTED_WAITS != 0 && c.kind == Kind.SetTrustedWaits && c.value == 0) revert Committed();
         if (k & COMMIT_NO_SHORTER_DELAY != 0 && ((c.kind == Kind.SetWithdrawDelay && c.value < v.withdrawDelay)
             || (c.kind == Kind.SetRuleDelay && c.value < v.ruleDelay))) revert Committed();
-        if (k & COMMIT_NO_HIGHER_LIMIT != 0 && c.kind == Kind.SetDailyLimit && !_limitStricter(v.dailyLimit, c.value)) revert Committed();
+        if (c.kind == Kind.SetDailyLimit) _checkLimit(v, v.dailyLimit, c.value);
         // The guardian can be replaced (with their approval) but not removed, or nothing could ever loosen again.
         if (k & COMMIT_GUARDIAN_LOOSENS != 0 && c.kind == Kind.SetGuardian && c.addr == address(0)) revert Committed();
     }
@@ -1009,7 +1040,12 @@ contract EcrinSafe {
         else if (c.kind == Kind.SetGuardian) v.guardian = c.addr;
         else if (c.kind == Kind.SetTrustedWaits) v.trustedWaits = c.value == 1;
         else if (c.kind == Kind.SetNoExit) v.noExit = c.value == 1;
-        else if (c.kind == Kind.SetCommit) { v.commits = uint8(c.value); if (c.value & COMMIT_TRUSTED_WAITS != 0) v.trustedWaits = true; }
+        else if (c.kind == Kind.SetCommit) {
+            // it may have waited: only ever adds switches, and the guardian it needs must still be there
+            if (c.value & COMMIT_GUARDIAN_LOOSENS != 0 && v.guardian == address(0)) revert NoGuardian();
+            v.commits |= uint8(c.value);
+            if (c.value & COMMIT_TRUSTED_WAITS != 0) v.trustedWaits = true;
+        }
         else if (c.kind == Kind.SetWatcher) { r.watcher = c.addr; r.watcherSince = uint64(block.timestamp); }
         else if (c.kind == Kind.SetHeir) {
             r.heir = c.addr;
@@ -1079,6 +1115,31 @@ contract EcrinSafe {
         for (; i + 1 < q.length; i++) q[i] = q[i + 1];
         q.pop();
     }
+
+    /// One waiting change per setting: a new request ends the older one of the same kind (for a trusted address, the same
+    /// address), whether it applies at once or waits. Otherwise an older change could quietly win later.
+    function _dropOlder(PendingChange[] storage q, Kind kind, address addr) private {
+        for (uint256 i = q.length; i > 0; ) {
+            Change storage p = q[--i].change;
+            if (kind == Kind.RemoveTrusted || kind == Kind.AddTrusted ? p.kind == Kind.AddTrusted && p.addr == addr : p.kind == kind) {
+                emit ChangeCancelled(msg.sender, q[i].id);
+                _removeC(q, i);
+            }
+        }
+    }
+
+    /// "Never a higher limit": refuses one (the Safe's own or a token's).
+    function _checkLimit(Vault storage v, uint256 old, uint256 next) private view {
+        if (v.commits & COMMIT_NO_HIGHER_LIMIT != 0 && !_limitStricter(old, next)) revert Committed();
+    }
+
+    /// May a limit change apply at once? Only a stricter one, and only while it could still be raised again.
+    function _limitNow(Vault storage v, uint256 old, uint256 next) private view returns (bool) {
+        return v.commits & COMMIT_NO_HIGHER_LIMIT == 0 && _limitStricter(old, next);
+    }
+
+    /// When something asked for now may happen: after its wait, and never before the lock ends.
+    function _ready(Vault storage v, uint64 wait) private view returns (uint64) { return _max(uint64(block.timestamp) + wait, v.lockedUntil); }
 
     function _max(uint64 a, uint64 b) private pure returns (uint64) { return a > b ? a : b; }
 }

@@ -23,8 +23,9 @@ async function evmDate(n, block) {
 const what = (v) => (v >= 6 ? "Safe v2 (rescue key, watcher, heir)" : v === 5 ? "Safe with staking" : v === 4 ? "Safe, staking-ready" : v === 3 ? "Safe with the deposit brake" : "Safe");
 const rows = [];
 const add = async (r, find) => { const k = `${r.chain}:${r.address}`; r.date = known.get(k) || (await find().catch(() => null)); rows.push(r); console.log(r.date || "????-??-??", r.chain, r.address); };
-for (const [h, d] of Object.entries(DEPLOYED)) { const n = nets[h]; if (!n) continue;
-  await add({ chain: h, network: !n.net || /mainnet/i.test(n.net) ? n.name : `${n.name} ${n.net}`, mainnet: !n.net || /mainnet/i.test(n.net), what: what(d.v), v: d.v, address: d.address, url: `${n.explorer}/address/${d.address}` }, () => evmDate(n, d.fromBlock)); }
+const v1What = (v) => (v >= 6 ? "Safe, tighter rule changes" : what(v));
+for (const [h, d0] of Object.entries(DEPLOYED)) for (const d of [d0, ...(d0.prev || [])]) { const n = nets[h]; if (!n) continue;
+  await add({ chain: h, network: !n.net || /mainnet/i.test(n.net) ? n.name : `${n.name} ${n.net}`, mainnet: !n.net || /mainnet/i.test(n.net), what: v1What(d.v), v: d.v, address: d.address, url: `${n.explorer}/address/${d.address}` }, () => evmDate(n, d.fromBlock)); }
 for (const [h, d] of Object.entries(DEPLOYED_V2)) { const n = nets[h]; if (!n) continue;
   await add({ chain: h + ":v2", network: !n.net || /mainnet/i.test(n.net) ? n.name : `${n.name} ${n.net}`, mainnet: !n.net || /mainnet/i.test(n.net), what: what(d.v), v: d.v, address: d.address, url: `${n.explorer}/address/${d.address}` }, () => evmDate(n, d.fromBlock)); }
 for (const [net, d] of Object.entries(SUI_SAFE)) {

@@ -55,4 +55,11 @@ library Wots {
         }
         return keccak256(abi.encodePacked(seed, ends));
     }
+
+    /// Who signed "I accept Safe number `id`" for this contract on this chain (an ordinary signed message). Not about the
+    /// one-time keys above: it lives here because the Safe contract itself has no room left.
+    function acceptSigner(uint256 id, address to, uint8 v, bytes32 r, bytes32 s) external view returns (address) {
+        bytes32 m = keccak256(abi.encode("Ecrin Safe accept v1", block.chainid, address(this), id, to));
+        return ecrecover(keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", m)), v, r, s);
+    }
 }

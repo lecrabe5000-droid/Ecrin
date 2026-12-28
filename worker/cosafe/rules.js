@@ -129,7 +129,7 @@ function apply(s, c) {
 export function proposeChange(s, change, { now }) {
   const c = { kind: change.kind, value: change.kind === "SetDailyLimit" ? big(change.value).toString() : change.value ?? 0, addr: change.addr ?? null };
   checkChange(s, c, now);
-  if (isStricter(s, c)) { apply(s, c); return 0; }
+  if (isStricter(s, c)) { apply(s, c); dropLooser(s, c); return 0; }
   if (s.changes.length >= MAX_PENDING_CHANGES) no("TooManyPending", "Four changes are already waiting.");
   const id = nextId(s);
   s.changes.push({ id, change: c, readyAt: Math.max(now + s.ruleDelay, s.lockedUntil) });
@@ -143,8 +143,11 @@ export function applyChange(s, id, { now }) {
   if (isLocked(s, now)) no("Locked", "Your Safe is locked until then.");
   s.changes.splice(i, 1); apply(s, c.change);
 }
-/** The guardian may approve one kind of change early: adding a trusted address. */
+/** A stricter rule ends anything still waiting that would undo it: the same kind of change, or the same address waiting to be trusted again. */
+function dropLooser(s, c) { s.changes = s.changes.filter(({ change: p }) => (c.kind === "RemoveTrusted" ? !(p.kind === "AddTrusted" && p.addr === c.addr) : p.kind !== c.kind)); }
+/** The guardian may approve one kind of change early: adding a trusted address. Not with "no emergency exit": trusting an address early, then sending to it, would be one. */
 export function guardianApproveChange(s, id) {
+  if (s.noExit) no("NoExit", "This Safe has no emergency exit.");
   const i = findC(s, id), c = s.changes[i];
   if (c.change.kind !== "AddTrusted") no("InvalidValue", "Only a new trusted address can be approved early.");
   s.changes.splice(i, 1); apply(s, c.change);

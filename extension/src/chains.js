@@ -383,9 +383,9 @@ let onPending = null;
 export const setPendingHook = (f) => { onPending = f; };
 /** Tokens (other than USDC) whose Safe side each EVM network reads with the Safe: tokens held in the wallet, tokens
  *  remembered from deposits, and tokens found in the contract's TokenDeposited events. Set by the app. */
-const SAFE_TOKS = {};
+const SAFE_TOKS = {}, SAFE_TOKS_N = {}; // SAFE_TOKS_N counts changes: a newly known token can show that an older contract still holds something
+export const setSafeTokens = (net, addrs) => { const l = [...new Set((addrs || []).map((a) => String(a).toLowerCase()))]; if (l.join() !== (SAFE_TOKS[net] || []).join()) SAFE_TOKS_N[net] = (SAFE_TOKS_N[net] || 0) + 1; SAFE_TOKS[net] = l; };
 const SAFE_LAST = {}; // each Safe token's last good reading, for when a network doesn't answer
-export const setSafeTokens = (net, addrs) => { SAFE_TOKS[net] = [...new Set((addrs || []).map((a) => String(a).toLowerCase()))]; };
 const TOK_INFO = {}; // address (lowercase) → { sym, dec }, read once from the token
 
 function evmEngine({ ethers, acct, N, dev }) {
@@ -407,7 +407,10 @@ function evmEngine({ ethers, acct, N, dev }) {
   const mk = (EVM) => createEvmClient({ ethers, EVM, readProvider: provider, getSigner: async () => wallet });
   // Safe v2 (test networks only for now): new Safes open on it; a Safe already on the v1 contract stays there.
   const c1 = E.address ? mk(E) : null, c2 = !E.real && E.safeV2?.address ? mk({ ...E, ...E.safeV2, v2: true }) : null;
-  let client = c1 || c2, picked = !(c1 && c2);
+  // Newest first. A Safe that still holds anything stays on the contract it was opened on, whichever that is; older
+  // contracts of a real network (prev) are kept reachable after a replacement.
+  const gens = [c2, c1, ...(E.prev || []).map((p) => mk({ ...E, ...p }))].filter(Boolean), gen = new Map(gens.map((c) => [c, c === c2 ? E.safeV2 : c === c1 ? E : E.prev[gens.indexOf(c) - gens.indexOf(c1) - 1]]));
+  let client = c1 || c2, picked = gens.length < 2, pickedN = 0;
   const usdc = E.usdc && new ethers.Contract(E.usdc, ["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"], wallet);
   const GWEI = 1_000_000_000n;
   // Waits for the transaction; if it was sped up, the faster copy counts; if it was cancelled, it says so.
@@ -422,7 +425,22 @@ function evmEngine({ ethers, acct, N, dev }) {
     if (!r || r.status !== 1) throw new Error("The transaction failed on-chain."); return t.hash;
   };
   let vt = client && E.usdc ? client.token(E.usdc) : null;
-  const use = (c) => { client = c; vt = c && E.usdc ? c.token(E.usdc) : null; picked = true; };
+  const use = (c) => { client = c; vt = c && E.usdc ? c.token(E.usdc) : null; picked = true; pickedN = SAFE_TOKS_N[N.key] || 0; };
+  /** Does this contract hold anything of this Safe: the coin, USDC, any token Ecrin knows of, or something waiting? */
+  const holds = async (c, v) => {
+    if (v.balance > 0 || v.withdrawals.length) return true;
+    if (!N.tokens) return false;
+    const list = [...new Set([E.usdc?.toLowerCase(), ...(SAFE_TOKS[N.key] || [])].filter(Boolean))].slice(0, 41);
+    return (await Promise.all(list.map((a) => c.token(ethers.getAddress(a)).fetch(wallet.address)))).some((t) => t && (t.raw.balance > 0n || t.withdrawals.length)); // (a failed read throws: never guess that a Safe is empty)
+  };
+  let forced = false;
+  /** Which contract this wallet's Safe is on: the oldest one still holding something (so nothing is ever left out of sight
+   *  until it's moved), else the newest where a Safe is open, else the newest (where a new Safe opens). */
+  async function pick() {
+    const vs = await Promise.all(gens.map((c) => c.fetchVault(wallet.address)));
+    for (let i = gens.length - 1; i > 0; i--) if (vs[i] && (await holds(gens[i], vs[i]))) return use(gens[i]);
+    use(gens[Math.max(0, vs.findIndex(Boolean))]);
+  }
   /** "tok:0x…" (any token in the Safe) → its address, or null. */
   const tokOf = (asset) => (typeof asset === "string" && asset.startsWith("tok:") ? ethers.getAddress(asset.slice(4)) : null);
   const tokSide = (asset) => client.token(tokOf(asset));
@@ -501,20 +519,22 @@ function evmEngine({ ethers, acct, N, dev }) {
     },
     async vault() {
       if (!client) return null;
-      // v1 or v2: a Safe still holding something on v1 stays there (until it's upgraded); an emptied one gives way to v2
-      if (!picked) { const v1 = await c1.fetchVault(wallet.address); use(v1 && (v1.balance > 0 || v1.withdrawals.length || !(await c2.fetchVault(wallet.address))) ? c1 : c2); }
+      // a Safe still holding something stays on its contract (until it's moved); an emptied one gives way to the newer one
+      if (!picked || (!forced && gens.length > 1 && pickedN !== (SAFE_TOKS_N[N.key] || 0))) await pick();
       const [v, u, roles] = await Promise.all([client.fetchVault(wallet.address), N.tokens && vt ? vt.fetch(wallet.address).catch(() => null) : null,
         client.roles ? client.roles.fetch(wallet.address).catch(() => null) : null]);
       if (!v) return null;
       const toks = N.tokens ? await safeToks() : {};
-      return { main: v, usdc: u, toks, roles, v2: !!client.roles, v2avail: !!c2 && client === c1 };
+      return { main: v, usdc: u, toks, roles, v2: !!client.roles, v2avail: !!c2 && client !== c2, renew: !c2 && client !== gens[0] };
     },
     /** Safe v2's roles, on a network whose Safe is on v2: the watcher's and heir's actions, and the rescue. */
     get roles() { return client?.roles || null; },
-    /** Upgrading: from now on this network's Safe actions go to the v2 contract (its v1 Safe is being emptied into it). */
-    useV2() { if (c2) use(c2); return !!c2; },
+    /** Upgrading: from now on this network's Safe actions go to the newest contract (the older Safe is being emptied into it). */
+    useNew() { if (gens.length > 1) { use(gens[0]); forced = true; } return gens.length > 1; },
+    /** The contract this Safe is on right now, and the block it was deployed in. */
+    get safeAt() { return client ? { address: (gen.get(client) || E).address, fromBlock: Number((gen.get(client) || E).fromBlock || 0) } : null; },
     /** The v2 contract's roles whichever contract this wallet's own Safe is on: for rescuing another wallet's Safe here. */
-    get v2() { return c2?.roles || null; },
+    get v2() { return c2?.roles ? { ...c2.roles, accept: (owner) => c2.roles.acceptSig(owner, wallet, wallet.address) } : null; },
     reserve: async (asset, speed) => (asset === "native" ? gasUnits(21_000, speed) : 0),
     feeText: () => "a little " + N.unit + " for gas",
     /** Today's fee for a plain send, in the network's coin: the current gas price times a transfer's gas (a token: about 65,000). */
@@ -659,7 +679,7 @@ function evmEngine({ ethers, acct, N, dev }) {
      *  this wallet, a slice at a time from `from` (the deployment block at first). Returns what it found and where to go on. */
     async scanSafeToks(from) {
       if (!client || !N.tokens) return { found: [], next: null, done: true };
-      const latest = await client.latestBlock(), start = Math.max(Number(from ?? E.fromBlock ?? 0), Number(E.fromBlock || 0));
+      const latest = await client.latestBlock(), since = Number((gen.get(client) || E).fromBlock || 0), start = Math.max(Number(from ?? since), since);
       let step = 50_000, found = [], at = start;
       for (let calls = 0; calls < 12 && at <= latest; calls++) {
         const to = Math.min(latest, at + step - 1);

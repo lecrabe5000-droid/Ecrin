@@ -15,7 +15,7 @@ import { keccak_256 } from "@noble/hashes/sha3";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 
-export const SEL = { finishRescue: "e4572c79", rescue: "91224033", rescueDigest: "6340abd0", hasVault: "0d453efb", getRoles: "ce6ccfaf" };
+export const SEL = { acceptFor: "7253c124",  finishRescue: "e4572c79", rescue: "91224033", rescueDigest: "6340abd0", hasVault: "0d453efb", getRoles: "ce6ccfaf" };
 export const LIMITS = { perSafe: 2, perSafeDays: 7, perIp: 5, perNetDay: 30, gas: 1_500_000n, maxFeeWei: 5n * 10n ** 16n }; // 0.05 test ETH per tx at most
 
 const HEX32 = /^0x[0-9a-fA-F]{64}$/, ADDR = /^0x[0-9a-fA-F]{40}$/;
@@ -36,7 +36,9 @@ export function checkRequest(b) {
   if (action === 1 && zero) throw new RelayError("A rescue needs a new wallet to move to.");
   if (action === 2 && !zero) throw new RelayError("That isn't a valid request.");
   if (/^0x0{64}$/i.test(b.next)) throw new RelayError("That isn't a valid request.");
-  return { net: String(b.net || ""), action, owner: b.owner.toLowerCase(), to: b.to.toLowerCase(), next: b.next.toLowerCase(), seed: b.seed.toLowerCase(), sig: b.sig.map((x) => x.toLowerCase()) };
+  // the new wallet's signed yes to receiving this Safe, so the relay can also finish the move for it (without one, that wallet finishes it itself)
+  const a = b.accept, accept = action === 1 && a && (Number(a.v) === 27 || Number(a.v) === 28) && HEX32.test(String(a.r)) && HEX32.test(String(a.s)) ? { v: Number(a.v), r: a.r.toLowerCase(), s: a.s.toLowerCase() } : null;
+  return { accept, net: String(b.net || ""), action, owner: b.owner.toLowerCase(), to: b.to.toLowerCase(), next: b.next.toLowerCase(), seed: b.seed.toLowerCase(), sig: b.sig.map((x) => x.toLowerCase()) };
 }
 
 // ---- WOTS+ verification, exactly as contracts/Wots.sol computes it
@@ -111,10 +113,13 @@ export async function relayRescue(req, { N, rpc, key, ip = "", limits, now = Dat
   // 4) the transaction: gas from the node (it fails here if the contract would refuse), fees capped
   const hash = await sendCapped(rescueData(r), { N, rpc, key });
   await limits.add(`safe:${N.chainId}:${r.owner}`); if (ip) await limits.add(`ip:${ip}`); await limits.add(`net:${N.chainId}`);
-  return { hash, readyAt: r.action === 1 ? Number(BigInt(await rpc("eth_getBlockByNumber", ["latest", false]).then((b) => b.timestamp)) + 7n * 86400n) : null };
+  // 5) the new wallet's yes, right behind it (the node refuses a signature that isn't that wallet's, which costs nothing)
+  let accepted = false;
+  if (r.accept) try { await sendCapped(call(SEL.acceptFor, r.to, r.owner, r.accept.v.toString(16), r.accept.r, r.accept.s), { N, rpc, key }); accepted = true; } catch (e) { console.error("relay accept", e?.message); }
+  return { hash, accepted, readyAt: r.action === 1 ? Number(BigInt(await rpc("eth_getBlockByNumber", ["latest", false]).then((b) => b.timestamp)) + 7n * 86400n) : null };
 }
 
-/** Finishes a rescue whose 7 days are over (anyone may; the Safe can only go to the wallet the rescue key named). */
+/** Finishes a rescue whose 7 days are over, once the wallet the rescue key named has accepted it. */
 export async function relayFinish(owner, { N, rpc, key }) {
   if (!ADDR.test(String(owner))) throw new RelayError("That isn't a valid request.");
   const o = owner.toLowerCase();

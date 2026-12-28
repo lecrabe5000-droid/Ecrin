@@ -92,8 +92,23 @@ const d3 = await ask(thief, { op: "open", net: "btc", owner: pubOf(thief), recov
 const sweep = (to) => B.toB64(B.buildSafeTx({ utxos, safe, pays: [], changeTo: to, feeRate: 5, real: false }));
 await refused(ask(rec, { op: "rescue", ...S, to: d3.address, psbt: sweep(d3.address) }), "InvalidValue");
 await refused(ask(me, { op: "rescue", ...S, to: d2.address, psbt: sweep(d2.address) }), "NotGuardian");
-await refused(ask(rec, { op: "rescue", ...S, to: d2.address, psbt: sweep(d3.address) }), "BadTx");
+// it waits a week, with an alert: the recovery key alone (a stolen paper) must never empty a Safe at once
+await ask(me, { op: "request", ...S, dest: DEST, amount: "1000" });
 r = await ask(rec, { op: "rescue", ...S, to: d2.address, psbt: sweep(d2.address) });
+assert.equal(r.psbt, undefined); assert.equal(r.rescue.readyAt - Math.floor(clock / 1000), 7 * 86400); assert.equal(alerts.at(-1), "rescue");
+assert.equal(r.safe.withdrawals.length, 0); assert.deepEqual(r.safe.rescue, r.rescue);
+await refused(ask(me, { op: "request", ...S, dest: DEST, amount: "1000" }), "RescuePending"); // nothing else leaves meanwhile
+await refused(ask(rec, { op: "release", ...S, id: 1, psbt: "" }), "RescuePending");
+later(7 * 86400 - 60); await refused(ask(rec, { op: "rescue", ...S, to: d2.address, psbt: sweep(d2.address) }), "TooEarly");
+// the wallet key stops it; asked again, the week starts again
+await ask(me, { op: "stopRescue", ...S }); assert.equal(alerts.at(-1), "rescueStopped"); await refused(ask(me, { op: "stopRescue", ...S }), "NotFound");
+await refused(ask(thief, { op: "stopRescue", ...S }), "NotOwner");
+await ask(rec, { op: "rescue", ...S, to: d2.address }); later(60); await refused(ask(rec, { op: "rescue", ...S, to: d2.address, psbt: sweep(d2.address) }), "TooEarly");
+later(7 * 86400);
+const d5 = await ask(thief, { op: "open", net: "btc", owner: pubOf(thief), recovery: REC }); // same words, a thief's wallet
+await refused(ask(rec, { op: "rescue", ...S, to: d5.address, psbt: sweep(d5.address) }), "RescuePending"); // the wait was for d2, not for this one
+await refused(ask(rec, { op: "rescue", ...S, to: d2.address, psbt: sweep(d3.address) }), "BadTx");
+r = await ask(rec, { op: "rescue", ...S, to: d2.address, psbt: sweep(d2.address) }); assert.equal(alerts.at(-1), "rescueDone");
 { const t = btc.Transaction.fromPSBT(Uint8Array.from(atob(r.psbt), (c) => c.charCodeAt(0))); t.sign(rec); t.finalize(); assert.equal(t.outputsLength, 1); }
 
 // a lock holds everything, and "no emergency exit" stops the recovery key too
@@ -102,6 +117,12 @@ const d4 = await ask(me4, { op: "open", net: "btc", owner: pubOf(me4), recovery:
 chain.bal[d4.address] = 50_000; const S4 = { net: "btc", safe: d4.address };
 r = await ask(me4, { op: "request", ...S4, dest: DEST, amount: "1000" }); assert.equal(r.readyAt, lockAt);
 await refused(ask(rec, { op: "release", ...S4, id: r.id, psbt: "" }), "NoExit");
+
+// the recovery key alone can't get round the lock by opening a Safe of its own and rescuing into it
+{ const th = rnd(), dT = await ask(th, { op: "open", net: "btc", owner: pubOf(th), recovery: REC }), go = { op: "rescue", ...S4, to: dT.address };
+  r = await ask(rec, go); assert.equal(r.psbt, undefined); assert.equal(r.rescue.readyAt, lockAt);
+  later(8 * 86400); await refused(ask(rec, { ...go, psbt: "" }), "TooEarly"); // a week later the lock still holds
+  await ask(me4, { op: "stopRescue", ...S4 }); }
 
 // a lock extended after a rule change was queued holds the change back too
 { const me5 = rnd(), d5 = await ask(me5, { op: "open", net: "btc", owner: pubOf(me5), recovery: REC }), S5 = { net: "btc", safe: d5.address };

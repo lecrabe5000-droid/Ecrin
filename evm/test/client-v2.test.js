@@ -80,7 +80,8 @@ describe("app/evm.js client on Safe v2", () => {
     let r = await me.roles.fetch(owner.address);
     expect(r.claimReadyAt).to.be.greaterThan(0);
     await time.increase(90 * DAY);
-    const fresh = ethers.Wallet.createRandom().address;
+    const [, , , , , , claimTo] = await ethers.getSigners(), fresh = claimTo.address;
+    await mod.createEvmClient({ ethers, EVM: { chainId: 31337, address: await me.roles.contract, v2: true }, readProvider: ethers.provider, getSigner: async () => claimTo }).roles.ops.accept(owner.address);
     await hc.roles.ops.finishClaim(owner.address, fresh);
     expect(await me.fetchVault(owner.address)).to.equal(null);
     const v = await me.fetchVault(fresh);
@@ -96,6 +97,8 @@ describe("app/evm.js client on Safe v2", () => {
     expect((await meX.fetchVault(who)).strict.trustedWaits).to.equal(true);
     expect((await meX.roles.fetch(who)).commits).to.equal(0);
     await meX.ops.proposeChange({ kind: "SetCommit", value: 2 | 16 });
+    expect((await meX.roles.fetch(who)).commits).to.equal(0); // it waits first
+    const wait = (await meX.fetchVault(who)).changes.find((c) => c.change.kind === "SetCommit"); await time.increaseTo(wait.readyAt); await meX.ops.applyChange(who, wait.id);
     expect((await meX.roles.fetch(who)).commits).to.equal(18);
     let err; try { await meX.ops.proposeChange({ kind: "SetWithdrawDelay", value: 3600 }); } catch (e) { err = e; }
     expect(String(err?.message || err)).to.match(/Committed/);

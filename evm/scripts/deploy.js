@@ -8,7 +8,8 @@ const ERC20 = ["function symbol() view returns (string)", "function decimals() v
 // 2 = the contract holds tokens too; 3 = it also has the emergency brake on new deposits; 4 = staking (with Lido
 // 5 = Ecrin keeps a share of staking rewards (fixed per contract, at most 10%), paid to a fee address that can hand over.
 // where the network has it, off elsewhere).
-const VERSION = 5;
+// 6 = an older waiting request can't undo a stricter rule, and "No emergency exit" covers trusted addresses too.
+const VERSION = 6;
 const LOCATOR = ["function lido() view returns (address)", "function withdrawalQueue() view returns (address)"];
 const QUEUE = ["function WSTETH() view returns (address)", "function STETH() view returns (address)"];
 
@@ -19,8 +20,13 @@ async function main() {
   // "all" leaves networks that already have a current contract alone, so vaults people made there keep working.
   // Picking one network by name redeploys it on purpose (REDEPLOY=1).
   const text0 = fs.readFileSync(OUT, "utf8"), have = JSON.parse(text0.slice(text0.indexOf("{"), text0.lastIndexOf("}") + 1))[network.name];
+  // A real network's contract is replaced only on purpose (REPLACE=1, once per version). The old one stays recorded under
+  // `prev`: the wallet and the alerts keep reaching the Safes on it until their owners move them.
+  const replace = !!cfg.real && !!have && process.env.REPLACE === "1";
+  if (replace && have.v >= VERSION) { console.log(`${network.name} is already on version ${have.v} at ${have.address}; nothing to replace.`); return; }
+  if (cfg.real && have && !replace) { console.log(`Already live on ${network.name} at ${have.address} (version ${have.v}); skipping.`); return; }
   // Networks without Lido gain nothing from v 4, so their v 3 contracts (and the Safes in them) stay.
-  if (have?.v >= (cfg.lidoLocator ? VERSION : 3) && process.env.REDEPLOY !== "1") { console.log(`Already live on ${network.name} at ${have.address}; skipping. Pick ${network.name} by itself to replace it.`); return; }
+  if (!replace && have?.v >= (cfg.lidoLocator ? VERSION : 3) && process.env.REDEPLOY !== "1") { console.log(`Already live on ${network.name} at ${have.address}; skipping. Pick ${network.name} by itself to replace it.`); return; }
   const [deployer] = await ethers.getSigners();
   if (!deployer) throw new Error("No deployer key. Set the EVM_DEPLOYER_KEY (or SEPOLIA_DEPLOYER_KEY) secret.");
   // A real network deploys only from the deploy-evm-mainnet workflow, where its name was typed to confirm.
@@ -28,11 +34,12 @@ async function main() {
   // A deployer that has already sent something here, with no Safe recorded, may have deployed it already (a run that
   // failed after sending). Stop rather than put a second copy at another address; record the first one instead.
   // Plain transfers (HyperEVM's HYPE to HyperCore, for one) don't count: only an earlier send that left a contract behind.
-  if (cfg.real && !have && process.env.DEPLOY_ANYWAY !== "1") {
+  const known = new Set([have, ...(have?.prev || [])].filter(Boolean).map((c) => c.address.toLowerCase()));
+  if (cfg.real && process.env.DEPLOY_ANYWAY !== "1") {
     const sent = await ethers.provider.getTransactionCount(deployer.address);
     for (let n = 0; n < sent; n++) {
       const at = ethers.getCreateAddress({ from: deployer.address, nonce: n });
-      if ((await ethers.provider.getCode(at)) !== "0x") throw new Error(`The deployer already made a contract on ${network.name} at ${at}, but no Safe is recorded for it. Check it, and record it in app/deployments-evm.js if it is the Safe.`);
+      if (!known.has(at.toLowerCase()) && (await ethers.provider.getCode(at)) !== "0x") throw new Error(`The deployer already made a contract on ${network.name} at ${at}, but it isn't recorded. Check it, and record it in app/deployments-evm.js if it is the Safe.`);
     }
   }
 
@@ -73,11 +80,13 @@ async function main() {
   const address = await vault.getAddress();
   console.log(`EcrinVault deployed at ${address} (block ${receipt.blockNumber}, tx ${receipt.hash})`);
   if (await vault.hasVault(deployer.address)) throw new Error("Unexpected vault on a fresh contract");
+  if ((await vault.pauser()) !== deployer.address || (await vault.depositsPaused())) throw new Error("The new contract's brake isn't held by the deployer, or it starts paused");
 
   const text = fs.readFileSync(OUT, "utf8");
   const deployed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-  deployed[network.name] = { address, fromBlock: receipt.blockNumber, v: VERSION, staking: !!cfg.lidoLocator, args: [...lidoArgs, feeBps], feeBps };
-  fs.writeFileSync(OUT, `// Written by the deploy-evm workflow after each deploy (evm/scripts/deploy.js). v 2 = holds tokens too; v 3 = has the deposit brake; v 4 = staking (on where staking: true).
+  deployed[network.name] = { address, fromBlock: receipt.blockNumber, v: VERSION, staking: !!cfg.lidoLocator, args: [...lidoArgs, feeBps], feeBps,
+    ...(cfg.real && have ? { prev: [{ address: have.address, fromBlock: have.fromBlock, v: have.v }, ...(have.prev || [])] } : {}) };
+  fs.writeFileSync(OUT, `// Written by the deploy-evm workflow after each deploy (evm/scripts/deploy.js). v 2 = holds tokens too; v 3 = has the deposit brake; v 4 = staking (on where staking: true); v 6 = older requests can't undo a stricter rule. prev = replaced contracts, still reachable and watched.
 export const DEPLOYED = ${JSON.stringify(deployed, null, 2)};
 `);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Ecrin is on ${cfg.name} ${cfg.net}\n\nContract: [\`${address}\`](${cfg.explorer}/address/${address})\n\n`);

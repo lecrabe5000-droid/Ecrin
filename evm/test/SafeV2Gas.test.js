@@ -35,10 +35,11 @@ describe("Safe v2: gas per action", () => {
     const s2 = W.sign(ethers.id("s"), 1, d2);
     await safe.rescue(owner.address, 1, newWallet.address, next2, s2.pub, s2.sig);
     await time.increase(7 * DAY);
-    await g("finish a rescue", safe.finishRescue(owner.address));
+    await g("finish a rescue", safe.connect(newWallet).finishRescue(owner.address));
     await time.increase(91 * DAY);
     await g("heir: start a claim", safe.connect(heir).startClaim(newWallet.address));
     await time.increase(90 * DAY);
+    await safe.connect(heirNew).accept(newWallet.address);
     await g("heir: take over", safe.connect(heir).finishClaim(newWallet.address, heirNew.address));
     console.log("\n" + rows.map(([n, gas]) => `      ${n.padEnd(34)} ${gas}`).join("\n"));
   });

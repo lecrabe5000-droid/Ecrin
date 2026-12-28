@@ -96,7 +96,7 @@ export function withCoSafe(base, { acct, N, dev = {} }) {
   const S = () => ({ safe: safe.address });
   function shape(v) {
     return { main: { cosafe: fam, address: safe.address, sealed: v.sealed !== false, balance: toU(v.balance), available: toU(v.available), withdrawDelay: v.withdrawDelay, ruleDelay: v.ruleDelay,
-      dailyLimit: v.dailyLimit == null ? null : toU(v.dailyLimit), lockedUntil: v.lockedUntil || null, guardian: null, noExit: !!v.noExit, trusted: v.trusted || [],
+      dailyLimit: v.dailyLimit == null ? null : toU(v.dailyLimit), lockedUntil: v.lockedUntil || null, guardian: null, noExit: !!v.noExit, trusted: v.trusted || [], rescue: v.rescue || null,
       withdrawals: (v.withdrawals || []).map((w) => ({ id: w.id, amount: toU(w.amount), dest: w.dest, tag: w.tag ?? null, readyAt: w.readyAt })),
       changes: (v.changes || []).map((c) => ({ id: c.id, readyAt: c.readyAt, change: { kind: c.change.kind, value: c.change.kind === "SetDailyLimit" ? (BigInt(c.change.value) === 0n ? null : toU(c.change.value)) : c.change.addr ?? c.change.value } })) }, usdc: null };
   }
@@ -173,6 +173,8 @@ export function withCoSafe(base, { acct, N, dev = {} }) {
       const r = await ask(key.priv, { op: "propose", ...S(), change }); return `change-${r.id}`;
     },
     cancelChange: async (id) => { await find(); await ask(key.priv, { op: "cancelChange", ...S(), id: Number(id) }); return `cancel-${id}`; },
+    /** Stops a move your recovery key started (it waits 7 days). */
+    stopRescue: async () => { await find(); await ask(key.priv, { op: "stopRescue", ...S() }); return "stop-rescue"; },
     applyChange: async (id) => { await find(); await ask(key.priv, { op: "applyChange", ...S(), id: Number(id) }); return `apply-${id}`; },
     // The recovery key's three jobs (the words are used here, on this device, and forgotten)
     recovery: {
@@ -182,15 +184,22 @@ export function withCoSafe(base, { acct, N, dev = {} }) {
         const w = (await info()).withdrawals.find((x) => x.id === Number(id)); if (!w) throw new Error("That withdrawal isn't waiting any more.");
         return paySafe(rk, "release", { id: w.id }, w.dest, w.amount, w.tag ?? null);
       },
-      /** Moves everything from the other Safes this recovery key guards on this network into this wallet's Safe. */
+      /**
+       * Moves everything from the other Safes this recovery key guards on this network into this wallet's Safe: the
+       * first time it starts each one's 7-day wait, after that it moves the coins. Returns { done: [ids], waiting: [times] }.
+       */
       async rescueInto(words) {
         await find(); if (!safe) throw new Error("Open a Safe here first, with the same recovery words.");
         const rk = recoveryKey(words), rp = H(secp256k1.getPublicKey(rk, true)); if (rp !== safe.recovery) throw new Error("Open this Safe with the same recovery words as the old one.");
-        const list = (await ask(rk, { op: "byRecovery", recovery: rp })).safes.filter((x) => x.address !== safe.address), done = [], mine = safe;
+        const list = (await ask(rk, { op: "byRecovery", recovery: rp })).safes.filter((x) => x.address !== safe.address), done = [], waiting = [], mine = safe;
         for (const o of list) {
           safe = { address: o.address, ecrin: o.ecrin, recovery: rp };
           const ownerOld = o.owner, sc = fam === "btc" ? CB.safeScript([ownerOld, o.ecrin, rp], real) : null;
           try {
+            const v = (await ask(rk, { op: "info", safe: o.address })).safe; if (!(BigInt(v.balance) > 0n)) continue;
+            const mv = v.rescue || (await ask(rk, { op: "rescue", safe: o.address, to: mine.address })).rescue, now = Math.floor(Date.now() / 1000);
+            if (mv.to !== mine.address) throw new Error("Your old Safe is already moving somewhere else. Stop that move first.");
+            if (mv.readyAt > now) { waiting.push(mv.readyAt); continue; }
             if (fam === "btc") {
               const utxos = await btcGet(`/address/${o.address}/utxo`); if (!utxos.length) continue;
               const tx = CB.buildSafeTx({ utxos, safe: sc, pays: [], changeTo: mine.address, feeRate: await btcRate(), real });
@@ -199,7 +208,7 @@ export function withCoSafe(base, { acct, N, dev = {} }) {
             } else done.push(await paySafe(rk, "rescue", { to: mine.address }, null, 0));
           } catch (e) { if (!/nothing to move|too little/i.test(e.message)) throw e; } finally { safe = mine; }
         }
-        return done;
+        return { done, waiting };
       },
     },
   };

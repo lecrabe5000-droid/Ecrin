@@ -92,8 +92,10 @@ const MAINNETS = {
 /** Main networks (real money), same shape as EVM_NETS. Kept apart so the alert worker, which watches the test
  *  networks' Safe contracts, never touches them. */
 // Base has an early-access Safe (unaudited; the wallet shows it only to someone who turns it on in Settings).
-export const EVM_MAIN = Object.fromEntries(Object.entries(MAINNETS).map(([k, n]) => { const d = n.hardhat && DEPLOYED[n.hardhat]; return [k, { key: k, ...n, real: true, address: null, fromBlock: 0, v: 2, faucet: null, ...(d ? { address: d.address, fromBlock: d.fromBlock, v: d.v } : {}) }]; }));
+export const EVM_MAIN = Object.fromEntries(Object.entries(MAINNETS).map(([k, n]) => { const d = n.hardhat && DEPLOYED[n.hardhat]; return [k, { key: k, ...n, real: true, address: null, fromBlock: 0, v: 2, faucet: null, ...(d ? { address: d.address, fromBlock: d.fromBlock, v: d.v, prev: d.prev || [] } : {}) }]; }));
 
+// prev: the contracts an earlier version left behind on a real network. New Safes open on `address`; a Safe that still holds
+// something on an older one stays reachable (and watched for alerts) until its owner moves it.
 /** Each network with its deployment: address (null until deployed), fromBlock, and v (2 = holds tokens too). */
 // safeV2: the Safe v2 contract (watcher, heir, rescue key) where it's deployed. Test networks only for now: new Safes open
 // there, and Safes already open on the v1 contract keep working on it.

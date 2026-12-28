@@ -33,7 +33,7 @@ for (const [name, make] of [["EcrinVault", deployVault], ["EcrinSafe", deployV2]
   it("the lock can't be removed by an older change", async () => {
     await v.proposeChange(ch(K.SetLockedUntil, (await time.latest()) + DAY)); await v.proposeChange(ch(K.SetLockedUntil, 0)); const c = await last();
     const until = await lockYear(); await time.increaseTo(c.readyAt + 60n);
-    await expect(v.applyChange(owner.address, c.id)).to.be.revertedWithCustomError(v, "Locked");
+    await expect(v.applyChange(owner.address, c.id)).to.be.revertedWithCustomError(v, "NotFound"); // the longer lock ended it
     expect((await v.getVault(owner.address)).lockedUntil).to.equal(until);
   });
   it("no-exit can't be switched off, nor a removed address trusted again", async () => {

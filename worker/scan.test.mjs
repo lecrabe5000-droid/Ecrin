@@ -115,4 +115,17 @@ await test("Test networks: v1 on even minutes, v2 on odd; main networks every mi
 await test("First run on a network: starts at the head", async () => {
   fakeRpc(100); const h = hub(0); await reader(h, "arbm"); ok(Number(h.kv.get("c")) === head);
 });
+await test("After a replacement, the old Safe contract keeps being watched, and its withdrawal numbers don't mix with the new one's", async () => {
+  const E = (await import("../app/config-evm.js")).EVM_MAIN.arbm, was = { address: E.address, prev: E.prev }, NEW = "0x" + "12".repeat(20), OLD = "0x" + "34".repeat(20), who = "0x" + "ab".repeat(20);
+  E.address = NEW; E.prev = [{ address: OLD, fromBlock: 1, v: 4 }];
+  try {
+    let asked = null; const notes = [], saved = new Map();
+    const w = (v) => BigInt(v).toString(16).padStart(64, "0"), log = (address, amount) => ({ address, topics: ["0xad65ccfc174897eef69da71a716496cd0717964f56b90c4f4f0dbfedd0e0be17", "0x" + w(who)], data: "0x" + w(1) + w(who) + w(amount) + w(9) }); // WithdrawalQueued
+    globalThis.fetch = async (_u, init) => { asked = JSON.parse(init.body).params[0]; return { json: async () => ({ result: [log(OLD, 5n), log(NEW, 7n)] }) }; };
+    const h = { watched: () => [who], scan: async (_n, _E, _c, run) => run(1, 2, "https://rpc.example"), noteRelease() {}, notify: async (n, w) => notes.push(w.val), sql: { exec: (q, net, k, d) => { if (/INSERT/.test(q)) saved.set(k, d); return { toArray: () => [] }; } } };
+    await AlertHub.prototype.tickEvm.call(h, "arbm", 0);
+    ok(JSON.stringify(asked.address) === JSON.stringify([NEW, OLD]), "asks both contracts: " + JSON.stringify(asked.address)); ok(notes.length === 2, "both alert"); ok(saved.size === 2, "one entry each: " + [...saved.keys()]);
+  } finally { Object.assign(E, was); }
+});
+
 console.log(`${passed} passed, ${failed} failed`); if (failed) process.exit(1);

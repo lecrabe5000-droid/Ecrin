@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 const DAY = 86400;
 
 describe("app/rescuekey.js on Safe v2", () => {
-  let RK, RESCUE, me, anyone, address, owner, relayer, fresh, words;
+  let RK, RESCUE, me, anyone, address, owner, relayer, fresh, words, freshW, evm2;
   const deploy = async () => {
     const lib = async (n) => (await (await ethers.getContractFactory(n)).deploy()).getAddress();
     const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await lib("Wots"), SafeStake: await lib("SafeStake") } });
@@ -16,10 +16,10 @@ describe("app/rescuekey.js on Safe v2", () => {
   };
   before(async () => {
     const m = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "rescuekey.js")).href);
-    const evm = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "evm.js")).href);
+    const evm = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "evm.js")).href); evm2 = evm;
     RK = m.createRescueKey(ethers); RESCUE = m.RESCUE;
-    [owner, relayer] = await ethers.getSigners();
-    fresh = ethers.Wallet.createRandom().address;
+    [owner, relayer, freshW] = await ethers.getSigners();
+    fresh = freshW.address;
     address = await deploy();
     const EVM = { chainId: 31337, address, v2: true };
     me = evm.createEvmClient({ ethers, EVM, readProvider: ethers.provider, getSigner: async () => owner });
@@ -63,7 +63,8 @@ describe("app/rescuekey.js on Safe v2", () => {
     const seed = RK.netSeed(RK.root(words), 31337, address);
     expect(RK.indexOf(seed, r.rescueKey)).to.equal(1);
     await time.increase(7 * DAY);
-    await anyone.roles.ops.finishRescue(owner.address);
+    await expect(anyone.roles.ops.finishRescue(owner.address)).to.be.rejected; // the new wallet hasn't accepted
+    await evm2.createEvmClient({ ethers, EVM: { chainId: 31337, address, v2: true }, readProvider: ethers.provider, getSigner: async () => freshW }).roles.ops.finishRescue(owner.address);
     expect(await me.fetchVault(owner.address)).to.equal(null);
     expect((await me.fetchVault(fresh)).balance).to.equal(2e9);
   });

@@ -324,7 +324,7 @@ describe("EcrinVault", () => {
       await expect(vault.proposeChange(ch(K.SetNoExit, 1))).to.emit(vault, "ChangeApplied");
       const { id, readyAt } = await idOf(vault.proposeChange(ch(K.SetNoExit, 0)), vault, "ChangeQueued");
       expect(readyAt).to.equal(BigInt(until));
-      await expect(vault.connect(guardian).guardianApproveChange(owner.address, id)).to.be.revertedWithCustomError(vault, "TooEarly");
+      await expect(vault.connect(guardian).guardianApproveChange(owner.address, id)).to.be.revertedWithCustomError(vault, "NoExit");
       await time.increaseTo(until); await vault.applyChange(owner.address, id);
       expect((await vault.getStrict(owner.address)).noExit).to.equal(false);
     });
