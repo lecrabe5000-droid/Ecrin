@@ -5205,6 +5205,7 @@ html:root[data-theme] .sxb { display: flex; flex-direction: column; gap: 0; padd
 .sxb-tn { display: grid; text-align: left; line-height: 1.2; } .sxb-tn b { font-weight: 600; font-size: 17px; } .sxb-tn small { font-size: 13px; color: var(--muted); }
 .sxb-tok > svg { width: 14px; height: 14px; color: var(--muted); }
 .sxb-amt { display: block; width: 100%; border: 0; background: none; color: var(--ink); font: 500 clamp(40px, 13vw, 58px)/1.08 var(--num, var(--font)); letter-spacing: -.03em; text-align: center; padding: 0 12px; cursor: text; outline: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root:root :is(#panel, #under) .sxb input.sxb-amt:not(#z):not(#y) { background: none !important; box-shadow: none !important; border: 0 !important; }
 .sxb-amt.get { font-size: clamp(28px, 9vw, 36px); color: color-mix(in srgb, var(--ink) 78%, #7d97ff); }
 .sxb-amt.zero { color: var(--dim); }
 .sxb-amt::placeholder { color: var(--dim); }
@@ -6869,7 +6870,7 @@ html[data-fp-dash="1"] #rail { position: absolute; left: 0; top: 0; bottom: 0; z
 #rail .rl-b.on { background: var(--dw-pri); color: var(--dw-pri-ink); }
 #rail .rl-b:focus-visible, .dw button:focus-visible, .dw-set-l button:focus-visible { outline: 2px solid #8ea9ff; outline-offset: 2px; }
 #rail.leaving [data-tab="vault"]::after { content: ""; position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-#rail .rl-t { position: absolute; left: 62px; top: 50%; padding: 8px 12px; border-radius: 10px; background: var(--dw-tip); color: var(--dw-tip-ink); font: 500 14px/1 var(--font); white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-5px, -50%); transition: opacity .13s, transform .16s; }
+#rail .rl-t { position: absolute; inset: 50% auto auto 62px; width: max-content; box-shadow: 0 6px 20px -4px rgba(3, 8, 40, .55), 0 0 0 1px rgba(3, 8, 40, .12); padding: 8px 12px; border-radius: 10px; background: var(--dw-tip); color: var(--dw-tip-ink); font: 500 14px/1 var(--font); white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-5px, -50%); transition: opacity .13s, transform .16s; }
 @media (hover: hover) { #rail .rl-b:hover .rl-t { opacity: 1; transform: translate(0, -50%); transition-delay: .25s; } } #rail .rl-b:focus-visible .rl-t { opacity: 1; transform: translate(0, -50%); }
 
 /* Home */

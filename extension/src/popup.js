@@ -214,7 +214,7 @@ function tokPic(k, ad, sym, img = "", cls = "", web = false) {
 function tokCoinFace(k, cls = "") { const [, n, ad] = k.split(":"), m = tokMeta(n, ad); return tokPic(n, m.x?.mint || ad, m.sym, m.logo, cls); }
 const assetCoin = (a) => (a === "usdc" ? coin("usdc") : isTokA(a) ? coin(tokKey(S.net, a)) : netCoin());
 /** The coin itself (USDC, or ETH on every Ethereum network), with the network as a small badge when they differ. */
-const coinOn = (a, n = S.net) => { const m = a === "usdc" ? "usdc" : isTokA(a) ? tokKey(n, a) : NETS[n].unit === "ETH" ? "eth" : n; return m === n ? coin(n) : `<span class="cstack">${coin(m)}<span class="cmini">${coin(n)}</span></span>`; };
+const coinOn = (a, n = S.net) => { const m = a === "usdc" ? "usdc" : isTokA(a) ? tokKey(n, a) : NETS[n].unit === "ETH" ? "eth" : n; const b = netMini(m, n, isTokA(a) ? tokAddrOf(a) : ""); return b ? `<span class="cstack">${coin(m)}${b}</span>` : coin(m); };
 function avatar(addr) {
   let h = 0; for (const c of String(addr)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const a = h % 360, b = (a + 70 + (h >> 9) % 80) % 360;
@@ -7986,7 +7986,8 @@ const brGasShort = (id, amt = 0) => {
 const brLogo = (id) => { const k = brK(id), c = brC(id); return c === "usdc" ? "usdc" : c === "usdt" ? "usdt" : NETS[k].unit === "ETH" ? "eth" : k; };
 /** A token's logo (from its list or market), or its first letter. */
 const tokIc = (id) => { const m = brT(id) || {}; return tokPic(brK(id), brC(id), m.sym, m.logo || "", "", true); };
-const brIcon = (id) => { if (brIsTok(id)) return `<span class="cstack">${tokIc(id)}<span class="cmini">${coin(brK(id))}</span></span>`; const l = brLogo(id), k = brK(id), same = l === k || (l === "eth" && k === "ethm"); return `<span class="cstack">${coin(l)}${same ? "" : `<span class="cmini">${coin(k)}</span>`}</span>`; };
+const brMini = (id) => (brIsTok(id) ? netMini("", brK(id), brC(id)) : netMini(brLogo(id), brK(id)));
+const brIcon = (id) => `<span class="cstack">${brIsTok(id) ? tokIc(id) : coin(brLogo(id))}${brMini(id)}</span>`;
 const brName = (id) => `${brSym(id)} on ${NETS[brK(id)].name}`;
 /** "You get" typed in: what to pay for it, from the last quote's rate (or the two coins' prices before any quote),
  *  rounded up so you get at least that much. The quote that follows corrects it (see bridgeQuoteSoon). */
@@ -8109,7 +8110,7 @@ function bridgeView() {
   if (fiat && (P.famtFor !== fa || P.dir === "out")) brC2F(P); // another coin picked, or the amount came from "You get"
   if (pad && !P.kf) P.kf = "in"; // the keypad always types somewhere: the amount you pay, unless you tapped the other
   const btn = !BRIDGE.on ? "Swaps open soon" : !raw ? "Enter an amount" : over ? `Not enough ${sym}` : gas ? `Not enough ${gas.unit} for the network fee` : P.qGas && P.qErr ? `Not enough ${NETS[brK(fa)].unit} for the network fee` : P.qErr ? "No route right now" : !q ? "Getting the best price…" : "Review swap";
-  const tokBtn = (side, id) => `<button class="sxb-tok" data-act="br-pick" data-v="${side}" aria-label="${side === "from" ? "Coin you pay" : "Coin you get"}"><span class="cstack">${bxLogo(id)}<span class="cmini">${coin(brK(id))}</span></span><span class="sxb-tn"><b>${esc(brSym(id))}</b><small>${esc(NETS[brK(id)].name)}</small></span>${I.chev}</button>`;
+  const tokBtn = (side, id) => `<button class="sxb-tok" data-act="br-pick" data-v="${side}" aria-label="${side === "from" ? "Coin you pay" : "Coin you get"}"><span class="cstack">${bxLogo(id)}${brMini(id)}</span><span class="sxb-tn"><b>${esc(brSym(id))}</b><small>${esc(NETS[brK(id)].name)}</small></span>${I.chev}</button>`;
   const outV = P.dir === "out" ? P.want || "" : shown && raw ? bxPlain(outN, ta) : "";
   const payV = fiat ? P.famt || "" : P.amount || "";
   const payAmt = pad ? `<button class="sxb-amt${P.kf === "in" ? " on" : ""}${payV ? "" : " zero"}" data-act="br-kf" data-v="in" aria-label="Amount you pay">${esc(fiat ? fiatFmt(payV || "0") : numShow(payV || "0"))}</button>`
@@ -8387,7 +8388,7 @@ function bxList(P, all) {
     if (!was) m[g] = { ...r, n: 1 }; else { was.n++; if (r.id === cur) m[g] = { ...r, n: was.n }; } return m; }, {})).sort(byCoin);
   const check = (on) => (on ? `<span class="acc-ok">${I.check}</span>` : "");
   const row = (r) => { const on = r.id === cur, px = brPx(r.id);
-    return `<button class="arow${on ? " on" : ""}" data-act="br-id" data-v="${esc(r.id)}"><span class="cstack">${bxLogo(r.id)}${r.n > 1 ? "" : `<span class="cmini">${coin(brK(r.id))}</span>`}</span><span class="ar-t"><b>${esc(brSym(r.id))}</b><small>${r.n > 1 ? `${r.n} networks` : esc(NETS[brK(r.id)].name)}</small></span><span class="ar-r">${r.held > 0 ? `<b>${bxNum(r.held, r.id)}</b>${r.usd ? `<small>${money(r.usd)}</small>` : ""}` : px ? `<b>${tokPx(px)}</b>` : ""}</span>${check(on)}</button>`; };
+    return `<button class="arow${on ? " on" : ""}" data-act="br-id" data-v="${esc(r.id)}"><span class="cstack">${bxLogo(r.id)}${r.n > 1 ? "" : brMini(r.id)}</span><span class="ar-t"><b>${esc(brSym(r.id))}</b><small>${r.n > 1 ? `${r.n} networks` : esc(NETS[brK(r.id)].name)}</small></span><span class="ar-r">${r.held > 0 ? `<b>${bxNum(r.held, r.id)}</b>${r.usd ? `<small>${money(r.usd)}</small>` : ""}` : px ? `<b>${tokPx(px)}</b>` : ""}</span>${check(on)}</button>`; };
   // Every other coin (to get): the list on the device (its address on each network) and the live search (one network each).
   const seen = new Set(all.map((id) => id.toLowerCase())), ok = (k, a) => BR_TOKNETS.includes(k) && brNetOk(k) && onNet(k) && !seen.has(brTokId(k, a).toLowerCase());
   const split = (c) => Object.entries(c.on).filter(([k, [a]]) => ok(k, a)).sort(([x], [y]) => BR_ORDER.indexOf(x) - BR_ORDER.indexOf(y)).map(([k]) => ({ c, k }));
@@ -8400,7 +8401,7 @@ function bxList(P, all) {
   P.found = [...listed, ...live];
   const frow = ({ c, k, n }, i) => { const img = safeImg(c.l || ""), id = brTokId(k, c.on[k][0]), on = id.toLowerCase() === String(cur).toLowerCase();
     const face = tokPic(k, c.on[k][0], c.s, img, "", "list");
-    return `<button class="arow${on ? " on" : ""}" data-act="br-find" data-i="${i}"><span class="cstack">${face}${n > 1 ? "" : `<span class="cmini">${coin(k)}</span>`}</span><span class="ar-t"><b>${esc(c.s)}</b><small>${n > 1 ? `${n} networks` : esc(NETS[k]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span>${check(on)}</button>`; };
+    return `<button class="arow${on ? " on" : ""}" data-act="br-find" data-i="${i}"><span class="cstack">${face}${n > 1 ? "" : netMini("", k, c.on[k][0])}</span><span class="ar-t"><b>${esc(c.s)}</b><small>${n > 1 ? `${n} networks` : esc(NETS[k]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span>${check(on)}</button>`; };
   const H = (t) => `<div class="list-h"><b>${t}</b></div>`;
   const more = `${listed.length ? `${H(q ? "All coins" : f ? `Popular on ${esc(NF)}` : "Popular coins")}<section class="list">${listed.map((x, i) => frow(x, i)).join("")}</section>` : ""}${live.length ? `${H("More results")}<p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((x, i) => frow(x, listed.length + i)).join("")}</section>` : ""}`;
   const busy = side !== "from" && q.length >= 2 && (P.dxBusy || (!globalThis.ECRIN_DEMO && P.dxQ !== String(P.q || "").trim())) ? `<p class="bx-none">Searching every network…</p>` : "";
