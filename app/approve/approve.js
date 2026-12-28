@@ -4,7 +4,7 @@
 //   Nothing in the address bar can change what is signed; a link only carries a signature, checked here again.
 // - It never asks for a key or a recovery phrase, and stores nothing but signatures, which end up public on-chain.
 (() => {
-  const { ethers } = window, MS = "0x1Eca8d2EFCcAEacB7de14f625d5C77Cbfcc29295", VAULT = "0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2";
+  const { ethers } = window, MS = "0x1Eca8d2EFCcAEacB7de14f625d5C77Cbfcc29295", VAULT = "0x32be8416aE857e7f4739F8D4a3c3643321C1eDEC";
   const NET = { id: 8453, name: "Base", rpcs: ["https://base-rpc.publicnode.com", "https://base.drpc.org"], scan: "https://basescan.org" };
   const SIGNERS = ["0x04Fc96375e8F5bE9DBad55C2e16d3A4ACc52C49F", "0x337C3dC275266D2a41035BBf4316e19cDBF29F26", "0x6C2b6024555D941f1aB6812AAf15eBCBD60a25B6"];
   const ZERO = ethers.ZeroAddress, $ = (s) => document.querySelector(s), eq = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();

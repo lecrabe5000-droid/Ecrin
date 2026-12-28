@@ -35,8 +35,11 @@ Handover is two steps on both chains (the new holder must accept), so a typo can
 
 | Network | Contract / package | Power | Held by |
 |---|---|---|---|
-| Ethereum, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, Base | `0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2` (same address on each) | Deposit brake (`pauser`), **on since Dec 26, 2026**: new deposits are paused | The mainnet deployer (`MAINNET_DEPLOYER_KEY`), one key |
-| HyperEVM | `0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B` | Deposit brake (`pauser`), **on since Dec 26, 2026** | The same mainnet deployer, one key |
+| Optimism, BNB Chain, Polygon | `0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B` (current, same address on each) | Deposit brake (`pauser`), **on since Dec 28, 2026**: new deposits are paused | The mainnet deployer (`MAINNET_DEPLOYER_KEY`), one key |
+| Base, Arbitrum | `0x32be8416aE857e7f4739F8D4a3c3643321C1eDEC` (current, same address on both) | Deposit brake (`pauser`), **on since Dec 28, 2026**: new deposits are paused | The mainnet deployer (`MAINNET_DEPLOYER_KEY`), one key |
+| HyperEVM | `0xB4C707Cb1812Fc6C8D4d6c5847CA591b457A55D0` (current) | Deposit brake (`pauser`), **on since Dec 28, 2026**: new deposits are paused | The mainnet deployer (`MAINNET_DEPLOYER_KEY`), one key |
+| Ethereum, Avalanche (current until Dec 30); Arbitrum, Optimism, Polygon, BNB Chain, Base (older, still reachable in Ecrin) | `0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2` (same address on each) | Deposit brake (`pauser`), **on since Dec 26, 2026**: new deposits are paused | The mainnet deployer, one key |
+| HyperEVM (older, still reachable in Ecrin) | `0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B` | Deposit brake (`pauser`), **on since Dec 26, 2026** | The same mainnet deployer, one key |
 | Sui | packages `0xf7596108666540ce411c4f50d077f395dfd267ba02c2af065f6e92ee3a0f8d55` (current) and `0xd22a40381899f83fdac18f34f1364815de3e9ee72841f921b0847ad488a94154` (older) | None: both UpgradeCaps were destroyed on Dec 8, 2026 | Nobody |
 | Solana | not on mainnet yet: Actions → **deploy-solana-mainnet** (`status` shows the deployer and what it needs; `deploy` with `SOLANA` to confirm) | Upgrade authority and deposit brake | The Solana mainnet deployer (`SOL_MAINNET_DEPLOYER_KEY`), one key, until Squads |
 
@@ -53,7 +56,7 @@ Live state at any time: run the **evm-pauser** and **sui-cap** workflows with `s
 2. Actions → **evm-pauser** → `propose`, pick the network, paste the Safe's address, type the network's name in
    capitals. The script refuses a plain key (no code at the address) and checks the deployer still holds the brake.
 3. In the Safe app on that network: New transaction → Transaction builder → contract
-   `0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2` → method `acceptPauser` → two owners sign → execute.
+   that network's current contract (table above) → method `acceptPauser` → two owners sign → execute.
 4. Run evm-pauser `status`: that network's pauser now reads "a contract (multisig)".
 
 **Sui UpgradeCap → destroyed (done Dec 8, 2026, both mainnet packages; again after any new package)**
