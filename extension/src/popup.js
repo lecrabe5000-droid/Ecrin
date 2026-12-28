@@ -29,6 +29,7 @@ import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
 import { createNotices, copiedIn, diamond } from "./notices.js";
 import { applyOpenIn, openFullTab, openIn, hasSide } from "./openin.js";
+import { newInvite, inviteCode, inviteLink, readInvite, replyText, replyCode, checkReply, inviteLive } from "./invite.js";
 import { fold as plainTxt, knownCoin, sentence, secretLike, addressKind, pageHit, copycat } from "./smart.js";
 import { CARDS, CARD_SETS, cardId, cardLight, cardFace, cardVars, warmCard, playCard, keepCard, isLive } from "./card.js";
 
@@ -482,6 +483,7 @@ async function runLink() {
   const url = S.pendingLink; if (!url || S.screen !== "home") return; S.pendingLink = null;
   let q; try { q = new URL(url, location.href).searchParams; } catch (_) { return; }
   const k = q.get("net"), act = q.get("act"), id = Number(q.get("id")), qa = String(q.get("asset") || ""), a = qa === "usdc" ? "usdc" : /^tok:0x[0-9a-f]{40}$/i.test(qa) ? qa.toLowerCase() : "native";
+  if (act === "invite") { if (globalThis.ECRIN_WEB && /[?&]act=invite\b/.test(location.search)) history.replaceState(null, "", location.pathname); return openInvite(readInvite(url)); }
   if (act === "cancel-c") return openPanel("rules");
   if (act === "watch") { const o = String(q.get("o") || ""), as = q.get("as") === "heir" ? "heir" : "watcher"; if (NETS[k]?.fam !== "evm" || !validFor("evm", o)) return openPanel("vault"); return openPanel("watch", { k, o, as, t: a.startsWith("tok:") ? tokAddrOf(a) : null }); }
   openPanel("vault");
@@ -498,6 +500,7 @@ async function runLink() {
 // Tapping one opens the Safe screen here (the service worker remembers that the wallet turned them on).
 const pushPossible = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const b64uBytes = (x) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
+const watchFor = () => (S.watchFor || []).find((x) => x.w === ACCT?.evm?.address?.toLowerCase());
 /** The Safes to follow, in the server's shape: one Solana, one Ethereum-style (the server follows its whole family). */
 function pushTargets() {
   const rows = openRows(), out = [];
@@ -507,6 +510,8 @@ function pushTargets() {
   if (evm && ACCT?.evm) out.push({ net: evm.k, owner: ACCT.evm.address });
   // a watcher or an heir with no Safe of their own: their address, for the Safes they look after (Safe v2)
   else if (ACCT?.evm && S.people?.list?.length) out.push({ net: S.people.list[0].k, owner: ACCT.evm.address });
+  // you just agreed to watch someone's Safe: their waiting period runs, and the alerts are ready for when it ends
+  else if (ACCT?.evm && watchFor()) out.push({ net: watchFor().k, owner: ACCT.evm.address });
   // Sui (each network's Safe: owner and Safe), Bitcoin and XRP (each Safe by its own address), Tron (the owner)
   for (const r of rows) {
     const fam = NETS[r.k].fam, m = r.v?.main;
@@ -2397,7 +2402,7 @@ function paintExplore() {
 }
 /** What to ask the coin service for what's typed: the coin's words of a sentence, an address as it is, never a secret or a long text. */
 function srLook(raw) {
-  const t = String(raw || "").trim(); if (!t || secretLike(t)) return "";
+  const t = String(raw || "").trim(); if (!t || secretLike(t) || readInvite(t)) return "";
   if (addressKind(t)) return isOwnAddress(t) || srPeople(t).length ? "" : t;
   if (NAME_RE.test(t)) return "";
   const c = srCoin(t); return c.length >= 2 && c.length <= 40 && c.split(" ").length <= 3 ? c : "";
@@ -2477,7 +2482,9 @@ function findCoins(q, w, coins) {
   return out.sort((a, b) => b.sc - a.sc).filter((c, i) => i < 4 || c.sc >= 20).slice(0, 8);
 }
 function searchRows(raw) {
-  const typed = raw.trim(), sec0 = secretLike(typed);
+  const typed = raw.trim(), iv = readInvite(typed), sec0 = iv ? null : secretLike(typed);
+  // an invite to watch a Safe, or the reply to one: it opens here, and is never sent anywhere
+  if (iv) return `<section class="list"><button class="arow srow-r" data-act="inv-open" data-v="${esc(typed)}"><span class="sr-ic">${I.eye}</span><span class="ar-t"><b>${iv.kind === "invite" ? "Open this invite" : "Open this reply"}</b><small>${iv.kind === "invite" ? "Someone asks you to watch their Safe" : "Someone agreed to watch your Safe"}</small></span>${I.arrow}</button></section>`;
   // a recovery phrase or a private key pasted here by mistake: it goes nowhere, and Search says so
   if (sec0) return `<div class="note warn sr-sec">${I.shield}<span><b>${sec0 === "phrase" ? "This looks like a recovery phrase." : "This looks like a private key."}</b> It wasn't sent anywhere. Never paste it in a search, a website or a message.</span></div><button class="btn sm ghost sr-sx" data-act="srch-clear">Clear search</button>`;
   const q = plainTxt(typed).replace(/\s+/g, " "), words = q.split(/\s+/).filter(Boolean), w = worth(), lk = srLook(typed), kind = addressKind(typed), say = kind ? null : sentence(typed);
@@ -3526,7 +3533,7 @@ function renderPanel(enter = false) {
   const el = $("#panel"), P = S.panel; guardScreen();
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
-  let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
@@ -5660,8 +5667,24 @@ const actions = {
   },
   "rk-off": async () => { if (!yesNo("Remove your rescue key?\n\nWithout it, nothing can move your Safe away from a stolen wallet.")) return; await applyEverywhere([["v2", { kind: "SetRescueKey", value: null }]]); },
   "heir-m": (el) => { document.querySelectorAll("[data-heirm]").forEach((b) => { b.classList.toggle("on", b === el); b.setAttribute("aria-pressed", String(b === el)); }); },
+  "inv-open": (el) => openInvite(readInvite(el.dataset.v)),
+  "inv-send": async () => { const P = S.panel, k = (openVaults().find((r) => r.v?.v2) || {}).k; if (!k || !ACCT?.evm) return;
+    const me = ACCT.evm.address.toLowerCase(), l = await invites(); let i = l.filter((x) => x.o === me && x.k === k && now() < x.at + 86400).pop(); // the one from today is used again
+    if (!i) { i = newInvite(me, k, now()); await local.set({ invites: [...l, i].slice(-8) }); }
+    P.wErr = null; P.wFrom = null; P.sent = inviteCode(i); if (S.panel === P) renderPanel(); },
+  "inv-yes": async () => { const P = S.panel; if (P.busy || !P.inv) return; P.busy = true; renderPanel();
+    try { const me = ACCT.evm.address, sig = await ACCT.evm.signMessage(replyText(P.inv, me)); P.reply = replyCode(P.inv, me, sig);
+      S.watchFor = [...(S.watchFor || []).filter((x) => x.o !== P.inv.o || x.w !== me.toLowerCase()), { k: P.inv.k, o: P.inv.o, w: me.toLowerCase() }].slice(-20); await local.set({ watchFor: S.watchFor }); haptic("success"); }
+    catch (e) { toast(errText(e), "err"); }
+    P.busy = false; if (S.panel === P) renderPanel(); },
+  "inv-copy": async (el) => { const P = S.panel; if (await copyText(inviteLink(inviteCode(P.inv)))) if (!copied(el, "Copied")) copyNote("", "Invite copied"); },
+  "inv-out-copy": async (el) => { if (await copyText(inviteSay(S.panel)) && !copied(el, "Copied")) copyNote("", "Link copied"); },
+  "inv-re-copy": async (el) => { if (await copyText(inviteSay(S.panel)) && !copied(el, "Copied")) copyNote("", "Link copied"); },
+  "inv-out-share": async () => { try { await navigator.share({ text: inviteSay(S.panel) }); } catch (_) {} },
+  "inv-re-share": async () => { try { await navigator.share({ text: inviteSay(S.panel) }); } catch (_) {} },
+  "inv-alerts": async () => { if (S.pushBusy) return; S.pushBusy = true; renderPanel(); try { await pushStart(); toast("Alerts are on, on this phone.", "win"); } catch (e) { toast(e.message, "err"); } S.pushBusy = false; renderPanel(); },
   "rule-open": (el) => { S.panel.edit = el.dataset.k; renderPanel(); },
-  "rule-back": () => { S.panel.edit = null; renderPanel(); },
+  "rule-back": () => { Object.assign(S.panel, { edit: null, sent: null, wErr: null, wFrom: null, wAddr: "" }); renderPanel(); },
   "rule-set": async (el) => {
     if (!(await confirmBio("Change a rule"))) return;
     const P = S.panel, k = el.dataset.k, val = (sel) => (document.querySelector(sel)?.value || "").trim();
@@ -5674,7 +5697,7 @@ const actions = {
       if (k === "trust") { const t = val("[data-trust]"), fams = [...new Set(openVaults().map((r) => famOf(r.k)))], f = fams.find((x) => validFor(x, t));
         if (!t) return; if (!f) throw new Error(`That isn't an address for ${andList(fams.map((x) => FAM[x].short || FAM[x].name))}.`); jobs.push([f, { kind: "AddTrusted", value: t }]); }
       if (k === "untrust") jobs.push([el.dataset.f, { kind: "RemoveTrusted", value: el.dataset.a }]);
-      if (k === "watcher") { const t = el.dataset.v === "off" ? null : val("[data-watcher]"); if (t !== null && !validFor("evm", t)) throw new Error("That isn't an Ethereum-style address."); if (t && t.toLowerCase() === ACCT.evm.address.toLowerCase()) throw new Error("Your watcher must be someone else's wallet."); jobs.push(["v2", { kind: "SetWatcher", value: t }]); }
+      if (k === "watcher") { const t = el.dataset.v === "off" ? null : val("[data-watcher]"); if (t !== null && !validFor("evm", t)) throw new Error("That isn't an Ethereum-style address."); if (t && t.toLowerCase() === ACCT.evm.address.toLowerCase()) throw new Error("Your watcher must be someone else's wallet."); Object.assign(S.panel, { sent: null, wErr: null }); jobs.push(["v2", { kind: "SetWatcher", value: t }]); }
       if (k === "heir") {
         if (el.dataset.v === "off") jobs.push(["v2", { kind: "SetHeir", value: null }]);
         else { const t = val("[data-heir]"), mo = Number(document.querySelector("[data-heirm].on")?.dataset.heirm || 0);
@@ -6570,6 +6593,9 @@ document.addEventListener("input", (e) => {
   else if (t.matches("[data-brq]")) { const P = S.panel; P.q = t.value; P.fopen = false; bxSearch(P); bxRedraw(P); }
   else if (t.matches("[data-bramt]")) { const v = numIn(t.value); t.style.setProperty("--n", Math.max(1, v.length)); if (numShow(v) !== t.value) t.value = numShow(v); if (brInFiat(S.panel)) { S.panel.famt = v; brF2C(S.panel); } else S.panel.amount = v; S.panel.pct = null; S.panel.dir = "in"; S.panel.want = null; bridgeQuoteSoon(); }
   else if (t.matches("[data-brout]")) { const P = S.panel, v = numIn(t.value); if (numShow(v) !== t.value) t.value = numShow(v); t.style.setProperty("--n", Math.max(1, v.length)); P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); bridgeQuoteSoon(); }
+  else if (t.matches("[data-watcher]")) { const P = S.panel, v = readInvite(t.value); P.wAddr = t.value.trim();
+    if (v?.kind === "reply") readReply(P, v); else if (v) { P.wAddr = ""; toast("That's an invite, not their reply. Send it to them first.", "info"); renderPanel(); }
+    else if (P.wFrom && P.wAddr !== P.wFrom) { P.wFrom = null; document.querySelector("#panel .iv-got")?.remove(); } }
   else if (t.matches("[data-bugtext]")) S.panel.text = t.value;
   else if (t.matches("[data-bugwho]")) S.panel.who = t.value;
   else if (t.matches("[data-wdto]")) { S.panel.to = t.value; const ok = !t.value.trim() || !!ENG?.isAddress(t.value.trim()); t.closest(".fld")?.classList.toggle("bad-in", !ok); }
@@ -9037,6 +9063,55 @@ function upgradeCard(want) { // "running": an upgrade under way (it comes first)
   if (upReal(upNets())) return vtNote("Move to the new Safe", "A newer Safe contract closes a gap in how rule changes wait. Your coins move there after your usual delay, and you can cancel until then.", vtBtn("Move my Safe", `data-act="up-start"`, { pri: true }), "Safety update", "go");
   return vtNote("Upgrade your Safe", "Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.", vtBtn("Upgrade", `data-act="up-start"`, { pri: true }), "Safe v2", "go");
 }
+// ---- Inviting someone to watch your Safe: a link out, a link back (see invite.js). Nothing goes through a server.
+const isNative = () => !!globalThis.Capacitor?.isNativePlatform?.();
+async function invites() { const { invites: l } = await local.get("invites"), t = now(); return (Array.isArray(l) ? l : []).filter((i) => inviteLive(i, t)); }
+async function openInvite(v) {
+  if (!v) return toast("This invite link isn't complete. Ask for it again.", "err");
+  if (v.kind === "invite") return openPanel("invite", { inv: v });
+  if (v.w === ACCT?.evm?.address?.toLowerCase()) return toast("This link is for the person whose Safe it is. Send it to them.", "info");
+  if (!!NETS[v.k]?.test === isMain()) return toast(`Switch to ${isMain() ? "Testnet" : "Mainnet"} first, then open their reply again.`, "info");
+  openPanel("rules", { edit: "watcher" }); await readReply(S.panel, v);
+}
+/** A reply, opened or pasted: it fills in the address when it answers an invite made here, and says why when it doesn't. */
+async function readReply(P, v) {
+  const x = checkReply(v, await invites(), ACCT?.evm?.address || "", now(), (t, sig) => ethers.verifyMessage(t, sig));
+  P.wErr = x.err || null; P.wFrom = x.ok ? ethers.getAddress(x.ok) : null; P.wAddr = P.wFrom || "";
+  if (S.panel === P) { renderPanel(); if (x.ok) haptic("success"); }
+}
+const REPLY_WHY = { none: "This reply doesn't match an invite made on this device. If you made it in the Ecrin app, copy their link and paste it in the app's Search.", old: "This invite is more than 7 days old. Send them a new one.", self: "That's your own wallet. Your watcher must be someone else.", sig: "This reply was changed on the way, so it can't be used. Ask them to send it again." };
+const linkActs = (act) => `<div class="iv-acts">${navigator.share ? `<button class="btn primary xl" data-act="${act}-share">${I.send}Share link</button>` : ""}<button class="btn xl${navigator.share ? "" : " primary"}" data-act="${act}-copy">${I.copy}<span data-cl>Copy link</span></button></div>`;
+const inviteSay = (P) => (P.reply ? `${trText("I'll watch over your Safe. Open this link in Ecrin to add me:", S.lang)} ${inviteLink(P.reply)}` : `${trText("Would you watch over my Safe? You can stop a theft, never touch the money. Open this link in Ecrin:", S.lang)} ${inviteLink(P.sent)}`);
+/** The friend's side: what a watcher can and can't do, then yes, and the link to send back. */
+function inviteView() {
+  const P = S.panel, i = P.inv, N = NETS[i.k], me = ACCT?.evm?.address, title = "Watch a Safe";
+  const stop = (t, d) => `${phead(title)}<div class="cv"><div class="cv-art">${I.eye}</div><h2>${t}</h2><p class="sub">${d}</p></div>`;
+  if (N?.fam !== "evm") return stop("This invite can't be opened", "Update Ecrin, then open the link again.");
+  if (!me) return stop("Use another account", "This account has no Ethereum-style address, so it can't watch this Safe. Switch account, then open the link again.");
+  if (me.toLowerCase() === i.o) return stop("This is your own invite", "Send it to someone you trust. They open it on their own phone.");
+  if (!inviteLive(i, now())) return stop("This invite is too old", "Invites work for 7 days. Ask them to send a new one.");
+  if (P.reply) return `${phead(title)}<div class="pad-x iv">
+      <div class="iv-top"><span class="iv-ic ok">${I.check}</span><h2>Now send this back</h2><p class="sub">It fills in your address for them. You become their watcher once they add you and their waiting period ends.</p></div>
+      ${linkActs("inv-re")}
+      <p class="iv-say">When they ask, tell them your address ends in <b class="mono iv-c">${esc(me.slice(-6))}</b>.</p>
+      ${pushPossible() && !S.pushOn && !globalThis.ECRIN_DEMO ? `<div class="ap-card iv-al"><b>Turn on alerts</b><p class="sub">A watcher who doesn't get alerts can't stop anything.</p><button class="btn" data-act="inv-alerts" ${S.pushBusy ? "disabled" : ""}>${I.bell}Turn on alerts</button></div>` : S.pushOn ? `<p class="iv-say">${I.check} Alerts are on, on this phone.</p>` : ""}
+    </div>`;
+  return `${phead(title)}<div class="pad-x iv">
+      <div class="iv-top"><span class="iv-ic">${I.eye}</span><h2>Someone trusts you to watch their Safe</h2><p class="sub"><span class="mono">${esc(short(ethers.getAddress(i.o)))}</span> · <span>${esc(N.name)}</span>${N.test ? ` · <span>Testnet</span>` : ""}</p></div>
+      <div class="iv-l"><p class="y">${I.check}<span>You get an alert when money starts to leave</span></p><p class="y">${I.check}<span>You can cancel a withdrawal, or freeze the Safe for 72 hours</span></p>
+        <p class="n">${I.x}<span>You can never take or move the money</span></p><p class="n">${I.x}<span>You can never change their rules</span></p></div>
+      <p class="iv-say">You'd watch with <b>${esc(acNm(curAcct().name))}</b>, <span class="mono">${esc(short(me))}</span>. It costs nothing. Only accept if you know who sent this.</p>
+      ${globalThis.ECRIN_WEB && !isNative() ? `<p class="iv-say">Use the Ecrin app? <button class="iv-lk" data-act="inv-copy">Copy this invite</button> and paste it in the app's Search.</p>` : ""}
+    </div><div class="pfoot mv-foot"><button class="btn primary xl" data-act="inv-yes" ${P.busy ? "disabled" : ""}>Accept</button></div>`;
+}
+/** On the owner's watcher page: send an invite, then read what came back. */
+function inviteCard() {
+  const P = S.panel;
+  if (P.wFrom) return `<div class="ap-card iv-got"><b>They accepted</b><p class="sub">Their own wallet signed this. Before you add it, call them and check that their address ends in <b class="mono iv-c">${esc(P.wFrom.slice(-6))}</b>.</p></div>`;
+  if (P.wErr) return `<div class="ap-b note" role="alert">${I.warn}<span>${REPLY_WHY[P.wErr]}</span></div>`;
+  if (P.sent) return `<div class="ap-card iv-got"><b>Send them this link</b><p class="sub">They accept on their phone and send a link back. Open it here, or paste it below. It works for 7 days, on this device.</p>${linkActs("inv-out")}</div>`;
+  return "";
+}
 function peopleCards() {
   loadPeople();
   const list = S.people?.list || []; if (!list.length) return "";
@@ -9177,9 +9252,10 @@ function rulesView() {
       })()],
       watcher: ["Watcher", `${intro(`Someone you trust who gets your alerts and can stop a withdrawal or freeze your Safe for 72 hours. They can never move your money or change your rules. Adding one waits ${delay(m.ruleDelay)}.`)}
         ${RL?.watcher ? `<div class="set-h">Your watcher</div><div class="sets"><div class="srow"><span class="ar-t"><b class="mono">${short(String(RL.watcher))}</b><small>since ${new Date(RL.watcherSince * 1000).toLocaleDateString(numLoc())}</small></span><button class="btn sm" data-act="rule-set" data-k="watcher" data-v="off">Remove</button></div></div>` : ""}
-        <label class="fld"><span>${RL?.watcher ? "Replace with" : "Their wallet address"}</span><input data-watcher spellcheck="false" autocomplete="off" placeholder="0x…"/></label>
+        ${inviteCard()}
+        <label class="fld"><span>${RL?.watcher ? "Replace with" : "Their wallet address"}</span><input data-watcher spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="0x…, or paste their reply" value="${esc(P.wAddr || "")}"/></label>
         <p class="fine">Set on ${andList(v2s.map((r) => NETS[r.k].name))}. ${v2s.length > 1 ? "One small network fee each." : "One small network fee."}</p>
-        <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="watcher" data-need="[data-watcher]" disabled>${RL?.watcher ? "Replace watcher" : "Add watcher"}</button></div>`],
+        <div class="pfoot iv-foot"><button class="btn primary xl" data-act="rule-set" data-k="watcher" data-need="[data-watcher]" ${P.wAddr ? "" : "disabled"}>${RL?.watcher ? "Replace watcher" : "Add watcher"} · ready in ${delay(m.ruleDelay)}</button>${P.sent || P.wFrom ? "" : `<button class="btn xl" data-act="inv-send">${I.send}Send them an invite link</button>`}</div>`],
       heir: ["Lost access protection", `${intro("If you stop using your Safe for the time you pick, the person you choose can claim it. Their claim then waits 90 more days, with reminders to you, and your watcher can stop it once.")}
         ${RL?.heir ? `<div class="set-h">Now</div><div class="sets"><div class="srow"><span class="ar-t"><b class="mono">${short(String(RL.heir))}</b><small>after ${months(RL.inactivity)} without activity</small></span><button class="btn sm" data-act="rule-set" data-k="heir" data-v="off">Remove</button></div></div>` : ""}
         <label class="fld"><span>Who</span><input data-heir spellcheck="false" autocomplete="off" placeholder="Their wallet address (0x…)"/></label>

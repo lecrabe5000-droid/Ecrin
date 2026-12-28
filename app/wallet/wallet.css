@@ -7220,6 +7220,16 @@ html:root:root[data-theme] #panel .pfoot.rv-foot:not(#z) { grid-template-columns
 .bx-all { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 10%, transparent); }
 #panel .sheet.x-bxfit { height: auto; max-height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); } .bx-pick.fit > #brlist { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
 
+/* Inviting someone to watch a Safe */
+.iv-top { display: grid; justify-items: center; gap: 8px; padding: 18px 4px 16px; text-align: center; } .iv-top h2 { margin: 0; font-size: 23px; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; } .iv-top .sub { margin: 0; max-width: 32ch; }
+.iv-ic { display: grid; place-items: center; width: 62px; height: 62px; margin-bottom: 6px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, transparent); } .iv-ic svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .iv-ic.ok { background: #2f5bff; color: #fff; } .iv-ic.ok svg { stroke-width: 2.2; }
+.iv-l { border-top: 1px solid var(--line-2, var(--line)); } .iv-l p { display: flex; align-items: center; gap: 12px; margin: 0; padding: 13px 2px; border-bottom: 1px solid var(--line-2, var(--line)); font-size: 16px; line-height: 1.35; } .iv-l svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; } .iv-l .y svg { stroke: #35c98b; } .iv-l .n svg { stroke: var(--muted); }
+.iv-say { margin: 14px 2px 0; font-size: 15.5px; line-height: 1.45; color: var(--muted); } .iv-say b { color: var(--ink); font-weight: 600; } .iv-say > svg { width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; fill: none; stroke: #35c98b; stroke-width: 2.2; } .iv-lk { padding: 6px 0; border: 0; background: none; color: var(--ink); font: 600 15.5px var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.iv-acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin: 12px 0 4px; } #panel .iv-acts .btn { width: 100%; margin: 0; padding-inline: 10px; } .iv-al, .iv-got { margin: 16px 0 !important; padding: 14px 16px !important; } .iv-al .btn { margin-top: 10px; } .iv-got .sub { margin: 4px 0 0; }
+#panel .pfoot.iv-foot:not(#z) { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 10px; } #panel .iv-foot .btn { width: 100%; margin: 0; }
+.iv-c { white-space: nowrap; color: var(--ink); }
+.iv-say .mono { white-space: nowrap; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
