@@ -79,8 +79,10 @@ async function main() {
   const receipt = await vault.deploymentTransaction().wait(2);
   const address = await vault.getAddress();
   console.log(`EcrinVault deployed at ${address} (block ${receipt.blockNumber}, tx ${receipt.hash})`);
-  if (await vault.hasVault(deployer.address)) throw new Error("Unexpected vault on a fresh contract");
-  if ((await vault.pauser()) !== deployer.address || (await vault.depositsPaused())) throw new Error("The new contract's brake isn't held by the deployer, or it starts paused");
+  // A public server can lag a few blocks behind and answer "nothing there" for a contract that is already mined: ask again.
+  const ask = async (f) => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= 11 || e.code !== "BAD_DATA") throw e; await new Promise((r) => setTimeout(r, 5000)); } };
+  if (await ask(() => vault.hasVault(deployer.address))) throw new Error("Unexpected vault on a fresh contract");
+  if ((await ask(() => vault.pauser())) !== deployer.address || (await ask(() => vault.depositsPaused()))) throw new Error("The new contract's brake isn't held by the deployer, or it starts paused");
 
   const text = fs.readFileSync(OUT, "utf8");
   const deployed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
