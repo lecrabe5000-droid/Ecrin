@@ -84,7 +84,7 @@ const worker = {
     }
     if (url.pathname === "/api/coin-search" || url.pathname === "/api/coin-price") {
       const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300" };
-      const cache = caches.default, key = new Request(url.toString()), hit = await cache.match(key); if (hit) return hit;
+      const cache = caches.default, key = new Request(`${url.origin}${url.pathname}?v=2&${url.searchParams}`), hit = await cache.match(key); if (hit) return hit; // v: raised when the shape of the answer changes
       const q = (url.searchParams.get("q") || url.searchParams.get("id") || "").trim().slice(0, 64);
       if (!q) return Response.json({ coins: [] }, { headers: cors });
       const up = url.pathname === "/api/coin-search" ? `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}` : `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(q)}&vs_currencies=usd&include_24hr_change=true`;
