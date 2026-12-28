@@ -302,7 +302,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.
     - About a day, then a phone test.
-10. **[P2] On/off ramp: Transak APPROVED Dec 28 (owner).** Plan first, then the owner's yes, then build in their test mode. To settle: Quebec
+10. **[P2] On/off ramp: Transak approved Dec 28 (owner), but its terms are being discussed: nothing is signed, paid or built until they fit. Banxa asked in parallel.** To settle: Quebec
     and Canada coverage in writing, fees by Interac and card, selling in Canada; their rules ask for a server with fixed addresses, ours
     has none, so check what they accept. Keys go into the server's secrets, never in chat or the repo. Then Banxa (docs/plan/dec-24.md).
 10c. **[P2] Homepage "Ecrin Safe / How it works" redesign (Astra)**: her design (one glowing diamond showing "24 h",
