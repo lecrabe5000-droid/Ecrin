@@ -5577,7 +5577,7 @@ html:root[data-theme] #panel .pane > .mv2 > .pfoot.mv-foot:not(#z):not(#y):not(#
 .sl-t { padding: 0 14px 0 66px; white-space: normal; text-align: center; line-height: 1.15; }
 
 /* Safe v2: people and keys */
-.qr-badge { display: inline-block; margin: 0 6px 0 0; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); color: inherit; font-size: 11.5px; font-style: normal; font-weight: 650; letter-spacing: .02em; vertical-align: 1px; white-space: nowrap; } .rk-t .qr-badge { margin: 0 0 0 8px; }
+.qr-badge { display: inline-block; margin: 0 6px 0 0; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); color: inherit; font-size: 11.5px; font-style: normal; font-weight: 650; letter-spacing: .02em; vertical-align: 1px; white-space: nowrap; } .rk-t .qr-badge { margin: 0 0 0 8px; } @media (max-width: 380px) { .rk-t { flex: 0 1 auto; min-width: 0; } .rk-t .qr-badge { margin: 0; padding: 2px 6px; font-size: 10.5px; letter-spacing: 0; } }
 .rk-t { display: inline-flex; align-items: center; flex-wrap: wrap; row-gap: 2px; }
 .rk-nudge { display: flex; gap: 8px; align-items: flex-start; margin: 10px 6px 0; } .rk-nudge svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
 .w-head { display: grid; gap: 4px; margin: 4px 0 14px; } .w-alert { display: grid; gap: 8px; margin: 0 0 12px; } .w-alert .btn { justify-self: start; }
@@ -7232,6 +7232,11 @@ html:root:root[data-theme] #panel .pfoot.rv-foot:not(#z) { grid-template-columns
 
 /* From what amount a watcher hears about a withdrawal */
 .ex-f.w-am { flex-wrap: wrap; margin: 8px 0 8px; padding: 0; overflow: visible; } .w-am button:disabled { opacity: .5; } .w-amn { margin: 0 2px 14px; font-size: 15.5px; line-height: 1.45; }
+
+/* The demo wallet's own shortcuts: dashed, and marked Demo, so they're never taken for the real wallet's */
+#panel .btn.dm-b:not(#z) { width: 100%; margin: 10px 0 !important; border: 1.5px dashed color-mix(in srgb, var(--ink) 34%, transparent) !important; background: none !important; box-shadow: none !important; color: var(--ink) !important; } .dm-b small { margin-left: 8px; padding: 3px 8px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: 12.5px; font-weight: 600; } #panel .iv-acts .btn.dm-b:not(#z) { margin: 0 !important; }
+html:root:root:not([data-theme="light"]) .preset.on:not(#z) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 72%, transparent) !important; }
+html:root:root[data-theme] #panel .btn.dm-b:not(#z):not(#y) { border: 1.5px dashed color-mix(in srgb, var(--ink) 34%, transparent) !important; background: none !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

@@ -666,6 +666,7 @@ function bgDrawNow(which, draw) {
   const foc = a && a !== document.body && box.contains(a) ? (() => { const sel = fieldSel(a); return { sel, i: [...box.querySelectorAll(sel)].indexOf(a) }; })() : null;
   draw();
   for (const x of vals) { const f = box.querySelectorAll(x.sel)[x.i]; if (f && f.value !== x.v && f.value === f.defaultValue) f.value = x.v; }
+  if (vals.length) needSync(); // the button that waits for that text comes back with it
   if (foc && (!document.activeElement || document.activeElement === document.body)) { const el = box.querySelectorAll(foc.sel)[foc.i]; if (el && !el.disabled) el.focus({ preventScroll: true }); }
 }
 // Leaving a field is often a tap on a button (Continue, Review): the waiting redraw runs only once that tap has landed,
@@ -3548,7 +3549,7 @@ function renderPanel(enter = false) {
   const cross = enter ? null : sealFrom(el, P, was), ghost = enter || cross ? null : el.querySelector(".seal-ghost");
   pgStart(el, P, enter);
   el.innerHTML = `<div class="pane${was > 6 ? " scrolled" : ""}${enter || P.fresh ? " fresh" : ""}${since < 2300 ? " trace" : ""}${grow ? " grow" : ""}${atTab(P) ? " as-tab" : ""}${SHEET_PANES.has(P.p) && !S.pstack?.length ? " as-sheet" : ""}" style="--tt:${-Math.round(since)}ms${grow ? `;--gx:${Math.round(grow.x)}px;--gy:${Math.round(grow.y)}px` : ""}">${SHEET_PANES.has(P.p) && !S.pstack?.length ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : ""}${body}</div>${sheetHTML(P)}`; translate(el, S.lang);
-  kf(); globalThis.__pm?.("p:dom");
+  kf(); needSync(); globalThis.__pm?.("p:dom"); // (what was typed is kept: so is the button that waits for it)
   el.classList.toggle("sheeted", SHEET_PANES.has(P.p) && !S.pstack?.length);
   if (enter) document.body.classList.toggle("grow-open", !!grow);
   P.fresh = false;
@@ -5667,14 +5668,19 @@ const actions = {
     await applyEverywhere([["v2", (e) => { if (!e.roles) throw new Error("This Safe can't hold a rescue key yet."); return { kind: "SetRescueKey", value: RK().setupFingerprint(words, e.roles.chainId, e.roles.contract) }; }]]);
   },
   "rk-off": async () => { if (!yesNo("Remove your rescue key?\n\nWithout it, nothing can move your Safe away from a stolen wallet.")) return; await applyEverywhere([["v2", { kind: "SetRescueKey", value: null }]]); },
-  "heir-m": (el) => { document.querySelectorAll("[data-heirm]").forEach((b) => { b.classList.toggle("on", b === el); b.setAttribute("aria-pressed", String(b === el)); }); },
+  "heir-m": (el) => { S.panel.hMo = Number(el.dataset.heirm); document.querySelectorAll("[data-heirm]").forEach((b) => { b.classList.toggle("on", b === el); b.setAttribute("aria-pressed", String(b === el)); }); },
+  "demo-skip": async (el) => { if (!globalThis.ECRIN_DEMO) return; el.disabled = true; S.clockOff = globalThis.__demoSkip(); await refresh(); await loadAll(); if (S.panel?.p === "watch") S.panel.data = null; render(); if (S.panel) renderPanel(); },
+  "demo-words": () => { if (!globalThis.ECRIN_DEMO) return; const f = document.querySelector("#panel [data-rs-w]"); if (f) f.value = RK().newWords(); },
+  "demo-addr": (el) => { if (!globalThis.ECRIN_DEMO) return; const f = document.querySelector("#panel [data-heir]"); if (f) { f.value = ethers.Wallet.createRandom().address; f.dispatchEvent(new Event("input", { bubbles: true })); } },
+  "demo-friend": () => { if (!globalThis.ECRIN_DEMO) return; openPanel("invite", { inv: readInvite(S.panel.sent), fw: ethers.Wallet.createRandom() }); },
+  "demo-reply": () => { if (globalThis.ECRIN_DEMO) openInvite(readInvite(S.panel.reply)); },
   "inv-open": (el) => openInvite(readInvite(el.dataset.v)),
   "inv-send": async () => { const P = S.panel, k = (openVaults().find((r) => r.v?.v2) || {}).k; if (!k || !ACCT?.evm) return;
     const me = ACCT.evm.address.toLowerCase(), l = await invites(); let i = l.filter((x) => x.o === me && x.k === k && now() < x.at + 86400).pop(); // the one from today is used again
     if (!i) { i = newInvite(me, k, now()); await local.set({ invites: [...l, i].slice(-8) }); }
     P.wErr = null; P.wFrom = null; P.sent = inviteCode(i); if (S.panel === P) renderPanel(); },
   "inv-yes": async () => { const P = S.panel; if (P.busy || !P.inv) return; P.busy = true; renderPanel();
-    try { const me = ACCT.evm.address, sig = await ACCT.evm.signMessage(replyText(P.inv, me)); P.reply = replyCode(P.inv, me, sig);
+    try { const w = P.fw || ACCT.evm, me = w.address, sig = await w.signMessage(replyText(P.inv, me)); P.reply = replyCode(P.inv, me, sig); if (P.fw) { P.busy = false; return renderPanel(); }
       S.watchFor = [...(S.watchFor || []).filter((x) => x.o !== P.inv.o || x.w !== me.toLowerCase()), { k: P.inv.k, o: P.inv.o, w: me.toLowerCase() }].slice(-20); await local.set({ watchFor: S.watchFor }); haptic("success"); }
     catch (e) { toast(errText(e), "err"); }
     P.busy = false; if (S.panel === P) renderPanel(); },
@@ -6556,9 +6562,10 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("focusin", (e) => { const t = e.target; if (t?.matches?.("[data-iw]") && S.panel) { S.panel.iwF = Number(t.dataset.iw); iwPaint(); } });
 document.addEventListener("focusout", (e) => { if (e.target?.matches?.("[data-w]")) setTimeout(() => wMark([...document.querySelectorAll("[data-w]")]), 0); if (e.target?.matches?.("[data-iw]")) setTimeout(iwPaint, 0); });
+const needSync = () => { for (const b of document.querySelectorAll("#panel button[data-need]")) { const f = document.querySelector(`#panel ${b.dataset.need}`); if (f) b.disabled = !f.value.trim(); } };
 document.addEventListener("input", (e) => {
   // A button that needs a field filled in stays greyed out until something is typed or pasted there
-  for (const b of document.querySelectorAll("#panel button[data-need]")) { const f = document.querySelector(`#panel ${b.dataset.need}`); if (f) b.disabled = !f.value.trim(); }
+  needSync();
   const t = e.target;
   if (t.matches("[data-who-q]")) { const q = t.value.trim().toLowerCase(); let n = 0;
     document.querySelectorAll("#panel [data-q]").forEach((r) => { const on = !q || r.dataset.q.includes(q); r.hidden = !on; if (on) n++; });
@@ -8977,8 +8984,11 @@ function wordsTag(kind, extra = "") {
 
 // ---- Safe v2 rescue: from a new wallet, the rescue key's 12 words move a Safe here (waits 7 days, then finishes).
 /** Networks of this mode where the Safe v2 contract is deployed (where a rescue can happen). */
-const rescueNets = () => (globalThis.ECRIN_DEMO ? [] : netKeys()).filter((k) => NETS[k].fam === "evm" && !NETS[k].real && (NETS[k].E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address));
+const rescueNets = () => (globalThis.ECRIN_DEMO ? netKeys().filter((k) => k === "eth") : netKeys()).filter((k) => NETS[k].fam === "evm" && !NETS[k].real && (NETS[k].E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address));
 /** Rescues this wallet started, kept on the device until they finish: [{ k, from, at }] (at = when it can finish). */
+// The demo wallet only: a waiting period can be skipped, words and addresses can be filled in, and the friend's side of an
+// invite is shown right here. None of this exists in the real wallet.
+const demoBtn = (act, label, extra = "") => (globalThis.ECRIN_DEMO ? `<button class="btn dm-b" data-act="${act}" ${extra}>${label}<small>Demo</small></button>` : "");
 const rescuesHere = () => (S.rescues || []).filter((x) => x.to?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
 /** After a move to a newer contract: the same rules. Stricter ones apply at once; trusted addresses and a guardian wait the rule delay. What's already there or waiting is left alone, so this can run again. */
 async function carryRules(e, rules) {
@@ -9014,11 +9024,11 @@ function rescueCards() {
   const list = rescuesHere(); if (!list.length) return "";
   const t = now() + (S.clockOff || 0), at = Math.max(...list.map((x) => x.at)), ready = at <= t;
   return vtNote("Your Safe is on its way", ready ? "The wait is over. Finish the move to bring it into this wallet." : `From ${esc(short(list[0].from))} on ${andList(list.map((x) => NETS[x.k].name))}. The old wallet is frozen meanwhile.`,
-    ready ? vtBtn("Finish the move", `data-act="rs-finish"`, { pri: true }) : "", vtLeft(at, t), ready ? "go" : "wait");
+    ready ? vtBtn("Finish the move", `data-act="rs-finish"`, { pri: true }) : globalThis.ECRIN_DEMO ? vtBtn("Skip the wait (demo)", `data-act="demo-skip"`) : "", vtLeft(at, t), ready ? "go" : "wait");
 }
 // ---- Safe v2: Safes you watch or would inherit (found from the contract's history, refreshed every few minutes)
 function loadPeople(force) {
-  if (!ACCT?.evm || (!force && S.people && Date.now() - S.people.at < 300_000) || S.peopleBusy) return;
+  if (!ACCT?.evm || (!force && S.people && Date.now() - S.people.at < (globalThis.ECRIN_DEMO ? 3000 : 300_000)) || S.peopleBusy) return;
   S.peopleBusy = true;
   (async () => {
     const list = [];
@@ -9087,7 +9097,7 @@ const linkActs = (act) => `<div class="iv-acts">${navigator.share ? `<button cla
 const inviteSay = (P) => (P.reply ? `${trText("I'll watch over your Safe. Open this link in Ecrin to add me:", S.lang)} ${inviteLink(P.reply)}` : `${trText("Would you watch over my Safe? You can stop a theft, never touch the money. Open this link in Ecrin:", S.lang)} ${inviteLink(P.sent)}`);
 /** The friend's side: what a watcher can and can't do, then yes, and the link to send back. */
 function inviteView() {
-  const P = S.panel, i = P.inv, N = NETS[i.k], me = ACCT?.evm?.address, title = "Watch a Safe";
+  const P = S.panel, i = P.inv, N = NETS[i.k], me = P.fw?.address || ACCT?.evm?.address, title = "Watch a Safe";
   const stop = (t, d) => `${phead(title)}<div class="cv"><div class="cv-art">${I.eye}</div><h2>${t}</h2><p class="sub">${d}</p></div>`;
   if (N?.fam !== "evm") return stop("This invite can't be opened", "Update Ecrin, then open the link again.");
   if (!me) return stop("Use another account", "This account has no Ethereum-style address, so it can't watch this Safe. Switch account, then open the link again.");
@@ -9095,7 +9105,7 @@ function inviteView() {
   if (!inviteLive(i, now())) return stop("This invite is too old", "Invites work for 7 days. Ask them to send a new one.");
   if (P.reply) return `${phead(title)}<div class="pad-x iv">
       <div class="iv-top"><span class="iv-ic ok">${I.check}</span><h2>Now send this back</h2><p class="sub">It fills in your address for them. You become their watcher once they add you and their waiting period ends.</p></div>
-      ${linkActs("inv-re")}
+      ${P.fw ? `<div class="iv-acts">${demoBtn("demo-reply", "Open their reply on your phone")}</div>` : linkActs("inv-re")}
       <p class="iv-say">When they ask, tell them your address ends in <b class="mono iv-c">${esc(me.slice(-6))}</b>.</p>
       ${pushPossible() && !S.pushOn && !globalThis.ECRIN_DEMO ? `<div class="ap-card iv-al"><b>Turn on alerts</b><p class="sub">A watcher who doesn't get alerts can't stop anything.</p><button class="btn" data-act="inv-alerts" ${S.pushBusy ? "disabled" : ""}>${I.bell}Turn on alerts</button></div>` : S.pushOn ? `<p class="iv-say">${I.check} Alerts are on, on this phone.</p>` : ""}
     </div>`;
@@ -9103,7 +9113,7 @@ function inviteView() {
       <div class="iv-top"><span class="iv-ic">${I.eye}</span><h2>Someone trusts you to watch their Safe</h2><p class="sub"><span class="mono">${esc(short(ethers.getAddress(i.o)))}</span> · <span>${esc(N.name)}</span>${N.test ? ` · <span>Testnet</span>` : ""}</p></div>
       <div class="iv-l"><p class="y">${I.check}<span>You get an alert when money starts to leave</span></p><p class="y">${I.check}<span>You can cancel a withdrawal, or freeze the Safe for 72 hours</span></p>
         <p class="n">${I.x}<span>You can never take or move the money</span></p><p class="n">${I.x}<span>You can never change their rules</span></p></div>
-      <p class="iv-say">You'd watch with <b>${esc(acNm(curAcct().name))}</b>, <span class="mono">${esc(short(me))}</span>. It costs nothing. Only accept if you know who sent this.</p>
+      <p class="iv-say">You'd watch with <b>${P.fw ? "Your friend's wallet" : esc(acNm(curAcct().name))}</b>, <span class="mono">${esc(short(me))}</span>. It costs nothing. Only accept if you know who sent this.</p>
       ${globalThis.ECRIN_WEB && !isNative() ? `<p class="iv-say">Use the Ecrin app? <button class="iv-lk" data-act="inv-copy">Copy this invite</button> and paste it in the app's Search.</p>` : ""}
     </div><div class="pfoot mv-foot"><button class="btn primary xl" data-act="inv-yes" ${P.busy ? "disabled" : ""}>Accept</button></div>`;
 }
@@ -9112,7 +9122,7 @@ function inviteCard() {
   const P = S.panel;
   if (P.wFrom) return `<div class="ap-card iv-got"><b>They accepted</b><p class="sub">Their own wallet signed this. Before you add it, call them and check that their address ends in <b class="mono iv-c">${esc(P.wFrom.slice(-6))}</b>.</p></div>`;
   if (P.wErr) return `<div class="ap-b note" role="alert">${I.warn}<span>${REPLY_WHY[P.wErr]}</span></div>`;
-  if (P.sent) return `<div class="ap-card iv-got"><b>Send them this link</b><p class="sub">They accept on their phone and send a link back. Open it here, or paste it below. It works for 7 days, on this device.</p>${linkActs("inv-out")}</div>`;
+  if (P.sent) return `<div class="ap-card iv-got"><b>Send them this link</b><p class="sub">They accept on their phone and send a link back. Open it here, or paste it below. It works for 7 days, on this device.</p>${globalThis.ECRIN_DEMO ? `<div class="iv-acts">${demoBtn("demo-friend", "See what your friend sees")}</div>` : linkActs("inv-out")}</div>`;
   return "";
 }
 function peopleCards() {
@@ -9143,7 +9153,7 @@ async function watchToks(P) {
 async function watchAmount(P, usd) {
   if (P?.p !== "watch" || P.amBusy) return; const was = P.am; P.amBusy = true; P.amErr = null; if (usd != null) P.am = usd; if (S.panel === P && usd != null) renderPanel();
   try {
-    if (globalThis.ECRIN_DEMO) P.am = usd ?? P.am ?? 0;
+    if (globalThis.ECRIN_DEMO) P.am = S.demoAm = usd ?? S.demoAm ?? 0;
     else {
       const me = ACCT.evm.address, at = now(), sig = await ACCT.evm.signMessage(usd == null ? askText(me, P.o, at) : setText(me, P.o, usd, at));
       const res = await fetch(`${globalThis.ECRIN_WEB ? "" : "https://ecrinprotocol.app"}/api/alerts/amount`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ watcher: me, owner: P.o, at, sig, ...(usd == null ? {} : { usd }) }) });
@@ -9190,7 +9200,7 @@ function watchView() {
     const from = (r.lastActive || 0) + (r.inactivity || 0);
     body = r.claimReadyAt
       ? `<div class="co-pts"><p>${r.claimReadyAt > t ? `Your claim finishes on ${day(r.claimReadyAt)}. The owner, or their watcher once, can still stop it.` : "The wait is over: you can take the Safe over. It comes to this wallet with its rules."}</p></div>
-         <div class="pfoot">${r.claimReadyAt > t ? `<button class="btn primary xl" disabled>${clockTxt(r.claimReadyAt - t)}</button>` : b("wt-do", "Take over the Safe", 'data-op="finishClaim"', true).replace('class="btn primary"', 'class="btn primary xl"')}</div>`
+         <div class="pfoot">${r.claimReadyAt > t ? `<button class="btn primary xl" disabled>${clockTxt(r.claimReadyAt - t)}</button>${demoBtn("demo-skip", "Skip the wait")}` : b("wt-do", "Take over the Safe", 'data-op="finishClaim"', true).replace('class="btn primary"', 'class="btn primary xl"')}</div>`
       : from > t
         ? `<div class="co-pts"><p>If the owner stays inactive, you can claim this Safe from ${day(from)}. Any action of theirs restarts the count.</p><p>A claim then waits ${Math.round((r.claimDelay || 0) / 86400)} days, with reminders to them.</p></div>`
         : `<div class="co-pts"><p>The owner has been inactive long enough. You can start a claim: it waits ${Math.round((r.claimDelay || 0) / 86400)} days, and they get reminders the whole time.</p></div><div class="pfoot">${b("wt-do", "Start a claim", 'data-op="startClaim"', true).replace('class="btn primary"', 'class="btn primary xl"')}</div>`;
@@ -9220,7 +9230,7 @@ function rescueView() {
       <div class="pfoot"><button class="btn primary xl" data-act="close">Done</button></div>`;
   return `${phead("Rescue a Safe")}<div class="co pad-x">
     <p class="sub co-c">Type the 12 words of your rescue key. Ecrin finds the Safe they protect and moves it to this wallet. The words stay on this device and are forgotten after.</p>
-    <label class="fld"><span>12 words, in order</span><textarea data-rs-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>${err}
+    <label class="fld"><span>12 words, in order</span><textarea data-rs-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>${demoBtn("demo-words", "Fill in 12 words")}${err}
     <p class="fine co-fine">${rescueNets().length ? `On ${andList([...new Set(rescueNets().map((k) => NETS[k].name))])}. ` : ""}Not audited.</p></div>
     <div class="pfoot"><button class="btn primary xl" data-act="rs-find" ${P.busy ? "disabled" : ""}>${P.busy ? "Looking for your Safe…" : "Find my Safe"}</button></div>`;
 }
@@ -9269,20 +9279,20 @@ function rulesView() {
         const set = !!RL?.rescueKey;
         return `${intro(set ? "Your rescue key is set. If your wallet is stolen, it moves your Safe to a new wallet: the move waits 7 days, and your old wallet is frozen meanwhile." : "12 words on paper that can move your Safe to a new wallet if this one is ever stolen. The move waits 7 days, with alerts, and freezes the old wallet meanwhile.")}
           <div class="co-pts"><p><i class="qr-badge">Quantum-ready</i> Built only from hashing, so quantum computers gain nothing against it.</p><p>Setting it up${set ? " again" : ""} waits ${delay(Math.max(m.ruleDelay, 7 * 86400))}, so nobody holding your wallet can do it in a hurry.</p>${RL?.watcher ? "" : "<p>Add a watcher too: if someone finds your paper, they can stop the move.</p>"}</div>
-          <p class="fine">On ${andList(v2s.map((r) => NETS[r.k].name))}: ${v2s.length > 1 ? "one small network fee each" : "one small network fee"}. Not audited.</p>
+          <p class="fine">On ${andList([...new Set(v2s.map((r) => NETS[r.k].name))])}: ${v2s.length > 1 ? "one small network fee each" : "one small network fee"}. Not audited.</p>
           <div class="pfoot">${set ? `<button class="btn xl" data-act="rk-off">Remove</button>` : ""}<button class="btn primary xl" data-act="rk-step" data-s="words">${set ? "Replace with new words" : "Create my rescue key"}</button></div>`;
       })()],
       watcher: ["Watcher", `${intro(`Someone you trust who gets your alerts and can stop a withdrawal or freeze your Safe for 72 hours. They can never move your money or change your rules. Adding one waits ${delay(m.ruleDelay)}.`)}
         ${RL?.watcher ? `<div class="set-h">Your watcher</div><div class="sets"><div class="srow"><span class="ar-t"><b class="mono">${short(String(RL.watcher))}</b><small>since ${new Date(RL.watcherSince * 1000).toLocaleDateString(numLoc())}</small></span><button class="btn sm" data-act="rule-set" data-k="watcher" data-v="off">Remove</button></div></div>` : ""}
         ${inviteCard()}
         <label class="fld"><span>${RL?.watcher ? "Replace with" : "Their wallet address"}</span><input data-watcher spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="0x…, or paste their reply" value="${esc(P.wAddr || "")}"/></label>
-        <p class="fine">Set on ${andList(v2s.map((r) => NETS[r.k].name))}. ${v2s.length > 1 ? "One small network fee each." : "One small network fee."}</p>
+        <p class="fine">Set on ${andList([...new Set(v2s.map((r) => NETS[r.k].name))])}. ${v2s.length > 1 ? "One small network fee each." : "One small network fee."}</p>
         <div class="pfoot iv-foot"><button class="btn primary xl" data-act="rule-set" data-k="watcher" data-need="[data-watcher]" ${P.wAddr ? "" : "disabled"}>${RL?.watcher ? "Replace watcher" : "Add watcher"} · ready in ${delay(m.ruleDelay)}</button>${P.sent || P.wFrom ? "" : `<button class="btn xl" data-act="inv-send">${I.send}Send them an invite link</button>`}</div>`],
       heir: ["Lost access protection", `${intro("If you stop using your Safe for the time you pick, the person you choose can claim it. Their claim then waits 90 more days, with reminders to you, and your watcher can stop it once.")}
         ${RL?.heir ? `<div class="set-h">Now</div><div class="sets"><div class="srow"><span class="ar-t"><b class="mono">${short(String(RL.heir))}</b><small>after ${months(RL.inactivity)} without activity</small></span><button class="btn sm" data-act="rule-set" data-k="heir" data-v="off">Remove</button></div></div>` : ""}
-        <label class="fld"><span>Who</span><input data-heir spellcheck="false" autocomplete="off" placeholder="Their wallet address (0x…)"/></label>
+        <label class="fld"><span>Who</span><input data-heir spellcheck="false" autocomplete="off" placeholder="Their wallet address (0x…)"/></label>${demoBtn("demo-addr", "Use a pretend address")}
         <div class="set-h">After how long without activity</div>
-        <div class="presets p3">${[3, 6, 12].map((mo) => `<button class="preset ${mo === 6 ? "on" : ""}" data-act="heir-m" data-heirm="${mo}" aria-pressed="${mo === 6}"><b>${mo === 12 ? "1 year" : `${mo} months`}</b></button>`).join("")}</div>
+        <div class="presets p3">${[3, 6, 12].map((mo) => `<button class="preset ${mo === (P.hMo || 6) ? "on" : ""}" data-act="heir-m" data-heirm="${mo}" aria-pressed="${mo === (P.hMo || 6)}"><b>${mo === 12 ? "1 year" : `${mo} months`}</b></button>`).join("")}</div>
         <p class="fine">Any action of yours, even opening Ecrin and tapping “I'm still here”, restarts the count. Setting it up waits ${delay(m.ruleDelay)}.</p>
         <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="heir" data-need="[data-heir]" disabled>Save</button></div>`],
       delay: ["Withdrawal delay", `${intro(`How long anything leaving your Safe waits. Longer applies now; shorter waits ${delay(m.ruleDelay)}.`)}<div class="presets p3">${[[86400, "24 h"], [3 * 86400, "72 h"], [7 * 86400, "7 days"]].map(([v2, l]) => `<button class="preset ${m.withdrawDelay === v2 ? "on" : ""}" data-act="rule-set" data-k="delay" data-v="${v2}"><b>${l}</b></button>`).join("")}</div>`],
@@ -9305,7 +9315,7 @@ function rulesView() {
       commit: ["Commitments", `${intro(`Promises to yourself that can't be undone, for when you want protection from your own urges. Once one is on, nothing turns it off: not you, not Ecrin. The ones marked "waits first" start after ${delay(m.ruleDelay)}, so nobody can lock your money with a stolen key.`)}
         ${COMMIT_LIST.map(([b, t, d]) => { const on = committed(b), noG = b === COMMIT.guardian && !v2s.some((r) => r.v.main?.guardian);
           return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p>${on ? `<p class="cm-on">${I.lock}<span>On for good</span></p>` : noG ? `<p class="fine">Add a guardian first.</p>` : `<button class="btn primary" data-act="rule-set" data-k="commit" data-v="${b}">${b & COMMIT_WAITS ? "Turn on (waits first)" : "Turn on for good"}</button>`}</div>`; }).join("")}
-        <p class="fine">On ${v2s.map((r) => NETS[r.k].name).join(", ")}. If your heir ever takes over your Safe, it starts without them.</p>`],
+        <p class="fine">On ${[...new Set(v2s.map((r) => NETS[r.k].name))].join(", ")}. If your heir ever takes over your Safe, it starts without them.</p>`],
       freeze: ["Freeze your Safe", `${intro("For when something feels wrong: until the date you pick, nothing leaves your Safe on any network, including withdrawals already waiting. Rule changes still waiting are cancelled. You can still cancel a withdrawal, and your guardian can still release an emergency. A freeze can't be ended early.")}
         <div class="presets p3">${[[1, "24 hours"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => `<button class="preset" data-act="rule-set" data-k="freeze" data-v="${d}"><b>${l}</b><small>until ${new Date((now() + d * 86400) * 1000).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { day: "numeric", month: "short" })}</small></button>`).join("")}</div>`],
     }[P.edit];
@@ -9331,11 +9341,11 @@ function rulesView() {
       ${row("commit", I.lock, "Commitments", (() => { const n = COMMIT_LIST.filter(([b]) => committed(b)).length; return n ? `${n} on` : "None"; })())}
     </div>
     ${RL?.rescueKey && !RL?.watcher ? `<p class="fine rk-nudge">${I.warn} If someone finds your rescue key, nobody can stop them. Add a watcher.</p>` : ""}` : ""}
-    ${pending.length ? `<div class="list-h"><b>Waiting changes</b><span>cancel any time</span></div><section class="list">${(() => {
+    ${pending.length ? `<div class="list-h"><b>Waiting changes</b><span>cancel any time</span></div>${pending.some((c) => c.readyAt > t) ? demoBtn("demo-skip", "Skip the wait") : ""}<section class="list">${(() => {
       // The same change made on several networks is one row: one Apply, one Cancel for all of them.
       const groups = []; for (const c of pending) { const key = label(c.change); let g = groups.find((x) => x.key === key); if (!g) groups.push((g = { key, items: [] })); g.items.push(c); }
       return groups.map((g) => { const at = Math.max(...g.items.map((c) => c.readyAt)), ready = at <= t, list = g.items.map((c) => `${c.k}:${c.id}`).join(","), n = g.items.length;
-        return `<div class="wrow ${ready ? "ready" : ""}"><span class="cstack">${coin(g.items[0].k)}${n > 1 ? `<span class="cmini wr-n">${n}</span>` : ""}</span><span class="wr-t"><b>${esc(g.key)}</b><small>${n > 1 ? `${n} networks` : NETS[g.items[0].k].name} · <span class="wr-st">${ready ? "Ready to apply" : `in ${dur(at - t)}`}</span></small></span><span class="wr-r">${ready ? `<button class="btn sm primary" data-act="rc-apply" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Apply</button>` : ""}<button class="btn sm wr-x" data-act="rc-cancel" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Cancel</button></span></div>`; }).join(""); })()}</section>` : ""}`;
+        return `<div class="wrow ${ready ? "ready" : ""}"><span class="cstack">${coin(g.items[0].k)}${n > 1 ? `<span class="cmini wr-n">${n}</span>` : ""}</span><span class="wr-t"><b>${esc(g.key)}</b><small><span>${n > 1 ? `${n} networks` : NETS[g.items[0].k].name}</span> · <span class="wr-st">${ready ? "Ready to apply" : `in ${dur(at - t)}`}</span></small></span><span class="wr-r">${ready ? `<button class="btn sm primary" data-act="rc-apply" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Apply</button>` : ""}<button class="btn sm wr-x" data-act="rc-cancel" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Cancel</button></span></div>`; }).join(""); })()}</section>` : ""}`;
 }
 
 // Android's back button and back gesture (the app asks this first): close what's on top, like the ‹ arrow.
