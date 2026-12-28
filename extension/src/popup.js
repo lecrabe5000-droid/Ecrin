@@ -1316,7 +1316,7 @@ document.addEventListener("click", (e) => {
   else if (globalThis.Capacitor?.isNativePlatform?.()) document.addEventListener("click", function once() { document.removeEventListener("click", once, true); ask.call(DeviceOrientationEvent).then((r) => { if (r === "granted") start(); }).catch(() => {}); }, true);
 })();
 /** Which buttons speak which way: picking is a tick, committing is firmer. Everything else that's a main action taps. */
-const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-id": "select", "bx-nx": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
+const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-id": "select", "bx-net": "select", "bx-nsel": "select", "bx-fopen": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
   "send-confirm": "medium", "cancel-w": "medium", "freeze-now": "medium", "br-go": "medium", "swap-choose": "medium", "do-withdraw": "medium", "do-stake": "medium", "do-unstake": "medium", "execute": "medium", "revoke": "medium", "ap-ok": "medium", "create-vault": "medium", "ap-no": "light" };
 
 /** Optional sound (Settings → Sounds, off by default): two soft sine notes, quiet, no samples to load. */
@@ -3402,7 +3402,7 @@ const HAS = [
   [".ar-t small", ".up, .dn", "x-ud"], [".pane", ".tk-page", "x-tk"], [".pane", ".sx3", "x-sx3"], [".pane", ".sc-bg", "x-sc"], [".pane", ".rv", "x-rv"], [".pane", ".sx", "x-sx"], [".pane", ".vt", "x-vt"],
   ["body", "#panel .pane.as-sheet", "x-sheet"], ["body", "#panel .ptx-foot", "x-ptx"], ["body", "#panel .pane", "x-pane"],
   [".sheet-body", ".sheet-body > .bx-pick", "x-bxpk", 1], ["b", "b > .ib", "x-ib", 1], [".tk-prev", ".tk-res", "x-res"], [".tk-prev", ".tk-none", "x-none"],
-  [".sx-tl", "li:only-child", "x-one"], [".sheet", ".bx-search", "x-bxs"], [".sheet", ".bx-pick", "x-bxp"],
+  [".sx-tl", "li:only-child", "x-one"], [".sheet", ".bx-search", "x-bxs"], [".sheet", ".bx-pick", "x-bxp"], [".sheet", ".bx-pick.fit", "x-bxfit"],
 ];
 function markHas() {
   const on = {};
@@ -3487,7 +3487,7 @@ function stepIn(pane, P, enter) {
 const SHEET_PANES = new Set(["accts", "nets"]);
 function sheetOf(P) {
   if (!P) return null;
-  if (P.p === "bridge" && P.pick) { S.sheetBuild = true; try { return { t: P.pick === "from" ? "Pay with" : "Get", html: bridgeView(), close: "br-pick-close" }; } finally { S.sheetBuild = false; } }
+  if (P.p === "bridge" && P.pick) { S.sheetBuild = true; try { return { t: P.nsel ? `${brSym(P[P.pick === "from" ? "fa" : "ta"])} network` : P.pick === "from" ? "Pay with" : "Get", html: bridgeView(), close: "br-pick-close" }; } finally { S.sheetBuild = false; } }
   if (P.picking) {
     const real = S.panel; S.panel = { p: "pick", back: P.p, step: "form", openG: P.openG, showAllTok: P.showAllTok };
     try { return { t: { send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", receive: "Receive which coin?", payreq: "Request which coin?" }[P.p] || "Choose a coin", html: pickView().replace(/<header class="phead">[\s\S]*?<\/header>/, ""), close: "pick-close" }; }
@@ -5907,7 +5907,10 @@ const actions = {
   },
   "br-pick-close": () => closeSheet(() => { const P = S.panel; if (P) { P.pick = null; renderPanel(); } }),
   "pick-close": () => closeSheet(() => { const P = S.panel; if (P) { P.picking = false; renderPanel(); } }),
-  "br-pick": (el) => { const P = S.panel; P.sheetFresh = true; P.pick = el.dataset.v; P.q = ""; P.pnet = ""; P.nx = null; P.pnets = null; renderPanel(); bxSearch(P); setTimeout(() => { if (!globalThis.ECRIN_WEB) $("#panel [data-brq]")?.focus(); }, 250); },
+  "br-pick": (el) => { const P = S.panel; P.sheetFresh = true; P.pick = el.dataset.v; P.q = ""; P.pnet = ""; P.nsel = false; P.fopen = false; P.pnets = null; renderPanel(); bxSearch(P); setTimeout(() => { if (!globalThis.ECRIN_WEB) $("#panel [data-brq]")?.focus(); }, 250); },
+  // the network button on the swap: this coin on its other networks
+  "bx-nsel": (el) => { const P = S.panel; if (P?.p !== "bridge") return; P.sheetFresh = true; P.pick = el.dataset.v; P.nsel = true; P.fopen = false; P.q = ""; renderPanel(); },
+  "bx-fopen": () => { const P = S.panel; if (!P?.pick) return; P.fopen = !P.fopen; bxRedraw(P); bxIn(); },
   // A coin from the search: Ecrin learns its address on that network, then picks it.
   "br-find": async (el) => {
     const P = S.panel, f = (P.found || [])[Number(el.dataset.i)], side = P.pick; if (!f || !side || P.finding) return;
@@ -5927,16 +5930,10 @@ const actions = {
     } else P.amount = trimNum((brMax(P.fa) * P.pct) / 100, 6); P.maxed = P.pct === 100 ? P.amount : null; if (P.fiat) brC2F(P); renderPanel(); bridgeQuoteSoon(0); },
   // type in your currency or in the coin; the coin amount stays what's swapped either way
   "br-fx": () => { const P = S.panel; if (!brFiatOk(P.fa)) return; P.fiat = !P.fiat; if (P.fiat) brC2F(P); else if (P.amount && !P.pct) P.amount = trimNum(Number(P.amount), Math.min(brDec(P.fa), 8)); P.kf = P.kf && "in"; renderPanel(); },
-  // The coin picker, like MetaMask's: the networks are a filter; each row is one coin on one network, picked in one tap.
+  // The coin picker: one row per coin, picked in one tap; one button narrows the list to a network.
   "bx-net": (el) => {
-    const P = S.panel; if (!P?.pick) return; const v = el.dataset.v || ""; if ((P.pnet || "") === v) return;
-    P.pnet = v; const row = el.closest(".bx-flt");
-    row?.querySelectorAll(".chip").forEach((c) => { const on = (c.dataset.v || "") === v; c.classList.toggle("on", on); c.setAttribute("aria-checked", String(on)); });
-    if (row) { const l = el.offsetLeft - row.offsetLeft, r = l + el.offsetWidth; if (l < row.scrollLeft + 12 || r > row.scrollLeft + row.clientWidth - 12) row.scrollTo({ left: Math.max(0, l - (row.clientWidth - el.offsetWidth) / 2), behavior: pressReduced.matches ? "auto" : "smooth" }); }
-    bxRedraw(P); const L = $("#brlist"); if (L) L.scrollTop = 0; if (L && !pressReduced.matches) L.animate([{ opacity: 0.35, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    const P = S.panel; if (!P?.pick) return; P.pnet = el.dataset.v || ""; P.fopen = false; bxRedraw(P); bxIn();
   },
-  // a coin on several networks: its row takes the one that suits this swap; this opens the others under it
-  "bx-nx": (el) => { const P = S.panel; if (!P?.pick) return; P.nx = P.nx === el.dataset.k ? null : el.dataset.k; bxRedraw(P); },
   "br-id": (el) => { const P = S.panel; if (!P?.pick || !el.dataset.v) return; bxChoose(P, el, el.dataset.v); },
   "br-flip": () => { const P = S.panel; [P.fa, P.ta] = [P.ta, P.fa]; P.amount = ""; P.famt = ""; P.pct = null; P.quote = null; P.dir = "in"; P.want = null; P.qOpen = false; renderPanel();
     if (pressReduced.matches) return; const el = $("#panel"), [a, b] = el.querySelectorAll(".sc-side"), f = el.querySelector(".sc-flip svg"); if (!b?.animate) return;
@@ -6570,7 +6567,7 @@ document.addEventListener("input", (e) => {
   } else if (t.matches("[data-to]")) { const v = t.value.trim(); lookupTo(v); S.panel.to = v; S.panel.switched = null; patchPanel();
     // another network's address: switch once typing pauses (a paste is one event, so it switches at once), never mid-word
     clearTimeout(S.followT); const P0 = S.panel; S.followT = setTimeout(() => { if (S.panel === P0) sendFollowAddr(P0.to); }, e.inputType === "insertFromPaste" || !e.inputType ? 0 : 350); }
-  else if (t.matches("[data-brq]")) { const P = S.panel; P.q = t.value; bxSearch(P); bxRedraw(P); }
+  else if (t.matches("[data-brq]")) { const P = S.panel; P.q = t.value; P.fopen = false; bxSearch(P); bxRedraw(P); }
   else if (t.matches("[data-bramt]")) { const v = numIn(t.value); t.style.setProperty("--n", Math.max(1, v.length)); if (numShow(v) !== t.value) t.value = numShow(v); if (brInFiat(S.panel)) { S.panel.famt = v; brF2C(S.panel); } else S.panel.amount = v; S.panel.pct = null; S.panel.dir = "in"; S.panel.want = null; bridgeQuoteSoon(); }
   else if (t.matches("[data-brout]")) { const P = S.panel, v = numIn(t.value); if (numShow(v) !== t.value) t.value = numShow(v); t.style.setProperty("--n", Math.max(1, v.length)); P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); bridgeQuoteSoon(); }
   else if (t.matches("[data-bugtext]")) S.panel.text = t.value;
@@ -6836,6 +6833,8 @@ setInterval(() => {
   document.querySelectorAll("[data-ru]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.ru) - t - 1) / Number(c.dataset.rd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
 }, 1000);
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && S.panel?.p === "bridge" && S.panel.pick) return actions["br-pick-close"](); // the open list first, then the page
+  if (e.key === "Escape" && S.panel?.picking) return actions["pick-close"]();
   if (e.key === "Escape" && S.panel) return wide() ? actions["dw-out"]() : closePanel();
   // "/" goes to Explore's field, like on most sites
   if (e.key === "/" && wide() && !S.panel && !e.metaKey && !e.ctrlKey && !e.target.closest?.("input, textarea")) { e.preventDefault(); openTab("search"); }
@@ -8116,7 +8115,7 @@ function bridgeView() {
   }
   const fa = P.fa, ta = P.ta, from = brK(fa), to = brK(ta), sym = brSym(fa), tsym = brSym(ta), cross = from !== to;
   const raw = brRaw(P), max = brMax(fa), over = Number(P.amount || 0) > brHeld(fa) + 1e-12;
-  const q = P.quote && P.quote.key === brKey(P) ? P.quote : null, shown = q || (P.lastQ && P.lastQ.pair === `${fa}>${ta}` ? P.lastQ : null);
+  const q = P.quote && P.quote.key === brKey(P) ? P.quote : null, shown = q || (!P.qErr && P.lastQ && P.lastQ.pair === `${fa}>${ta}` ? P.lastQ : null);
   const nf = bxNum;
   const outN = shown ? fromRaw(shown.toAmount, brDec(ta)) : 0, minN = q?.toAmountMin ? fromRaw(q.toAmountMin, brDec(ta)) : 0;
   const px = brPx(fa), inUsd = px ? Number(P.amount || 0) * px : null, tpx = brPx(ta), outUsd = shown && tpx ? outN * tpx : null;
@@ -8129,9 +8128,8 @@ function bridgeView() {
 
   // ---- choosing a coin: search, your coins first, then every coin, filtered by network
   if (P.pick && S.sheetBuild) { return `
-    <div class="bx-pick">
-      ${bxFilter(P, all)}
-      <label class="bx-search">${I.search || `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`}<input data-brq placeholder="Search a coin" value="${esc(P.q || "")}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>
+    <div class="bx-pick${P.nsel ? " fit" : ""}">
+      ${P.nsel ? "" : `<div class="bx-top"><label class="bx-search">${I.search || `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`}<input data-brq placeholder="Search" aria-label="Search a coin" value="${esc(P.q || "")}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>${bxFilter(P, all)}</div>`}
       <div id="brlist">${bxList(P, all)}</div>
     </div>`; }
 
@@ -8163,7 +8161,8 @@ function bridgeView() {
   if (fiat && (P.famtFor !== fa || P.dir === "out")) brC2F(P); // another coin picked, or the amount came from "You get"
   if (pad && !P.kf) P.kf = "in"; // the keypad always types somewhere: the amount you pay, unless you tapped the other
   const btn = !BRIDGE.on ? "Swaps open soon" : !raw ? "Enter an amount" : over ? `Not enough ${sym}` : gas ? `Not enough ${gas.unit} for the network fee` : P.qGas && P.qErr ? `Not enough ${NETS[brK(fa)].unit} for the network fee` : P.qErr ? "No route right now" : !q ? "Getting the best price…" : "Review swap";
-  const tokBtn = (side, id) => `<button class="sc-tok" data-act="br-pick" data-v="${side}" aria-label="${side === "from" ? "Coin you pay" : "Coin you get"}"><span class="cstack">${bxLogo(id)}${brMini(id)}</span><span class="sc-tn"><b>${esc(brSym(id))}</b><small>${esc(NETS[brK(id)].name)}</small></span>${I.chev}</button>`;
+  const tokBtn = (side, id) => { const n = bxOpts(P, side, all).length, net = `${coin(brK(id))}<b>${esc(NETS[brK(id)].name)}</b>`;
+    return `<div class="sc-pair"><button class="sc-tok" data-act="br-pick" data-v="${side}" aria-label="${side === "from" ? "Coin you pay" : "Coin you get"}">${bxLogo(id)}<b>${esc(brSym(id))}</b>${I.chev}</button>${n > 1 ? `<button class="sc-net" data-act="bx-nsel" data-v="${side}" aria-label="Network: ${esc(NETS[brK(id)].name)}, ${n} networks">${net}${I.chev}</button>` : `<span class="sc-net one">${net}</span>`}</div>`; };
   const outV = P.dir === "out" ? P.want || "" : shown && raw ? bxPlain(outN, ta) : "";
   const payV = fiat ? P.famt || "" : P.amount || "";
   // (--n: how many characters, so a long number gets smaller instead of being cut)
@@ -8179,7 +8178,7 @@ function bridgeView() {
   const feeS = fees > 0 ? (fees < 0.01 ? "< " + money(0.01) : money(fees)) : "";
   const line = gas ? `<button class="sc-line warn" data-act="br-gas"><span>Not enough ${esc(gas.unit)} on ${esc(gas.net)} for the fee</span>${I.chev}</button>`
     : raw && !over ? (q ? `<button class="sc-line${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}" aria-label="Rate and fees"><b>${rateTxt}</b>${feeS ? `<i></i><span>fees ${feeS}</span>` : ""}${I.chev}</button>`
-    : P.qErr ? `<p class="sc-line warn"><span>${esc(P.qErr)}</span></p>` : `<p class="sc-line"><span class="bx-dots">Getting the best price<i></i><i></i><i></i></span></p>`)
+    : P.qErr ? `<p class="sc-line warn"><span>${P.qGas ? `Not enough ${esc(NETS[from].unit)} on ${esc(NETS[from].name)} for the fee` : esc(P.qErr)}</span></p>` : `<p class="sc-line"><span class="bx-dots">Getting the best price<i></i><i></i><i></i></span></p>`)
     : cross ? `<p class="sc-line bare"><span>Swapped and moved to ${esc(NETS[to].name)} in one step</span></p>` : `<p class="sc-line bare"></p>`;
   const det = q && raw && !over && !gas && P.qOpen ? `<div class="sc-det" style="--sc-c:${tones(tintOf(ta))[4]}" role="group" aria-label="Rate and fees">
           <div><span>Rate</span><b>${rateTxt}</b></div>
@@ -8353,7 +8352,7 @@ function bxSearch(P) {
     P.dxQ = q; P.dxBusy = false; bxRedraw(P);
   }, 350);
 }
-const bxRedraw = (P) => { const el = $("#brlist"); if (el) { el.innerHTML = bxList(P, brAssets()); translate(el, S.lang); } };
+const bxRedraw = (P) => { const fb = $("#panel .bx-fb"); if (fb) { fb.outerHTML = bxFilter(P, brAssets()); translate($("#panel .bx-top"), S.lang); } const el = $("#brlist"); if (el) { el.innerHTML = bxList(P, brAssets()); translate(el, S.lang); } };
 /** Live prices for tokens (LI.FI), so amounts show their value. PX_ANS: tokens the price service has answered for (a price,
  *  or none known); the others are asked again, and until then the last price seen stays. */
 const PX_ANS = new Set();
@@ -8387,6 +8386,8 @@ async function tokDec(k, addr) {
   const r = await (k === SWAP_NET ? swapEng() : e).decimals?.(addr); return Number.isInteger(r) ? r : null;
 }
 /** The coin list in the picker: your coins first, then every other coin; search and network filter. */
+/** The list changed in place (networks, or another filter): it comes in from the top. */
+const bxIn = () => { const L = $("#brlist"); if (!L) return; L.scrollTop = 0; if (!pressReduced.matches) L.animate([{ opacity: 0.35, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)" }); };
 /** Picks a row: its check moves there at once, the sheet slides away, then the swap screen shows the new coin. */
 function bxChoose(P, el, id) {
   if (P.choosing) return; P.choosing = true; const side = P.pick;
@@ -8394,21 +8395,42 @@ function bxChoose(P, el, id) {
   if (el) { el.classList.add("on"); if (!el.querySelector(".acc-ok")) el.insertAdjacentHTML("beforeend", `<span class="acc-ok">${I.check}</span>`); }
   closeSheet(() => { P.choosing = false; if (S.panel !== P || P.pick !== side) return; actions["br-set"]({ dataset: { k: side, v: id } }); });
 }
+/** Which coin this really is, whatever its network. Only addresses in Ecrin's checked list are put together: a token that
+ *  just calls itself ETH or USDC stays on its own row, never inside the real one. */
+const IX_AT = new WeakMap(), ixAt = (k, addr) => { const L = S.coinIx; if (!L) return null; let m = IX_AT.get(L);
+  if (!m) { m = new Map(); for (const c of L) for (const [n, [a]] of Object.entries(c.on || {})) m.set(`${n}:${String(a).toLowerCase()}`, c); IX_AT.set(L, m); }
+  return m.get(`${k}:${String(addr).toLowerCase()}`) || null; };
+const ixKey = (c) => (/^(USDC|USDT)$/.test(c.s) ? c.s : `t:${c.s}:${c.n}`);
+const bxKey = (id) => { if (!brIsTok(id)) return brSym(id); const c = ixAt(brK(id), brC(id)); return c ? ixKey(c) : id; };
+/** The networks a coin can be used on, for the network list: to pay, those you hold it on; to get, every one. */
+function bxOpts(P, side, all) {
+  const cur = P[side === "from" ? "fa" : "ta"], other = P[side === "from" ? "ta" : "fa"], key = bxKey(cur), out = [], seen = new Set();
+  for (const id of all) if (id === cur || (id !== other && bxKey(id) === key && (side === "to" || brHeld(id) > 0))) { out.push({ id, k: brK(id) }); seen.add(brK(id)); }
+  if (side === "to") for (const c of S.coinIx || []) if (ixKey(c) === key) for (const [k, [a]] of Object.entries(c.on)) if (!seen.has(k) && BR_TOKNETS.includes(k) && brNetOk(k) && brTokId(k, a) !== other) { out.push({ c, k }); seen.add(k); }
+  const near = side === "to" ? brK(other) : "", v = (x) => (x.id ? brHeld(x.id) : 0);
+  return out.sort((a, b) => (b.k === near) - (a.k === near) || v(b) - v(a) || BR_ORDER.indexOf(a.k) - BR_ORDER.indexOf(b.k));
+}
+/** The network list of one coin, opened from the network button on the swap. */
+function bxNetList(P, all) {
+  const side = P.pick, cur = P[side === "from" ? "fa" : "ta"], near = side === "to" ? brK(P.fa) : ""; P.found = [];
+  return `<section class="list bx-nl">${bxOpts(P, side, all).map((x) => { const on = x.id === cur, h = x.id ? brHeld(x.id) : 0, u = h * (x.id ? brPx(x.id) || 0 : 0); if (x.c) P.found.push({ c: x.c, k: x.k });
+    return `<button class="arow${on ? " on" : ""}" ${x.id ? `data-act="br-id" data-v="${esc(x.id)}"` : `data-act="br-find" data-i="${P.found.length - 1}"`}>${coin(x.k)}<span class="ar-t"><b>${esc(NETS[x.k].name)}</b>${x.k === near ? `<small>Same network</small>` : ""}</span><span class="ar-r">${h > 0 ? `<b>${bxNum(h, x.id)}</b>${u ? `<small>${money(u)}</small>` : ""}` : ""}</span>${on ? `<span class="acc-ok">${I.check}</span>` : ""}</button>`; }).join("")}</section>`;
+}
 /** The networks you can swap on, those you hold coins on first; kept in the same order while the picker is open. */
 function bxPnets(P, all) {
   if (P.pnets) return P.pnets;
   const usd = {}; for (const id of all) { const k = brK(id); usd[k] = (usd[k] || 0) + brHeld(id) * (brPx(id) || 0); }
-  return (P.pnets = [...new Set(all.map(brK))].sort((a, b) => (usd[b] > 0) - (usd[a] > 0) || usd[b] - usd[a] || BR_ORDER.indexOf(a) - BR_ORDER.indexOf(b)));
+  return (P.pnets = Object.assign([...new Set(all.map(brK))].sort((a, b) => (usd[b] > 0) - (usd[a] > 0) || usd[b] - usd[a] || BR_ORDER.indexOf(a) - BR_ORDER.indexOf(b)), { usd }));
 }
-/** The filter at the top of the picker: All, then each network. */
-function bxFilter(P, all) {
-  const f = P.pnet || "", nets = bxPnets(P, all); if (nets.length < 2) return "";
-  const allIc = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>`;
-  const chip = (v, inner) => `<button class="chip${f === v ? " on" : ""}" role="radio" aria-checked="${f === v}" data-act="bx-net" data-v="${v}">${inner}</button>`;
-  return `<div class="bx-flt" role="radiogroup" aria-label="Network">${chip("", `${allIc}All`)}${nets.map((k) => chip(k, `${coin(k)}${esc(NETS[k].name)}`)).join("")}</div>`;
-}
-/** The coin list in the picker: one row per coin per network, your coins first; the search and the network filter apply. */
+const NETS_IC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>`;
+/** One button beside the search: every network, or just one. It opens the list of networks in the same sheet. */
+const bxFilter = (P, all) => (bxPnets(P, all).length < 2 ? "" : `<button class="bx-fb${P.pnet ? " on" : ""}" data-act="bx-fopen" aria-expanded="${!!P.fopen}" aria-label="Network: ${P.pnet ? esc(NETS[P.pnet].name) : "All networks"}">${P.pnet ? coin(P.pnet) : NETS_IC}<span>${P.pnet ? esc(NETS[P.pnet].name) : "Networks"}</span>${I.chev}</button>`);
+const bxFilterList = (P, all) => { const f = P.pnet || "", nets = bxPnets(P, all), row = (v, ic, name, u) => `<button class="arow${f === v ? " on" : ""}" data-act="bx-net" data-v="${v}">${ic}<span class="ar-t"><b>${name}</b></span><span class="ar-r">${u > 0.004 ? `<b>${money(u)}</b>` : ""}</span>${f === v ? `<span class="acc-ok">${I.check}</span>` : ""}</button>`;
+  return `<section class="list bx-nl">${row("", `<span class="bx-all">${NETS_IC}</span>`, "All networks", 0)}${nets.map((k) => row(k, coin(k), esc(NETS[k].name), nets.usd[k])).join("")}</section>`; };
+/** The coin list in the picker: one row per coin, your coins first; the search and the network button apply. */
 function bxList(P, all) {
+  if (P.nsel) return bxNetList(P, all);
+  if (P.fopen) return bxFilterList(P, all);
   const side = P.pick, q = String(P.q || "").trim().toLowerCase(), f = P.pnet || "", cur = P[side === "from" ? "fa" : "ta"], NF = f ? NETS[f]?.name || "" : "";
   const names = { USDC: "usd coin dollar", USDT: "tether dollar", ETH: "ether ethereum", SOL: "solana", BTC: "bitcoin", BNB: "binance bnb chain", POL: "polygon matic", AVAX: "avalanche", HYPE: "hyperliquid hyperevm", TRX: "tron", SUI: "sui" };
   const onNet = (k) => !f || k === f;
@@ -8419,34 +8441,32 @@ function bxList(P, all) {
     .filter((r) => r.rank < 2);
   const byCoin = (a, b) => a.rank - b.rank || order.indexOf(brGrp(a.id)) - order.indexOf(brGrp(b.id)) || BR_ORDER.indexOf(brK(a.id)) - BR_ORDER.indexOf(brK(b.id));
   // To get: the network you pay on comes first (one network: faster, cheaper), then where you hold the coin.
-  const otherId = P[side === "from" ? "ta" : "fa"], near = side === "from" ? "" : brK(otherId), here = (r) => (near && brK(r.id) === near ? 0 : 1);
+  const otherId = P[side === "from" ? "ta" : "fa"], near = side === "from" ? "" : brK(otherId);
   const best = (ids) => ids.find((x) => brK(x) === near && x !== otherId) || [...ids].sort((a, b) => brHeld(b) - brHeld(a)).find((x) => x !== otherId) || ids[0];
-  const mine = rows.filter((r) => r.held > 0).sort((a, b) => a.rank - b.rank || here(a) - here(b) || b.usd - a.usd || byCoin(a, b));
+  // one row per coin: its total, and the network that suits this swap (the button on the swap changes it)
+  const many = (l) => [...l.reduce((m, r) => { const g = bxKey(r.id); if (!m.has(g)) m.set(g, []); m.get(g).push(r); return m; }, new Map())].map(([key, l]) => { const ids = l.map((r) => r.id), id = ids.includes(cur) ? cur : best(ids);
+    return { ...l.find((r) => r.id === id), key, ids, held: l.reduce((n, r) => n + r.held, 0), usd: l.reduce((n, r) => n + r.usd, 0), rank: Math.min(...l.map((r) => r.rank)) }; });
+  const mine = many(rows.filter((r) => r.held > 0)).sort((a, b) => a.rank - b.rank || b.usd - a.usd || byCoin(a, b)), mineK = new Set(mine.map((r) => r.key));
   // what you pay with is what you hold; what you get can be any coin
-  // coins you don't hold: one row per coin, on the network that suits this swap; the others are one tap away
-  const rest = side === "from" ? [] : [...rows.filter((r) => !(r.held > 0)).sort(byCoin).reduce((m, r) => { const g = brGrp(r.id); if (!m.has(g)) m.set(g, []); m.get(g).push(r); return m; }, new Map()).values()]
-    .map((l) => { const ids = l.map((r) => r.id), id = ids.includes(cur) ? cur : best(ids); return { ...l.find((r) => r.id === id), ids }; }).sort(byCoin);
-  const netsBtn = (key, n) => { const on = P.nx === key; return `<button class="bx-nb${on ? " on" : ""}" data-act="bx-nx" data-k="${esc(key)}" aria-expanded="${on}" aria-label="${n} networks">${n}${I.chev}</button>`; };
-  const netsRow = (chips) => `<div class="bx-nx" role="group" aria-label="Network">${chips}</div>`;
+  const rest = side === "from" ? [] : many(rows.filter((r) => !(r.held > 0) && !mineK.has(bxKey(r.id)))).sort(byCoin);
   const check = (on) => (on ? `<span class="acc-ok">${I.check}</span>` : "");
   const row = (r) => { const on = r.id === cur, px = brPx(r.id);
-    const n = r.ids?.length || 1, key = "c:" + brGrp(r.id);
-    const b = `<button class="arow${on ? " on" : ""}" data-act="br-id" data-v="${esc(r.id)}"><span class="cstack">${bxLogo(r.id)}${brMini(r.id)}</span><span class="ar-t"><b>${esc(brSym(r.id))}</b><small>${esc(NETS[brK(r.id)].name)}</small></span><span class="ar-r">${r.held > 0 ? `<b>${bxNum(r.held, r.id)}</b>${r.usd ? `<small>${money(r.usd)}</small>` : ""}` : px ? `<b>${tokPx(px)}</b>` : ""}</span>${check(on)}</button>`;
-    return n < 2 ? b : `<div class="bx-mr">${b}${netsBtn(key, n)}</div>${P.nx === key ? netsRow(r.ids.map((x) => `<button class="chip${x === r.id ? " on" : ""}" data-act="br-id" data-v="${esc(x)}">${coin(brK(x))}${esc(NETS[brK(x)].name)}</button>`).join("")) : ""}`; };
+    const n = r.ids.length;
+    return `<button class="arow${on ? " on" : ""}" data-act="br-id" data-v="${esc(r.id)}"><span class="cstack">${bxLogo(r.id)}${n > 1 ? "" : brMini(r.id)}</span><span class="ar-t"><b>${esc(brSym(r.id))}</b><small>${n > 1 ? `${n} networks` : esc(NETS[brK(r.id)].name)}</small></span><span class="ar-r">${r.held > 0 ? `<b>${bxNum(r.held, r.id)}</b>${r.usd ? `<small>${money(r.usd)}</small>` : ""}` : px ? `<b>${tokPx(px)}</b>` : ""}</span>${check(on)}</button>`; };
   // Every other coin (to get): the list on the device (its address on each network) and the live search (one network each).
   const seen = new Set(all.map((id) => id.toLowerCase())), ok = (k, a) => BR_TOKNETS.includes(k) && brNetOk(k) && onNet(k) && !seen.has(brTokId(k, a).toLowerCase());
   const split = (c) => Object.entries(c.on).filter(([k, [a]]) => ok(k, a)).sort(([x], [y]) => BR_ORDER.indexOf(x) - BR_ORDER.indexOf(y)).map(([k]) => ({ c, k }));
   const coins = side === "from" ? [] : q.length >= 2 ? bxFind(q) : !q && S.coinIx ? BX_POPULAR.map((y) => S.coinIx.find((c) => c.s === y)).filter(Boolean) : [];
-  const listed = coins.map((c) => { const ks = split(c); return ks.length ? { c, k: (ks.find((x) => x.k === near) || ks[0]).k, ks: ks.map((x) => x.k) } : null; }).filter(Boolean).slice(0, 40);
+  const shownK = new Set([...mineK, ...rest.map((r) => r.key)]);
+  const listed = coins.filter((c) => !shownK.has(ixKey(c))).map((c) => { const ks = split(c); return ks.length ? { c, k: (ks.find((x) => x.k === near) || ks[0]).k, ks: ks.map((x) => x.k) } : null; }).filter(Boolean).slice(0, 40);
   const inList = new Set(coins.flatMap((c) => Object.entries(c.on).map(([k, [a]]) => `${k}:${String(a).toLowerCase()}`)));
   // A live result named like a verified coin (or one of yours) is a copy: the real one is already in the list above.
   const taken = new Set([...coins.flatMap((c) => [c.s.toUpperCase(), c.n.toUpperCase()]), ...rows.map((r) => brSym(r.id).toUpperCase()), ...(S.coinIx || []).filter((c) => Object.keys(c.on).length >= 3).flatMap((c) => [c.s.toUpperCase(), c.n.toUpperCase()])]);
   const live = side !== "from" && q.length >= 2 && P.dxQ === String(P.q || "").trim() ? (P.dx || []).filter((c) => !taken.has(c.s.toUpperCase()) && !taken.has(c.n.toUpperCase()) && !Object.entries(c.on).some(([k, [a]]) => inList.has(`${k}:${String(a).toLowerCase()}`))).flatMap(split).slice(0, 20) : [];
   P.found = [...listed, ...live];
-  const frow = ({ c, k, ks }, i) => { const n = ks?.length || 1, key = "t:" + k + c.on[k][0]; const img = safeImg(c.l || ""), id = brTokId(k, c.on[k][0]), on = id.toLowerCase() === String(cur).toLowerCase();
+  const frow = ({ c, k, ks }, i) => { const n = ks?.length || 1, img = safeImg(c.l || ""), id = brTokId(k, c.on[k][0]), on = id.toLowerCase() === String(cur).toLowerCase();
     const face = tokPic(k, c.on[k][0], c.s, img, "", "list");
-    const b = `<button class="arow${on ? " on" : ""}" data-act="br-find" data-i="${i}"><span class="cstack">${face}${netMini("", k, c.on[k][0])}</span><span class="ar-t"><b>${esc(c.s)}</b><small>${esc(NETS[k]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span>${check(on)}</button>`;
-    return n < 2 ? b : `<div class="bx-mr">${b}${netsBtn(key, n)}</div>${P.nx === key ? netsRow(ks.map((x) => { P.found.push({ c, k: x }); return `<button class="chip${x === k ? " on" : ""}" data-act="br-find" data-i="${P.found.length - 1}">${coin(x)}${esc(NETS[x].name)}</button>`; }).join("")) : ""}`; };
+    return `<button class="arow${on ? " on" : ""}" data-act="br-find" data-i="${i}"><span class="cstack">${face}${n > 1 ? "" : netMini("", k, c.on[k][0])}</span><span class="ar-t"><b>${esc(c.s)}</b><small>${n > 1 ? `${n} networks` : esc(NETS[k]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span>${check(on)}</button>`; };
   const H = (t) => `<div class="list-h"><b>${t}</b></div>`;
   const more = `${listed.length ? `${H(q ? "All coins" : f ? `Popular on ${esc(NF)}` : "Popular coins")}<section class="list">${listed.map((x, i) => frow(x, i)).join("")}</section>` : ""}${live.length ? `${H("More results")}<p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((x, i) => frow(x, listed.length + i)).join("")}</section>` : ""}`;
   const busy = side !== "from" && q.length >= 2 && (P.dxBusy || (!globalThis.ECRIN_DEMO && P.dxQ !== String(P.q || "").trim())) ? `<p class="bx-none">Searching every network…</p>` : "";

@@ -5224,7 +5224,7 @@ html[data-theme="light"] .sz-hero .sz-glow { opacity: .55; }
 
 .bx-none .bx-code { display: block; margin-top: 6px; font-size: 11.5px; opacity: .55; letter-spacing: .04em; }
 
-/* Coin picker, like MetaMask's: a network filter on top, the search under it, and only the list scrolls.
+/* Coin picker: the search and one network button on top, and only the list scrolls.
    The sheet keeps one height, so filtering never makes it jump. */
 #panel .sheet.x-bxp { height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); }
 .sheet-body.x-bxpk { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
@@ -7169,13 +7169,7 @@ html:root:root[data-theme] #panel .sc-foot .btn.primary:disabled:not(#z):not(#y)
 .bx-qk { display: flex; justify-content: space-between; gap: 6px; padding: 6px 2px 4px; }
 .bx-qk button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 7px; padding: 10px 2px 8px; border: 0; border-radius: 18px; background: none; color: var(--ink); cursor: pointer; } .bx-qk b { font: 600 14px var(--font); }
 .bx-qk .coin { width: 46px; height: 46px; } .bx-qk .cmini .coin, .bx-qk .cmini.coin { width: 19px; height: 19px; } .bx-qk button.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-#panel .bx-mr { display: flex; align-items: center; } #panel .bx-mr > .arow:not(#z) { flex: 1 1 auto; min-width: 0; border: 0 !important; background: none !important; box-shadow: none !important; }
-.bx-nb { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 50px; height: 36px; margin: 0 10px 0 2px; padding: 0 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font: 600 14px var(--font); cursor: pointer; }
-.bx-nb svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; transition: transform .2s; } .bx-nb.on svg { transform: rotate(180deg); }
-.bx-nx { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 12px 14px; animation: sc-det .2s cubic-bezier(.2, .9, .2, 1); }
-.bx-nx .chip { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 8px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font: 600 14.5px var(--font); cursor: pointer; } .bx-nx .chip .coin { width: 22px; height: 22px; } .bx-nx .chip.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
 html:root[data-theme="light"] #panel .bx-pick > .bx-search:not(#z) { background: #fff !important; box-shadow: inset 0 0 0 1px rgba(16, 24, 56, .1) !important; }
-@media (prefers-reduced-motion: reduce) { .bx-nx { animation: none; } }
 html:root:root[data-theme] #panel .pane.x-sc .sc-foot .btn.primary:not(:disabled):not(#z):not(#y):not(#x) { background: var(--sc-on) !important; color: var(--sc-ont) !important; }
 .sc-det { background: var(--sc-c, #131a33); }
 /* the review sits on the same two colours: its cards are clear, not blue */
@@ -7210,3 +7204,18 @@ html:root:root[data-theme] #panel .pfoot.rv-foot:not(#z) { grid-template-columns
 .sc-n { height: calc(var(--max) * 1.14); line-height: calc(var(--max) * 1.14); }
 .sxc:not(.padded) .sc-det { top: auto; bottom: calc(100% + 8px); }
 #panel .pane.x-rv { display: flex; flex-direction: column; } #panel .pane.x-rv > * { flex: none; } html:root:root[data-theme] #panel .pane.x-rv > .pfoot.rv-foot:not(#z):not(#y) { margin-top: auto !important; }
+/* Swap: the coin, and its network, side by side */
+.sc-pair { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
+.sc-tok, .sc-net { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 5px 13px 5px 6px; } .sc-tok b { font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sc-tok > .coin { flex: none; width: 32px; height: 32px; }
+.sc-net { border: 0; border-radius: 999px; background: var(--sc-f); color: var(--ink); font: inherit; cursor: pointer; padding-left: 10px; } .sc-net b { font-weight: 500; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sc-net > .coin { flex: none; width: 20px; height: 20px; } .sc-net > svg { flex: none; width: 12px; height: 12px; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sc-net.one { background: none; color: var(--muted); cursor: default; padding: 5px 4px; }
+@media (max-height: 760px) { .sc-tok, .sc-net { min-height: 40px; } .sc-tok > .coin { width: 28px; height: 28px; } }
+@media (max-height: 640px) { .sc-tok, .sc-net { min-height: 36px; } .sc-tok > .coin { width: 25px; height: 25px; } .sc-tok b { font-size: 15.5px; } .sc-net b { font-size: 14.5px; } .sc-net > .coin { width: 18px; height: 18px; } }
+.sc-line.warn { white-space: normal; text-align: center; text-wrap: balance; line-height: 1.35; padding-top: 7px; padding-bottom: 7px; border-radius: 19px; }
+/* the coin list: the search, and one button for the networks */
+.bx-top { flex: none; display: flex; gap: 8px; margin: 0 0 8px; } #panel .bx-top .bx-search { flex: 1 1 0; min-width: 0; margin: 0; }
+.bx-fb { flex: none; display: inline-flex; align-items: center; gap: 7px; max-width: 47%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font: 600 15px var(--font); white-space: nowrap; cursor: pointer; } .bx-fb span:not(.coin) { overflow: hidden; text-overflow: ellipsis; } .bx-fb .coin { flex: none; width: 20px; height: 20px; }
+.bx-fb > svg, .bx-all svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; } .bx-fb > svg:last-child { width: 12px; height: 12px; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; transition: transform .2s; } .bx-fb[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); } .bx-fb.on { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 60%, transparent); }
+:root[data-theme="light"] .bx-fb { background: #fff; box-shadow: inset 0 0 0 1px rgba(16, 24, 56, .1); } :root[data-theme="light"] #panel .bx-top .bx-search:not(#z) { background: #fff !important; box-shadow: inset 0 0 0 1px rgba(16, 24, 56, .1) !important; }
+.bx-all { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+#panel .sheet.x-bxfit { height: auto; max-height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); } .bx-pick.fit > #brlist { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
