@@ -157,9 +157,9 @@ export const DEPLOYED = {
     ]
   },
   "hyperevm": {
-    "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
-    "fromBlock": 53153201,
-    "v": 5,
+    "address": "0xB4C707Cb1812Fc6C8D4d6c5847CA591b457A55D0",
+    "fromBlock": 55125596,
+    "v": 6,
     "staking": false,
     "args": [
       "0x0000000000000000000000000000000000000000",
@@ -167,6 +167,13 @@ export const DEPLOYED = {
       "0x0000000000000000000000000000000000000000",
       0
     ],
-    "feeBps": 0
+    "feeBps": 0,
+    "prev": [
+      {
+        "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+        "fromBlock": 53153201,
+        "v": 5
+      }
+    ]
   }
 };
