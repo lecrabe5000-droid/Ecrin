@@ -1,4 +1,4 @@
-// Written by the deploy-evm workflow after each deploy (evm/scripts/deploy.js). v 2 = holds tokens too; v 3 = has the deposit brake; v 4 = staking (on where staking: true).
+// Written by the deploy-evm workflow after each deploy (evm/scripts/deploy.js). v 2 = holds tokens too; v 3 = has the deposit brake; v 4 = staking (on where staking: true); v 6 = older requests can't undo a stricter rule. prev = replaced contracts, still reachable and watched.
 export const DEPLOYED = {
   "sepolia": {
     "address": "0x53B28aEB33902578fbC5d9378C85F8BAFbD9dACf",
@@ -82,14 +82,23 @@ export const DEPLOYED = {
     ]
   },
   "optimism": {
-    "address": "0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2",
-    "fromBlock": 159768805,
-    "v": 4,
+    "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+    "fromBlock": 161440056,
+    "v": 6,
     "staking": false,
     "args": [
       "0x0000000000000000000000000000000000000000",
       "0x0000000000000000000000000000000000000000",
-      "0x0000000000000000000000000000000000000000"
+      "0x0000000000000000000000000000000000000000",
+      0
+    ],
+    "feeBps": 0,
+    "prev": [
+      {
+        "address": "0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2",
+        "fromBlock": 159768805,
+        "v": 4
+      }
     ]
   },
   "polygon": {
