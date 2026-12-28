@@ -101,7 +101,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     confirmations glide (no empty screen after the slide, no receipt flash, the diamond moves instead of jumping); Max in Swap sends a
     token's exact balance, so nothing is left behind. The phone test in item 5 moved to 0.30.194.
   10. **[P2] In-app notifications: DONE Dec 26, 0.30.198 to testers.** One slim notice that changes in place; copy feedback inside the button; a question on Home when a withdrawal or rule change was not started on this device. Phone test DONE Dec 26 (owner: animations work perfectly). Goes to Google Play with 0.30.201.
-  11. **[P2] Transak, 0–5 min:** answered Dec 24; resend the same answer only if they wrote a second time.
+  11. **[P2] Transak: APPROVED (owner, Dec 28).** Next: see item 10 in the ranked list.
   12. **[P2] Telegram bot picture: DONE Dec 26** (owner).
   12b. **[P1] Chrome extension 0.30.199 (owner approved design A, Dec 26): BUILT, tested by the owner in Brave (Dec 26): side panel and full screen both work. Ready for the Chrome Web Store with item 13; retake the store pictures with this design.** Opens in the side panel by default (Settings, Preferences, Open Ecrin in: side panel, full screen or popup; a full-screen button in the panel). Full screen is now a desktop wallet: slim menu, one open Home with the net-worth line across the window, the Safe card on the right, actions in a panel on the right, Safe in two columns, Explore with the market, Activity, Settings with its sections on the left. Test file: ecrinprotocol.app/downloads/ecrin-wallet-beta.zip. Goes in the same Chrome upload as item 13.
   12c. **[P1] Phone Home A and new Explore, 0.30.200 (owner chose A, Dec 26): BUILT, waiting for the owner's phone test.** Send, Receive and Swap as named buttons; a bigger Safe card with its delay and Protect on it; each coin with its last 24 hours; Activity as its own tab; the total floating at the top while scrolling; Explore with what moves today, the market with filters and staking. Buy stays under Shortcuts until a provider approves real purchases, then it joins the top buttons.
@@ -302,7 +302,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.
     - About a day, then a phone test.
-10. **[P2] On/off ramp:** Transak next, then Banxa (MoonPay and Coinbase not options for now; docs/plan/dec-24.md).
+10. **[P2] On/off ramp: Transak APPROVED Dec 28 (owner).** Plan first, then the owner's yes, then build in their test mode. To settle: Quebec
+    and Canada coverage in writing, fees by Interac and card, selling in Canada; their rules ask for a server with fixed addresses, ours
+    has none, so check what they accept. Keys go into the server's secrets, never in chat or the repo. Then Banxa (docs/plan/dec-24.md).
 10c. **[P2] Homepage "Ecrin Safe / How it works" redesign (Astra)**: her design (one glowing diamond showing "24 h",
     "300 USDC", "0x71…9A3C", then a check; headings "The wait begins", "Check the address"; shorter copy) was never
     pushed (not in PR #2–6 or any of her branches as of Dec 19). Keep the current section for now. When her usage is
