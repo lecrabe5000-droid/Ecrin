@@ -1067,6 +1067,7 @@ FR_RE.unshift([/^On its way to (.+)$/, "En route vers $1"], [/^Arrived on (.+)$/
   [/^Your (.+) stayed in your Wallet\. Only the network fee was spent\.$/, "Vos $1 sont restés dans votre Wallet. Seuls les frais de réseau ont été payés."],
   [/^The network fee is about (.+), on top of what you swap\.$/, "Les frais de réseau sont d'environ $1, en plus de ce que vous échangez."],
   [/^Swapping (.+) on (.+) costs a small fee paid in (\S+): about (.+)\.$/, "Échanger des $1 sur $2 coûte de petits frais payés en $3 : environ $4."],
+  [/^You have ([^.]+(?:\.\d+)?)$/, "Vous avez $1"],
   [/^You have (.+)\. Add a little (\S+) on (.+) to this Wallet first\.$/, "Vous avez $1. Ajoutez d'abord un peu de $2 sur $3 dans ce Wallet."], [/^Receive ([A-Z]{2,6})$/, "Recevoir des $1"]);
 Object.assign(FR, { "Rate": "Taux", "At least": "Au moins", "Network fees": "Frais de réseau", "included": "inclus", "a few minutes": "quelques minutes", "Bridge fee": "Frais de passage", "Route fee": "Frais de route",
   "The price moved more than 3% since your review. Check the new price and try again.": "Le prix a bougé de plus de 3 % depuis votre vérification. Regardez le nouveau prix et réessayez." });
@@ -1372,3 +1373,4 @@ Object.assign(FR, {
   "It can see your address and ask for approvals. It can't move anything on its own.": "Elle peut voir votre adresse et demander votre accord. Elle ne peut rien déplacer seule.",
 });
 FR_RE.unshift([/^up to ([\d.,]+ \S+)$/, "jusqu'à $1"], [/^(\d+) connected$/, "$1 connectées"], [/^([\d,.\s]+) known scam sites · updated (.+)$/, "$1 sites d'arnaque connus · mis à jour le $2"]);
+Object.assign(FR, { "Go to": "Aller à", "Clear": "Effacer" });

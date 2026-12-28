@@ -34,6 +34,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Contracts for tonight: finished, every Ethereum-style test suite passes, and the whole replacement was rehearsed on a private copy.
   Morning, from 8:00 (about 1 h 05)
   1. **[P0] Today's yes or no answers, 10 min.** Everything Claude needs approved, asked in one message.
+  - **0.30.205 (Dec 27, owner's phone notes): SHIPPED to the web and the phone test tracks.** New Explore search (best answer as a card with price and day line, live prices on every result, exact symbol first, recent coins kept on the device, field under the clock fixed); the earlier bottom bar is back (Wallet, Safe, Explore, round Swap), Activity behind the clock on Home; coins held in a Safe get their day line; a finger that scrolls lights nothing; more room and a shorter fade at the end of pages. Google Play waits for the owner's phone test.
+  - **Before replacing any mainnet Safe contract:** check its native coin AND its tokens, and make the app keep showing an older contract that still holds something. Never replace one that isn't empty.
   2. **[P1] Phone test of 0.30.204 (includes 0.30.201 to 0.30.203, and the five new cards), 30 min.** Pages, swiping back, buttons, new Home, Explore, Activity; also copied words and keys leaving the clipboard after 60 s, and
      Android refusing screenshots of them. If it is good: the owner's go for Google Play production.
   3. **DONE Dec 27: new Safe cards picked by the owner and built in 0.30.204 (item 14).**

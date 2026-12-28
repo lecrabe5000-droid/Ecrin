@@ -114,7 +114,16 @@ const worker = {
       }
       if (!r || !r.ok) return Response.json({ error: "busy", coins: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
       const j = await r.json();
-      const body = url.pathname === "/api/coin-search" ? { coins: (j.coins || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, symbol: c.symbol, thumb: c.thumb || c.large, market_cap_rank: c.market_cap_rank })) } : j;
+      let body = j;
+      if (url.pathname === "/api/coin-search") {
+        // what was typed is a coin's symbol or name: that coin is never cut off by bigger ones
+        const ql = q.toLowerCase(), exact = (c) => String(c.symbol || "").toLowerCase() === ql || String(c.name || "").toLowerCase() === ql;
+        const list = [...(j.coins || [])].map((c, i) => [c, i]).sort((a, b) => exact(b[0]) - exact(a[0]) || a[1] - b[1]).slice(0, 12).map(([c]) => c);
+        // each one's price, its day and the line of its last 24 hours, in one call; without it the names still come back
+        const m = list.length ? await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${encodeURIComponent(list.map((c) => c.id).join(","))}&sparkline=true`, { headers: { accept: "application/json", ...(env.COINGECKO_KEY ? { "x-cg-demo-api-key": env.COINGECKO_KEY } : {}) }, signal: AbortSignal.timeout(2500) }).then((x) => (x.ok ? x.json() : [])).catch(() => []) : [];
+        const by = new Map((Array.isArray(m) ? m : []).map((x) => [x.id, x])), num = (x) => (typeof x === "number" && isFinite(x) ? x : null);
+        body = { coins: list.map((c) => { const x = by.get(c.id), day = (x?.sparkline_in_7d?.price || []).slice(-25).filter((v) => num(v) != null); return { id: c.id, name: c.name, symbol: c.symbol, thumb: c.thumb || c.large, market_cap_rank: c.market_cap_rank, usd: num(x?.current_price), usd_24h_change: num(x?.price_change_percentage_24h), ...(day.length > 5 ? { day: day.map((v) => Number(v.toPrecision(6))) } : {}) }; }) };
+      }
       const res = Response.json(body, { headers: cors }); await cache.put(key, res.clone()); return res;
     }
     if (url.pathname === "/api/err") return handleErr(request, env);

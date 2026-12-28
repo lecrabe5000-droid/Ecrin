@@ -855,7 +855,7 @@ function worth() {
       if (px != null) { sav += inSafe * px; chq += inWal * px; hist.push({ k: r.k, ad, n: inSafe + inWal, px }); }
       // a token named like a real coin (a fake "USDC" or "ETH") never merges with it: its unit carries its address
       const unit = MAIN_UNITS().has(m.sym.toUpperCase()) ? `${m.sym}·${ad.slice(2, 6)}` : m.sym;
-      items.push({ k: r.k, a, coin: tokKey(r.k, a), cg: null, unit, name: m.name, net: nname(N), real: !!N.real, chq: inWal, sav: inSafe, usd: px != null ? (inSafe + inWal) * px : null, dec: 4, tok: true });
+      items.push({ k: r.k, a, coin: tokKey(r.k, a), cg: null, tcg: S.tokCg?.[tokCgKey({ k: r.k, ad })] || null, unit, name: m.name, net: nname(N), real: !!N.real, chq: inWal, sav: inSafe, usd: px != null ? (inSafe + inWal) * px : null, dec: 4, tok: true });
     }
     if (uC + uS > 0) {
       usdc += (uC + uS) / USDC_BASE; chq += uC / USDC_BASE; sav += uS / USDC_BASE;
@@ -962,7 +962,7 @@ function stageHome(root) {
   h.querySelectorAll(".tab-body > .list > .arow").forEach((r, j) => r.style.setProperty("--j", Math.min(j, 6)));
 }
 /** Safe and Search are places, like Home: they open at once and the bar stays. Anything opened from them is a page. */
-const TABS = ["vault", "search", "hist"];
+const isTab = (p) => p === "vault" || p === "search" || (p === "hist" && wide()); // (on a phone Activity is a page, behind the clock on Home)
 const wide = () => document.documentElement.dataset.fpDash === "1"; // the wide desktop layout has its own menu instead of the bar
 const atTab = (P = S.panel) => !!P?.tab && !S.pstack?.length;
 function syncTabbar() {
@@ -980,7 +980,7 @@ function syncTabbar() {
   bs.forEach((b) => { const on = b.dataset.tab === cur; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 }
 if (matchMedia("(pointer: coarse)").matches) { // a field in Search has the keyboard: the bar and Cancel trade places
-  let t = 0; const set = (v) => { clearTimeout(t); t = setTimeout(() => { if (!!S.typing === v) return; S.typing = v; document.body.classList.toggle("typing", v); syncTabbar(); }, v ? 0 : 140); };
+  let t = 0; const set = (v) => { clearTimeout(t); t = setTimeout(() => { if (!!S.typing === v) return; S.typing = v; document.body.classList.toggle("typing", v); if (S.panel?.p === "search" && !S.panel.q) { const p = document.querySelector("#panel .pane"); if (v) p?.scrollTo({ top: 0, behavior: "instant" }); paintSearch(true); } syncTabbar(); }, v ? 0 : 140); };
   document.addEventListener("focusin", (e) => { if (e.target.matches?.("#panel [data-srch]")) set(true); });
   document.addEventListener("focusout", (e) => { if (e.target.matches?.("#panel [data-srch]")) set(false); });
 }
@@ -1331,8 +1331,7 @@ const TABBAR = `<div id="tb" class="tb"><nav aria-label="Main"><i class="tb-p" a
       <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span>${DIA}</span><b>Wallet</b></button>
       <button data-tab="vault" data-act="tb-go" data-p="vault" aria-label="Safe"><span>${I.lock}</span><b>Safe</b></button>
       <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Explore"><span>${COMPASS}</span><b>Explore</b></button>
-      <button data-tab="hist" data-act="tb-go" data-p="hist" aria-label="Activity"><span>${I.clock}</span><b>Activity</b></button>
-    </nav></div>`;
+    </nav>${STORE ? "" : `<button class="tb-swap" data-act="panel" data-p="swap" aria-label="Swap">${I.swap}</button>`}</div>`;
 /** Phone launch: the Ecrin mark from the opening screen turns a quarter-turn and grows into the unlock diamond,
  *  so opening the app is one continuous motion instead of a cut. Elsewhere (home after Face ID…) it simply fades up. */
 function bootMorph(svg, r, root) {
@@ -2012,7 +2011,7 @@ function deskFit(root) {
   box.innerHTML = S.dkSvg; bindChart(root);
 }
 /** Everything that happened, as its own place. */
-const histView = () => `${wide() ? phead("Activity") : `<h1 class="ex-h">Activity</h1>`}<div class="dw-hist">${activityList()}</div>`;
+const histView = () => `${phead("Activity")}<div class="dw-hist">${activityList()}</div>`;
 /** Settings on a wide window: the sections stay on the left, the one you're reading is on the right. */
 const SET_NAV = () => [["setSec", I.shield, "Security"], ["setAcc", I.users, "Accounts & apps"], ...(STORE ? [] : [["setNet", I.nodes, "Networks"]]), ["setPref", I.sort, "Preferences"], ["setLook", I.spark, "Appearance"], ["setHelp", I.help, "Help & about"]];
 function deskSettings(body, p) {
@@ -2059,6 +2058,7 @@ function homeView() {
         ${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
         ${IS_EXT && !FULL ? `<button class="ib" data-act="open-full" aria-label="Open full screen" title="Full screen">${EXPAND}</button>` : ""}
         <button class="ib" data-act="panel" data-p="nets" aria-label="Networks" title="Networks">${I.globe}</button>
+        <button class="ib" data-act="panel" data-p="hist" aria-label="Activity" title="Activity">${I.clock}</button>
         <button class="ib" data-act="settings" aria-label="Settings">${I.gear}</button>
       </div>
     </header>
@@ -2190,9 +2190,9 @@ function tokenList(w) {
   const groups = {}; for (const i of items) (groups[i.unit + (i.real ? ":real" : "")] ||= []).push(i);
   const D = wide(), sv = (v, d) => (v ? ` <span class="sv" title="${esc(trText("In your Safe", S.lang))}">${I.lock}${D ? mask(n(v, d)) : ""}</span>` : ""); // (on a phone the lock alone: the amount is on the coin's page)
   const row = (i, sub) => {
-    const p = i.a === "usdc" ? { usd: 1 } : S.prices[i.cg], ch = i.a === "usdc" ? null : p?.usd_24h_change;
-    if (D) return deskRow({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}`, name: i.name, sub: `${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${sv(i.sav, i.dec)}`, cg: i.cg, val: i.usd != null ? mask(money(i.usd)) : "—", ch, pk: `v:${i.unit}:${i.k}` });
-    return coinLine({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `<span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>`, name: i.name, sub: `<span data-notr>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</span>${sv(i.sav, i.dec)}`, cg: i.a === "usdc" ? null : i.cg, ch, val: i.usd != null ? mask(money(i.usd)) : "—", pk: `v:${i.unit}:${i.k}`, cls: sub ? " sub" : "" });
+    const p = i.a === "usdc" ? { usd: 1 } : S.prices[i.cg], ch = i.a === "usdc" ? null : i.tcg ? S.prices[i.tcg]?.usd_24h_change ?? dayChange(i.tcg) : p?.usd_24h_change;
+    if (D) return deskRow({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}`, name: i.name, sub: `${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${sv(i.sav, i.dec)}`, cg: i.tcg || i.cg, val: i.usd != null ? mask(money(i.usd)) : "—", ch, pk: `v:${i.unit}:${i.k}` });
+    return coinLine({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `<span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>`, name: i.name, sub: `<span data-notr>${mask(n(i.chq + i.sav, lineDec(i.chq + i.sav, i.dec)))} ${i.unit}</span>${sv(i.sav, i.dec)}`, cg: i.tcg || i.cg, ch, val: i.usd != null ? mask(money(i.usd)) : "—", pk: `v:${i.unit}:${i.k}`, cls: sub ? " sub" : "" });
   };
   const out = Object.values(groups).map((g) => ({ name: g[0].name, usd: g.some((i) => i.usd != null) ? g.reduce((x, i) => x + (i.usd || 0), 0) : null, html: grp(g) }));
   for (const x of xs) out.push({ name: x.name, usd: x.on ? x.usd : null, html: tokRow(x) }); // (one that doesn't count goes last, whatever price it claims)
@@ -2202,7 +2202,7 @@ function tokenList(w) {
     if (g.length === 1) return row(g[0]);
     const t = g.reduce((s2, i) => ({ usd: s2.usd + (i.usd || 0), amt: s2.amt + i.chq + i.sav, sav: s2.sav + i.sav }), { usd: 0, amt: 0, sav: 0 }), f = g[0];
     if (D) return deskRow({ at: `data-act="tok" data-u="${f.unit}"`, ic: coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin), name: f.name, sub: `<span>${mask(n(t.amt, f.dec))} ${f.unit}</span> · <span>${g.length} networks</span>${sv(t.sav, f.dec)}`, cg: f.cg, val: mask(money(t.usd)), ch: f.a === "usdc" ? null : S.prices[f.cg]?.usd_24h_change, pk: `v:${f.unit}:all` });
-    return coinLine({ at: `data-act="tok" data-u="${f.unit}"`, ic: `<span class="cstack">${coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin)}</span>`, name: f.name, sub: `<span data-notr>${mask(n(t.amt, f.dec))} ${f.unit}</span>${sv(t.sav, f.dec)}`, cg: f.a === "usdc" ? null : f.cg, ch: f.a === "usdc" ? null : S.prices[f.cg]?.usd_24h_change, val: mask(money(t.usd)), pk: `v:${f.unit}:all` });
+    return coinLine({ at: `data-act="tok" data-u="${f.unit}"`, ic: `<span class="cstack">${coin(f.a === "usdc" ? "usdc" : f.unit === "ETH" ? "eth" : f.coin)}</span>`, name: f.name, sub: `<span data-notr>${mask(n(t.amt, lineDec(t.amt, f.dec)))} ${f.unit}</span>${sv(t.sav, f.dec)}`, cg: f.tcg || f.cg, ch: f.a === "usdc" ? null : f.tcg ? S.prices[f.tcg]?.usd_24h_change ?? dayChange(f.tcg) : S.prices[f.cg]?.usd_24h_change, val: mask(money(t.usd)), pk: `v:${f.unit}:all` });
   }
   return `<section class="${D ? "dw-list" : "list"}">${(hidden ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}${hidden} balance${hidden > 1 ? "s" : ""} of $1 or less hidden · Show</button>` : "") + (late.length ? `<p class="hid-note">${late.length === 1 ? `<span data-notr>${esc(late[0].sym)}</span>&nbsp;<span>isn't in the total yet: its price is on the way</span>` : `<span>${late.length} coins aren't in the total yet: their prices are on the way</span>`}</p>` : "") + (hidden ? "" : peeking ? `<button class="hid-note btnish" data-act="peek-small">${I.eyeOff}Hide balances of $1 or less</button>` : "")}${out.map((x) => x.html).join("")}${hiddenRows()}</section>
     ${netKeys().some((k) => NETS[k].fam === "evm") ? `<button class="add-tok" data-act="panel" data-p="addTok">${I.plus}Add a token</button>` : ""}
@@ -2334,7 +2334,7 @@ const SRCH_SETS = () => [
 ];
 function searchView() {
   const q = S.panel.q || "", D = wide();
-  if (!D) return `<h1 class="ex-h">Explore</h1><header class="ex-top srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"/></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
+  if (!D) return `<h1 class="ex-h">Explore</h1><header class="ex-top srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"/><button type="button" class="srch-c" data-act="srch-clear" aria-label="Clear search" data-nopress>${I.x}</button></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
     <div id="srl" class="srl">${searchRows(q)}</div>`;
   return `${D ? '<div class="dw-ex"><div>' : ""}<header class="phead srch-h${q ? " q" : ""}"><label class="srch-in">${I.search}<input data-srch type="search" placeholder="Coins, people, settings" value="${esc(q)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" ${globalThis.ECRIN_WEB ? "" : "autofocus"}/></label><button class="srch-x" data-act="${atTab() ? "srch-off" : "close"}">Cancel</button></header>
     <div id="srl" class="srl">${searchRows(q)}</div>${D ? `</div><aside>${marketList(true)}</aside></div>` : ""}`;
@@ -2361,7 +2361,51 @@ function paintExplore() {
     if (nx.innerHTML === el.innerHTML) return; const x = el.querySelector(".ex-mv")?.scrollLeft || 0; el.replaceChildren(...nx.childNodes); const m = el.querySelector(".ex-mv"); if (m && x) m.scrollLeft = x; }, 400);
 }
 let cgT = 0;
-function cgSearch(q) { clearTimeout(cgT); cgT = setTimeout(async () => { try { let j; try { j = await getJSON(`https://ecrinprotocol.app/api/coin-search?q=${encodeURIComponent(q)}`); } catch (_) { j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); } S.cgRes = { q, coins: (j.coins || []).slice(0, 12) }; } catch (_) { S.cgRes = { q, coins: [] }; } const el = $("#srl"); if (el && (S.panel?.q || "").trim().toLowerCase() === q) { el.innerHTML = searchRows(S.panel.q); translate(el, S.lang); } }, 280); }
+const cgMem = new Map(); // what the service said for each word typed (going back a letter answers at once)
+function cgSearch(q) {
+  clearTimeout(cgT);
+  cgT = setTimeout(async () => {
+    let coins = [];
+    try { let j; try { j = await getJSON(`https://ecrinprotocol.app/api/coin-search?q=${encodeURIComponent(q)}`); } catch (_) { j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); } coins = (j.coins || []).slice(0, 12); if (cgMem.size > 60) cgMem.clear(); cgMem.set(q, coins); } catch (_) {}
+    if ((S.panel?.p === "search" ? S.panel.q || "" : "").trim().toLowerCase() !== q) return; // the word changed meanwhile
+    S.cgRes = { q, coins }; paintSearch();
+  }, 180);
+}
+/** The results under the field, redrawn in place. A light fade only when the page changes kind (start, results). */
+function paintSearch(fade) {
+  const el = document.getElementById("srl"); if (!el || S.panel?.p !== "search") return;
+  el.innerHTML = searchRows(S.panel.q || ""); translate(el, S.lang);
+  if (fade && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(.2, .8, .2, 1)" });
+}
+/** The coins you opened from Search, newest first: kept on this device only. */
+async function srchSeen(d) {
+  const x = d.x === "tok" ? { x: "tok", u: d.u, nm: d.nm || COIN_NAME[d.u] || d.u } : d.x === "ix" ? { x: "ix", u: d.u, nm: d.nm, n: d.n, m: d.m, th: d.th } : { x: "mkt", u: d.u, nm: d.nm, cg: d.cg, th: d.th };
+  S.srRec = [x, ...(S.srRec || []).filter((y) => !(y.u === x.u && y.nm === x.nm))].slice(0, 8); await local.set({ srRec: S.srRec });
+}
+local.get("srRec").then((o) => { S.srRec ||= Array.isArray(o.srRec) ? o.srRec : []; }).catch(() => {});
+const srLogo = (u, nm, th) => { const m = MARKET.find((c) => c[1] === u && c[3] === nm); return m ? coin(m[2]) : u === "USDC" && nm === "USD Coin" ? coin("usdc") : th ? `<span class="coin img"><img src="${esc(th.replace("/thumb/", "/large/"))}" alt="" data-l="${esc((u || "?")[0].toUpperCase())}" decoding="async" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${((u || "?").charCodeAt(0) * 47) % 360}">${esc((u || "?")[0].toUpperCase())}</span>`; };
+const pxTxt = (v) => (v * curRate() < 0.1 ? money(v, v * curRate() >= 0.01 ? { maximumSignificantDigits: 3 } : {}) : money(v)); // a coin at 1.05 cents doesn't read "$0.01"
+const haveTxt = (v) => `You have ${mask(money(v, v * curRate() >= 1000 ? { maximumFractionDigits: 0 } : {}))}`;
+/** How well a coin answers what was typed: its symbol or name exactly, then how they start, then the rest; a big or held coin goes first between equals. */
+function coinScore(q, sy, nm, { big = 0, held = false } = {}) {
+  const a = sy.toLowerCase(), b = nm.toLowerCase();
+  const k = b === q ? 90 : a === q ? 80 : b.startsWith(q) ? 70 : a.startsWith(q) ? 62 : b.split(/[\s-]+/).some((w) => w.startsWith(q)) ? 48 : b.includes(q) || a.includes(q) ? 30 : 8;
+  return k + big + (held ? 12 : 0);
+}
+/** Every coin that answers a search, each once: Ecrin's own, what you hold, the built-in list (at once), then the service's. */
+function findCoins(q, w, coins) {
+  const out = [], seen = new Set(), add = (c) => { const k = `${c.u}|${c.nm}`.toLowerCase(); if (seen.has(k) || (c.cg && seen.has(c.cg))) { const o = out.find((x) => `${x.u}|${x.nm}`.toLowerCase() === k || (c.cg && x.cg === c.cg)); if (o) { o.px ??= c.px; o.ch ??= c.ch; o.day ??= c.day; o.th ||= c.th; o.big = Math.max(o.big, c.big); o.sc = Math.max(o.sc, coinScore(q, o.u, o.nm, { big: o.big, held: o.usd > 0 })); } return; } seen.add(k); if (c.cg) seen.add(c.cg); c.big ||= 0; c.sc = coinScore(q, c.u, c.nm, { big: c.big, held: c.usd > 0 }); out.push(c); };
+  const fits = (u, nm, more = "") => `${nm} ${u} ${more}`.toLowerCase().includes(q);
+  for (const c of coins) if (fits(c.unit, c.name, c.cg)) add({ u: c.unit, nm: c.name, cg: c.cg, big: 14, usd: c.usd, px: c.cg === "usdc" ? 1 : S.prices[c.cg]?.usd, ch: c.cg === "usdc" ? null : S.prices[c.cg]?.usd_24h_change, at: `data-x="tok" data-u="${c.unit}"` });
+  const own = {}; // a token on two networks is one line, on the network where you hold the most of it
+  for (const x of w.items) if (x.tok && fits(x.unit, x.name)) { const k = `${x.unit}|${x.name}`, ad = tokAddrOf(x.a), o = own[k] ||= { u: x.unit, nm: x.name, cg: x.tcg, usd: 0, top: -1 }; o.usd += x.usd || 0; if ((x.usd || 0) > o.top) Object.assign(o, { top: x.usd || 0, k: x.k, m: ad, px: tokUsd(x.a, x.k) }); }
+  for (const x of w.toks) if (x.on && fits(x.unit, x.name)) { const k = `${x.unit}|${x.name}`, o = own[k] ||= { u: x.unit, nm: x.name, cg: S.tokCg?.[tokCgKey({ k: x.k, ad: x.t.mint })] || null, usd: 0, top: -1 }; o.usd += x.usd || 0; if ((x.usd || 0) > o.top) Object.assign(o, { top: x.usd || 0, k: x.k, m: String(x.t.mint), px: tokPxOf(x.t), pic: letterIc(x.t) }); }
+  for (const o of Object.values(own)) add({ ...o, pic: o.pic || coin(tokKey(o.k, `tok:${String(o.m).toLowerCase()}`)), ch: o.cg ? S.prices[o.cg]?.usd_24h_change ?? dayChange(o.cg) : null, at: `data-x="ix" data-u="${esc(o.u)}" data-n="${o.k}" data-m="${esc(o.m)}"` });
+  const res = S.cgRes?.q === q ? S.cgRes.coins : cgMem.get(q) || (S.cgRes?.coins || []).filter((c) => fits(c.symbol || "", c.name || ""));
+  for (const c of res) { const rk = c.market_cap_rank; add({ u: String(c.symbol || "").toUpperCase(), nm: c.name, cg: c.id, th: c.thumb, chain: c.chain, big: rk && rk <= 100 ? 10 : rk && rk <= 500 ? 5 : 0, px: c.usd ?? S.prices[c.id]?.usd, ch: c.usd_24h_change ?? S.prices[c.id]?.usd_24h_change, day: Array.isArray(c.day) && c.day.length > 5 ? c.day : null, at: `data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"` }); }
+  if (isMain() && q.length >= 2) { let n = 0; for (const c of S.coinIx || []) { if (n >= 5) break; const a = c.s.toLowerCase(), b = c.n.toLowerCase(); if (!(a.startsWith(q) || b.startsWith(q))) continue; const k = netKeys().find((x) => c.on[x]); if (!k) continue; n++; add({ u: c.s, nm: c.n, th: c.l, big: 3, px: null, ch: null, at: `data-x="ix" data-u="${esc(c.s)}" data-n="${k}" data-m="${esc(c.on[k][0])}"` }); } }
+  return out.sort((a, b) => b.sc - a.sc).slice(0, 9);
+}
 function searchRows(raw) {
   const q = raw.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), w = worth();
   const hit = (title, keys) => { const t = title.toLowerCase(), h = `${t} ${keys}`.toLowerCase(); if (!words.every((x) => h.includes(x))) return -1; return t.startsWith(q) ? 3 : t.includes(q) ? 2 : 1; };
@@ -2372,11 +2416,19 @@ function searchRows(raw) {
   const held = {}; for (const i of w.items) if (i.usd) held[i.unit] = (held[i.unit] || 0) + i.usd;
   const coins = MARKET.map(([cg, unit, logo, name]) => ({ cg, unit, logo, name, usd: held[unit] || 0 }));
   if (held.USDC && !coins.some((c) => c.unit === "USDC")) coins.unshift({ cg: "usdc", unit: "USDC", logo: "usdc", name: "USD Coin", usd: held.USDC });
-  if (isMain() && !S.coinIx && !S.coinIxFail && q) coinIndex().then(() => { const el = document.getElementById("srl"); if (el && S.panel?.p === "search") el.innerHTML = searchRows(S.panel.q || ""); });
+  if (isMain() && !S.coinIx && !S.coinIxFail && q) coinIndex().then(() => { const el = document.getElementById("srl"); if (el && S.panel?.p === "search" && S.panel.q) paintSearch(); });
   const nNets = (u, nm) => { const n = coinNets(u, nm).length; return n > 1 ? ` · ${n} networks` : ""; };
   const coinRow = (c) => row(coin(c.logo), c.name, c.usd ? `${c.unit} · you have ${mask(money(c.usd))}` : `${c.unit}${nNets(c.unit, c.name)}${S.prices[c.cg]?.usd != null ? ` · ${money(S.prices[c.cg].usd)}` : ""}`, `data-act="srch-go" data-x="tok" data-u="${c.unit}"`);
   const pend = safePend(), pendHit = pend.filter((x) => !q || words.every((w2) => `withdrawal ${unitOfA(x.a, x.r.k)} ${NETS[x.r.k]?.name} ${amtOn(x.amount, x.a, x.r.k)}`.toLowerCase().includes(w2)));
   const pendSec = pendHit.length ? `<p class="who-h">Pending requests</p><div class="sr-pend">${pendHit.map(pendRecord).join("")}</div>` : "";
+  const hd = (t, x = "") => `<h2 class="hx-h sr-h"><b>${t}</b>${x}</h2>`;
+  const ln = (ic, title, sub, attrs) => `<button class="cl sr-a" ${attrs}>${ic}<span class="cl-t"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${I.arrow}</button>`;
+  if (!q && !wide() && S.typing) { // the field is open and empty: where you were, and the way to the usual things
+    const rec = S.srRec || [], mine = coins.filter((c) => c.usd).sort((a, b) => b.usd - a.usd).slice(0, 4);
+    return `${rec.length ? `${hd("Recent", `<button class="sr-clr" data-act="srch-forget">Clear</button>`)}<div class="sr-rec">${rec.map((c) => `<button data-act="srch-go" data-x="${c.x}" data-u="${esc(c.u)}" data-nm="${esc(c.nm)}"${c.cg ? ` data-cg="${esc(c.cg)}"` : ""}${c.n ? ` data-n="${esc(c.n)}" data-m="${esc(c.m)}"` : ""} data-th="${esc(c.th || "")}">${srLogo(c.u, c.nm, c.th)}<b data-notr>${esc(c.u.slice(0, 8))}</b></button>`).join("")}</div>` : ""}
+      ${hd("Go to")}<div class="sr-go">${SRCH_ACTS().slice(0, 6).map(([t, , ic, a]) => `<button ${a}><span>${ic}</span>${t}</button>`).join("")}</div>
+      ${mine.length ? hd("Your coins") + mine.map((c) => coinLine({ at: `data-act="srch-go" data-x="tok" data-u="${c.unit}"`, ic: coin(c.logo), name: c.name, sub: `<span data-notr>${c.unit}</span>`, cg: c.cg, ch: c.cg === "usdc" ? null : S.prices[c.cg]?.usd_24h_change, val: mask(money(c.usd)) })).join("") : ""}`;
+  }
   if (!q && !wide()) return `${pendSec}<div id="exl">${exploreList(coins)}</div>`;
   if (!q) {
     const quick = SRCH_ACTS().slice(0, 6);
@@ -2385,20 +2437,27 @@ function searchRows(raw) {
       ${sec("Popular", coins.filter((c) => !c.usd).slice(0, 4).map(coinRow))}`;
   }
   const ranked = (list) => list.map((x) => [hit(S.lang === "en" ? x[0] : trText(x[0], S.lang), `${x[0]} ${x[1]}`), x]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
-  const cs = coins.map((c) => [hit(c.name, `${c.unit} ${c.cg}`), c]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0] || b[1].usd - a[1].usd).map(([, c]) => c).slice(0, 6);
   const nets = netKeys().map((k) => [hit(NETS[k].name, `${NETS[k].net} ${NETS[k].unit} network chain`), k]).filter(([n]) => n >= 0).sort((a, b) => b[0] - a[0]).map(([, k]) => k).slice(0, 5);
   const people = bookList().map(([ad, n]) => [hit(n, ad), ad, n]).filter(([k]) => k >= 0).slice(0, 5);
-  const acts = ranked(SRCH_ACTS()).slice(0, 6), sets = ranked(SRCH_SETS()).slice(0, 6);
-  const out = sec("Actions", acts.map(([t, , ic, a]) => row(icn(ic), t, "", a)))
-    + sec("Coins", cs.map(coinRow))
-    + sec("People", people.map(([, ad, n]) => row(personAv(ad, n), n, `<span class="mono">${esc(short(ad))}</span>`, `data-act="srch-go" data-x="send-to" data-a="${esc(ad)}"`)))
-    + sec("Networks", nets.map((k) => row(coin(k), NETS[k].name, `${NETS[k].net}${k === S.net ? " · current" : ""}`, `data-act="srch-go" data-x="net" data-n="${k}"`)))
-    + sec("Settings", sets.map(([t, , ic, a]) => row(icn(ic), t, "", a)));
-  // every other coin, from CoinGecko's search (fetched as you type)
-  const more = (S.cgRes?.q === q ? S.cgRes.coins : []).filter((c) => !cs.some((x) => x.cg === c.id)).slice(0, 8);
-  if (q.length >= 2 && S.cgRes?.q !== q) cgSearch(q);
-  const out2 = pendSec + out + sec("More coins", more.map((c) => row(`<img class="coin" src="${esc(c.thumb)}" alt="" loading="lazy">`, c.name, `${esc(c.symbol)}${nNets(c.symbol, c.name) || (c.chain ? ` · ${esc(c.chain)}` : "")}${c.usd ? ` · ${money(c.usd)}` : ""}${c.market_cap_rank ? ` · #${c.market_cap_rank}` : ""}`, `data-act="srch-go" data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-nm="${esc(c.name)}" data-th="${esc(c.thumb || "")}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"`)));
-  return out2 || (q.length >= 2 && S.cgRes?.q !== q ? `<div class="empty"><i class="spin"></i></div>` : "") || `<div class="empty art">${emptyArt("search")}<b>No matches</b><span>Try another name or network.</span><button class="btn sm ghost" data-act="srch-clear">Clear search</button></div>`;
+  const acts = ranked(SRCH_ACTS()).slice(0, 4), sets = ranked(SRCH_SETS()).slice(0, 4);
+  if (q.length >= 2 && S.cgRes?.q !== q) { if (cgMem.has(q)) S.cgRes = { q, coins: cgMem.get(q) }; else cgSearch(q); }
+  const cs = findCoins(q, w, coins), waiting = q.length >= 2 && S.cgRes?.q !== q, best = cs[0];
+  const at = (c) => `data-act="srch-go" ${c.at} data-nm="${esc(c.nm)}" data-th="${esc(c.th || "")}"`;
+  const sub = (c) => c.usd > 0 && c !== top ? haveTxt(c.usd) : `${esc(c.u)}${nNets(c.u, c.nm) || (c.chain ? ` · ${esc(c.chain)}` : "")}`;
+  const line = (c) => c.day || c.cg || null, val = (c) => (c.px != null ? pxTxt(c.px) : "");
+  const one = (c) => coinLine({ at: at(c), ic: c.pic || srLogo(c.u, c.nm, c.th), name: `<span data-notr>${esc(c.nm)}</span>`, sub: sub(c), cg: line(c), ch: c.ch, val: val(c) });
+  // a clear winner gets the big card: its price and its day, before you even open it
+  const top = best && best.sc >= 70 ? best : null, rest = top ? cs.slice(1) : cs;
+  const card = top ? `<button class="sr-top" ${at(top)}><span class="sr-tl">${top.pic || srLogo(top.u, top.nm, top.th)}<span class="sr-tn"><b data-notr>${esc(top.nm)}</b><small>${sub(top)}</small></span>${top.px != null ? `<span class="cl-r"><b data-notr>${pxTxt(top.px)}</b>${top.ch != null ? chTxt(top.ch) : ""}</span>` : I.arrow}</span>${top.cg !== "usdc" && (top.day || (top.ch != null && dayPts(top.cg))) ? dayLine(top.day || top.cg, top.ch ?? 0, 330, 64, "dl-m") : ""}${top.usd > 0 ? `<span class="sr-own">${haveTxt(top.usd)}</span>` : ""}</button>` : "";
+  const coinsH = card + (rest.length ? hd(top ? "More coins" : "Coins") + rest.map(one).join("") : "");
+  const doH = acts.length ? hd("Actions") + acts.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "", setH = sets.length ? hd("Settings") + sets.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "";
+  const manH = people.length ? hd("People") + people.map(([, ad, nm]) => ln(personAv(ad, nm), nm, `<span class="mono">${esc(short(ad))}</span>`, `data-act="srch-go" data-x="send-to" data-a="${esc(ad)}"`)).join("") : "";
+  const netH = nets.length ? hd("Networks") + nets.map((k) => ln(coin(k), NETS[k].name, `${NETS[k].net}${k === S.net ? " · current" : ""}`, `data-act="srch-go" data-x="net" data-n="${k}"`)).join("") : "";
+  // "send" or "backup" means the button, "sol" means the coin: whichever starts with what you typed goes first
+  const says = (l) => l.some((x) => { const t = (S.lang === "en" ? x[0] : trText(x[0], S.lang)).toLowerCase(); return t === q || (t.startsWith(q) && !(best?.sc >= 80)); });
+  const parts = says(acts) ? [doH, coinsH, manH, netH, setH] : says(sets) ? [setH, coinsH, doH, manH, netH] : people.length && people[0][0] === 3 && !(best?.sc >= 80) ? [manH, coinsH, doH, netH, setH] : [coinsH, manH, doH, netH, setH];
+  const body = pendSec + parts.join("");
+  return body || (waiting ? `<div class="ex-wait">${[1, 2, 3].map(() => `<div class="cl"><span class="coin sk"></span><span class="cl-t"><b class="sk">&nbsp;</b><small class="sk">&nbsp;</small></span></div>`).join("")}</div>` : `<div class="empty art">${emptyArt("search")}<b>No matches</b><span>Try another name or network.</span><button class="btn sm ghost" data-act="srch-clear">Clear search</button></div>`);
 }
 
 const COIN_NAME = { SOL: "Solana", ETH: "Ethereum", POL: "Polygon", BNB: "BNB", AVAX: "Avalanche", TRX: "TRON", HYPE: "Hyperliquid", SUI: "Sui", BTC: "Bitcoin", XRP: "XRP", USDC: "USD Coin" };
@@ -2418,8 +2477,10 @@ function dayPts(cg) {
 }
 const dayChange = (cg) => { const d = dayPts(cg); return d && d[0] > 0 ? ((d[d.length - 1] - d[0]) / d[0]) * 100 : null; };
 /** A small line of the last 24 hours, in the colour of the change written next to it: the two always tell the same story. */
+const lineDec = (v, dec) => (v >= 1000 ? Math.min(2, dec) : dec); // a long amount keeps its unit in view
 function dayLine(cg, ch, W = 62, H = 28, cls = "dl-s") {
-  let v = cg && ch != null ? dayPts(cg) : null; if (!v) return `<span class="${cls}"></span>`;
+  if (cg === "usdc") return `<svg class="${cls} fl" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0,${H / 2}L${W},${H / 2}"/></svg>`;
+  let v = Array.isArray(cg) ? cg : cg && ch != null ? dayPts(cg) : null; if (!v) return `<span class="${cls}"></span>`;
   if (v.length > 40) v = v.filter((_, i, l) => i % Math.ceil(l.length / 40) === 0 || i === l.length - 1);
   if (S.mock || globalThis.ECRIN_DEMO) { const a = v[v.length - 1] / (1 + ch / 100) - v[0]; v = v.map((x, i) => x + a * (1 - i / (v.length - 1))); } // pretend prices: the line starts where its change says
   const lo = Math.min(...v), sp = Math.max(...v) - lo || 1;
@@ -3193,8 +3254,8 @@ function openPanel(p, opts = {}) {
   // (every Solana token) is still there for tokens the main one doesn't list.
   if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") { S.shT0 = 0; S.szBack = false; } S.cvT0 = 0;
   if (p === "protect" && isCo(S.net) && !S.vault && !(S.all || []).find((r) => r.k === S.net)?.v) { p = "cosafe"; opts = { k: S.net, a: opts.a || "native" }; }
-  if (TABS.includes(p) && (!S.panel || atTab()) && !Object.values(opts).some((v) => v != null)) return openTab(p);
-  const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); }
+  if (isTab(p) && (!S.panel || atTab()) && !Object.values(opts).some((v) => v != null)) return openTab(p);
+  const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); if (p === "hist") loadActivity(); }
 /** Back: first a step back inside the current screen, then the previous screen, then home. */
 function goBack() {
   const P = S.panel; if (!P) return;
@@ -4940,7 +5001,7 @@ const lostTxt = (P, err) => { const raw = String(err?.shortMessage || err?.messa
   if (!P.broadcast && /failed to fetch|fetch failed|network ?error|load failed|time(d)? ?-?out|aborted|ECONN|\b(429|50[0234])\b|server error|already known|already been processed|nonce/i.test(raw)) return "";
   if (!P.broadcast || /block ?height exceeded|blockhash not found|transaction expired|TransactionExpired/i.test(raw)) return "Not sent. Nothing left your Wallet.";
   return /revert|CALL_EXCEPTION|InstructionError|custom program|instruction \d+ failed|status.{0,4}fail/i.test(raw) ? "Not sent. Only the network fee was used." : ""; };
-const ntActivity = () => { if (S.panel && !atTab()) closePanel(); openTab("hist"); };
+const ntActivity = () => { if (S.panel && !atTab()) closePanel(); if (S.panel?.p !== "hist") openPanel("hist"); };
 
 // Not enough of the network's own coin to pay its fee: said plainly, never "try again"
 const GAS_RE = /insufficient funds|INSUFFICIENT_FUNDS|insufficient balance for (gas|fee)|gas required exceeds|exceeds (the )?balance|not enough (gas|funds|balance)|intrinsic gas|Not enough balance for this swap|fee payer|insufficient (native|gas)/i;
@@ -5841,19 +5902,20 @@ const actions = {
   "mo-last": () => openMoLast(),
   // a search result: leave the search, then do what the row says
   "srch-go": async (el) => {
-    const d = el.dataset; S.srchQ = S.panel?.q || "";
+    const d = el.dataset; S.srchQ = S.panel?.q || ""; if (["tok", "mkt", "ix"].includes(d.x) && (S.srchQ || S.typing)) srchSeen(d).catch(() => {});
     // A result that opens another page replaces Search in place (no detour through Home, which flashed for half a
     // second with its logos reloading). Only results that lead to Home itself close Search first. From the Search tab,
     // the page opens over it, and back returns to your results.
     const toHome = d.x === "activity" || d.x === "net";
     if (S.panel && !(atTab() && !toHome)) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in", "tabbed"); document.body.classList.remove("stacked"); } }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
-    if (d.x === "activity") return openTab("hist");
+    if (d.x === "activity") return openPanel("hist");
     if (d.x === "mkt") { const mine = heldListed(d.u, d.nm); if (mine) return openTokPage(mine); // you hold it: its own page, with your balance
       return (async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
       if (d.cg.startsWith("dex:") || d.cg.startsWith("lifi:")) return;
       try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-price?id=${encodeURIComponent(d.cg)}`).catch(() => getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`)); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
       loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && patchTok()); })(); }
+    if (d.x === "ix") return openTokPage({ k: d.n, mint: d.m, symbol: d.u, name: d.nm });
     if (d.x === "tok") return actions.tok({ dataset: { u: d.u }, isConnected: false });
     if (d.x === "send-to") { await actions.panel({ dataset: { p: "send" } }); return actions["send-to"]({ dataset: { a: d.a } }); }
     if (d.x === "net") { render(); return actions["net-go"]({ dataset: { n: d.n } }); }
@@ -5947,8 +6009,9 @@ const actions = {
   "pend-open": (el) => { const k = el.dataset.k; S.pendOpen ||= {}; S.pendOpen[k] = !S.pendOpen[k];
     if (S.panel?.p === "search") { const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(S.panel.q || ""); translate(r, S.lang); } } else if (S.panel) renderPanel(); else paintActivity(); },
   "ex-f": (el) => { S.exF = el.dataset.v; const x = document.getElementById("exl"); if (!x) return; const m = x.querySelector(".ex-mv")?.scrollLeft || 0; const box = document.createElement("div"); box.innerHTML = searchRows(""); translate(box, S.lang); x.replaceChildren(...box.querySelector("#exl").childNodes); const n = x.querySelector(".ex-mv"); if (n && m) n.scrollLeft = m; },
-  "srch-off": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; i.closest(".srch-h").classList.remove("q"); const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(""); translate(r, S.lang); } i.blur(); },
-  "srch-clear": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(""); translate(r, S.lang); } i.focus({ preventScroll: true }); },
+  "srch-off": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; i.closest(".srch-h").classList.remove("q"); i._had = false; i.blur(); document.activeElement?.blur?.(); paintSearch(true); },
+  "srch-clear": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; i._had = false; S.panel.q = ""; i.closest(".srch-h").classList.remove("q"); i.focus({ preventScroll: true }); paintSearch(true); },
+  "srch-forget": () => { S.srRec = []; local.set({ srRec: [] }); paintSearch(); },
   "snd-activity": () => ntActivity(),
   "snd-receipt": () => { S.panel.step = "receipt"; renderPanel(); },
   "snd-edit": () => { const P = S.panel; P.step = "review"; P.err = null; P.broadcast = false; P.sig = null; renderPanel(); }, // everything you entered is kept
@@ -6397,7 +6460,7 @@ document.addEventListener("input", (e) => {
     function sync() { const ta = document.querySelector('textarea[name="phrase"]'); if (ta) ta.value = [...document.querySelectorAll("[data-w]")].map((b) => b.value.trim().toLowerCase()).filter(Boolean).join(" "); }
   }
   if (t.matches("[data-taddr]")) { S.panel.addr = t.value; S.panel.picked = null; clearTimeout(S.tokT); const v = t.value.trim(); S.tokT = setTimeout(previewTok, ethers.isAddress(v) ? 60 : /^0x/i.test(v) ? 450 : 280); return; }
-  if (t.matches("[data-srch]")) { if (S.panel?.p === "search") { S.panel.q = t.value; t.closest(".srch-h")?.classList.toggle("q", !!t.value); } const el = $("#srl"); if (el) { el.innerHTML = searchRows(t.value); translate(el, S.lang); } return; }
+  if (t.matches("[data-srch]")) { if (S.panel?.p === "search") { S.panel.q = t.value; t.closest(".srch-h")?.classList.toggle("q", !!t.value); } if (!!t._had !== !!t.value.trim()) { t._had = !!t.value.trim(); paintSearch(true); } else paintSearch(); return; }
   if (t.matches("[data-actq]")) { S.actQ = t.value; const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); } return; }
   if (t.matches("[data-xtag]")) { const v = t.value.replace(/\D/g, "").slice(0, 10); if (v !== t.value) t.value = v; S.panel.tag = v; return; }
   if (t.matches("[data-amount]")) {
@@ -6500,9 +6563,9 @@ document.addEventListener("input", (e) => {
 })();
 
 // ------------------------------------------------------------------ the press: one feel for everything you can touch
-// It dips at once, by its size (a small button moves more than a wide one), with a soft light, then eases back. Rows and
+// It dips by its size (a small button moves more than a wide one), with a soft light, then eases back. Rows and
 // keypad keys stay still and only light up. A quick tap is always seen (at least 100 ms); a touch that turns into a
-// scroll shows nothing on a row. Uses the separate "scale" property, so it never fights an element's own transform.
+// scroll shows nothing at all. Uses the separate "scale" property, so it never fights an element's own transform.
 const PRESS_SEL = "button, a[href], [data-act], summary, label.chip, .arow";
 const PRESS_OFF = ".slide, .hold, [data-nopress], input, textarea, .tk-chart, svg.lk-lz";
 const pressReduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -6547,21 +6610,28 @@ document.addEventListener("pointerdown", (e) => {
     if (tint) { pressShape(el, box); el.classList.add("pr-t"); el._tint = el.animate({ "--pr": [peak, peak] }, { duration: 1, fill: "forwards" }); }
     el._press = Object.keys(up).length ? el.animate([from, up], { duration: 90, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "forwards" }) : null;
   };
-  const back = () => {
+  const back = (now) => { // (now: a scroll began, so the light goes at once, without the spring)
     if (el._pressId !== mine) return;
     const from = {}, c = getComputedStyle(el), a = el._press, t = el._tint;
     for (const k in up) from[k] = c[k] === "none" ? rest[k] : c[k];
-    if (a) { a.cancel(); const b = el._press = el.animate([from, rest], { duration: 340, easing: "cubic-bezier(.3, 1.9, .5, 1)" }); b.onfinish = () => { if (el._press === b) el._press = null; }; }
-    if (t) { t.cancel(); const b = el._tint = el.animate({ "--pr": [peak, 0] }, { duration: 280, easing: "ease-out" }); b.onfinish = () => { if (el._tint === b) { el._tint = null; el.classList.remove("pr-t"); el.style.removeProperty("--pr-out"); el.style.removeProperty("--pr-clip"); } }; }
+    if (a) { a.cancel(); const b = el._press = el.animate([from, rest], now ? { duration: 80, easing: "ease-out" } : { duration: 340, easing: "cubic-bezier(.3, 1.9, .5, 1)" }); b.onfinish = () => { if (el._press === b) el._press = null; }; }
+    if (t) { t.cancel(); const b = el._tint = el.animate({ "--pr": [peak, 0] }, { duration: now ? 80 : 280, easing: "ease-out" }); b.onfinish = () => { if (el._tint === b) { el._tint = null; el.classList.remove("pr-t"); el.style.removeProperty("--pr-out"); el.style.removeProperty("--pr-clip"); } }; }
   };
   const release = (ev) => {
     if (done) return; done = true; clearTimeout(timer); PRESS_UP.forEach((n) => hit.removeEventListener(n, release));
-    if (ev.type !== "pointerup") { if (shown) back(); return; }
-    show(); setTimeout(back, Math.max(0, 100 - (performance.now() - shown)));
+    document.removeEventListener("touchmove", moved, true); document.removeEventListener("scroll", moved, true);
+    if (ev.type !== "pointerup") { if (shown) back(true); return; }
+    show(); setTimeout(() => back(), Math.max(0, 100 - (performance.now() - shown)));
   };
+  // The finger moves, or the page does: it was a scroll, so the light never comes (or goes at once). The phone's own
+  // "cancel" arrives too late for this, and sometimes not at all.
+  const touch = e.pointerType === "touch";
+  const moved = (ev) => { if (ev.type === "touchmove") { const t = ev.touches[0]; if (!t || Math.hypot(t.clientX - e.clientX, t.clientY - e.clientY) < 7) return; } else if (!ev.target.contains?.(hit)) return; release({ type: "scroll" }); };
+  if (touch) { document.addEventListener("touchmove", moved, { capture: true, passive: true }); document.addEventListener("scroll", moved, { capture: true, passive: true }); }
   PRESS_UP.forEach((n) => hit.addEventListener(n, release));
-  // on a phone a finger on a row is often the start of a scroll: wait a beat before lighting it
-  if (row && e.pointerType === "touch") timer = setTimeout(show, 70); else show();
+  // On anything that scrolls, a touch waits a beat first, like the phone's own lists; a quick tap still shows (on release).
+  let sc = null; if (touch && !tint) for (let a = hit.parentElement; a; a = a.parentElement) if (a.scrollHeight > a.clientHeight + 2 || a.scrollWidth > a.clientWidth + 2) { if (/auto|scroll/.test((sc = getComputedStyle(a)).overflowY + sc.overflowX)) break; sc = null; }
+  if (touch && (row || sc)) timer = setTimeout(show, 150); else show();
 }, { passive: true });
 
 const sl_busy = (k) => !!k._sliding;
