@@ -1,6 +1,16 @@
 // Written by tools/changelog/build.mjs (changelog workflow): every Safe contract deployment, with the date the chain records.
 export const CHANGES = [
  {
+  "chain": "arbitrum",
+  "network": "Arbitrum",
+  "mainnet": true,
+  "what": "Safe, tighter rule changes",
+  "v": 6,
+  "address": "0x32be8416aE857e7f4739F8D4a3c3643321C1eDEC",
+  "url": "https://arbiscan.io/address/0x32be8416aE857e7f4739F8D4a3c3643321C1eDEC",
+  "date": "2026-12-28"
+ },
+ {
   "chain": "base",
   "network": "Base",
   "mainnet": true,
