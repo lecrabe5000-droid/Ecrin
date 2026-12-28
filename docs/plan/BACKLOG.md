@@ -22,6 +22,12 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 
 ## Dated
 - **Mon Dec 28: a full afternoon, from 12 PM Eastern (owner's ask, Dec 27, late). Nothing for the owner before noon. The morning plan starts from this list.**
+  **Checked 12:55 UTC:** Google Play public is 0.30.206. App Store 0.30.110 still waiting for review (day 14). Chrome's review of 0.30.205 can't be read
+  from here (owner checks the dashboard). Alerts: every main network up to date; only Polygon Amoy (test) lags, its free servers refuse. Phone builds of
+  0.30.206 passed; only its iOS simulator check was cancelled. No new pull request, nothing new on Astra's fork.
+  Done before noon: plan for the main network contracts written and approved, every test and the full rehearsal passed; `docs/security/admin-keys.md` is up to date.
+  Polygon Amoy: publish once, with the updated contract code, rather than twice. The daily v2 test run works on 3 networks; Hoodi and Base Sepolia need free test coins.
+  Why the contracts lead: new Safe deposits stay paused on every main network until they are replaced.
   Claude, before noon: write the plan for the updated main network contracts (what each network holds, the app reading older contracts, a deploy script that refuses to replace a contract in use, exact cost); refresh `docs/security/admin-keys.md`; try the Polygon Amoy publish again.
   Owner, from noon, in order: 1) read that plan and decide; 2) phone test of 0.30.206 (search); 3) store reviews: App Store, Google Play 0.30.206, Chrome 0.30.205; 4) guardian test on Sepolia; 5) the second multisig signer; 6) say whether Safe v2 starts, and with which phase.
   If time is left: French Privacy and Terms, then received alerts for more coins.

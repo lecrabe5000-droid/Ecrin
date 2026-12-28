@@ -8,7 +8,7 @@ or skip a delay. Three powers exist outside the Safes themselves. This page list
 |---|---|---|---|---|
 | **Solana program upgrade authority** | Replace the program's code | (In principle anything: that is why it must not stay with one key) | One devnet key (`DEVNET_DEPLOYER_KEY`) | A **Squads** multisig (e.g. 2 of 3, keys on separate hardware wallets), then **removed** (program made immutable) after the audit and a quiet period |
 | **Deposit brake** (Solana `config.authority`, EVM `pauser`) | Stop and restart **new deposits** | Touch withdrawals, cancels, rules, guardians, or any balance | The deployer key on each network | The same multisig (Squads on Solana, **Safe** on each EVM network) |
-| **Sui package upgrade (UpgradeCap)** | Publish a new version of the Sui package | Change existing Safes' rules or balances by itself | The Sui testnet deployer | Burned (package made immutable) or held by a multisig |
+| **Sui package upgrade (UpgradeCap)** | Publish a new version of the Sui package | Change existing Safes' rules or balances by itself | The Sui testnet deployer | **Done Dec 8, 2026:** destroyed, both mainnet packages are immutable |
 
 The Ethereum contract has **no upgrade path at all** (no proxy): what is deployed is final. A new version is a new
 address.
@@ -35,9 +35,13 @@ Handover is two steps on both chains (the new holder must accept), so a typo can
 
 | Network | Contract / package | Power | Held by |
 |---|---|---|---|
-| Ethereum, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, Base | `0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2` (same address on each) | Deposit brake (`pauser`) | The mainnet deployer (`MAINNET_DEPLOYER_KEY`), one key |
-| Sui | package `0xd22a40381899f83fdac18f34f1364815de3e9ee72841f921b0847ad488a94154` | UpgradeCap `0xd3f123e3e4718445a58e180fc26d916e97cf1963c489b2ba1a9e6121e602d9d2` | The Sui mainnet deployer (`SUI_MAINNET_DEPLOYER_KEY`), one key |
+| Ethereum, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, Base | `0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2` (same address on each) | Deposit brake (`pauser`), **on since Dec 26, 2026**: new deposits are paused | The mainnet deployer (`MAINNET_DEPLOYER_KEY`), one key |
+| HyperEVM | `0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B` | Deposit brake (`pauser`), **on since Dec 26, 2026** | The same mainnet deployer, one key |
+| Sui | packages `0xf7596108666540ce411c4f50d077f395dfd267ba02c2af065f6e92ee3a0f8d55` (current) and `0xd22a40381899f83fdac18f34f1364815de3e9ee72841f921b0847ad488a94154` (older) | None: both UpgradeCaps were destroyed on Dec 8, 2026 | Nobody |
 | Solana | not on mainnet yet: Actions → **deploy-solana-mainnet** (`status` shows the deployer and what it needs; `deploy` with `SOLANA` to confirm) | Upgrade authority and deposit brake | The Solana mainnet deployer (`SOL_MAINNET_DEPLOYER_KEY`), one key, until Squads |
+
+Checked on the networks themselves on Dec 28, 2026. A 2 of 3 multisig exists and has been tried with two empty transactions on
+Base; it holds no role yet.
 
 Live state at any time: run the **evm-pauser** and **sui-cap** workflows with `status` (read only, no key used).
 
@@ -52,7 +56,7 @@ Live state at any time: run the **evm-pauser** and **sui-cap** workflows with `s
    `0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2` → method `acceptPauser` → two owners sign → execute.
 4. Run evm-pauser `status`: that network's pauser now reads "a contract (multisig)".
 
-**Sui UpgradeCap → destroyed (recommended)**
+**Sui UpgradeCap → destroyed (done Dec 8, 2026, both mainnet packages; again after any new package)**
 - On Sui an upgrade can't safely fix anything (every published version stays callable on the same Safes), while it
   could add code that reaches into them. So the cap is a risk with no benefit: new features ship as new packages.
 - Actions → **sui-cap** → network `mainnet` → `make-immutable` → type `IMMUTABLE`. It destroys the cap of every Ecrin
