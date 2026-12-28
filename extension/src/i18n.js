@@ -1446,3 +1446,8 @@ Object.assign(FR, { "Alert me about": "M'alerter pour", "Every withdrawal": "Cha
   "Your alert amount can't be reached right now. Try again in a minute.": "Votre montant d'alerte est inaccessible pour l'instant. Réessayez dans une minute.", "Check that your phone's date and time are right, then try again.": "Vérifiez la date et l'heure de votre téléphone, puis réessayez.", "Only the watcher can change this.": "Seul le veilleur peut changer ce réglage.", "That was changed a moment ago. Try again.": "Ce réglage vient de changer. Réessayez." });
 FR_RE.unshift([/^\$([\d\s.,\u00a0\u202f]+) or more$/, "$1 $ ou plus"]);
 Object.assign(FR, { "Demo": "Démo", "Skip the wait": "Passer l'attente", "Skip the wait (demo)": "Passer l'attente (démo)", "Fill in 12 words": "Remplir 12 mots", "Use a pretend address": "Utiliser une adresse fictive", "See what your friend sees": "Voir ce que voit votre ami", "Open their reply on your phone": "Ouvrir sa réponse sur votre téléphone", "Your friend's wallet": "Le portefeuille de votre ami" });
+Object.assign(FR, { "More coins": "Plus de cryptos", "For any other token, use your address on the network it's on.": "Pour tout autre jeton, utilisez votre adresse sur le réseau où il se trouve.", "Same address": "Même adresse",
+  "Get test coins": "Obtenir des cryptos de test", "USDT on Tron works here too.": "L'USDT sur Tron fonctionne aussi ici.",
+  "The first 1 XRP stays in the account as its reserve.": "Le premier 1 XRP reste dans le compte comme réserve." });
+FR_RE.unshift([/^Same on (\d+) networks$/, "Pour $1 réseaux"], [/^Sui network$/, "Réseau Sui"],
+  [/^Copy (.+) address$/, "Copier l'adresse $1"], [/^Coin to receive: (.+)$/, "Crypto à recevoir : $1"], [/^My (.+) address$/, "Mon adresse $1"]);

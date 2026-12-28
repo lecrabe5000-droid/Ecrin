@@ -318,8 +318,13 @@ const tokWalletRaw = (a = "usdc") => (isTokA(a) ? BigInt(tokMeta(S.net, tokAddrO
 const safeSide = (a, v = S.vault) => (a === "native" ? v?.main : a === "usdc" ? v?.usdc : isTokA(a) ? v?.toks?.[tokAddrOf(a)] : null);
 /** What an asset is called: the network's coin, USDC, or the token's symbol. */
 const unitOfA = (a, k = S.net) => (a === "usdc" ? "USDC" : isTokA(a) ? tokMeta(k, tokAddrOf(a)).sym : NETS[k].unit);
-/** Is this address this account's own, on the network in use? */
-const isOwnAddress = (d) => { const m = [ENG?.address, ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address].filter(Boolean).map(String); return m.includes(String(d)) || (/^0x/i.test(String(d)) && m.some((x) => x.toLowerCase() === String(d).toLowerCase())); };
+/** Is this address this account's own, on any network? (Sui, Tron, Bitcoin and XRP too, not only Solana and Ethereum) */
+const OWN_ADDRS = new WeakMap();
+const isOwnAddress = (d) => {
+  if (!ACCT || !d) return false;
+  let m = OWN_ADDRS.get(ACCT); if (!m) { m = new Set(); for (const k of Object.keys(NETS)) if (!ACCT.only || NETS[k].fam === ACCT.only) try { const a = addrOn(k); if (a) m.add(/^0x/i.test(a) ? a.toLowerCase() : a); } catch (_) {} OWN_ADDRS.set(ACCT, m); }
+  d = String(d); return m.has(/^0x/i.test(d) ? d.toLowerCase() : d) || d === String(ENG?.address || "");
+};
 /** Everything waiting to leave one network's Safe (its coin, USDC, other tokens), each tagged with its asset. */
 const pendIn = (v, r) => [...(v?.main?.withdrawals || []).map((x) => ({ ...x, a: "native", r })), ...(v?.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r })),
   ...Object.entries(v?.toks || {}).flatMap(([ad, t]) => (t.withdrawals || []).map((x) => ({ ...x, a: `tok:${ad}`, r })))];
@@ -462,12 +467,11 @@ async function home() {
 let liveKey = "";
 function liveSync() {
   const LP = globalThis.Capacitor?.Plugins?.EcrinLive; if (!LP || globalThis.Capacitor?.getPlatform?.() !== "ios" || globalThis.ECRIN_DEMO) return;
-  const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
   const pend = openRows().flatMap((r) => pendIn(r.v, r))
     .filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt || x.id - y.id);
   const x = pend[0]; let item = null;
   if (x) {
-    const N = NETS[x.r.k], unit = unitOfA(x.a, x.r.k), d = String(x.dest || ""), own = mine.includes(d) || mine.includes(d.toLowerCase());
+    const N = NETS[x.r.k], unit = unitOfA(x.a, x.r.k), d = String(x.dest || ""), own = isOwnAddress(d);
     const name = !own && d ? nameFor(x.r.k, d) : null, fr = S.lang === "fr";
     item = { amount: S.hide ? "•••" : `${amtOn(x.amount, x.a, x.r.k)} ${unit}`, network: N.name, dest: own ? (fr ? "votre Wallet" : "your Wallet") : name || (d.length > 12 ? `${d.slice(0, 6)}…${d.slice(-4)}` : d),
       destIsName: own || !!name, start: x.readyAt - (x.r.v.main.withdrawDelay || 86400), readyAt: x.readyAt, count: pend.length, link: `ecrin://cancel?net=${x.r.k}&id=${x.id}&asset=${x.a}` };
@@ -1323,7 +1327,7 @@ document.addEventListener("click", (e) => {
   else if (globalThis.Capacitor?.isNativePlatform?.()) document.addEventListener("click", function once() { document.removeEventListener("click", once, true); ask.call(DeviceOrientationEvent).then((r) => { if (r === "granted") start(); }).catch(() => {}); }, true);
 })();
 /** Which buttons speak which way: picking is a tick, committing is firmer. Everything else that's a main action taps. */
-const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-id": "select", "bx-net": "select", "bx-nsel": "select", "bx-fopen": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
+const ACT_HAPTIC = { tab: "select", range: "select", "range-next": "select", pct: "select", "br-pct": "select", "swap-pct": "select", key: "select", speed: "select", theme: "select", "imp-mode": "select", "net-mode": "select", asset: "select", autolock: "select", "acct-switch": "select", "send-to": "select", "pick-coin": "select", "br-id": "select", "bx-net": "select", "bx-nsel": "select", "bx-fopen": "select", "rc-go": "select", "rc-open": "select", "rc-fopen": "select", "rc-net": "select", "rc-nsel": "select", "dd-pick": "select", cur: "select", lang: "select", num: "select", "earn-net": "select", "rp-m": "select", "mkt-all": "select", "tour-next": "select", "tour-prev": "select", kind: "select", wn: "select", "fx-sw": "select", "br-flip": "light", "swap-flip": "light",
   "send-confirm": "medium", "cancel-w": "medium", "freeze-now": "medium", "br-go": "medium", "swap-choose": "medium", "do-withdraw": "medium", "do-stake": "medium", "do-unstake": "medium", "execute": "medium", "revoke": "medium", "ap-ok": "medium", "create-vault": "medium", "ap-no": "light" };
 
 /** Optional sound (Settings → Sounds, off by default): two soft sine notes, quiet, no samples to load. */
@@ -2606,7 +2610,7 @@ const ACT = { send: ["Sent", I.send], protect: ["Moved to Safe", I.protect], wit
  *  live ones. Only amounts are kept (no keys, no addresses), in this device's own storage. */
 const snapKey = () => `snap:${S.mode || DEFAULT_MODE}:${curAcct()?.id || "hd0"}`;
 // (the Safe screen shows it at once, marked as updating; nothing can be done with it until the live Safe confirms it)
-const ownAddr = (d) => [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean).some((m) => m === String(d) || m === String(d).toLowerCase());
+const ownAddr = isOwnAddress;
 const slimW = (x) => ({ amount: x.amount, readyAt: x.readyAt, own: ownAddr(x.dest), ds: short(String(x.dest || "")) });
 const slimS = (m) => (m ? { balance: m.balance, withdrawals: (m.withdrawals || []).map(slimW), withdrawDelay: m.withdrawDelay, dailyLimit: m.dailyLimit ?? null, tn: m.trusted?.length || 0 } : null);
 const slimT = (t) => ({ ...slimS(t), withdrawals: (t.withdrawals || []).map((x) => ({ ...slimW(x), raw: String(x.raw ?? x.amount) })), addr: t.addr, sym: t.sym, dec: t.dec, raw: { balance: String(t.raw?.balance ?? t.balance) } });
@@ -3092,7 +3096,7 @@ function relWhen(sec) {
 function pendRecord(x) {
   const t = now() + (S.clockOff || 0), left = x.readyAt - t, ready = left <= 0, N = NETS[x.r.k], unit = esc(unitOfA(x.a, x.r.k)), key = pendKey(x), open = !!S.pendOpen?.[key];
   const co = isCo(x.r.k), off = x.r.stale ? " disabled" : "", dl = x.r.v?.main?.withdrawDelay;
-  const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean), isMine = (d) => mine.includes(String(d)) || mine.includes(String(d).toLowerCase()); // as on the Safe screen
+  const isMine = isOwnAddress; // as on the Safe screen
   const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
   const fr = S.lang === "fr", to = own ? (fr ? "votre Wallet" : "your Wallet") : nm ? esc(nm) : esc(short(String(x.dest ?? x.ds ?? "")));
   const when = new Date(x.readyAt * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -3458,7 +3462,7 @@ function morph(a, b) {
 function patchPanel() {
   const el = $("#panel"), pane = el.querySelector(".pane"), P = S.panel;
   if (!P || !pane || S.holdPanel) return renderPanel();
-  const views = { send: sendView, protect: moveView, withdraw: moveView, swap: swapView, bridge: bridgeView, payreq: payreqView, earn: earnView, acctEdit: acctEditView };
+  const views = { send: sendView, protect: moveView, withdraw: moveView, swap: swapView, bridge: bridgeView, payreq: payreqView, earn: earnView, acctEdit: acctEditView, receive: receiveView };
   const view = views[P.p]; if (!view) return renderPanel();
   const tmp = document.createElement("div"); tmp.innerHTML = view(); translate(tmp, S.lang);
   const next = pane.cloneNode(false); next.append(...tmp.childNodes); morph(pane, next);
@@ -3497,9 +3501,10 @@ const SHEET_PANES = new Set(["accts", "nets"]);
 function sheetOf(P) {
   if (!P) return null;
   if (P.p === "bridge" && P.pick) { S.sheetBuild = true; try { return { t: P.nsel ? `${brSym(P[P.pick === "from" ? "fa" : "ta"])} network` : P.pick === "from" ? "Pay with" : "Get", html: bridgeView(), close: "br-pick-close" }; } finally { S.sheetBuild = false; } }
+  if (P.picking && P.p === "receive") return { t: P.nsel ? `${unitOfA(P.asset || "native")} network` : "Receive", html: rcPick(P), close: "pick-close" };
   if (P.picking) {
     const real = S.panel; S.panel = { p: "pick", back: P.p, step: "form", openG: P.openG, showAllTok: P.showAllTok };
-    try { return { t: { send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", receive: "Receive which coin?", payreq: "Request which coin?" }[P.p] || "Choose a coin", html: pickView().replace(/<header class="phead">[\s\S]*?<\/header>/, ""), close: "pick-close" }; }
+    try { return { t: { send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", payreq: "Request which coin?" }[P.p] || "Choose a coin", html: pickView().replace(/<header class="phead">[\s\S]*?<\/header>/, ""), close: "pick-close" }; }
     finally { S.panel = real; }
   }
   return null;
@@ -4290,25 +4295,78 @@ function qrDots(q) {
 // An address's QR never changes: made once, then reused (Receive opens and redraws without rebuilding it).
 const QR_MEMO = new Map();
 const qrFor = (ad) => { let v = QR_MEMO.get(ad); if (!v) { const q = qrcode(0, "H"); q.addData(ad); q.make(); v = qrDots(q); QR_MEMO.set(ad, v); } return v; }; // high error correction: the logo in the middle can't break it
+/** This account's own address on a network, from its keys (so any network's address is there at once, without switching). */
+const addrOn = (k) => { const f = NETS[k].fam; return String((f === "sol" ? ACCT?.sol?.publicKey.toBase58() : f === "evm" ? ACCT?.evm?.address : f === "tron" ? ACCT?.tron && toTron(ACCT.tron.address) : f === "sui" ? suiOf(ACCT) : f === "btc" ? btcAddress(ACCT, NETS[k]) : f === "xrp" ? xrpAddress(ACCT) : "") || ""); };
+/** Every coin you can receive, once each, with its networks: those you hold first (by value), then the others. */
+function rcCoins() {
+  const w = worth().items, by = new Map(), put = (g, x) => { const G = by.get(g) || { g, name: x.name, unit: x.unit, coin: x.coin, items: [], usd: 0, held: false }; G.items.push(x); G.usd += x.usd || 0; G.held ||= x.held; by.set(g, G); };
+  for (const k of netKeys()) { const N = NETS[k]; for (const a of N.usdc ? ["native", "usdc"] : ["native"]) { const h = w.find((i) => i.k === k && i.a === a), u = a === "usdc" ? "USDC" : N.unit;
+    put(u, { k, a, unit: u, name: COIN_NAME[u] || u, coin: a === "usdc" ? "usdc" : u === "ETH" ? "eth" : k, usd: h?.usd || 0, held: (h?.chq || 0) + (h?.sav || 0) > 0 }); } }
+  for (const t of S.extra || []) { if (t.nft || !netKeys().includes(t.k) || !(BigInt(t.raw || 0) > 0n) || tokHidden(t)) continue;
+    const a = `tok:${String(t.mint).toLowerCase()}`, m = tokMeta(t.k, t.mint), px = tokUsd(a, t.k); put(`${t.k}:${a}`, { k: t.k, a, unit: m.sym, name: m.name || m.sym, coin: tokKey(t.k, a), usd: px != null ? tokAmt(t) * px : 0, held: true }); }
+  const all = [...by.values()]; return [...all.filter((G) => G.held).sort((x, y) => y.usd - x.usd), ...all.filter((G) => !G.held)];
+}
+const rcSame = (items) => new Set(items.map((i) => addrOn(i.k))).size === 1;
+const rcCopy = (k) => `<button class="rcl-c" data-act="rc-copy" data-n="${k}" aria-label="Copy ${esc(nname(NETS[k]))} address">${I.copy}</button>`;
+/** The coin list: tap a coin for its QR code, or its copy icon for the address. A coin whose address isn't the same on
+ *  every network opens its networks first, so the address copied is always the right network's. */
+function rcList(P) {
+  const q = String(P.q || "").trim().toLowerCase(), f = P.pnet || "";
+  if (P.fopen) { const row = (v, ic, t) => `<button class="arow${f === v ? " on" : ""}" data-act="rc-net" data-v="${v}">${ic}<span class="ar-t"><b>${t}</b></span>${f === v ? `<span class="acc-ok">${I.check}</span>` : ""}</button>`;
+    return `<section class="list bx-nl">${row("", `<span class="bx-all">${NETS_IC}</span>`, "All networks")}${netKeys().map((k) => row(k, coin(k), esc(nname(NETS[k])))).join("")}</section>`; }
+  const rank = (G) => (!q || `${G.name} ${G.unit}`.toLowerCase().split(" ").some((t) => t.startsWith(q)) || `${G.name} ${G.unit}`.toLowerCase().includes(q) ? 0 : G.items.some((i) => nname(NETS[i.k]).toLowerCase().split(" ").some((t) => t.startsWith(q))) ? 1 : 2);
+  const list = rcCoins().map((G) => ({ ...G, items: f ? G.items.filter((i) => i.k === f) : G.items })).filter((G) => G.items.length && rank(G) < 2);
+  const row = (G) => { const one = G.items.length === 1, same = rcSame(G.items), x = G.items.find((i) => i.k === S.net) || G.items.find((i) => NETS[i.k].name === G.name) || G.items[0], net = nname(NETS[x.k]), open = !one && !same && P.openG === G.g;
+    // the second line never repeats the name: "SOL", "BNB Chain", "HYPE · HyperEVM"
+    const eq = (a, b) => a.toLowerCase() === b.toLowerCase(), sub = one ? [eq(G.unit, G.name) ? "" : esc(G.unit), eq(net, G.name) ? "" : esc(net)].filter(Boolean).join(" · ") || `${esc(net)} network` : `<span class="rcl-n">${G.items.slice(0, 4).map((i) => coin(i.k)).join("")}</span><i>${same ? `Same on ${G.items.length} networks` : `${G.items.length} networks`}</i>`;
+    const main = one || same ? `data-act="rc-go" data-n="${x.k}" data-a="${esc(x.a)}"` : `data-act="rc-open" data-g="${esc(G.g)}" aria-expanded="${open}"`;
+    return `<div class="rcl${open ? " open" : ""}"><button class="rcl-m" ${main}><span class="cstack">${coin(G.coin)}${isTokA(x.a) ? netMini(G.coin, x.k, tokAddrOf(x.a)) : ""}</span><span class="rcl-t"><b>${esc(G.name)}</b><small>${sub}</small></span>${one || same ? "" : I.chev}</button>${one || same ? rcCopy(x.k) : ""}</div>${open ? `<div class="rcl-g">${G.items.map((i) => `<div class="rcl"><button class="rcl-m" data-act="rc-go" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="rcl-t"><b>${esc(nname(NETS[i.k]))}</b></span></button>${rcCopy(i.k)}</div>`).join("")}</div>` : ""}`; };
+  const sec = (t, l) => (l.length ? `<h3 class="rcl-h">${t}</h3>${l.map(row).join("")}` : ""), mine = list.filter((G) => G.held).sort((a, b) => rank(a) - rank(b)), rest = list.filter((G) => !G.held).sort((a, b) => rank(a) - rank(b));
+  return `${sec("Your coins", mine)}${sec(mine.length ? "More coins" : "Coins", rest)}${q && !list.length ? `<p class="bx-none">No coin matches "${esc(P.q)}".</p>` : ""}${q ? `<p class="bx-none rcl-o">For any other token, use your address on the network it's on.</p>` : ""}`;
+}
+/** The networks of the coin on the page. */
+function rcNets(P) {
+  const G = rcCoins().find((g) => g.items.some((i) => i.k === S.net && i.a === (P.asset || "native"))), me = addrOn(S.net);
+  return `<div class="bx-pick fit"><div id="brlist"><section class="list bx-nl">${(G?.items || []).map((i) => { const on = i.k === S.net; return `<button class="arow${on ? " on" : ""}" data-act="rc-go" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b>${!on && addrOn(i.k) === me ? "<small>Same address</small>" : ""}</span>${on ? `<span class="acc-ok">${I.check}</span>` : ""}</button>`; }).join("")}</section></div></div>`;
+}
+const rcFilter = (P) => (netKeys().length < 2 ? "" : `<button class="bx-fb${P.pnet ? " on" : ""}" data-act="rc-fopen" aria-expanded="${!!P.fopen}" aria-label="Network: ${P.pnet ? esc(nname(NETS[P.pnet])) : "All networks"}">${P.pnet ? coin(P.pnet) : NETS_IC}<span>${P.pnet ? esc(nname(NETS[P.pnet])) : "Networks"}</span>${I.chev}</button>`);
+const rcPick = (P) => (P.nsel ? rcNets(P) : `<div class="bx-pick"><div class="bx-top"><label class="bx-search">${I.search || ""}<input data-rcq placeholder="Search" aria-label="Search a coin" value="${esc(P.q || "")}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>${rcFilter(P)}</div><div id="brlist" class="rcl-l">${rcList(P)}</div></div>`);
+const rcRedraw = (P) => { const fb = $("#panel .bx-fb"); if (fb) { fb.outerHTML = rcFilter(P); translate($("#panel .bx-top"), S.lang); } const el = $("#brlist"); if (el) { el.innerHTML = rcList(P); translate(el, S.lang); } };
+/** The page takes the coin's colour, like Swap. */
+function rcField(P, m, a) {
+  const id = isTokA(a) ? brTokId(S.net, tokMeta(S.net, tokAddrOf(a)).x?.mint || tokAddrOf(a)) : ""; if (id) learnTint(id);
+  const t = id ? tintOf(id) : COIN_TINT[logoKey(m)] ?? coinMark(m).tint, v = fieldVars(t, t);
+  if (P.field && P.field !== v) P.fieldWas = { v: P.field, at: performance.now() }; P.field = v;
+  const w = P.fieldWas && performance.now() - P.fieldWas.at < 480 ? P.fieldWas : null;
+  return `<div class="sc-bg one" aria-hidden="true"><i style="${v}"></i>${w ? `<i class="was" style="${w.v}"></i>` : ""}</div>`;
+}
+/** Which network to send on, in one line; a coin whose address is shared says where else it works. */
+function rcNote(N, unit, items) {
+  const fr = S.lang === "fr", me = addrOn(N.key), u = unit === "?" ? (fr ? "ce jeton" : "this token") : esc(unit), same = [N, ...items.map((i) => NETS[i.k]).filter((x) => x.key !== N.key && addrOn(x.key) === me)].map((x) => `<b>${esc(nname(x))}</b>`);
+  if (same.length < 2) return `<span data-notr>${fr ? `Envoyez ${u} seulement sur le réseau ${same[0]}.` : `Send ${u} only on the ${same[0]} network.`}</span>`;
+  const more = same.length > 4 ? same.length - 3 : 0, show = more ? same.slice(0, 3) : same.slice(0, -1), last = more ? (fr ? `${more} autres réseaux` : `${more} more networks`) : same[same.length - 1];
+  return `<span data-notr>${fr ? `Fonctionne pour ${u} sur` : `Works for ${u} on`} ${show.join(", ")} ${fr ? "et" : "and"} ${last}.</span>`;
+}
 function receiveView() {
-  const e = ENG, N = NETS[S.net], ad = String(e.address);
-  // Like MetaMask and Exodus: one card with the QR, who and which network, the address with its start and end in bold
-  // (the parts people check), then Copy and Share.
+  const P = S.panel, N = NETS[S.net], ad = addrOn(S.net);
+  let a = P.asset || "native"; if ((a === "usdc" && !N.usdc) || (isTokA(a) && !(S.extra || []).some((t) => t.k === S.net && String(t.mint).toLowerCase() === tokAddrOf(a)))) a = P.asset = "native";
+  const m = a === "usdc" ? "usdc" : isTokA(a) ? tokKey(S.net, a) : N.unit === "ETH" ? "eth" : S.net, unit = unitOfA(a), G = rcCoins().find((g) => g.items.some((i) => i.k === S.net && i.a === a)), items = G?.items || [];
   const cut = ad.length > 16 ? 6 : 0, addrHTML = cut ? `<b>${esc(ad.slice(0, cut))}</b>${esc(ad.slice(cut, -cut))}<b>${esc(ad.slice(-cut))}</b>` : esc(ad);
-  const m = S.panel?.asset === "usdc" ? "usdc" : N.unit === "ETH" ? "eth" : S.net;
-  return `${phead("Receive")}${fromRow()}
-    <div class="rc">
-      <div class="rc-who">${acctIc(curAcct(), "sm")}<b>${esc(acNm(curAcct().name))}</b><span class="rc-net">${coin(S.net)}${esc(nname(N))}</span></div>
-      <div class="qr rc-qr">${qrFor(ad)}<span class="qr-c">${coin(m) + (m !== S.net ? `<span class="qr-b">${coin(S.net)}</span>` : "")}</span></div>
-      <button class="rc-addr mono" data-act="copy-addr-tap" data-notr aria-label="Copy address">${addrHTML}</button>
-      <div class="rc-acts"><button class="btn primary rc-copy" data-act="copy-addr">${I.copy}<span data-cl>Copy address</span></button>${navigator.share ? `<button class="btn rc-share" data-act="share-addr">${I.send}<span>Share</span></button>` : ""}</div>
+  const net = `${coin(S.net)}<b>${esc(nname(N))}</b>`, mini = netMini(m, S.net, isTokA(a) ? tokAddrOf(a) : "");
+  return `${rcField(P, m, a)}${phead("Receive")}
+    <div class="rcx">
+      <div class="sc-pair"><button class="sc-tok" data-act="pick-coin" aria-label="Coin to receive: ${esc(unit)}">${coin(m)}<b>${esc(unit)}</b>${I.chev}</button>${items.length > 1 ? `<button class="sc-net" data-act="rc-nsel" aria-label="Network: ${esc(nname(N))}, ${items.length} networks">${net}${I.chev}</button>` : `<span class="sc-net one">${net}</span>`}</div>
+      <div class="rcx-m">
+        <div class="qr rcx-qr">${qrFor(ad)}<span class="qr-c">${coin(m)}${mini ? `<span class="qr-b">${coin(S.net)}</span>` : ""}</span></div>
+        ${(S.accts || []).length > 1 ? `<span class="rcx-who">${acctIc(curAcct(), "sm")}<b>${esc(acNm(curAcct().name))}</b></span>` : ""}
+        <button class="rc-addr mono" data-act="copy-addr-tap" data-v="${esc(ad)}" data-notr aria-label="Copy address">${addrHTML}</button>
+        <p class="rcx-w">${rcNote(N, unit, items)}${N.fam === "xrp" ? ` <span>The first 1 XRP stays in the account as its reserve.</span>` : N.fam === "tron" && a === "native" ? ` <span>USDT on Tron works here too.</span>` : ""}</p>
+      </div>
     </div>
-    <p class="rc-fine"><span>Only send ${N.name} ${N.net} coins${N.usdc ? " or USDC" : ""} to this address.</span> <span>${N.fam === "tron" ? (N.real ? "Tron addresses start with T. USDT shows with your tokens." : "Tron addresses start with T. Test USDT on Nile shows with your tokens.") : ""}${N.fam === "sui" ? "Sui addresses are 0x and 64 characters, different from your Ethereum one." : ""}${N.fam === "btc" ? "This is a native SegWit address: every exchange and wallet can send to it." : ""}${N.fam === "xrp" ? "A new XRP address becomes active once it receives at least 1 XRP; that 1 XRP stays as its reserve." : ""}${N.fam === "evm" ? "The same address works on every Ethereum-style network." : ""}</span></p>
-    <section class="list rc-more">
-      <button class="arow" data-act="payreq"><span class="rc-ic">${I.recv}</span><span class="ar-t"><b>Request an amount</b><small>A link or QR with the amount filled in</small></span>${I.arrow}</button>
-      ${STORE ? "" : `<button class="arow" data-act="panel" data-p="buy"><span class="rc-ic">${I.card}</span><span class="ar-t"><b>Buy with a card</b><small>Through MoonPay, straight to this address</small></span>${I.arrow}</button>`}
-    </section>
-    ${faucetBtn(N) ? `<div class="rc-fau">${faucetBtn(N)}</div>` : ""}`;
+    <div class="pfoot sc-foot rcx-f">
+      <div class="rcx-ac"><button class="btn primary xl rc-copy" data-act="copy-addr" data-v="${esc(ad)}">${I.copy}<span data-cl>Copy</span></button>${navigator.share ? `<button class="btn xl" data-act="share-addr" data-v="${esc(ad)}"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 7.5 12 3.5l4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg><span>Share</span></button>` : ""}</div>
+      ${isTokA(a) ? "" : `<div class="rcx-l"><button data-act="payreq">Request an amount</button>${faucetBtn(N, "rcx-fa", "Get test coins")}</div>`}
+    </div>`;
 }
 
 /** Protect (chequing → savings) and Withdraw (savings → chequing, after the delay). */
@@ -4573,8 +4631,7 @@ function vaultView() {
   if (!rows?.some((r) => r.ok) && (allDone || allSlow)) return `<div class="vt">${vtHead("")}${vtNote("Safe balance unavailable", "Ecrin couldn't reach the networks just now. Nothing in your Safe has changed.", vtBtn("Retry", `data-act="bal-retry"`, { pri: true }))}</div>`;
   if (!rows || !rows.some((r) => r.ok)) return `<div class="vt load">${vtHead("")}${vtCard(`<b class="vt-sum sk">&nbsp;</b><span class="vt-status">&nbsp;</span>`)}
     <div class="sk-list">${[0, 1, 2].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div></div>`;
-  const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
-  const isMine = (d) => mine.includes(String(d)) || mine.includes(String(d).toLowerCase());
+  const isMine = isOwnAddress;
   const t = now() + (S.clockOff || 0), px = (k) => S.prices[NETS[k].cg]?.usd;
   // a network's Safe from last visit (or one that couldn't be read just now) is shown, but marked stale: no buttons on it
   const live = rows.filter((r) => r.ok).map((r) => (r.k === S.net && S.vault !== undefined ? { ...r, v: S.vault, stale: false } : r.v ? r : r.sv?.main ? { ...r, v: r.sv, stale: true } : r));
@@ -5068,10 +5125,10 @@ function toast(text, kind = "") {
   return NT.show({ kind: k, title, detail, dur, x: k === "err" || k === "warn" || !!detail }); // a "wait" notice is closed by its caller as soon as the wait is over
 }
 /** "Solana address copied" with both ends of it, where there's no copy button to say so: check them when you paste. */
-function copyNote(v, what = "") {
+function copyNote(v, what = "", net = "") {
   v = String(v || ""); const N = NETS[S.net], k = what || !v ? "" : /^0x[0-9a-f]{40}$/i.test(v) ? (N.fam === "evm" ? S.net : "eth") : /^0x[0-9a-f]{64}$/i.test(v) ? "sui" : /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v) ? "tron" : /^(bc1|tb1|[13mn2])[0-9a-zA-Z]{25,87}$/.test(v) && !/^[1-9A-HJ-NP-Za-km-z]{43,44}$/.test(v) ? "btc" : /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(v) ? "xrp" : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v) ? "sol" : "";
   const nm = k && (NETS[k]?.name || NETS[S.net].name);
-  NT.show({ kind: "copy", title: what || (nm ? `${nm} address copied` : "Copied"), small: v.length > 16 ? `${v.slice(0, 6)}…${v.slice(-6)}` : v, logo: k ? coin(k) : "", dur: 2600 });
+  NT.show({ kind: "copy", title: what || (nm ? `${nm} address copied` : "Copied"), small: v.length > 16 ? `${v.slice(0, 6)}…${v.slice(-6)}` : v, logo: net || k ? coin(net || k) : "", dur: 2600 });
 }
 /** The short words for a transaction that goes on after you leave its screen. o.verb is what it does; o.amt what moves. */
 const NT_WORDS = {
@@ -5767,7 +5824,7 @@ const actions = {
   "tk-netpop": () => { const P = S.panel; if (!P || P.p !== "tok") return; P.netPop = !P.netPop; renderPanel(); },
   "mkt-all": () => { S.mktAll = !S.mktAll; render(); },
   "pick-grp": (el) => { const g = el.dataset.g; S.panel.openG = S.panel.openG === g ? null : g; S.panel.picking ? renderPanel() : patchPanel(); },
-  "pick-coin": () => { const P = S.panel; if (!P) return; P.picking = true; P.sheetFresh = true; renderPanel(); },
+  "pick-coin": () => { const P = S.panel; if (!P) return; Object.assign(P, { picking: true, sheetFresh: true, nsel: false, fopen: false, q: "", pnet: "", openG: null }); renderPanel(); },
   "pick-all-tok": () => { const P = S.panel; if (!P) return; P.showAllTok = true; renderPanel(); },
   "pick-go": async (el) => {
     if (isTokA(el.dataset.a) && el.dataset.p !== "protect" && el.dataset.p !== "withdraw") { // a token sends (and is received) through its own screen
@@ -5801,7 +5858,7 @@ const actions = {
     renderPanel(); render();
   },
   "book-save": async () => { const n = ($("#panel [data-bookname]")?.value || "").trim(); if (!n) return; const f = NETS[S.net].fam; S.book[f] = { ...(S.book[f] || {}), [S.panel.to.trim()]: n }; await local.set({ book: S.book }); toast(`Saved as ${n}`, "win"); renderPanel(); },
-  "share-addr": async () => { try { await navigator.share({ title: "My " + NETS[S.net].name + " address", text: ENG.address }); } catch (_) {} },
+  "share-addr": async (el) => { try { await navigator.share({ title: trText(`My ${NETS[S.net].name} address`, S.lang), text: el.dataset.v }); } catch (_) {} },
   "ob-hide": async () => { S.obHide = true; await local.set({ obHide: true }); render(); },
   "go-limit": async () => {
     if (S.panel?.p !== "safety") { openPanel("safety"); await wait(380); }
@@ -5938,7 +5995,7 @@ const actions = {
     patchPanel(); bridgeQuoteSoon();
   },
   "br-pick-close": () => closeSheet(() => { const P = S.panel; if (P) { P.pick = null; renderPanel(); } }),
-  "pick-close": () => closeSheet(() => { const P = S.panel; if (P) { P.picking = false; renderPanel(); } }),
+  "pick-close": () => closeSheet(() => { const P = S.panel; if (P) { P.picking = P.nsel = false; renderPanel(); } }),
   "br-pick": (el) => { const P = S.panel; P.sheetFresh = true; P.pick = el.dataset.v; P.q = ""; P.pnet = ""; P.nsel = false; P.fopen = false; P.pnets = null; renderPanel(); bxSearch(P); setTimeout(() => { if (!globalThis.ECRIN_WEB) $("#panel [data-brq]")?.focus(); }, 250); },
   // the network button on the swap: this coin on its other networks
   "bx-nsel": (el) => { const P = S.panel; if (P?.p !== "bridge") return; P.sheetFresh = true; P.pick = el.dataset.v; P.nsel = true; P.fopen = false; P.q = ""; renderPanel(); },
@@ -6070,11 +6127,23 @@ const actions = {
     if (!copied(el) || !word) copyNote(el.dataset.v, el.dataset.what);
   },
   "qr-for": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); refresh(); } S.panel = { p: "receive", step: "form", asset: "native", amount: "", to: "" }; renderPanel(); },
+  // (the page's buttons copy the very address the page shows)
   "copy-addr-tap": async (el) => {
-    if (!(await copyText(ENG?.address))) return;
-    if (copied(document.querySelector("#panel .rc-copy"))) litEnds(); else { haptic("light"); copyNote(ENG?.address); }
+    if (!(await copyText(el.dataset.v))) return;
+    if (copied(document.querySelector("#panel .rc-copy"))) litEnds(); else { haptic("light"); copyNote(el.dataset.v); }
   },
-  "copy-addr": async (el) => { if (!(await copyText(ENG?.address))) return; if (copied(el)) litEnds(); else copyNote(ENG?.address); },
+  "copy-addr": async (el) => { if (!(await copyText(el.dataset.v))) return; if (copied(el)) litEnds(); else copyNote(el.dataset.v); },
+  // Receive's coin list: an icon copies that network's address and a notice names the network
+  "rc-copy": async (el) => { const k = el.dataset.n, v = addrOn(k); if (!(await copyText(v))) return; if (!copied(el)) haptic("light"); copyNote(v, `${nname(NETS[k])} address copied`, k); },
+  "rc-go": (el) => {
+    const P = S.panel, { n, a } = el.dataset; if (P?.p !== "receive" || P.choosing) return; P.choosing = true;
+    closeSheet(() => { P.choosing = false; if (S.panel !== P) return; Object.assign(P, { picking: false, nsel: false, fopen: false, q: "", pnet: "", openG: null, asset: a }); if (n !== S.net) useNet(n).catch((e) => console.warn("network", e)); renderPanel();
+      if (!pressReduced.matches) for (const q of [".rcx-m", ".sc-pair"]) $(`#panel ${q}`)?.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 320, easing: "ease-out" }); });
+  },
+  "rc-open": (el) => { const P = S.panel, g = el.dataset.g; P.openG = P.openG === g ? null : g; rcRedraw(P); },
+  "rc-fopen": () => { const P = S.panel; if (!P?.picking) return; P.fopen = !P.fopen; rcRedraw(P); bxIn(); },
+  "rc-net": (el) => { const P = S.panel; P.pnet = el.dataset.v; P.fopen = false; rcRedraw(P); bxIn(); },
+  "rc-nsel": () => { const P = S.panel; Object.assign(P, { picking: true, nsel: true, sheetFresh: true }); renderPanel(); },
   hide: async () => { S.hide = !S.hide; NT.refresh(); await local.set({ hide: S.hide }); render(); if (S.panel) renderPanel(); recvSoon(); }, // (hidden balances: no amounts in notifications either)
   panel: async (el) => {
     const p = el.dataset.p; if (p === "vault" && el.matches?.(".hs")) S.cardFrom = el.getBoundingClientRect();
@@ -6104,7 +6173,7 @@ const actions = {
       else if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
       else if (!ok(S.net)) { const k = netKeys().find(canSafe); if (k) await useNet(k); }
     }
-    const who = el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {};
+    const who = { ...(el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {}), ...(p === "receive" && !el.dataset.a ? { picking: true } : {}) }; // (Receive opens on its coin list)
     if (S.panel && p !== S.panel.p) { pushPanel(p); S.panel = { p, step: "form", asset: el.dataset.a || "native", amount: "", to: "", k: el.dataset.k, ...who }; renderPanel(); }
     else openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who });
     if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); }
@@ -6600,6 +6669,7 @@ document.addEventListener("input", (e) => {
   } else if (t.matches("[data-to]")) { const v = t.value.trim(); lookupTo(v); S.panel.to = v; S.panel.switched = null; patchPanel();
     // another network's address: switch once typing pauses (a paste is one event, so it switches at once), never mid-word
     clearTimeout(S.followT); const P0 = S.panel; S.followT = setTimeout(() => { if (S.panel === P0) sendFollowAddr(P0.to); }, e.inputType === "insertFromPaste" || !e.inputType ? 0 : 350); }
+  else if (t.matches("[data-rcq]")) { const P = S.panel; P.q = t.value; P.fopen = false; rcRedraw(P); }
   else if (t.matches("[data-brq]")) { const P = S.panel; P.q = t.value; P.fopen = false; bxSearch(P); bxRedraw(P); }
   else if (t.matches("[data-bramt]")) { const v = numIn(t.value); t.style.setProperty("--n", Math.max(1, v.length)); if (numShow(v) !== t.value) t.value = numShow(v); if (brInFiat(S.panel)) { S.panel.famt = v; brF2C(S.panel); } else S.panel.amount = v; S.panel.pct = null; S.panel.dir = "in"; S.panel.want = null; bridgeQuoteSoon(); }
   else if (t.matches("[data-brout]")) { const P = S.panel, v = numIn(t.value); if (numShow(v) !== t.value) t.value = numShow(v); t.style.setProperty("--n", Math.max(1, v.length)); P.dir = "out"; P.want = v; P.pct = null; P.refine = 0; P.amount = brFromWant(P); bridgeQuoteSoon(); }
@@ -8121,7 +8191,7 @@ async function learnTint(id) {
       const d = S.tokPics?.[key]?.d || (await smallPic(`${LOGO_API}?net=${brK(id)}&addr=${encodeURIComponent(brC(id))}`)); if (d == null) throw 0;
       S.tints[key] = d ? await picTint(d) : ""; if (d) await local.set({ tokTints: (S.tints = Object.fromEntries(Object.entries(S.tints).slice(-300))) }); // (no logo yet: asked again next time)
     }
-    const P = S.panel; if (P?.p === "bridge" && !P.pick && ["form", "review"].includes(P.step) && (P.fa === id || P.ta === id)) patchPanel();
+    const P = S.panel; if (P?.p === "bridge" && !P.pick && ["form", "review"].includes(P.step) && (P.fa === id || P.ta === id) || (P?.p === "receive" && !P.picking)) patchPanel();
   } catch (_) { tintAsk.delete(key); }
 }
 const fieldVars = (a, b) => { const A = tones(a), B = tones(b); return `--a1:${A[0]};--a2:${A[1]};--b1:${B[0]};--b2:${B[1]};--la1:${A[2]};--la2:${A[3]};--lb1:${B[2]};--lb2:${B[3]}`; };
@@ -8670,7 +8740,7 @@ const hasSome = (i) => i.chq >= 0.5 / 10 ** i.dec;
 /** The Wallet's other tokens Send can offer (all: likely spam too). */
 const sendToks = (all) => (S.extra || []).filter((t) => !t.nft && netKeys().includes(t.k) && BigInt(t.raw || 0) > 0n && (all || !tokHidden(t)));
 function pickView() {
-  const P = S.panel, w = worth(), need = P.back === "withdraw" ? "sav" : P.back === "receive" ? null : "chq";
+  const P = S.panel, w = worth(), need = P.back === "withdraw" ? "sav" : P.back === "payreq" ? null : "chq";
   // Protect only offers coins on networks where a Safe can live (the Safe program or contract is deployed there).
   let list = need ? w.items.filter((i) => i[need] > 0 && (P.back !== "send" || hasSome(i)) && (P.back !== "protect" || (i.tok ? tokSafeOk(i.k, tokAddrOf(i.a)) : canSafe(i.k)))) : [];
   // Protect: every token the Wallet holds that a Safe can take, likely spam behind "Show all tokens".
@@ -8698,7 +8768,7 @@ function pickView() {
     return { ...items[0], coin: face, k: face, chq: tot("chq"), sav: tot("sav"), usd: need ? tot("usd") : null, net: `${items.length} networks`, merged: g, nets };
   });
   const n = (v, d) => v.toLocaleString(numLoc(), { maximumFractionDigits: d });
-  return `${phead({ send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", receive: "Receive which coin?", payreq: "Request which coin?" }[P.back] || "Choose a coin")}
+  return `${phead({ send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", payreq: "Request which coin?" }[P.back] || "Choose a coin")}
     <section class="list">${list.length ? list.map((i) => {
       const right = (x) => (need ? `<span class="ar-r"><b>${mask(n(x[need], x.dec))} ${esc(x.unit)}</b><small>${x.usd != null ? mask(money(x.usd * (x[need] / ((x.chq + x.sav) || 1)))) : ""}</small></span>` : "");
       if (i.merged) { const isOpen = P.openG === i.merged; return `<button class="arow pk-u${isOpen ? " open" : ""}" data-act="pick-grp" data-g="${i.merged}" aria-expanded="${isOpen}"><span class="cstack">${coin(i.coin)}</span><span class="ar-t"><b>${i.name}</b><small>${i.net}</small></span>${right(i)}</button>

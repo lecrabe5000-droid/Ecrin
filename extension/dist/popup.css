@@ -3681,24 +3681,8 @@ html:root[data-skin="ecrin"] :is(#panel, #under) .pfoot.snd-foot { background: l
 :root[data-theme="light"] :is(#panel, #under) .pfoot.snd-foot { background: linear-gradient(to bottom, rgba(244, 246, 250, 0), #f4f6fa 34%); }
 
 /* ---- Receive, MetaMask/Exodus-style: one card, QR, address (ends in bold), Copy and Share. */
-.rc { display: grid; justify-items: center; gap: 14px; margin-top: 4px; padding: 18px 16px 16px; border-radius: 24px; background: var(--s1, rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
-.rc-who { display: flex; align-items: center; gap: 8px; max-width: 100%; font-size: 15px; }
-.rc-who .acct-ic { width: 26px; height: 26px; flex: none; } .rc-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rc-net { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: 999px; background: rgba(127, 152, 255, .12); color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.rc-net .coin { width: 16px !important; height: 16px !important; }
-.rc .rc-qr { width: 196px; height: 196px; margin: 2px 0; }
 .rc-addr { max-width: 280px; margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; word-break: break-all; }
 .rc-addr b { color: var(--ink); font-weight: 700; }
-.rc-acts { display: flex; gap: 10px; width: 100%; }
-.rc-acts .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; min-height: 48px; }
-.rc-acts .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.rc-acts .rc-share { flex: 0 0 auto; padding: 0 18px; }
-.rc-fine { margin: 12px 6px 0; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
-.rc-more { margin-top: 14px; } .rc-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(47, 91, 255, .14); color: #9fb3ff; }
-.rc-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.rc-more .arow > svg:last-child { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2; flex: none; }
-.rc-fau { display: grid; justify-items: center; margin-top: 10px; }
-:root[data-theme="light"] .rc { background: #fff; } :root[data-theme="light"] .rc-ic { color: #2f5bff; background: rgba(47, 91, 255, .09); }
 :is(#panel, #under) .pfoot .btn.primary + .btn.ghost { display: block; width: 100%; margin-top: 10px; }
 
 /* Coin page header: no separate dark band. While scrolled it turns into the page's own glass, and the coin's name
@@ -3797,7 +3781,6 @@ html:root[data-theme="light"] :is(#panel, #under) .pfoot.mv-foot:not(#z) { backg
 html:root[data-theme="dark"] :is(#panel, #under) .pane.scrolled .phead:not(#z) { background: rgba(12, 13, 15, .93) !important; -webkit-backdrop-filter: blur(20px) saturate(1.4) !important; backdrop-filter: blur(20px) saturate(1.4) !important; }
 html:root[data-skin="ecrin"] :is(#panel, #under) .pane.scrolled .phead:not(#z) { background: rgba(8, 12, 32, .93) !important; }
 html:root[data-theme="light"] :is(#panel, #under) .pane.scrolled .phead:not(#z) { background: rgba(244, 246, 250, .94) !important; -webkit-backdrop-filter: blur(20px) saturate(1.4) !important; backdrop-filter: blur(20px) saturate(1.4) !important; }
-:is(#panel, #under) .rc-more .arow .ar-t small { white-space: normal !important; overflow: visible !important; line-height: 1.35; }
 .wr-n { display: grid !important; place-items: center; font: 700 10px var(--font); color: #fff; background: #2f5bff !important; }
 /* Bridge: each side is a coin on a network (USDC · Base), stacked like the picker rows. */
 .br-net.br-asset { gap: 8px; padding: 6px 10px 6px 6px; }
@@ -4275,15 +4258,15 @@ html:root .tk-chart .tk-tip { display: block !important; position: absolute; top
 .tk-chart.scrub .tk-tip { opacity: 1; }
 
 /* Receive: the address is a button too, tap it to copy; it glows once to say so */
-.rc .rc-addr { display: block; border: 0; background: none; padding: 8px 12px; border-radius: 14px; cursor: pointer; font: inherit; font-family: var(--mono, ui-monospace, monospace); font-size: 14.5px; text-align: center; color: var(--muted); transition: background .2s; -webkit-tap-highlight-color: transparent; }
-.rc .rc-addr:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.rcx .rc-addr { display: block; border: 0; background: none; padding: 8px 12px; border-radius: 14px; cursor: pointer; font: inherit; font-family: var(--mono, ui-monospace, monospace); font-size: 14.5px; text-align: center; color: var(--muted); transition: background .2s; -webkit-tap-highlight-color: transparent; }
+.rcx .rc-addr:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 
-.rc .rc-addr.flash { animation: rc-flash .9s ease-out; }
-.rc .rc-addr.flash b { animation: rc-flash-b .9s ease-out; }
+.rcx .rc-addr.flash { animation: rc-flash .9s ease-out; }
+.rcx .rc-addr.flash b { animation: rc-flash-b .9s ease-out; }
 @keyframes rc-flash { 0% { background: color-mix(in srgb, var(--acc, #6c7bff) 26%, transparent); } 100% { background: transparent; } }
 @keyframes rc-flash-b { 0% { color: var(--acc, #6c7bff); } 100% { color: var(--ink); } }
 .qr svg { shape-rendering: geometricPrecision; }
-@media (prefers-reduced-motion: reduce) { .rc .rc-addr.flash, .rc .rc-addr.flash b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rcx .rc-addr.flash, .rcx .rc-addr.flash b { animation: none; } }
 
 /* Success moments: when money lands, one soft pop and a ring in the coin's own color (no confetti, nothing loud) */
 html:root[data-theme] :is(#panel, #under) .mo.ok > .mo-hero { position: relative; }
@@ -6778,7 +6761,7 @@ html:root[data-theme] :is(.home, .dw) .sec-a .btn.primary:not(#z) { background: 
 .cp.cp-on > .cpx .nt-ck { stroke-dashoffset: 0; transition: stroke-dashoffset .3s .22s cubic-bezier(.3, .7, .2, 1); }
 .cp.cp-on > .cpx > span { opacity: 1; transform: none; transition: transform .4s cubic-bezier(.3, .7, .2, 1), opacity .24s .1s ease; }
 .ib.sm.cp > .cpx .nt-d { width: 19px; height: 22px; } .ib.sm.cp > .cpx .nt-g { color: var(--nt-ok); }
-.rc .rc-addr b { transition: color .35s ease; } .rc .rc-addr.lit b { color: var(--nt-ok); }
+.rcx .rc-addr b { transition: color .35s ease; } .rcx .rc-addr.lit b { color: var(--nt-ok); }
 @media (prefers-reduced-motion: reduce) { .nt-d.d-run .nt-w, .nt-ck { animation: none !important; } :is(.home, .dw) .sec-b { animation: none; } html:root .cp > *, html:root .cp > .cpx * { transition: none !important; } }
 
 /* =====================================================================
@@ -7237,3 +7220,32 @@ html:root:root[data-theme] :is(#panel, #under) .pfoot.rv-foot:not(#z) { grid-tem
 :is(#panel, #under) .btn.dm-b:not(#z) { width: 100%; margin: 10px 0 !important; border: 1.5px dashed color-mix(in srgb, var(--ink) 34%, transparent) !important; background: none !important; box-shadow: none !important; color: var(--ink) !important; } .dm-b small { margin-left: 8px; padding: 3px 8px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: 12px; font-weight: 600; } :is(#panel, #under) .iv-acts .btn.dm-b:not(#z) { margin: 0 !important; }
 html:root:root:not([data-theme="light"]) .preset.on:not(#z) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 72%, transparent) !important; }
 html:root:root[data-theme] :is(#panel, #under) .btn.dm-b:not(#z):not(#y) { border: 1.5px dashed color-mix(in srgb, var(--ink) 34%, transparent) !important; background: none !important; }
+
+/* Receive: the coin list. A row is two buttons: the coin (its QR code) and its copy icon. */
+.rcl { display: flex; align-items: center; min-width: 0; } .rcl-h { margin: 18px 0 4px; color: var(--ink); font: 500 18px/1.3 var(--font); letter-spacing: -.01em; } .rcl-l > .rcl-h:first-child { margin-top: 10px; }
+.rcl-m { flex: 1 1 0; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 64px; padding: 8px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rcl-m > .cstack, .rcl-m > .coin { flex: none; } .rcl-m .cstack > .coin { width: 42px; height: 42px; } .rcl-t { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; }
+.rcl-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 16.5px/1.3 var(--font); } .rcl-t small { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; color: var(--muted); font: 400 14.5px/1.4 var(--font); white-space: nowrap; } .rcl-t small i { overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+.rcl-n { flex: none; display: inline-flex; padding: 1px 0 1px 1px; } .rcl-n .coin { width: 17px; height: 17px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--rcl-bg, #101c55); } .rcl-n .coin + .coin { margin-left: -5px; } :root[data-theme="light"] .rcl-n { --rcl-bg: #fff; } :root[data-theme="dark"] .rcl-n { --rcl-bg: #15171f; }
+.rcl-m > svg { flex: none; width: 16px; height: 16px; margin: 0 14px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; } .rcl.open .rcl-m > svg { transform: rotate(180deg); }
+.rcl-c { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: -2px; border: 0; border-radius: 14px; background: none; color: var(--muted); cursor: pointer; } .rcl-c > svg:not(.dck) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rcl-g { margin: 0 0 8px 20px; padding-left: 20px; border-left: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); } .rcl-g .rcl-m { gap: 12px; min-height: 50px; padding: 4px 0; } .rcl-g .rcl-m > .coin { width: 28px; height: 28px; } .rcl-g .rcl-t b { font-size: 16px; } .rcl-g .rcl-c { height: 46px; }
+.rcl-o { padding-top: 4px; }
+@media (hover: hover) { .rcl-c:hover, .rcl-m:hover .rcl-t b { color: var(--ink); } .rcl-c:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); } }
+/* the address page: the coin's colour at the top, the QR code in the middle, the buttons under the thumb */
+.sc-bg.one i { background: radial-gradient(135% 62% at 50% 0, var(--a1), color-mix(in srgb, var(--a1) 74%, transparent) 26%, color-mix(in srgb, var(--a1) 40%, transparent) 52%, color-mix(in srgb, var(--a1) 13%, transparent) 77%, transparent), var(--a2); }
+:root[data-theme="light"] .sc-bg.one i { background: radial-gradient(135% 62% at 50% 0, var(--la1), color-mix(in srgb, var(--la1) 74%, transparent) 26%, color-mix(in srgb, var(--la1) 40%, transparent) 52%, color-mix(in srgb, var(--la1) 13%, transparent) 77%, transparent), var(--la2); }
+:is(#panel, #under) .pane.x-sc > .rcx { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 0 0; }
+.rcx-m { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 100%; padding: 14px 0; }
+:is(#panel, #under) .rcx .rcx-qr { --q: clamp(172px, 35.5vh, 300px); width: min(var(--q), 78vw); height: min(var(--q), 78vw); margin: 0 0 4px; padding: clamp(11px, 2vh, 17px); border: 0; border-radius: clamp(22px, 3.6vh, 32px); box-sizing: border-box; box-shadow: 0 26px 54px -30px rgba(0, 0, 20, .7); }
+.rcx-who { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; color: var(--ink); font-size: 15px; } .rcx-who .acct-ic { flex: none; width: 22px; height: 22px; } .rcx-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+:is(#panel, #under) .rcx .rc-addr { max-width: 292px; padding: 4px 10px; font-size: 15.5px; line-height: 1.5; color: var(--muted); }
+.rcx .rc-addr b { white-space: nowrap; }
+.rcx-w { max-width: 320px; margin: 0; color: var(--muted); font: 400 15px/1.45 var(--font); text-align: center; text-wrap: balance; } .rcx-w b { color: var(--ink); font-weight: 500; }
+:is(#panel, #under) .pfoot.rcx-f:not(#z) { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.rcx-ac { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; } :is(#panel, #under) .rcx-ac .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 100%; margin: 0; } .rcx-ac .btn > svg:not(.dck) { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html:root:root[data-theme] :is(#panel, #under) .pane.x-sc .rcx-ac .btn:not(.primary):not(#z):not(#y) { background: var(--sc-f) !important; border-color: transparent !important; box-shadow: none !important; color: var(--ink) !important; }
+.rcx-l { display: flex; justify-content: center; gap: 26px; } .rcx-l > * { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: 500 16px var(--font); text-decoration: none; cursor: pointer; } .rcx-l svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+@media (max-height: 700px) { .rcx-m { gap: 9px; padding: 8px 0; } :is(#panel, #under) .rcx .rc-addr { font-size: 15px; } .rcx-w { font-size: 14px; } .rcx-l > * { min-height: 38px; } }
+@media (max-height: 600px) { :is(#panel, #under) .rcx .rcx-qr { --q: 31.5vh; } .rcx-m { gap: 6px; } }
+@media (max-width: 340px) { .bx-top .bx-search { gap: 7px; padding: 0 10px; } .bx-fb { gap: 5px; max-width: 54%; padding: 0 9px; } .rcl-n .coin:nth-child(n+3) { display: none; } .bx-top .bx-search input { font-size: 16px; } .bx-top .bx-search { padding-right: 4px; } }
