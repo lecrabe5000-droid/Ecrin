@@ -1,0 +1,12 @@
+import test from "node:test"; import assert from "node:assert/strict"; import { findToken, fromLifi, TOKEN_ADDR } from "./tokenfind.js";
+const T = "0xdAC17F958D2ee523a2206206994597C13D831ec7", S = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", X = "0x514910771AF9Ca656af840dff83E8264EcF986CA";
+const pair = (chainId, address, usd, liq, quote = T) => ({ chainId, baseToken: { address, name: "Chainlink", symbol: "LINK" }, quoteToken: { address: quote }, priceUsd: usd, liquidity: { usd: liq } });
+const KNOWN = { [`1/${T}`]: { address: T, symbol: "USDT", name: "USDT", priceUSD: "0.9995" }, [`1151111081099710/${S}`]: { address: S, symbol: "USDC", name: "USD Coin", priceUSD: "1" } };
+const web = async (u) => { const x = new URL(u).searchParams, t = KNOWN[`${x.get("chain")}/${x.get("token")}`]; return t ? Response.json(t) : new Response("{}", { status: 400 }); };
+const lifi = (q, get = web) => () => fromLifi(q, {}, get), down = async () => new Response("", { status: 503 });
+const never = () => { throw Error("not needed"); };
+test("the deepest market gives the price, LI.FI isn't asked", async () => { const r = await findToken(X.toLowerCase(), async () => ({ pairs: [pair("ethereum", X, "9", 5), pair("ethereum", X, "7.6", 900), pair("nowhere", X, "1", 9999)] }), never); assert.equal(r.length, 1); assert.equal(r[0].usd, 7.6); assert.equal(r[0].net, "ethm"); });
+test("a token that only prices others comes from LI.FI, never as the other coin", async () => { const r = await findToken(T, async () => ({ pairs: [pair("ethereum", X, "7.6", 900)] }), lifi(T)); assert.deepEqual(r.map((c) => [c.symbol, c.net, c.usd]), [["USDT", "ethm", 0.9995]]); });
+test("markets down: LI.FI answers; both down: null, not \"no such coin\"", async () => { assert.equal((await findToken(S, async () => null, lifi(S)))[0].net, "solm"); assert.equal(await findToken(S, async () => null, lifi(S, down)), null); });
+test("unknown address: nothing; Solana letter case counts", async () => { assert.deepEqual(await findToken("0x1111111111111111111111111111111111111112", async () => ({ pairs: null }), lifi("0x1111111111111111111111111111111111111112")), []); assert.deepEqual(await findToken(S.toLowerCase(), async () => ({ pairs: [] }), lifi(S.toLowerCase())), []); });
+test("what counts as an address", () => { for (const a of [T, S, "0x2::sui::SUI"]) assert.ok(TOKEN_ADDR.test(a)); for (const a of ["bitcoin", "0x12", "0x" + "a".repeat(64)]) assert.ok(!TOKEN_ADDR.test(a)); });

@@ -13,6 +13,7 @@ import { handlePrices } from "./prices.js";
 import { handleBuy } from "./buy.js";
 import { handleBridge } from "./bridge.js";
 import { handleErr, reportServerError } from "./sentry.js";
+import { findToken, fromLifi, TOKEN_ADDR } from "./tokenfind.js";
 
 export { AlertHub };
 
@@ -87,17 +88,11 @@ const worker = {
       const cache = caches.default, key = new Request(`${url.origin}${url.pathname}?v=2&${url.searchParams}`), hit = await cache.match(key); if (hit) return hit; // v: raised when the shape of the answer changes
       const q = (url.searchParams.get("q") || url.searchParams.get("id") || "").trim().slice(0, 64);
       if (!q) return Response.json({ coins: [] }, { headers: cors });
-      // a token's address, on whichever network it lives: DexScreener finds it (its deepest market says the price)
-      if (url.pathname === "/api/coin-search" && /^(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{1,64}::\w+::\w+|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(q)) {
-        const NET = { ethereum: "ethm", base: "basem", arbitrum: "arbm", optimism: "opm", polygon: "polm", bsc: "bnbm", avalanche: "avaxm", hyperevm: "hypem", solana: "solm", tron: "tronm", sui: "suim" };
-        const d = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(6000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-        if (!d) return Response.json({ error: "busy", coins: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
-        const out = new Map();
-        for (const p of (Array.isArray(d.pairs) ? d.pairs : []).sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0))) {
-          const t = p.baseToken; if (!t || String(t.address).toLowerCase() !== q.toLowerCase() || !NET[p.chainId] || out.has(p.chainId)) continue;
-          out.set(p.chainId, { id: `dex:${p.chainId}:${t.address}`, name: String(t.name || "").slice(0, 48), symbol: String(t.symbol || "").slice(0, 16), thumb: p.info?.imageUrl || "", chain: p.chainId, net: NET[p.chainId], address: t.address, usd: Number(p.priceUsd) || null, usd_24h_change: p.priceChange?.h24 ?? null });
-        }
-        const res = Response.json({ coins: [...out.values()].slice(0, 3), src: "address" }, { headers: cors }); await cache.put(key, res.clone()); return res;
+      // a token's address, on whichever network it lives: see tokenfind.js
+      if (url.pathname === "/api/coin-search" && TOKEN_ADDR.test(q)) {
+        const coins = await findToken(q, () => fetch(`https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(4000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null), () => fromLifi(q, env));
+        if (!coins) return Response.json({ error: "busy", coins: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
+        const res = Response.json({ coins, src: "address" }, { headers: cors }); await cache.put(key, res.clone()); return res;
       }
       const up = url.pathname === "/api/coin-search" ? `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}` : `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(q)}&vs_currencies=usd&include_24hr_change=true`;
       const r = await fetch(up, { headers: { accept: "application/json", ...(env.COINGECKO_KEY ? { "x-cg-demo-api-key": env.COINGECKO_KEY } : {}) } }).catch(() => null);
