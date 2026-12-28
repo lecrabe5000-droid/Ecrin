@@ -169,6 +169,9 @@ const coinMark = (k) => { const L = logoKey(k), src = LOGOS[L] || LOGOS.eth;
   return { svg, bg: (bg && (bg[1] || bg[2])) || "#5B84FF", tint: MARK_TINT[L] || (bg && (bg[1] || bg[2])) || "#5B84FF" }; };
 const coin = (k, cls = "") => { if (typeof k === "string" && k.startsWith("x:")) return tokCoinFace(k, cls); const L = logoKey(k); return `<span class="coin logo c-${L} ${cls}" aria-hidden="true">${LOGOS[L] || LOGOS.eth}</span>`; };
 const netCoin = (n = S.net) => coin(n);
+/** The small network logo on a coin's own: only where it says something. SOL on Solana, or ARB on Arbitrum, carries none. */
+const NET_OWN = { arbm: "0x912ce59144191c1204e64559fe8253a0e49e6548", opm: "0x4200000000000000000000000000000000000042" };
+const netMini = (c, k, ad = "") => (logoKey(c) === logoKey(k) || (ad && NET_OWN[k] === String(ad).toLowerCase()) ? "" : `<span class="cmini">${coin(k)}</span>`);
 // Any token in the Safe: asset "tok:<address>" (lowercase); its coin key "x:<network>:<address>" draws its logo or letter.
 const isTokA = (a) => typeof a === "string" && a.startsWith("tok:");
 const tokAddrOf = (a) => String(a).slice(4).toLowerCase();
@@ -1562,24 +1565,40 @@ function bindAcctSwipe() {
 }
 
 /** Moving along the chart shows the value at that moment in the big total, like a trading app. */
+let deskAc = null;
 function bindChart(root) {
   const el = root.querySelector("[data-chart]"); if (!el || !S.chart || !el.querySelector("svg")) return;
-  const svg = el.querySelector("svg"), big = root.querySelector(".big, .dw-big"), chg = root.querySelector("[data-chg]");
+  const desk = !!S.chart.desk, lbl = desk ? root.querySelector(".dw-lbl") : null, svg = el.querySelector("svg"), big = root.querySelector(".big, .dw-big"), chg = root.querySelector("[data-chg]");
   const pin = el.querySelector(".ch-pin"), tip = el.querySelector(".ch-tip"), x = el.querySelector(".ch-x");
-  const keep = { big: big?.innerHTML, chg: chg?.outerHTML };
-  const fmtT = (ms) => new Date(ms).toLocaleString(numLoc(), S.range === "1" ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", ...(S.range === "365" ? { year: "numeric" } : {}) });
+  const keep = { big: big?.innerHTML, chg: chg?.outerHTML, lbl: lbl?.innerHTML };
+  const fmtT = (ms) => new Date(ms).toLocaleString(numLoc(), desk && S.range === "7" ? { weekday: "short", month: "short", day: "numeric", hour: "numeric" } : S.range === "1" ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", ...(S.range === "365" ? { year: "numeric" } : {}) });
   const move = (e) => {
     const r = svg.getBoundingClientRect(), k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const { c, xy, W } = S.chart, i = Math.round(k * (c.vals.length - 1)), p = xy[i];
     S.scrubbing = true; el.classList.add("scrub");
-    x.setAttribute("x1", p[0]); x.setAttribute("x2", p[0]);
+    x.setAttribute("x1", p[0]); x.setAttribute("x2", p[0]); if (desk) { x.setAttribute("y1", p[1]); pin.classList.toggle("back", p[0] < S.chart.from); }
     pin.style.left = `${(p[0] / W) * 100}%`; pin.style.top = `${p[1]}px`;
     tip.innerHTML = `<b>${S.hide ? "•••" : money(c.vals[i])}</b>${fmtT(c.times[i])}`; tip.style.left = `${Math.max(14, Math.min(86, (p[0] / W) * 100))}%`;
     if (big && !S.hide) big.innerHTML = fig(money(c.vals[i]));
+    if (lbl) lbl.innerHTML = `<span data-notr>${esc(fmtT(c.times[i]))}</span>`;
     const dd = c.vals[i] - c.vals[0], ch = (dd / (c.vals[0] || 1)) * 100;
     const cur = root.querySelector("[data-chg]"); if (cur) cur.outerHTML = deltaHTML(dd, ch, fmtT(c.times[i]), c.coinOnly);
   };
-  const leave = () => { S.scrubbing = false; el.classList.remove("scrub"); if (big && keep.big != null) big.innerHTML = keep.big; const cur = root.querySelector("[data-chg]"); if (cur && keep.chg) cur.outerHTML = keep.chg; };
+  const leave = () => { S.scrubbing = false; if (lbl) lbl.innerHTML = keep.lbl; el.classList.remove("scrub"); if (big && keep.big != null) big.innerHTML = keep.big; const cur = root.querySelector("[data-chg]"); if (cur && keep.chg) cur.outerHTML = keep.chg; };
+  if (desk) {
+    // On a computer the line runs behind the total: it answers only when the pointer is on it (never just near it), and
+    // once picked up it follows until the pointer clearly moves away. No edge to cross back and forth, so no flicker.
+    deskAc?.abort(); const ac = (deskAc = new AbortController()), o = { signal: ac.signal }, { xy, from } = S.chart; let on = false;
+    const far = (e) => { const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; let m = Infinity;
+      for (let i = 1; i < xy.length; i++) { const [ax, ay] = xy[i - 1], [bx, by] = xy[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(ax + t * dx - px, ay + t * dy - py)); }
+      return [m, px]; };
+    const off = () => { if (on) { on = false; leave(); } }, touch = (e) => e.pointerType !== "mouse";
+    const go = (e) => { if (!svg.isConnected) return off(); if (!on && e.target !== svg && !svg.contains(e.target)) return;
+      const [d, px] = far(e); if (on ? d > (touch(e) ? 90 : 46) : d > (touch(e) ? 32 : 14) || px < from) return off(); on = true; move(e); };
+    addEventListener("pointermove", go, o); svg.addEventListener("pointerdown", go, o); addEventListener("blur", off, o); document.documentElement.addEventListener("pointerleave", off, o);
+    ["pointerup", "pointercancel"].forEach((ev) => addEventListener(ev, (e) => touch(e) && off(), o)); ac.signal.addEventListener("abort", off);
+    return;
+  }
   // Home can now update in place, so the same chart may be bound again: drop the old listeners first.
   svg.__ac?.abort(); const ac = (svg.__ac = new AbortController()), o = { signal: ac.signal };
   svg.addEventListener("pointermove", move, o); svg.addEventListener("pointerdown", move, o); ["pointerleave", "pointerup", "pointercancel"].forEach((ev) => svg.addEventListener(ev, leave, o));
@@ -1953,12 +1972,13 @@ function deskShortcuts() {
 const deskRow = ({ at, ic, name, sub, cg, val, ch, pk = "", cls = "" }) => `<button class="dwr${cls}" ${at}><span class="cstack">${ic}</span><span class="dwr-t"><b>${name}</b><small>${sub}</small></span>${cg ? spark(cg) : `<span class="spark"></span>`}<span class="dwr-r"><b${pk ? ` data-pk="${pk}"` : ""}>${val}</b>${ch == null ? "" : `<small class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</small>`}</span></button>`;
 /** Your Safe on Home's right side: the card itself, its two actions, and each withdrawal on its way out. */
 function deskSafe(w, loading, conn) {
-  const t = now() + (S.clockOff || 0), rows = openRows(), pend = safePend(), frozen = rows.filter((r) => r.v.main.lockedUntil > t), soon = noSafeHere(), none = !loading && !conn && !rows.length;
+  const t = now() + (S.clockOff || 0), rows = openRows(), pend = safePend(), frozen = rows.filter((r) => r.v.main.lockedUntil > t), mine = netKeys().some(safeOpen), soon = !mine && noSafeHere(), none = !loading && !conn && !mine;
   const ready = pend.filter((x) => x.readyAt <= t && !isCo(x.r.k)), tone = frozen.length ? "ice" : ready.length ? "go" : pend.length ? "wait" : "", txt = money(w.sav || 0), len = String(txt).length, cls = S.hide ? " hid" : len > 15 ? " xxs" : len > 12 ? " xs" : len > 9 ? " sm" : "";
   const sum = conn === "none" ? "—" : loading ? "&nbsp;" : soon ? "Coming soon" : none ? "Not open yet" : S.hide ? mask("") : fig(txt);
   const inner = `<b class="vt-sum${soon || none ? " wd" : cls}${loading && conn !== "none" ? " sk" : ""}" data-notr>${soon || none ? trText(sum, S.lang) : sum}</b>${soon ? `<span class="vt-status"><span>On Mainnet after its security audit</span></span>` : none ? `<span class="vt-status"><span>It takes a minute</span></span>` : vtFacts(rows, frozen.length ? vtFact("Frozen", frozen.length > 1 ? `${frozen.length} networks` : esc(NETS[frozen[0].k].name), "st") : "")}<button class="crd-pen" data-act="panel" data-p="card" aria-label="Change the design">${I.pen}</button>`;
   const card = vtCard(inner, { tone, ring: frozen.length ? "" : ringSVG(pend.map((x) => ({ ...x, wd: x.r?.v?.main?.withdrawDelay })), t), cls: `${tone ? ` ${tone}` : ""}${len > 9 && !S.hide ? " long" : ""}`, tag: "div", act: 'data-act="panel" data-p="vault" role="button" tabindex="0" aria-label="Open your Safe"' });
   const acts = soon ? `<button class="dw-b" data-act="panel" data-p="vault">About the Safe</button>` : none ? `<button class="dw-b pri" data-act="safe-go" data-n="${S.net}" data-p="protect">${I.protect}Open my Safe</button>`
+    : !netKeys().some(canSafe) ? `<button class="dw-b pri" data-act="panel" data-p="vault">Open my Safe</button><button class="dw-b" data-act="safe-pick" data-p="withdraw">Withdraw</button>`
     : `<button class="dw-b pri" data-act="safe-pick" data-n="${S.net}" data-p="protect">${I.protect}Protect</button><button class="dw-b" data-act="safe-pick" data-p="withdraw">Withdraw</button>`;
   const lv = pend.slice(0, 3).map((x) => {
     const left = x.readyAt - t, D = Number(x.r.v?.main?.withdrawDelay) || 86400, f = Math.max(0, Math.min(1, left / D)), co = isCo(x.r.k), own = x.dest === undefined ? x.own : ownAddr(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
@@ -1989,6 +2009,16 @@ function deskHome(w, { loading, sumWait, conn, savedAt }) {
     <aside class="dw-r">${deskSafe(w, loading, conn)}${rampCard()}${backupCard()}${stakedCard()}${deskShortcuts()}</aside>
   </div>`;
 }
+/** The change line keeps the width of its longest value on this range, so 1D 1W 1M 1Y never move while you read the chart. */
+function deskRoom(dw) {
+  const row = dw.querySelector(".dw-chg"), now = row?.querySelector("[data-chg]"), c = now && !S.hide ? chartData() : null; if (!c || !now.childElementCount && !now.textContent) return;
+  const key = [S.range, S.lang, S.cur, c.vals[0], c.vals[c.vals.length - 1]].join();
+  if (S.dkRoom?.key !== key) {
+    const t = document.createElement("div"); t.className = "dw-ghost"; const all = c.vals.map((v) => { const d = v - c.vals[0]; return deltaHTML(d, (d / (c.vals[0] || 1)) * 100, "", c.coinOnly); });
+    t.innerHTML = all.reduce((a, b) => (b.length > a.length ? b : a)).replace(" data-chg", ""); row.append(t); S.dkRoom = { key, w: Math.ceil(t.firstElementChild.getBoundingClientRect().width) }; t.remove();
+  }
+  row.style.setProperty("--dcw", `${S.dkRoom.w}px`);
+}
 /** After Home is drawn: the total is as large as its place allows, and the line is traced to this window. The line stays
  *  true to the numbers (low is low, high is high); only its band changes, so it never runs behind the Safe card, and it
  *  goes quiet where it passes behind the total. */
@@ -1997,7 +2027,7 @@ function deskFit(root) {
   const big = dw.querySelector(".dw-big"), hold = big.parentElement;
   big.style.fontSize = ""; const room = hold.parentElement.clientWidth, need = big.scrollWidth; if (need > room) big.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(big).fontSize) * room) / need)}px`;
   const o = dw.getBoundingClientRect(), at = (sel) => { const r = dw.querySelector(sel)?.getBoundingClientRect(); return r && { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }; };
-  const W = Math.round(o.width), tabs = at(".dw-tabs"), card = at(".vt-stage"), act = at(".dw-acts"), tot = at(".dw-big"), chg = at(".dw-chg"), top = at(".dw-top"), c = chartData();
+  deskRoom(dw); const W = Math.round(o.width), tabs = at(".dw-tabs"), card = at(".vt-stage"), act = at(".dw-acts"), tot = at(".dw-big"), chg = at(".dw-chg"), top = at(".dw-top"), c = chartData();
   const good = c && !c.coinOnly && !c.flat && !S.hide && Math.max(...c.vals) > 0, key = good ? [W, tabs.t, card.t, card.l, tot.r, act.t, S.range, c.vals[0], c.vals[c.vals.length - 1], c.vals.length, S.theme].map((x) => (typeof x === "number" ? x.toFixed(1) : x)).join() : "";
   if (key === S.dkKey && box.firstElementChild) return; S.dkKey = key;
   if (!good) { S.dkSvg = ""; S.chart = null; if (box.firstChild) box.replaceChildren(); return; }
@@ -2007,7 +2037,7 @@ function deskFit(root) {
   const xy = sm.map((v, i) => [x(i), yTop + (1 - v) * (Math.max(yLow, yTop + 60) - yTop)]), d = curvePath(xy);
   const edge = Math.max(tot.r, chg.r, act.r) + 16, behind = xy.some(([a, b]) => a < edge && b < act.b + 6 && b > tot.t - 10), stop = (k, o2) => `<stop offset="${Math.min(1, Math.max(0, k)).toFixed(4)}" stop-opacity="${o2}"/>`;
   const fade = behind ? stop(0, 0) + stop(0.1, 0.16) + stop(edge / W, 0.2) + stop(edge / W + 0.09, 1) : stop(0, 0) + stop(0.12, 0.8) + stop(0.5, 1);
-  S.chart = { c, xy, W };
+  S.chart = { c, xy, W, desk: true, from: behind ? edge : 0 };
   S.dkSvg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none"><defs><linearGradient id="dwa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="dwa0"/><stop offset=".55" class="dwa1"/><stop offset="1" class="dwa2"/></linearGradient><linearGradient id="dwl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0" class="dwl">${fade}</linearGradient></defs><path class="dw-area" d="${d}L${W},${H}L0,${H}Z" fill="url(#dwa)"/><path class="dw-ln" d="${d}" stroke="url(#dwl)"/><line class="ch-x" x1="0" x2="0" y1="${yTop - 20}" y2="${H}"/></svg><i class="ch-pin"></i><span class="ch-tip"></span>`;
   box.innerHTML = S.dkSvg; bindChart(root);
 }
@@ -2192,8 +2222,8 @@ function tokenList(w) {
   const D = wide(), sv = (v, d) => (v ? ` <span class="sv" title="${esc(trText("In your Safe", S.lang))}">${I.lock}${D ? mask(n(v, d)) : ""}</span>` : ""); // (on a phone the lock alone: the amount is on the coin's page)
   const row = (i, sub) => {
     const p = i.a === "usdc" ? { usd: 1 } : S.prices[i.cg], ch = i.a === "usdc" ? null : i.tcg ? S.prices[i.tcg]?.usd_24h_change ?? dayChange(i.tcg) : p?.usd_24h_change;
-    if (D) return deskRow({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}`, name: i.name, sub: `${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${sv(i.sav, i.dec)}`, cg: i.tcg || i.cg, val: i.usd != null ? mask(money(i.usd)) : "—", ch, pk: `v:${i.unit}:${i.k}` });
-    return coinLine({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `<span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>`, name: i.name, sub: `<span data-notr>${mask(n(i.chq + i.sav, lineDec(i.chq + i.sav, i.dec)))} ${i.unit}</span>${sv(i.sav, i.dec)}`, cg: i.tcg || i.cg, ch, val: i.usd != null ? mask(money(i.usd)) : "—", pk: `v:${i.unit}:${i.k}`, cls: sub ? " sub" : "" });
+    if (D) return deskRow({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `${coin(i.coin)}${netMini(i.coin, i.k, i.tok ? tokAddrOf(i.a) : "")}`, name: i.name, sub: `${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${sv(i.sav, i.dec)}`, cg: i.tcg || i.cg, val: i.usd != null ? mask(money(i.usd)) : "—", ch, pk: `v:${i.unit}:${i.k}` });
+    return coinLine({ at: `data-act="tok" data-u="${i.unit}" data-n="${i.k}"`, ic: `<span class="cstack">${coin(i.coin)}${netMini(i.coin, i.k, i.tok ? tokAddrOf(i.a) : "")}</span>`, name: i.name, sub: `<span data-notr>${mask(n(i.chq + i.sav, lineDec(i.chq + i.sav, i.dec)))} ${i.unit}</span>${sv(i.sav, i.dec)}`, cg: i.tcg || i.cg, ch, val: i.usd != null ? mask(money(i.usd)) : "—", pk: `v:${i.unit}:${i.k}`, cls: sub ? " sub" : "" });
   };
   const out = Object.values(groups).map((g) => ({ name: g[0].name, usd: g.some((i) => i.usd != null) ? g.reduce((x, i) => x + (i.usd || 0), 0) : null, html: grp(g) }));
   for (const x of xs) out.push({ name: x.name, usd: x.on ? x.usd : null, html: tokRow(x) }); // (one that doesn't count goes last, whatever price it claims)
@@ -2739,9 +2769,9 @@ function letterIc(t) {
 /** One token the Wallet holds, laid out like every other coin: its value on top, how much of it below. */
 function tokRow({ t, usd, on, name }) {
   const n = (v) => v.toLocaleString(numLoc(), { maximumFractionDigits: v < 1 ? 6 : 4 }), tag = isSpam(t) ? ` · <span class="dn">Likely spam</span>` : usd != null && !on ? ` · <span>Not in your total</span>` : "";
-  if (wide() && !S.panel) return deskRow({ at: `data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"`, ic: `${letterIc(t)}<span class="cmini">${coin(t.k)}</span>`, name: `<span data-notr>${esc(name || tokName(t))}</span>`, sub: `${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}${tag}`, cg: null, val: usd != null ? mask(money(usd)) : "—", ch: null, cls: tokHidden(t) ? " muted" : "" });
+  if (wide() && !S.panel) return deskRow({ at: `data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"`, ic: `${letterIc(t)}${netMini("", t.k, t.mint)}`, name: `<span data-notr>${esc(name || tokName(t))}</span>`, sub: `${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}${tag}`, cg: null, val: usd != null ? mask(money(usd)) : "—", ch: null, cls: tokHidden(t) ? " muted" : "" });
   const cg = on ? S.tokCg?.[tokCgKey({ k: t.k, ad: t.mint })] : null;
-  return coinLine({ at: `data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"`, ic: `<span class="cstack">${letterIc(t)}<span class="cmini">${coin(t.k)}</span></span>`, name: `<span data-notr>${esc(name || tokName(t))}</span>`, sub: `<span data-notr>${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}</span>${tag}`, cg, ch: cg ? dayChange(cg) : null, val: usd != null ? mask(money(usd)) : "—", cls: tokHidden(t) ? " muted" : "" });
+  return coinLine({ at: `data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"`, ic: `<span class="cstack">${letterIc(t)}${netMini("", t.k, t.mint)}</span>`, name: `<span data-notr>${esc(name || tokName(t))}</span>`, sub: `<span data-notr>${mask(n(tokAmt(t)))} ${esc((t.symbol || "").slice(0, 10))}</span>${tag}`, cg, ch: cg ? dayChange(cg) : null, val: usd != null ? mask(money(usd)) : "—", cls: tokHidden(t) ? " muted" : "" });
 }
 /** Tokens you hid, and likely spam: behind one line at the end of the list, never counted. */
 function hiddenRows() {
@@ -2961,7 +2991,7 @@ function allView() {
     ${total ? `<div class="alloc">${coins.map((c) => `<i style="flex:${c.usd || 0.0001};background:${COL[c.unit] || "#888"}"></i>`).join("")}</div>
     <div class="alloc-l">${coins.filter((c) => c.usd / total >= 0.005).map((c) => `<span><i style="background:${COL[c.unit] || "#888"}"></i>${c.unit} ${pctTxt(Math.round((c.usd / total) * 100), 0)}</span>`).join("")}</div>` : ""}
     <div class="list-h"><b>By network</b><span>Wallet · Safe</span></div>
-    <section class="list">${items.length ? items.sort((a, b) => (b.usd || 0) - (a.usd || 0)).map((i) => `<button class="arow" data-act="net-go" data-n="${i.k}"><span class="cstack">${coin(i.coin)}${i.coin === "usdc" || i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>
+    <section class="list">${items.length ? items.sort((a, b) => (b.usd || 0) - (a.usd || 0)).map((i) => `<button class="arow" data-act="net-go" data-n="${i.k}"><span class="cstack">${coin(i.coin)}${netMini(i.coin, i.k, i.tok ? tokAddrOf(i.a) : "")}</span>
       <span class="ar-t"><b>${i.net}</b><small>${i.unit} · ${mask(n(i.chq, i.dec))}${i.sav ? ` <span class="sv">${I.lock}${mask(n(i.sav, i.dec))}</span>` : ""}</small></span>
       <span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></button>`).join("")
       : `<div class="empty">${I.shield}<b>No coins yet</b><span>${isMain() ? "Use Receive to add coins on any network." : "Use Receive to get test coins on any network."}</span></div>`}</section>
@@ -4306,7 +4336,8 @@ function issuerNote(a) {
   return who ? `<p class="mv-note iss-n"><span>${who} can freeze ${u} at any address, your Safe included.</span></p>` : "";
 }
 function moveView() {
-  if (noSafeHere()) return safeSoonView(S.panel.p === "protect" ? "Protect" : "Withdraw");
+  // (a Safe you already have can be withdrawn from as is; putting more in asks for early access first)
+  if (noSafeHere() || (S.panel.p === "protect" && !netKeys().some(safeOn))) return safeSoonView(S.panel.p === "protect" ? "Protect" : "Withdraw");
   if (S.panel.p === "protect" && !canSafe(S.net)) return notHereView("Protect");
   const P = S.panel, e = ENG, a = P.asset, isIn = P.p === "protect", v = S.vault;
   // First Safe ever: open it. Already have one elsewhere: protect straight away, it opens here as part of the deposit.
@@ -4369,9 +4400,12 @@ const REBASING_RE = /^(stETH|AMPL|sOHM|USDM|rUSDY|eUSD|a(Eth|Arb|Pol|Bas|Opt|Ava
 const tokRebases = (ad, sym) => REBASING.has(String(ad).toLowerCase()) || REBASING_RE.test(String(sym || ""));
 /** A token that can go in this network's Safe: an Ethereum-style Safe that holds tokens, and not a rebasing token. */
 const tokSafeOk = (k, ad) => { const N = NETS[k]; return N?.fam === "evm" && !!N.tokens && canSafe(k) && !tokRebases(ad, tokMeta(k, ad).sym); };
-const hasSafe = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || STORE || !!S.earlySafe); };
+const safeOn = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || STORE || !!S.earlySafe); };
+/** You already have a Safe there (as last read): it shows and can be withdrawn from, whether early access is on or not. */
+const safeOpen = (k) => (k === S.net && !!S.vault?.main) || (S.all || []).some((r) => r.k === k && !!(r.v || r.sv)?.main);
+const hasSafe = (k) => safeOn(k) || (!!NETS[k]?.contract && safeOpen(k));
 /** A Safe there takes new money. One that stopped taking deposits is still read, withdrawn from and managed (hasSafe). */
-const canSafe = (k) => hasSafe(k) && !NETS[k].noDeposits;
+const canSafe = (k) => safeOn(k) && !NETS[k].noDeposits;
 /** Bitcoin and XRP: a co-signed Safe, opened on its own (it needs its recovery key first), never in a batch. */
 const isCo = (k) => !!NETS[k]?.cosafe;
 // Every network with an open Safe. The network you're on uses its fresh copy (S.vault), so callers never read a
@@ -8561,7 +8595,7 @@ function pickView() {
       const right = (x) => (need ? `<span class="ar-r"><b>${mask(n(x[need], x.dec))} ${esc(x.unit)}</b><small>${x.usd != null ? mask(money(x.usd * (x[need] / ((x.chq + x.sav) || 1)))) : ""}</small></span>` : "");
       if (i.merged) { const isOpen = P.openG === i.merged; return `<button class="arow pk-u${isOpen ? " open" : ""}" data-act="pick-grp" data-g="${i.merged}" aria-expanded="${isOpen}"><span class="cstack">${coin(i.coin)}</span><span class="ar-t"><b>${i.name}</b><small>${i.net}</small></span>${right(i)}</button>
         ${isOpen ? `<div class="pk-nets">${i.nets.map((x, j) => `<button class="arow sub" data-act="pick-go" data-n="${x.k}" data-a="${x.a}" data-p="${P.back}"><span class="cstack">${coin(x.k)}</span><span class="ar-t"><b>on ${x.net}</b><small>${need && j === 0 && amt(x) > 0 ? "most here" : "&nbsp;"}</small></span>${right(x)}</button>`).join("")}</div>` : ""}`; }
-      return `<button class="arow" data-act="pick-go" data-n="${i.k}" data-a="${i.a}" data-p="${P.back}"><span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>
+      return `<button class="arow" data-act="pick-go" data-n="${i.k}" data-a="${i.a}" data-p="${P.back}"><span class="cstack">${coin(i.coin)}${netMini(i.coin, i.k, i.tok ? tokAddrOf(i.a) : "")}</span>
       <span class="ar-t"><b>${esc(i.name)}${P.back === "protect" && isCo(i.k) ? ` <em class="co-tag">2 of 3 keys</em>` : ""}</b><small>${i.net}</small></span>${right(i)}</button>`; }).join("") : `<div class="empty">${I.recv}<b>Nothing here yet</b><span>${need === "sav" ? "Your Safe is empty." : isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}</span></div>`}</section>
     ${hiddenTok ? `<button class="link center pk-all" data-act="pick-all-tok">Show all tokens (${hiddenTok} hidden as likely spam)</button>` : ""}`;
 }
