@@ -29,7 +29,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Polygon Amoy: publish once, with the updated contract code, rather than twice. The daily v2 test run works on 3 networks; Hoodi and Base Sepolia need free test coins.
   Why the contracts lead: new Safe deposits stay paused on every main network until they are replaced.
   Claude, before noon: write the plan for the updated main network contracts (what each network holds, the app reading older contracts, a deploy script that refuses to replace a contract in use, exact cost); refresh `docs/security/admin-keys.md`; try the Polygon Amoy publish again.
-  **Buying:** Transak answered Dec 28 (standard widget, no deposit) and Banxa's partner form sent the same day; waiting for both. Nothing gets built before the terms fit.
+  **Buying:** Our reply to Transak (standard widget, no deposit) and Banxa's partner form both went out Dec 28; waiting for their answers. Nothing gets built before the terms fit.
   Owner, from noon, in order: 1) read that plan and decide; 2) phone test of 0.30.206 (search); 3) store reviews: App Store, Google Play 0.30.206, Chrome 0.30.205; 4) guardian test on Sepolia; 5) the second multisig signer; 6) say whether Safe v2 starts, and with which phase.
   If time is left: French Privacy and Terms, then received alerts for more coins.
 - **Sun Dec 27: the owner's day, about 3 h (owner's ask, Dec 26, late: a full day, no stalling). The morning plan starts from this list.**
