@@ -25,5 +25,5 @@ require('./flow.js')(async h=>{const p=h.p,W=h.W;
  await h.act('#tb [data-tab=home]',2500);await shot('home');
  await h.act('.home [data-act=tab]:nth-child(2)',1500);await go({act:'pend-open'},900);await p.evaluate(()=>{const r=document.getElementById('root'),e=[...document.querySelectorAll('.home [data-act=pend-open]')].find(x=>x.offsetParent);if(e)r.scrollTop+=e.getBoundingClientRect().top-150});await W(1200);await shot('activity');
  await p.evaluate(()=>{document.getElementById('root').scrollTop=0});await go({act:'panel',p:'worth'},3000);await shot('worth');await shut();
- await go({act:'card',v:'mona'},300);await go({act:'panel',p:'card'},5000);await shot('card');
+ await go({act:'card',v:'hands'},300);await go({act:'panel',p:'card'},5000);await shot('card');
 });

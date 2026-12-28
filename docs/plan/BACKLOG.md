@@ -45,7 +45,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   7. **[P1] Guardian test on Sepolia, 30 min.** The one part of the Safe not yet tried by hand from start to finish. On a computer, with two wallets: open the new Safe on the website with the guardian already named (adding one later waits the rule delay), then release from the website's Guardian tab.
   8. **[P1] Multisig: signer setup check, 20 min.** Needed before it holds any role (docs/plan/dec-24.md).
   9. **DONE Dec 27: new Safe cards picked by the owner and built in 0.30.204 (item 14).**
-  10. **[P1] Chrome Web Store, 20 min.** New version and new pictures by hand (item 13 below), if 0.30.172's review has ended. If the new cards aren't built yet, the pictures use a current card.
+  10. **[P1] Chrome Web Store, 20 min, on the computer.** READY: 0.30.204 zip, new pictures (desktop wallet, new cards) and corrected listing text in `extension/store/`. By hand: package, pictures, description, the side panel permission's reason, reviewer note, then submit. First check that 0.30.172's review has ended.
   Claude, no approval needed: finish and test the remaining contract fixes and rehearse the replacement on a private copy; refresh the amounts; draw the mockups;
   prepare the Chrome zip and pictures; write the Apple message; refresh docs/security/admin-keys.md.
   If something is blocked, the next in line: Safe v2, choose what goes in the final version (20 min), since the audit waits for it.

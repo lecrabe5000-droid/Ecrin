@@ -36,20 +36,21 @@ PROTECTION BEFORE YOU SIGN
 • Known scam sites blocked before they can ask for anything.
 • A clear review of exactly what leaves before you approve a website's request, with risky requests flagged in red.
 • See and revoke the permissions sites have over your tokens.
-• Press and hold to confirm every send.
+• A clear review before every send: the amount, the address, the network and the fee.
 
 A COMPLETE WALLET
 • One recovery phrase for all your accounts, on the major blockchains.
 • Send, receive and swap, with the dollar value next to every amount.
 • Several accounts, private key import, an address book and price alerts.
 • Every token you hold, with scam airdrops hidden, and a collectibles gallery.
+• A side panel that stays open beside your page, and a full-screen wallet for your desktop.
 • Full activity history, a live chart for every coin, light and dark mode, English and French.
 
 PRIVATE BY DESIGN
 Your recovery phrase is encrypted on your computer and never leaves it. No account, no tracking, no ads. The code is open source.
 
 BETA
-The Safe runs on test networks while an independent security audit is prepared: try it free with test coins. The wallet also works on mainnet with real money (Settings → Networks); the Safe comes to mainnet only after the audit.
+Early access, not audited yet. Try everything free with test coins first. With real money, only keep in the Safe what you could afford to lose until an independent audit is done. New deposits on main networks open network by network: the wallet shows where the Safe is available.
 
 Website: https://ecrinprotocol.app
 Roadmap: https://ecrinprotocol.app/roadmap/
@@ -62,12 +63,12 @@ Help: https://ecrinprotocol.app/support/
 **Store icon:** 128×128, already in the package (`icons/128.png`). The dashboard may ask for it again: use `extension/icons/128.png`.
 
 **Screenshots (1280×800, in this order):**
-1. `screenshot-1-home.png`: Self-custody, with a seatbelt. (home, with a withdrawal waiting and its Cancel button)
+1. `screenshot-1-home.png`: Self-custody, with a seatbelt. (the full-screen wallet, with the Safe card and a withdrawal waiting)
 2. `screenshot-2-safe.png`: Every withdrawal waits. Cancel any time. (the Safe)
 3. `screenshot-3-card.png`: Your Safe, your card. (choosing the Safe's card)
 4. `screenshot-4-shield.png`: Scams stopped before you sign. (a blocked scam site)
 5. `screenshot-5-review.png`: Fee and arrival time, before you send. (the send review)
-   Made with tools/store-shots (cap-store.js, then compose-wide.js).
+   Made with tools/store-shots (cap-store.js, cap-full.js, then compose-wide.js).
 
 **Small promo tile (440×280):** `promo-small-440x280.png`
 
@@ -86,6 +87,7 @@ Ecrin Wallet is a self-custody cryptocurrency wallet. It holds the user's keys o
 
 **Permission justifications:**
 - **storage**: stores the user's encrypted recovery phrase and their settings (network, theme, auto-lock time, number style) on their own computer, and keeps the unlocked wallet in memory until auto-lock.
+- **sidePanel**: opens the wallet in Chrome's side panel, so it stays visible beside the page the user is on (they can choose a popup or full screen instead, in Settings).
 - **alarms**: locks the wallet automatically after the idle time the user chose.
 - **clipboardWrite**: copies the user's own wallet address when they press Copy.
 - **notifications**: tells the user when coins arrive in their wallet (they can turn this off).
@@ -125,4 +127,4 @@ Certify the three statements:
 
 If the form has a field for reviewer notes, paste this:
 
-"Ecrin Wallet is a self-custody wallet. It starts on public test networks (Solana Devnet, Ethereum Sepolia and other testnets) with test coins; a Mainnet mode exists in Settings → Networks, but the Safe is only on test networks. To try it: Create a new wallet, then use Receive to get the address and fund it from https://faucet.solana.com (or the wallet's own Get test coins button). Then tap Protect to move some into the Safe, Withdraw to start a withdrawal, and Cancel on the home screen to stop it. The 'Safe' is a smart contract vault (source at github.com/lecrabe5000-droid/Ecrin) that delays withdrawals so they can be cancelled."
+"Ecrin Wallet is a self-custody wallet. It starts on public test networks (Solana Devnet, Ethereum Sepolia and other testnets) with test coins; a Mainnet mode exists in Settings → Networks. The Safe is early access and not audited, and the listing says so. To try it: Create a new wallet, then use Receive to get the address and fund it from https://faucet.solana.com (or the wallet's own Get test coins button). Then tap Protect to move some into the Safe, Withdraw to start a withdrawal, and Cancel on the home screen to stop it. The 'Safe' is a smart contract vault (source at github.com/lecrabe5000-droid/Ecrin) that delays withdrawals so they can be cancelled."
