@@ -41,6 +41,16 @@ export const CHANGES = [
   "date": "2026-12-28"
  },
  {
+  "chain": "polygon",
+  "network": "Polygon",
+  "mainnet": true,
+  "what": "Safe, tighter rule changes",
+  "v": 6,
+  "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+  "url": "https://polygonscan.com/address/0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+  "date": "2026-12-28"
+ },
+ {
   "chain": "hyperevm",
   "network": "HyperEVM",
   "mainnet": true,
