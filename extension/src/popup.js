@@ -29,6 +29,7 @@ import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
 import { createNotices, copiedIn, diamond } from "./notices.js";
 import { applyOpenIn, openFullTab, openIn, hasSide } from "./openin.js";
+import { fold as plainTxt, knownCoin, sentence, secretLike, addressKind, pageHit, copycat } from "./smart.js";
 import { CARDS, CARD_SETS, cardId, cardLight, cardFace, cardVars, warmCard, playCard, keepCard, isLive } from "./card.js";
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -2315,19 +2316,21 @@ function worthView() {
  *  and every action or setting, matched as you type. Empty, it offers the usual actions and your coins. */
 const SRCH_ACTS = () => [
   ["Send", "send pay transfer", I.send, 'data-act="srch-go" data-x="panel" data-p="send"'], ["Receive", "receive deposit my address qr", I.recv, 'data-act="srch-go" data-x="panel" data-p="receive"'],
-  ...(STORE ? [] : [["Swap", "swap exchange trade convert bridge", I.swap, 'data-act="srch-go" data-x="panel" data-p="swap"'], ["Buy", "buy card moonpay purchase", I.card, 'data-act="srch-go" data-x="panel" data-p="buy"']]),
-  ["Protect", "protect move into safe savings", I.protect, 'data-act="srch-go" data-x="panel" data-p="protect"'], ["Safe", "safe vault withdraw countdown leaving cancel", I.lock, 'data-act="srch-go" data-x="panel" data-p="vault"'],
+  ...(STORE ? [] : [["Swap", "swap exchange trade convert bridge", I.swap, 'data-act="srch-go" data-x="panel" data-p="swap"'], ["Buy", "buy card moonpay purchase add money credit debit apple pay ajouter argent carte", I.card, 'data-act="srch-go" data-x="panel" data-p="buy"']]),
+  ["Protect", "protect move into safe savings", I.protect, 'data-act="srch-go" data-x="panel" data-p="protect"'], ["Safe", "safe vault withdraw countdown leaving cancel retrait retirer annuler coffre", I.lock, 'data-act="srch-go" data-x="panel" data-p="vault"'],
   ...(stakeNets().length ? [["Earn", "earn stake staking yield rewards", I.spark, 'data-act="srch-go" data-x="panel" data-p="earn"']] : []),
   ["Net worth", "net worth portfolio chart total balance", I.bars || I.spark, 'data-act="srch-go" data-x="panel" data-p="worth"'], ["Activity", "activity history transactions sent received", I.clock, 'data-act="srch-go" data-x="activity"'],
   ["Monthly report", "monthly report summary month", I.spark, 'data-act="srch-go" data-x="report"'], ["Contacts", "contacts address book people names", I.users, 'data-act="srch-go" data-x="panel" data-p="contacts"'],
-  ["Accounts", "accounts wallets switch add import new wallet", I.key, 'data-act="srch-go" data-x="panel" data-p="accts"'], ["Networks", "networks mainnet testnet chains", I.globe, 'data-act="srch-go" data-x="panel" data-p="nets"'],
+  ["Accounts", "accounts wallets switch add import new wallet", I.key, 'data-act="srch-go" data-x="panel" data-p="accts"'], ["Networks", "networks mainnet testnet chains reseaux switch change", I.globe, 'data-act="srch-go" data-x="panel" data-p="nets"'],
 ];
 const SRCH_SETS = () => [
-  ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="phrase"'],
+  ["Language", "language french english langue francais anglais", I.globe, 'data-act="srch-go" data-x="panel" data-p="setLang"'], ["Private key", "private key export cle privee", I.key, 'data-act="srch-go" data-x="panel" data-p="pkey"'], ["Safe rules", "safe rules delay daily limit guardian trusted addresses lock freeze time regles delai gardien limite", I.shield, 'data-act="srch-go" data-x="panel" data-p="rules"'], ["Notifications", "notifications push alerts phone", I.bell, 'data-act="srch-go" data-x="panel" data-p="notifs"'],
+  ...(globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? [] : [["Connected apps", "connected apps sites websites walletconnect dapp disconnect connect", I.link, 'data-act="srch-go" data-x="panel" data-p="sites"']]),
+  ["Settings", "settings preferences options reglages parametres", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup back up save restore mots sauvegarde", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="phrase"'],
   ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'], ["Safe alerts", "alerts safe withdrawal notifications telegram email", I.shield, 'data-act="srch-go" data-x="panel" data-p="salerts"'],
-  ["Currency", "currency dollar euro cad pound yen fiat", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
+  ["Currency", "currency dollar euro cad pound yen fiat change devise monnaie", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
   ["Safe card", "card safe color colour design art painting torn paper franklin coronation creation starry night athens mona lisa wave van gogh pearl carte couleur tableau", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="card"'],
-  ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="setLook"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="panel" data-p="setLock"'],
+  ["Appearance", "appearance theme dark light mode ecrin automatic colors sombre clair nuit", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="setLook"'], ["Auto-lock", "auto lock timeout minutes password face id fingerprint verrouillage mot de passe", I.lock, 'data-act="srch-go" data-x="panel" data-p="setLock"'],
   ["Haptics and sounds", "haptics vibration sounds", I.sound, 'data-act="srch-go" data-x="panel" data-p="setPref"'], ["Token permissions", "token permissions approvals revoke allowance", I.ban, 'data-act="srch-go" data-x="perms"'],
   ["Add a token", "add custom token contract", I.plus, 'data-act="srch-go" data-x="panel" data-p="addTok"'], ["Help", "help support questions faq", I.help, 'data-act="srch-go" data-x="panel" data-p="help"'],
   ["Report a problem", "report bug problem issue", I.msg || I.help, 'data-act="srch-go" data-x="panel" data-p="bug"'], ["Lock now", "lock now sign out", I.lock, 'data-act="srch-go" data-x="lock"'],
@@ -2360,15 +2363,44 @@ function paintExplore() {
     const box = document.createElement("div"); box.innerHTML = searchRows(""); const nx = box.querySelector("#exl"); if (!nx) return; translate(nx, S.lang);
     if (nx.innerHTML === el.innerHTML) return; const x = el.querySelector(".ex-mv")?.scrollLeft || 0; el.replaceChildren(...nx.childNodes); const m = el.querySelector(".ex-mv"); if (m && x) m.scrollLeft = x; }, 400);
 }
+/** What to ask the coin service for what's typed: the coin's words of a sentence, an address as it is, never a secret or a long text. */
+function srLook(raw) {
+  const t = String(raw || "").trim(); if (!t || secretLike(t)) return "";
+  if (addressKind(t)) return isOwnAddress(t) || srPeople(t).length ? "" : t;
+  if (NAME_RE.test(t)) return "";
+  const c = srCoin(t); return c.length >= 2 && c.length <= 40 && c.split(" ").length <= 3 ? c : "";
+}
+/** The words of a search that name a coin: "price of solana" → "solana"; a page's own name stays a page ("price alerts"). */
+function srCoin(t) {
+  const q = plainTxt(t).replace(/\s+/g, " "), x = sentence(t); if (!x) return q;
+  return [...SRCH_ACTS(), ...SRCH_SETS()].some((a) => srHit(t, a) >= 1) ? "" : x.coin;
+}
+const srHit = (t, a) => pageHit(t, [a[0], trText(a[0], "fr")], a[1]);
+/** Contacts of every network, by name or address: { f family, a address, nm name }. */
+const srPeople = (t) => { const q = plainTxt(t); return q ? Object.entries(S.book || {}).flatMap(([f, b]) => Object.entries(b || {}).map(([a, nm]) => ({ f, a, nm, k: a.toLowerCase() === q || plainTxt(nm) === q ? 4 : pageHit(t, [nm]) }))).filter((x) => x.k >= 1 || (q.length >= 6 && x.a.toLowerCase().startsWith(q))).sort((a, b) => b.k - a.k) : []; };
+/** The network to use for an address of this kind: the one you're on if it fits, else where you hold the most. */
+function netOfFam(f) {
+  const ks = netKeys().filter((k) => famOf(k) === f); if (!ks.length) return null; if (ks.includes(S.net)) return S.net;
+  return worth().items.filter((i) => ks.includes(i.k) && i.chq > 0).sort((a, b) => (b.usd || 0) - (a.usd || 0))[0]?.k || ks[0];
+}
 let cgT = 0;
 const cgMem = new Map(); // what the service said for each word typed (going back a letter answers at once)
+const cgAsk = async (q) => { let j; try { j = await getJSON(`https://ecrinprotocol.app/api/coin-search?q=${encodeURIComponent(q)}`); } catch (e) { if (addressKind(q)) throw e; j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); } return (j.coins || []).slice(0, 12); };
+/** A known coin answers this word by its real name: no spelling to fix. */
+const cgGood = (q, coins) => coins.some((c) => { const a = plainTxt(c.symbol), b = plainTxt(c.name); return c.market_cap_rank ? c.market_cap_rank <= 1500 && (a.startsWith(q) || b.startsWith(q)) : a === q && c.usd > 0; });
 function cgSearch(q) {
   clearTimeout(cgT);
   cgT = setTimeout(async () => {
-    let coins = [];
-    try { let j; try { j = await getJSON(`https://ecrinprotocol.app/api/coin-search?q=${encodeURIComponent(q)}`); } catch (_) { j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`); } coins = (j.coins || []).slice(0, 12); if (cgMem.size > 60) cgMem.clear(); cgMem.set(q, coins); } catch (_) {}
-    if ((S.panel?.p === "search" ? S.panel.q || "" : "").trim().toLowerCase() !== q) return; // the word changed meanwhile
-    S.cgRes = { q, coins }; paintSearch();
+    let coins = [], ok = false;
+    try { coins = await cgAsk(q); ok = true; } catch (_) {}
+    const fx = addressKind(q) ? null : knownCoin(q);
+    if (fx && !coins.some((c) => c.id === fx.id) && (fx.sure || !cgGood(q, coins))) {
+      let c = null; try { c = (await cgAsk(plainTxt(fx.n))).find((x) => x.id === fx.id); } catch (_) {}
+      coins = [{ ...(c || { id: fx.id, name: fx.n, symbol: fx.s, thumb: "", market_cap_rank: 1 }), fix: true }, ...coins];
+    }
+    if (ok) { if (cgMem.size > 60) cgMem.clear(); cgMem.set(q, coins); }
+    if ((S.panel?.p === "search" ? srLook(S.panel.q) : "") !== q) return; // the words changed meanwhile
+    S.cgRes = { q, coins, ok }; paintSearch();
   }, 180);
 }
 /** The results under the field, redrawn in place. A light fade only when the page changes kind (start, results). */
@@ -2394,21 +2426,29 @@ function coinScore(q, sy, nm, { big = 0, held = false } = {}) {
 }
 /** Every coin that answers a search, each once: Ecrin's own, what you hold, the built-in list (at once), then the service's. */
 function findCoins(q, w, coins) {
-  const out = [], seen = new Set(), add = (c) => { const k = `${c.u}|${c.nm}`.toLowerCase(); if (seen.has(k) || (c.cg && seen.has(c.cg))) { const o = out.find((x) => `${x.u}|${x.nm}`.toLowerCase() === k || (c.cg && x.cg === c.cg)); if (o) { o.px ??= c.px; o.ch ??= c.ch; o.day ??= c.day; o.th ||= c.th; o.big = Math.max(o.big, c.big); o.sc = Math.max(o.sc, coinScore(q, o.u, o.nm, { big: o.big, held: o.usd > 0 })); } return; } seen.add(k); if (c.cg) seen.add(c.cg); c.big ||= 0; c.sc = coinScore(q, c.u, c.nm, { big: c.big, held: c.usd > 0 }); out.push(c); };
-  const fits = (u, nm, more = "") => `${nm} ${u} ${more}`.toLowerCase().includes(q);
-  for (const c of coins) if (fits(c.unit, c.name, c.cg)) add({ u: c.unit, nm: c.name, cg: c.cg, big: 14, usd: c.usd, px: c.cg === "usdc" ? 1 : S.prices[c.cg]?.usd, ch: c.cg === "usdc" ? null : S.prices[c.cg]?.usd_24h_change, at: `data-x="tok" data-u="${c.unit}"` });
+  // a nickname or a fixed spelling means that coin; a copy of a known coin goes last; a coin nobody ranks doesn't lead on half a word
+  const rate = (c) => { const held = c.usd > 0; if (c.fix || (fx?.sure && means(c.cg))) return Math.max(86 + c.big + (held ? 12 : 0), coinScore(q, c.u, c.nm, { big: c.big, held })); if (c.copy && !held) return 4; const k = coinScore(q, c.u, c.nm, { big: c.big, held }); return c.low && k < 78 && !held ? k - 25 : k; };
+  const out = [], seen = new Set(), add = (c) => { const k = `${c.u}|${c.nm}`.toLowerCase(); if (seen.has(k) || (c.cg && seen.has(c.cg))) { const o = out.find((x) => `${x.u}|${x.nm}`.toLowerCase() === k || (c.cg && x.cg === c.cg)); if (o) { o.px ??= c.px; o.ch ??= c.ch; o.day ??= c.day; o.th ||= c.th; o.big = Math.max(o.big, c.big); o.fix ||= c.fix; o.sc = Math.max(o.sc, rate(o)); } return; } seen.add(k); if (c.cg) seen.add(c.cg); c.big ||= 0; c.sc = rate(c); out.push(c); };
+  const ad = addressKind(q), fits = (u, nm, more = "") => !ad && plainTxt(`${nm} ${u} ${more}`).includes(q), fx = ad ? null : knownCoin(q), means = (cg) => !!cg && !!fx && (cg === fx.id || (cg === "usdc" && fx.id === "usd-coin"));
+  for (const c of coins) if (fits(c.unit, c.name, c.cg) || (means(c.cg) && (fx.sure || (S.cgRes?.q === q && S.cgRes.coins[0]?.fix)))) add({ u: c.unit, nm: c.name, cg: c.cg, big: 14, usd: c.usd, px: c.cg === "usdc" ? 1 : S.prices[c.cg]?.usd, ch: c.cg === "usdc" ? null : S.prices[c.cg]?.usd_24h_change, at: `data-x="tok" data-u="${c.unit}"` });
   const own = {}; // a token on two networks is one line, on the network where you hold the most of it
   for (const x of w.items) if (x.tok && fits(x.unit, x.name)) { const k = `${x.unit}|${x.name}`, ad = tokAddrOf(x.a), o = own[k] ||= { u: x.unit, nm: x.name, cg: x.tcg, usd: 0, top: -1 }; o.usd += x.usd || 0; if ((x.usd || 0) > o.top) Object.assign(o, { top: x.usd || 0, k: x.k, m: ad, px: tokUsd(x.a, x.k) }); }
   for (const x of w.toks) if (x.on && fits(x.unit, x.name)) { const k = `${x.unit}|${x.name}`, o = own[k] ||= { u: x.unit, nm: x.name, cg: S.tokCg?.[tokCgKey({ k: x.k, ad: x.t.mint })] || null, usd: 0, top: -1 }; o.usd += x.usd || 0; if ((x.usd || 0) > o.top) Object.assign(o, { top: x.usd || 0, k: x.k, m: String(x.t.mint), px: tokPxOf(x.t), pic: letterIc(x.t) }); }
   for (const o of Object.values(own)) add({ ...o, pic: o.pic || coin(tokKey(o.k, `tok:${String(o.m).toLowerCase()}`)), ch: o.cg ? S.prices[o.cg]?.usd_24h_change ?? dayChange(o.cg) : null, at: `data-x="ix" data-u="${esc(o.u)}" data-n="${o.k}" data-m="${esc(o.m)}"` });
-  const res = S.cgRes?.q === q ? S.cgRes.coins : cgMem.get(q) || (S.cgRes?.coins || []).filter((c) => fits(c.symbol || "", c.name || ""));
-  for (const c of res) { const rk = c.market_cap_rank; add({ u: String(c.symbol || "").toUpperCase(), nm: c.name, cg: c.id, th: c.thumb, chain: c.chain, big: rk && rk <= 100 ? 10 : rk && rk <= 500 ? 5 : 0, px: c.usd ?? S.prices[c.id]?.usd, ch: c.usd_24h_change ?? S.prices[c.id]?.usd_24h_change, day: Array.isArray(c.day) && c.day.length > 5 ? c.day : null, at: `data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"` }); }
-  if (isMain() && q.length >= 2) { let n = 0; for (const c of S.coinIx || []) { if (n >= 5) break; const a = c.s.toLowerCase(), b = c.n.toLowerCase(); if (!(a.startsWith(q) || b.startsWith(q))) continue; const k = netKeys().find((x) => c.on[x]); if (!k) continue; n++; add({ u: c.s, nm: c.n, th: c.l, big: 3, px: null, ch: null, at: `data-x="ix" data-u="${esc(c.s)}" data-n="${k}" data-m="${esc(c.on[k][0])}"` }); } }
-  return out.sort((a, b) => b.sc - a.sc).slice(0, 9);
+  const res = S.cgRes?.q === q ? S.cgRes.coins : cgMem.get(q) || (S.cgRes?.coins || []).filter((c) => !c.fix && fits(c.symbol || "", c.name || ""));
+  const ranked = res.filter((c) => c.market_cap_rank && c.market_cap_rank <= 500).map((c) => ({ id: c.id, s: c.symbol, n: c.name }));
+  for (const c of res) { const rk = c.market_cap_rank, mk = MARKET.find((m) => m[0] === c.id); if (c.id === "usd-coin" && seen.has("usdc")) continue;
+    if (c.net && c.address) { if (isMain() && netKeys().includes(c.net)) { add({ u: String(c.symbol || "").toUpperCase(), nm: c.name, cg: c.id, th: safeImg(c.thumb || "") || "", chain: NETS[c.net].name, big: 90, px: c.usd, ch: c.usd_24h_change, at: `data-x="ix" data-u="${esc(c.symbol)}" data-n="${c.net}" data-m="${esc(c.address)}"` }); continue; } }
+    add({ fix: c.fix, low: (!rk || rk > 1500) && !c.net, copy: !c.fix && copycat({ id: c.id, s: c.symbol, n: c.name, rank: rk }, ranked), u: String(c.symbol || "").toUpperCase(), nm: c.name, cg: c.id, th: c.thumb, chain: NETS[c.net]?.name || c.chain, big: c.net ? 90 : rk && rk <= 100 ? 10 : rk && rk <= 500 ? 5 : 0, px: c.usd ?? S.prices[c.id]?.usd, ch: c.usd_24h_change ?? S.prices[c.id]?.usd_24h_change, day: Array.isArray(c.day) && c.day.length > 5 ? c.day : null, ...(mk ? { u: mk[1], nm: mk[3], at: `data-x="tok" data-u="${mk[1]}"` } : { at: `data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"` }) }); }
+  if (isMain() && ad) for (const c of S.coinIx || []) { const lq = q.toLowerCase(), k = netKeys().find((x) => String(c.on[x]?.[0] || "").toLowerCase() === lq); if (k) add({ u: c.s, nm: c.n, th: c.l, big: 90, px: null, ch: null, chain: NETS[k].name, at: `data-x="ix" data-u="${esc(c.s)}" data-n="${k}" data-m="${esc(c.on[k][0])}"` }); }
+  if (isMain() && !ad && q.length >= 2) { let n = 0; for (const c of S.coinIx || []) { if (n >= 5) break; const a = c.s.toLowerCase(), b = c.n.toLowerCase(); if (!(a.startsWith(q) || b.startsWith(q))) continue; const k = netKeys().find((x) => c.on[x]); if (!k) continue; n++; add({ copy: copycat({ s: "", n: c.s }) && !b.includes(a), u: c.s, nm: c.n, th: c.l, big: 3, px: null, ch: null, at: `data-x="ix" data-u="${esc(c.s)}" data-n="${k}" data-m="${esc(c.on[k][0])}"` }); } }
+  return out.sort((a, b) => b.sc - a.sc).filter((c, i) => i < 4 || c.sc >= 20).slice(0, 8);
 }
 function searchRows(raw) {
-  const q = raw.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), w = worth();
-  const hit = (title, keys) => { const t = title.toLowerCase(), h = `${t} ${keys}`.toLowerCase(); if (!words.every((x) => h.includes(x))) return -1; return t.startsWith(q) ? 3 : t.includes(q) ? 2 : 1; };
+  const typed = raw.trim(), sec0 = secretLike(typed);
+  // a recovery phrase or a private key pasted here by mistake: it goes nowhere, and Search says so
+  if (sec0) return `<div class="note warn sr-sec">${I.shield}<span><b>${sec0 === "phrase" ? "This looks like a recovery phrase." : "This looks like a private key."}</b> It wasn't sent anywhere. Never paste it in a search, a website or a message.</span></div><button class="btn sm ghost sr-sx" data-act="srch-clear">Clear search</button>`;
+  const q = plainTxt(typed).replace(/\s+/g, " "), words = q.split(/\s+/).filter(Boolean), w = worth(), lk = srLook(typed), kind = addressKind(typed), say = kind ? null : sentence(typed);
   const row = (ic, title, sub, attrs, right = "") => `<button class="arow srow-r" ${attrs}>${ic}<span class="ar-t"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right || I.arrow}</button>`;
   const icn = (svg) => `<span class="sr-ic">${svg}</span>`;
   const sec = (h, rows) => (rows.length ? `<p class="who-h">${h}</p><section class="list">${rows.join("")}</section>` : "");
@@ -2436,27 +2476,40 @@ function searchRows(raw) {
       ${sec("Your coins", coins.filter((c) => c.usd).sort((a, b) => b.usd - a.usd).slice(0, 5).map(coinRow))}
       ${sec("Popular", coins.filter((c) => !c.usd).slice(0, 4).map(coinRow))}`;
   }
-  const ranked = (list) => list.map((x) => [hit(S.lang === "en" ? x[0] : trText(x[0], S.lang), `${x[0]} ${x[1]}`), x]).filter(([k]) => k >= 0).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
-  const nets = netKeys().map((k) => [hit(NETS[k].name, `${NETS[k].net} ${NETS[k].unit} network chain`), k]).filter(([n]) => n >= 0).sort((a, b) => b[0] - a[0]).map(([, k]) => k).slice(0, 5);
-  const people = bookList().map(([ad, n]) => [hit(n, ad), ad, n]).filter(([k]) => k >= 0).slice(0, 5);
-  const acts = ranked(SRCH_ACTS()).slice(0, 4), sets = ranked(SRCH_SETS()).slice(0, 4);
-  if (q.length >= 2 && S.cgRes?.q !== q) { if (cgMem.has(q)) S.cgRes = { q, coins: cgMem.get(q) }; else cgSearch(q); }
-  const cs = findCoins(q, w, coins), waiting = q.length >= 2 && S.cgRes?.q !== q, best = cs[0];
+  if (lk && S.cgRes?.q !== lk) { if (cgMem.has(lk)) S.cgRes = { q: lk, coins: cgMem.get(lk), ok: true }; else cgSearch(lk); }
+  const cq = kind ? typed : say ? srCoin(typed) : q, name = NAME_RE.test(typed), cs = cq && !name ? findCoins(cq, w, coins) : [], waiting = !!lk && S.cgRes?.q !== lk, best = cs[0];
+  // pages and settings, in English or in French; one with a slip in it only shows when nothing answers exactly
+  const pages = (list, n) => { const l = kind || name ? [] : list.map((x) => [srHit(typed, x), x]).filter(([k]) => k > 0).sort((a, b) => b[0] - a[0]); return { n, l, top: l[0]?.[0] || 0 }; };
+  const pa = pages(SRCH_ACTS(), 4), ps = pages(SRCH_SETS(), 4), pt = Math.max(pa.top, ps.top), least = pt >= 2 ? 2 : pt >= 1 ? 1 : pt; // a page named that way leaves out the ones only about it
+  for (const x of [pa, ps]) { const l = x.l.filter(([k]) => k >= least).map(([, y]) => y); x.ok = pt >= 1 ? l.slice(0, x.n) : []; x.slip = pt < 1 ? l.slice(0, 2) : []; }
+  const loose = !pa.ok.length && !ps.ok.length && !(best?.sc >= 60) && !waiting;
+  const verb = say && best?.sc >= 60 && /data-x="(tok|ix)"/.test(best.at) ? { send: "Send", receive: "Receive", protect: "Protect", ...(STORE || !say.into ? {} : { swap: "Swap" }) }[say.verb] : null;
+  const vp = say?.verb === "withdraw" ? "Safe" : say?.verb === "buy" ? "Buy" : say?.verb === "sell" || (say?.verb === "swap" && !say.into) ? "Swap" : null, extra = vp ? SRCH_ACTS().filter((x) => x[0] === vp) : [];
+  const acts = loose ? pa.slip : [...extra, ...pa.ok.filter((x) => !extra.includes(x))], sets = loose ? ps.slip : ps.ok;
+  const nets = kind || name || say ? [] : netKeys().map((k) => [pageHit(typed, [NETS[k].name], `${NETS[k].net} ${NETS[k].unit} network chain reseau`), k]).filter(([n]) => n >= 1).sort((a, b) => b[0] - a[0]).map(([, k]) => k).slice(0, 5);
+  const people = [...new Map([...(say?.who ? srPeople(say.who) : []), ...(say?.verb && !say.who ? srPeople(say.coin) : []), ...srPeople(typed)].map((x) => [`${x.f}:${x.a}`, x])).values()].map((x) => ({ ...x, n: netOfFam(x.f) })).filter((x) => x.n).slice(0, 5);
   const at = (c) => `data-act="srch-go" ${c.at} data-nm="${esc(c.nm)}" data-th="${esc(c.th || "")}"`;
   const sub = (c) => c.usd > 0 && c !== top ? haveTxt(c.usd) : `${esc(c.u)}${nNets(c.u, c.nm) || (c.chain ? ` · ${esc(c.chain)}` : "")}`;
   const line = (c) => c.day || c.cg || null, val = (c) => (c.px != null ? pxTxt(c.px) : "");
   const one = (c) => coinLine({ at: at(c), ic: c.pic || srLogo(c.u, c.nm, c.th), name: `<span data-notr>${esc(c.nm)}</span>`, sub: sub(c), cg: line(c), ch: c.ch, val: val(c) });
   // a clear winner gets the big card: its price and its day, before you even open it
-  const top = best && best.sc >= 70 ? best : null, rest = top ? cs.slice(1) : cs;
+  // (a coin nobody ranks doesn't take the place of someone you know, or of a page about it)
+  const netUp = nets.length > 0 && plainTxt(NETS[nets[0]].name) === q && (!best || best.low || best.sc < 80); // "base" is the network
+  const small = netUp || !!best?.low && !best.fix && !(best.usd > 0) && ((people[0]?.k || 0) >= 3 || pt >= 1), top = best && best.sc >= 70 && !small ? best : null, rest = top ? cs.slice(1) : cs;
   const card = top ? `<button class="sr-top" ${at(top)}><span class="sr-tl">${top.pic || srLogo(top.u, top.nm, top.th)}<span class="sr-tn"><b data-notr>${esc(top.nm)}</b><small>${sub(top)}</small></span>${top.px != null ? `<span class="cl-r"><b data-notr>${pxTxt(top.px)}</b>${top.ch != null ? chTxt(top.ch) : ""}</span>` : I.arrow}</span>${top.cg !== "usdc" && (top.day || (top.ch != null && dayPts(top.cg))) ? dayLine(top.day || top.cg, top.ch ?? 0, 330, 64, "dl-m") : ""}${top.usd > 0 ? `<span class="sr-own">${haveTxt(top.usd)}</span>` : ""}</button>` : "";
   const coinsH = card + (rest.length ? hd(top ? "More coins" : "Coins") + rest.map(one).join("") : "");
-  const doH = acts.length ? hd("Actions") + acts.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "", setH = sets.length ? hd("Settings") + sets.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "";
-  const manH = people.length ? hd("People") + people.map(([, ad, nm]) => ln(personAv(ad, nm), nm, `<span class="mono">${esc(short(ad))}</span>`, `data-act="srch-go" data-x="send-to" data-a="${esc(ad)}"`)).join("") : "";
+  // "send sol to mom": the whole thing in one tap, on the coin and the person it names
+  const pal = verb === "Send" && say.who ? people.find((x) => { const it = w.items.find((i) => i.unit === best.u && i.chq > 0 && famOf(i.k) === x.f); if (it) x.n = it.k; return !!it; }) : null, vb = verb ? [Object.values({ Send: I.send, Receive: I.recv, Protect: I.protect, Swap: I.swap })[["Send", "Receive", "Protect", "Swap"].indexOf(verb)], pal ? `Send ${best.u} to ${pal.nm}` : verb === "Swap" ? `Swap to ${best.u}` : `${verb} ${best.u}`, `data-act="srch-go" data-do="${verb.toLowerCase()}" ${best.at}${pal ? ` data-to="${esc(pal.a)}" data-tn="${pal.n}"` : ""}`] : null;
+  // an address or a name (vitalik.eth, bob.sol): yours, someone you know, a token, or somewhere to send
+  const own = kind && isOwnAddress(typed), fam = kind || (name ? (/\.sol$/i.test(typed) ? "sol" : "evm") : null), tn = fam && fam !== "suitok" ? netOfFam(fam) : null;
+  const adH = own ? hd("Yours") + ln(icn(I.recv), "Your address", `<span class="mono">${esc(short(typed))}</span>`, `data-act="srch-go" data-x="panel" data-p="receive"`) : fam && tn && !people.length && !cs.length && !waiting ? hd("Send") + ln(icn(I.send), name ? `Send to ${typed.toLowerCase()}` : "Send to this address", name ? NETS[tn].name : `<span class="mono">${esc(short(typed))}</span>`, `data-act="srch-go" data-x="${name ? "send-nm" : "send-to"}" data-a="${esc(typed)}" data-n="${tn}"`) : "";
+  const doH = acts.length || vb ? hd("Actions") + (vb ? ln(icn(vb[0]), vb[1], "", vb[2]) : "") + acts.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "", setH = sets.length ? hd("Settings") + sets.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "";
+  const manH = people.length ? hd("People") + people.map((x) => ln(personAv(x.a, x.nm), x.nm, `<span class="mono">${esc(short(x.a))}</span>`, `data-act="srch-go" data-x="send-to" data-a="${esc(x.a)}" data-n="${x.n}"`)).join("") : "";
   const netH = nets.length ? hd("Networks") + nets.map((k) => ln(coin(k), NETS[k].name, `${NETS[k].net}${k === S.net ? " · current" : ""}`, `data-act="srch-go" data-x="net" data-n="${k}"`)).join("") : "";
   // "send" or "backup" means the button, "sol" means the coin: whichever starts with what you typed goes first
-  const says = (l) => l.some((x) => { const t = (S.lang === "en" ? x[0] : trText(x[0], S.lang)).toLowerCase(); return t === q || (t.startsWith(q) && !(best?.sc >= 80)); });
-  const parts = says(acts) ? [doH, coinsH, manH, netH, setH] : says(sets) ? [setH, coinsH, doH, manH, netH] : people.length && people[0][0] === 3 && !(best?.sc >= 80) ? [manH, coinsH, doH, netH, setH] : [coinsH, manH, doH, netH, setH];
-  const body = pendSec + parts.join("");
+  const says = (l) => l.some((x) => [x[0], trText(x[0], "fr")].some((n) => { const t = plainTxt(n); return t === q || (t.startsWith(q) && !(best?.sc >= 80 && !small)); }) || (small && pt >= 1) || (say && srHit(typed, x) >= 1));
+  const parts = netUp ? [netH, coinsH, manH, doH, setH] : vb || extra.length || says(acts) ? [doH, coinsH, manH, netH, setH] : says(sets) ? [setH, coinsH, doH, manH, netH] : people.length && people[0].k >= 3 && (small || !(best?.sc >= 80)) ? [manH, coinsH, doH, netH, setH] : [coinsH, manH, doH, netH, setH];
+  const body = pendSec + adH + parts.join("");
   return body || (waiting ? `<div class="ex-wait">${[1, 2, 3].map(() => `<div class="cl"><span class="coin sk"></span><span class="cl-t"><b class="sk">&nbsp;</b><small class="sk">&nbsp;</small></span></div>`).join("")}</div>` : `<div class="empty art">${emptyArt("search")}<b>No matches</b><span>Try another name or network.</span><button class="btn sm ghost" data-act="srch-clear">Clear search</button></div>`);
 }
 
@@ -5902,7 +5955,7 @@ const actions = {
   "mo-last": () => openMoLast(),
   // a search result: leave the search, then do what the row says
   "srch-go": async (el) => {
-    const d = el.dataset; S.srchQ = S.panel?.q || ""; if (["tok", "mkt", "ix"].includes(d.x) && (S.srchQ || S.typing)) srchSeen(d).catch(() => {});
+    const d = el.dataset; S.srchQ = S.panel?.q || ""; if (["tok", "mkt", "ix"].includes(d.x) && (S.srchQ || S.typing)) !d.do && srchSeen(d).catch(() => {});
     // A result that opens another page replaces Search in place (no detour through Home, which flashed for half a
     // second with its logos reloading). Only results that lead to Home itself close Search first. From the Search tab,
     // the page opens over it, and back returns to your results.
@@ -5915,8 +5968,14 @@ const actions = {
       if (d.cg.startsWith("dex:") || d.cg.startsWith("lifi:")) return;
       try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-price?id=${encodeURIComponent(d.cg)}`).catch(() => getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`)); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
       loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && patchTok()); })(); }
+    if (d.do) { // "send sol to mom": the coin's own Send, then the person
+      if (d.x === "ix") openTokPage({ k: d.n, mint: d.m, symbol: d.u, name: d.nm }).catch(() => {}); else actions.tok({ dataset: { u: d.u }, isConnected: false });
+      const T = S.panel; if (T?.p !== "tok") return; if (d.tn) T.sel = d.tn; await actions["tok-do"]({ dataset: { p: d.do } });
+      if (d.to && S.panel?.p === "send" && NETS[S.net].fam === NETS[d.tn]?.fam) return actions["send-to"]({ dataset: { a: d.to } }); return; }
     if (d.x === "ix") return openTokPage({ k: d.n, mint: d.m, symbol: d.u, name: d.nm });
     if (d.x === "tok") return actions.tok({ dataset: { u: d.u }, isConnected: false });
+    if (d.x === "send-nm") { if (d.n) await useNet(d.n); await actions.panel({ dataset: { p: "send", a: "native" } }); if (S.panel?.p !== "send") return; S.panel.to = d.a; S.panel.whoDone = false; S.panel.whoPick = false; renderPanel(); lookupTo(d.a); return renderPanel(); }
+    if (d.x === "send-to" && d.n && d.n !== S.net) { await useNet(d.n); await actions.panel({ dataset: { p: "send", a: "native" } }); if (S.panel?.p !== "send") return; return actions["send-to"]({ dataset: { a: d.a } }); }
     if (d.x === "send-to") { await actions.panel({ dataset: { p: "send" } }); return actions["send-to"]({ dataset: { a: d.a } }); }
     if (d.x === "net") { render(); return actions["net-go"]({ dataset: { n: d.n } }); }
     if (d.x === "report" || d.x === "perms" || d.x === "lock" || d.x === "settings") return actions[d.x]();

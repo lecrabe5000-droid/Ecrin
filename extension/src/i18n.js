@@ -1374,3 +1374,6 @@ Object.assign(FR, {
 });
 FR_RE.unshift([/^up to ([\d.,]+ \S+)$/, "jusqu'à $1"], [/^(\d+) connected$/, "$1 connectées"], [/^([\d,.\s]+) known scam sites · updated (.+)$/, "$1 sites d'arnaque connus · mis à jour le $2"]);
 Object.assign(FR, { "Go to": "Aller à", "Clear": "Effacer" });
+Object.assign(FR, { "This looks like a recovery phrase.": "Cela ressemble à une phrase de récupération.", "This looks like a private key.": "Cela ressemble à une clé privée.", "It wasn't sent anywhere. Never paste it in a search, a website or a message.": "Elle n'a été envoyée nulle part. Ne la collez jamais dans une recherche, un site ou un message.",
+  "Yours": "À vous", "Your address": "Votre adresse", "Send to this address": "Envoyer à cette adresse", "Safe rules": "Règles du Safe" });
+FR_RE.unshift([/^Send ([A-Z0-9$.]{2,12}) to (.+)$/, "Envoyer $1 à $2"], [/^Send to (\S+\.(?:sol|eth))$/, "Envoyer à $1"], [/^Swap to ([A-Z0-9$.]{2,12})$/, "Échanger contre $1"], [/^(Send|Receive|Protect) ([A-Z0-9$.]{2,12})$/, (_, v, u) => `${FR[v] || v} ${u}`]);

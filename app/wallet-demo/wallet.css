@@ -7156,3 +7156,4 @@ html:root:root .sr-rec .coin:not(#z) { width: 54px; height: 54px; margin: 0; box
 /* the end of a page: clear of the bar with room to spare, and the fade stays behind the bar instead of dimming what's above it */
 .home { padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px)) !important; } .home::after { height: calc(84px + env(safe-area-inset-bottom, 0px)); }
 html:root #panel .pane.as-tab:not(.x-vt) { padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px)) !important; } .tb.over::before { height: 100px !important; }
+.sr-sec { margin: 18px 0 14px; } .sr-sec b { display: block; } .sr-sx { margin: 0 auto; display: block; }
