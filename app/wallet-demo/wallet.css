@@ -6951,7 +6951,7 @@ html:root:root .mini .mi-r { display: grid; place-items: center; width: 44px; pa
 html:root:root .mini .mi-t { padding: 0 18px; } .mini .mi-t b { font-size: 16.5px; line-height: 44px; } .mini .mi-t small { font-size: 15px; line-height: 44px; }
 
 /* the bottom bar: four places, solid enough that nothing reads through it */
-html:root .tb { --tb-bg: rgba(27, 30, 39, .95); } html[data-skin="ecrin"]:root .tb { --tb-bg: rgba(27, 45, 126, .95); } html[data-theme="light"]:root .tb { --tb-bg: rgba(255, 255, 255, .96); }
+html:root .tb { --tb-bg: #1b1e27; } html[data-skin="ecrin"]:root .tb { --tb-bg: #1b2d7e; } html[data-theme="light"]:root .tb { --tb-bg: #fff; }
 
 .ex-h { margin: 14px 0 0; padding: 0 2px; font: 500 32px/1.2 var(--font); letter-spacing: -.025em; color: var(--ink); text-align: left; } #panel .pane.as-tab > .ex-h { margin-top: calc(14px + env(safe-area-inset-top, 0px)); }
 .ex-top { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; gap: 12px; margin: 6px -16px 0; padding: 8px 16px 10px; }

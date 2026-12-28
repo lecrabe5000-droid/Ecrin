@@ -35,7 +35,7 @@ async function toTronAddr(hex) {
   const h1 = new Uint8Array(await crypto.subtle.digest("SHA-256", b)), h2 = new Uint8Array(await crypto.subtle.digest("SHA-256", h1));
   return base58(Uint8Array.from([...b, ...h2.slice(0, 4)]));
 }
-import { SOL_USDC } from "../app/config-tokens.js";
+import { SOL_USDC, RECV_TOKENS } from "../app/config-tokens.js";
 import { TRON_DEPLOYED } from "../app/deployments-tron.js";
 import { faucetSend } from "./faucet.js";
 import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from "./relay.js";
@@ -74,10 +74,20 @@ async function sha256hex(s) {
 /** The secret Telegram echoes back on every webhook call, derived from the bot token so there is nothing else to configure. */
 export const webhookSecret = async (tok) => (await sha256hex("ecrin-webhook:" + tok)).slice(0, 48);
 
-/** A token's symbol and decimals, read once from the token (symbol as a string or as bytes32; cleaned for display). */
+/** A token's symbol and decimals. The coins Ecrin knows need no reading; any other is read once from the token (symbol as
+ *  a string or as bytes32; cleaned for display), on the network's second RPC when the first doesn't answer. A failed read
+ *  is never remembered: the next alert tries again. Without an answer, the alert names the address and gives no amount. */
+const KNOWN_TOK = new Map([["arbm:0x912ce59144191c1204e64559fe8253a0e49e6548", ["ARB", 18]], ["opm:0x4200000000000000000000000000000000000042", ["OP", 18]],
+  ...Object.entries(RECV_TOKENS).flatMap(([net, l]) => Object.entries(l).filter(([, [a]]) => ETH_ADDR.test(a)).map(([k, [a, dec]]) => [`${net}:${a.toLowerCase()}`, [k.slice(0, 4).toUpperCase(), dec]]))]);
 const TOK_ASSET = new Map();
-async function tokenAsset(url, asset) {
-  const key = `${url}|${String(asset.token).toLowerCase()}`; if (TOK_ASSET.has(key)) return TOK_ASSET.get(key);
+export async function tokenAsset(net, E, asset) {
+  const key = `${net}:${String(asset.token).toLowerCase()}`, known = KNOWN_TOK.get(key);
+  if (known) return { unit: known[0], decimals: known[1], token: asset.token };
+  if (TOK_ASSET.has(key)) return TOK_ASSET.get(key);
+  for (const url of [...new Set([E.rpc, E.rpc2].filter(Boolean))]) { const got = await readTok(url, asset); if (got) { TOK_ASSET.set(key, got); return got; } }
+  return { ...asset, decimals: null };
+}
+async function readTok(url, asset) {
   const call = (data) => rpc(url, "eth_call", [{ to: asset.token, data }, "latest"]).catch(() => "0x");
   const [s, d] = await Promise.all([call("0x95d89b41"), call("0x313ce567")]);
   let sym = "";
@@ -88,8 +98,7 @@ async function tokenAsset(url, asset) {
   } catch (_) {}
   sym = sym.replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12);
   const dec = parseInt(String(d).slice(2) || "", 16);
-  const out = sym && Number.isFinite(dec) && dec <= 36 ? { unit: sym, decimals: dec, token: asset.token } : asset; // unknown: keep "tokens (0x…)"
-  TOK_ASSET.set(key, out); return out;
+  return sym && Number.isFinite(dec) && dec <= 36 ? { unit: sym, decimals: dec, token: asset.token } : null;
 }
 async function rpc(url, method, params) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(8000) }); // one that hangs doesn't hold up the others
@@ -975,6 +984,7 @@ export class AlertHub extends DurableObject {
       for (const log of logs) {
         const d = decodeV2Log(log, E.usdc);
         if (!d?.event) continue;
+        if (d.event.asset?.token) d.event.asset = await tokenAsset(net, E, d.event.asset);
         const key = `wd2:${d.owner}:${d.event.id}`;
         if (d.event.type === "requested") this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES (?, ?, ?)", net, key, JSON.stringify(d.event));
         if (d.event.type === "cancelled" || d.event.type === "watcherCancelled") {
@@ -1036,7 +1046,7 @@ export class AlertHub extends DurableObject {
       for (const log of logs) {
         const d = decodeEvmLog(log, E.usdc), older = E.prev?.length && String(log.address).toLowerCase() !== E.address.toLowerCase();
         if (!d) continue;
-        if (d.event.asset?.token) d.event.asset = await tokenAsset(E.rpc, d.event.asset); // its real symbol and decimals
+        if (d.event.asset?.token) d.event.asset = await tokenAsset(net, E, d.event.asset); // its real symbol and decimals
         const shown = tron ? await toTronAddr(d.owner) : d.owner; // what the alert shows (Tron: T…)
         if (tron && d.event.dest) d.event.dest = await toTronAddr(d.event.dest);
         this.noteRelease(net, d.owner, d.event);

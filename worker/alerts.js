@@ -119,6 +119,8 @@ export const tokenAmount = (data) => new DataView(data.buffer, data.byteOffset, 
 export const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const short = (a) => { const s = String(a); return s.length > 12 ? s.slice(0, 4) + "…" + s.slice(-4) : s; };
 
+/** Writes an amount of a coin. A token whose decimals couldn't be read shows no amount: a guess would be wrong. */
+const fmtOf = (a, fr) => (u) => (a.decimals == null ? (fr ? a.unit.replace(/^tokens /, "jetons ") : a.unit) : `${fr ? coin(u, a.decimals).replace(".", ",") : coin(u, a.decimals)} ${a.unit}`);
 /** Formats base units (lamports, wei, USDC's 1e-6) as a coin amount with up to 4 decimals. */
 export function coin(units, decimals) {
   const one = 10n ** BigInt(decimals), v = BigInt(units);
@@ -367,7 +369,7 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
   if (them) {
     if (role !== "watcher" || (e.type !== "requested" && e.type !== "changeQueued")) return null;
     // what's leaving and where to, or which rule: enough to know whether to ask them about it
-    const a = e.asset || n, fmt = (u) => `${fr ? coin(u, a.decimals).replace(".", ",") : coin(u, a.decimals)} ${a.unit}`; if (e.asset) fmt.unit = a.unit;
+    const a = e.asset || n, fmt = fmtOf(a, fr); if (e.asset) fmt.unit = a.unit;
     const own = e.dest && String(e.dest).toLowerCase() === String(owner).toLowerCase();
     const what = e.type === "requested" ? `${T("<b>A withdrawal was requested</b>", "<b>Un retrait a été demandé</b>")}\n${esc(fmt(e.amount))} ${own ? T("to their own wallet", "vers son propre portefeuille") : `${T("to", "vers")} <code>${esc(short(e.dest))}</code>`}`
       : `${T("<b>A rule change was requested</b>", "<b>Un changement de règle a été demandé</b>")}\n${esc(changeWords(e.kind, e.value, fmt, fr))}`;
@@ -437,7 +439,7 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
   // As short as a phone notification: a bold first line that says what happened (the notification's title), then one
   // line with when, where and what to do. "Withdrawal of 300 SUI started", "300 SUI kept in your Safe".
   const fr = lang === "fr", n = NETS[net] || NETS.eth, a = event.asset || n;
-  const fmt = (u) => `${fr ? coin(u, a.decimals).replace(".", ",") : coin(u, a.decimals)} ${a.unit}`;
+  const fmt = fmtOf(a, fr);
   if (event.asset) fmt.unit = a.unit;
   const e = event, cw = () => esc(changeWords(e.kind, e.value, fmt, fr)), net_ = esc(n.name), T = (en, f) => (fr ? f : en);
   const mine = (d) => d && String(d).toLowerCase() === String(owner).toLowerCase();
