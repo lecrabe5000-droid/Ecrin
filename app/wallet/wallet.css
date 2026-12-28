@@ -5198,47 +5198,8 @@ html[data-theme="light"] .sz-hero .sz-glow { opacity: .55; }
 .bx-pick .arow > .cstack { flex: none; }
 
 /* ---- Swap, number first (design B): the amount big in the middle, one button per coin, the keypad open below */
-html:root[data-theme] .sxb { display: flex; flex-direction: column; gap: 0; padding: 4px 0 8px; }
-.sxb-side { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; text-align: center; }
-.sxb-tok { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1px solid var(--line-2); background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font: inherit; cursor: pointer; }
-.sxb-tok .cstack .coin { width: 32px; height: 32px; } .sxb-tok .cmini .coin { width: 15px; height: 15px; }
-.sxb-tn { display: grid; text-align: left; line-height: 1.2; } .sxb-tn b { font-weight: 600; font-size: 18px; } .sxb-tn small { font-size: 13.5px; color: var(--muted); }
-.sxb-tok > svg { width: 14px; height: 14px; color: var(--muted); }
-.sxb-amt { display: block; width: 100%; border: 0; background: none; color: var(--ink); font: 500 clamp(40px, 13vw, 58px)/1.08 var(--num, var(--font)); letter-spacing: -.03em; text-align: center; padding: 0 12px; cursor: text; outline: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html:root:root #panel .sxb input.sxb-amt:not(#z):not(#y) { background: none !important; box-shadow: none !important; border: 0 !important; }
-.sxb-amt.get { font-size: clamp(28px, 9vw, 36px); color: color-mix(in srgb, var(--ink) 78%, #7d97ff); }
-.sxb-amt.zero { color: var(--dim); }
-.sxb-amt::placeholder { color: var(--dim); }
-.sxb-amt.on::after { content: ""; display: inline-block; width: 2px; height: .8em; margin-left: 4px; vertical-align: -.06em; background: #7d97ff; animation: sxb-caret 1.1s steps(1) infinite; }
-@keyframes sxb-caret { 50% { opacity: 0; } }
-.sxb-amt.ld { animation: sxb-ld 1.2s ease-in-out infinite; } @keyframes sxb-ld { 50% { opacity: .45; } }
-.sxb-sub { font-size: 15.5px; color: var(--muted); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px; }
-.sxb-sub .sxb-max { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font: 600 14.5px var(--num, var(--font)); text-decoration: none; cursor: pointer; transition: background .15s; }
-@media (hover: hover) { .sxb-sub .sxb-max:active { background: color-mix(in srgb, var(--ink) 12%, transparent); } }
-.sxb-mid { display: flex; align-items: center; gap: 12px; margin: 14px 28px; }
-.sxb-mid i { flex: 1; height: 1px; background: var(--line-2); }
-.sxb-flip { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-2); background: none; color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
-.sxb-flip:active { transform: rotate(180deg); }
-.sxb-flip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.sxb-line { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 0; background: none; color: var(--muted); font: 500 14.5px var(--font); padding: 2px 6px; cursor: pointer; }
-.sxb-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sxb-line svg { width: 12px; height: 12px; flex: none; transition: transform .2s; } .sxb-line.open svg { transform: rotate(180deg); }
-.sxb-line.err { color: #ff9a8a; }
-.sxb-q { width: 100%; box-sizing: border-box; justify-self: stretch; text-align: left; margin-top: 6px; min-width: 0; }
-.sxb-q:not(.open) { display: none; }
-.sxb .br-note { margin: 14px 0 0; }
-html:root[data-theme] #panel .pfoot.sxb-foot .kp { margin-top: 2px; }
 /* the theme's own accents */
-html:root[data-theme="light"] .sxb-amt.get { color: color-mix(in srgb, var(--ink) 72%, #2f5bff); }
-html:root[data-theme="light"] .sxb-amt.on::after { background: #2f5bff; }
-html:root[data-skin="ecrin"] .sxb-amt.get { color: #c9d4ff; }
-html:root[data-skin="ecrin"] .sxb-tok { background: rgba(255, 255, 255, .08); border-color: rgba(190, 205, 255, .18); }
-html:root[data-skin="ecrin"] .sxb-mid i, html:root[data-skin="ecrin"] .sxb-flip { border-color: rgba(190, 205, 255, .22); } html:root[data-skin="ecrin"] .sxb-mid i { background: rgba(190, 205, 255, .16); }
 /* Swap: type in your currency */
-html:root[data-theme] #panel .sxb .sxb-fx { margin: 2px auto 0 !important; height: 28px; min-height: 28px; padding: 0 10px; font-size: 14px; }
-.sxb-in { display: flex; align-items: baseline; justify-content: center; width: 100%; }
-.sxb-in.fiat .sxb-amt { width: auto; min-width: 1ch; field-sizing: content; padding: 0 12px 0 2px; }
-.sxb-cur { font: 500 clamp(32px, 10vw, 44px)/1 var(--num, var(--font)); color: var(--dim); }
 /* back to home: the bottom bar rises in under the page sliding away */
 @keyframes tb-back { from { translate: 0 calc(100% + 30px); } to { translate: 0 0; } }
 /* Safe: the gem turns over to show the rules, and catches the light as the phone tilts */
@@ -5589,27 +5550,12 @@ body.stacked.grow-open #panel::before { opacity: .45; }
 #panel .words.iw input, #panel .words.iw input:focus { background: none !important; box-shadow: none !important; border: 0 !important; height: auto; padding: 0; border-radius: 0; }
 #panel .add-opt .ar-t b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
 /* the swap form: a coin's networks open over the form from a small button beside it (the form keeps its height) */
-.sxb-side { position: relative; }
-.sxb-trow { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
-.sxb-netb { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 44px; padding: 0 10px 0 9px; border-radius: 999px; border: 1px solid var(--line-2); background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font: 600 14.5px var(--font); cursor: pointer; }
-.sxb-netb .coin { width: 18px; height: 18px; } .sxb-netb > svg { width: 12px; height: 12px; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 2; transition: transform .2s; }
-.sxb-netb.on > svg { transform: rotate(180deg); }
-html:root[data-skin="ecrin"] .sxb-netb { background: rgba(255, 255, 255, .08); border-color: rgba(190, 205, 255, .18); }
 .sxb-pop { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 8; width: min(330px, calc(100vw - 40px)); padding: 10px; border-radius: 18px; background: rgba(14, 24, 84, .97); border: 1px solid rgba(190, 205, 255, .18); box-shadow: 0 16px 44px rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: sxb-pop-in .18s cubic-bezier(.2, .9, .2, 1); }
 :root[data-theme="light"] .sxb-pop { background: #fff; border-color: rgba(0, 0, 0, .08); box-shadow: 0 16px 44px rgba(20, 30, 80, .18); }
 :root[data-theme="dark"]:not([data-skin="ecrin"]) .sxb-pop { background: #16171c; }
 .sxb-pop .bx-nets.sxb-popn { flex-wrap: wrap; justify-content: center; margin: 0; padding: 0; overflow: visible; gap: 6px; }
 @keyframes sxb-pop-in { from { opacity: 0; transform: translate(-50%, -4px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .sxb-pop { animation: none; } }
-/* short screens (iPhone SE and similar): the swap form tightens so it never scrolls */
-@media (max-height: 720px) {
-  html:root[data-theme] #panel .sxb .sxb-amt { font-size: 38px; }
-  html:root[data-theme] #panel .sxb .sxb-side { gap: 4px; }
-  html:root[data-theme] #panel .sxb .sxb-mid { margin: 6px 28px; }
-  html:root[data-theme] #panel .sxb .sxb-tok, html:root[data-theme] #panel .sxb .sxb-netb { height: 40px; }
-  html:root[data-theme] #panel .sxb .sxb-tok .cstack .coin { width: 28px; height: 28px; }
-  html:root[data-theme] #panel .sxb .fx-sw { height: 26px; }
-}
 /* coin page: which network, as one pill under the name; the networks open over the page */
 .tk-page .tk-top { position: relative; }
 .tk-sub2 { display: flex !important; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -6408,10 +6354,6 @@ html[data-theme="light"] .vt { --base: #f6f8fd; --top: #ccdaff; --bg2: #e0eaff; 
 .pr-ln svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Swap: the converted amount, Max and the currency switch share one line, and the fee shortfall is one line too, so the
    form fits above the keypad without scrolling. */
-html:root[data-theme] #panel .sxb .sxb-sub .sxb-fx { margin: 0 !important; }
-.sxb-gas { color: #ffb4a6; min-height: 32px; } :root[data-theme="light"] .sxb-gas { color: #b3261e; }
-.sxb-gas svg { transform: rotate(-90deg); }
-.sxb-tok > svg, .sxb-line > svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Send, Safe and Swap status screens end exactly at their buttons: the old filler under the footer let them slide 18px. */
 html:root[data-theme] #panel .pane.x-snd > .pfoot.snd-foot:not(#z)::after { display: none; }
 @media (max-height: 720px) { #panel .pane.x-sx3 .bx-rv .br-note { margin-top: 0; font-size: 13.5px; } #panel .pane.x-sx3 .bx-rv .sx-kv { gap: 6px; padding: 10px 16px; } }
@@ -6759,7 +6701,6 @@ html:root:root[data-theme] :is(.t3, .t3w) .onb-acts .link:not(#z):not(#y):not(#x
 /* Light theme: the choice in use was white on white; it gets the same blue outline as the other themes. */
 html:root:root[data-theme="light"] .preset.on:not(#z) { box-shadow: inset 0 0 0 1.5px #2f5bff, 0 1px 3px rgba(16, 17, 20, .1) !important; }
 /* "More than you have" on the swap reads as a warning in every theme, not as a plain note. */
-html:root:root[data-theme="light"] .sxb-sub .bad:not(#z) { color: #c0392b !important; }
 /* A pinned footer with one button gives it the whole width. */
 .snd-foot > .btn:only-child { grid-column: 1 / -1; }
 /* Long labels wrap instead of being cut: the monthly report, and the narrowest phones. */
@@ -7163,6 +7104,112 @@ html:root #panel .pane.as-tab:not(.x-vt) { padding-bottom: calc(128px + env(safe
 .w-row > .ar-t b { white-space: normal; } .w-row > .ar-t small { font-variant-numeric: tabular-nums; } .w-row > .btn { flex: none; }
 .w-who { text-transform: none; }
 .pad-x > .ap-card + .btn { margin-top: 12px; }
+
+/* ---- Swap in two colours: the top of the page takes the coin you pay, the bottom the coin you get. One field from edge
+   to edge (header and keypad sit on it); it is deepest in the middle, where the two meet. */
+.sc-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.sc-bg i { position: absolute; inset: 0; background:
+  radial-gradient(135% 50% at 50% 0, var(--a1), color-mix(in srgb, var(--a1) 74%, transparent) 26%, color-mix(in srgb, var(--a1) 40%, transparent) 52%, color-mix(in srgb, var(--a1) 13%, transparent) 77%, transparent),
+  radial-gradient(135% 62% at 50% 100%, var(--b1), color-mix(in srgb, var(--b1) 74%, transparent) 26%, color-mix(in srgb, var(--b1) 40%, transparent) 52%, color-mix(in srgb, var(--b1) 13%, transparent) 77%, transparent),
+  linear-gradient(180deg, var(--a2) 28%, var(--b2) 56%); }
+:root[data-theme="light"] .sc-bg i { background:
+  radial-gradient(135% 50% at 50% 0, var(--la1), color-mix(in srgb, var(--la1) 74%, transparent) 26%, color-mix(in srgb, var(--la1) 40%, transparent) 52%, color-mix(in srgb, var(--la1) 13%, transparent) 77%, transparent),
+  radial-gradient(135% 62% at 50% 100%, var(--lb1), color-mix(in srgb, var(--lb1) 74%, transparent) 26%, color-mix(in srgb, var(--lb1) 40%, transparent) 52%, color-mix(in srgb, var(--lb1) 13%, transparent) 77%, transparent),
+  linear-gradient(180deg, var(--la2) 28%, var(--lb2) 56%); }
+.sc-bg .was { opacity: 0; }
+#panel .pane.x-sc { --muted: rgba(255, 255, 255, .74); --sc-f: rgba(255, 255, 255, .13); --sc-on: #fff; --sc-ont: #10162e; display: flex; flex-direction: column; }
+:root[data-theme="light"] #panel .pane.x-sc { --muted: rgba(10, 18, 44, .68); --sc-f: rgba(255, 255, 255, .55); --sc-on: #0b1838; --sc-ont: #fff; }
+#panel .pane.x-sc > :not(.sc-bg) { position: relative; z-index: 1; }
+html:root:root[data-theme] #panel .pane.x-sc > .phead:not(#z):not(#y) { z-index: 2; margin-bottom: 0 !important; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html:root:root[data-theme] #panel .pane.x-sc > .sc-foot:not(#z) { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html:root[data-theme] #panel .sxc { flex: 1 1 auto; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 0; padding: 0; isolation: auto; }
+.sc-side { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; container-type: inline-size; text-align: center; }
+.sc-tok { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 48px; padding: 5px 14px 5px 7px; border: 0; border-radius: 999px; background: var(--sc-f); color: var(--ink); font: inherit; cursor: pointer; }
+.sc-tok .cstack .coin { width: 36px; height: 36px; } .sc-tok .cstack .cmini .coin, .sc-tok .cmini.coin { width: 16px; height: 16px; }
+.sc-tn { display: grid; min-width: 0; text-align: left; line-height: 1.2; } .sc-tn b { font-weight: 600; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sc-tn small { font-size: 14px; color: var(--muted); }
+.sc-tok > svg, .sc-line > svg { flex: none; width: 13px; height: 13px; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.sc-n { --max: 60px; display: block; width: 100%; padding: 0 4px; border: 0; outline: none; background: none; color: var(--ink); cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.035em; font: 500 40px/1.12 var(--num, var(--font)); font-size: min(var(--max), calc((100cqi - 20px) / (var(--n, 1) * .56 + .2))); }
+.sc-n.get { --max: 50px; }
+.sc-n.zero, .sc-n::placeholder { color: color-mix(in srgb, var(--ink) 42%, transparent); opacity: 1; }
+.sc-n.on::after { content: ""; display: inline-block; width: 2px; height: .78em; margin-left: 4px; border-radius: 1px; vertical-align: -.05em; background: currentColor; animation: sc-caret 1.1s steps(1) infinite; }
+@keyframes sc-caret { 50% { opacity: 0; } }
+.sc-n.ld { animation: sc-ld 1.2s ease-in-out infinite; } @keyframes sc-ld { 50% { opacity: .5; } }
+html:root:root #panel .sxc input.sc-n:not(#z):not(#y) { background: none !important; box-shadow: none !important; border: 0 !important; cursor: text; }
+.sc-in { display: flex; align-items: baseline; justify-content: center; width: 100%; } .sc-in.fiat .sc-n { width: auto; min-width: 1ch; field-sizing: content; padding: 0 0 0 2px; }
+.sc-cur { font: 500 38px/1 var(--num, var(--font)); color: var(--muted); }
+.sc-sub { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 24px; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-sub .bad { color: var(--ink); font-weight: 600; }
+.sc-sub > * + .sc-of::before { content: "·"; margin-right: 8px; }
+.sc-fx { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin: -4px 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; } .sc-fx svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sc-pct { display: flex; gap: 8px; margin-top: 2px; }
+.sc-pct button { min-width: 58px; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--sc-f); color: var(--ink); font: 600 15px var(--font); cursor: pointer; transition: background-color .15s, color .15s; }
+.sc-pct button.on { background: var(--sc-on); color: var(--sc-ont); } .sc-pct button:disabled { opacity: .4; cursor: default; }
+.sc-flip { flex: none; align-self: center; display: grid; place-items: center; width: 50px; height: 50px; margin: 2px 0; padding: 0; border: 0; border-radius: 50%; background: var(--sc-on); color: var(--sc-ont); box-shadow: 0 8px 24px -6px rgba(0, 0, 20, .45); cursor: pointer; }
+.sc-flip svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sc-lw { position: relative; display: flex; justify-content: center; width: 100%; min-height: 38px; margin-top: 2px; }
+.sc-line { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 100%; min-height: 38px; margin: 0; padding: 0 15px; border: 0; border-radius: 999px; background: var(--sc-f); color: var(--muted); font: 500 15px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+button.sc-line { cursor: pointer; } .sc-line b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .sc-line i { flex: none; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .7; }
+.sc-line.bare { padding: 0; background: none; } .sc-line.open > svg { transform: rotate(180deg); }
+.sc-line.warn { color: var(--ink); font-weight: 600; } .sc-line.warn span { overflow: hidden; text-overflow: ellipsis; } .sc-line.warn > svg { transform: rotate(-90deg); }
+/* the details open over the page: nothing on it moves */
+.sc-side.get { position: relative; z-index: 3; }
+#panel .pane.x-sc > .sxc { z-index: 5; }
+.sc-det { position: absolute; top: calc(100% + 8px); left: 0; right: 0; max-width: 420px; margin: 0 auto; display: grid; gap: 11px; padding: 16px 18px; border-radius: 22px; background: color-mix(in srgb, var(--sc-b, #131a33) 96%, #fff 4%); box-shadow: 0 20px 50px -10px rgba(0, 0, 20, .55), inset 0 0 0 1px rgba(255, 255, 255, .1); font-size: 15.5px; font-variant-numeric: tabular-nums; animation: sc-det .2s cubic-bezier(.2, .9, .2, 1); }
+:root[data-theme="light"] .sc-det { background: #fff; box-shadow: 0 20px 50px -14px rgba(16, 24, 60, .35); }
+@keyframes sc-det { from { opacity: 0; transform: translateY(-6px); } }
+.sc-det > div { display: flex; justify-content: space-between; gap: 14px; } .sc-det > div > span { color: var(--muted); } .sc-det > div > b { font-weight: 600; text-align: right; }
+.sc-det p { display: flex; align-items: center; gap: 6px; margin: 0; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); font-size: 14px; color: var(--muted); } .sc-det p svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .sc-det p b { display: inline-block; min-width: 1.3em; text-align: right; color: var(--ink); font-weight: 600; }
+.sc-note { max-width: 330px; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+html:root:root[data-theme] #panel .sc-foot .btn.primary:disabled:not(#z):not(#y) { background: var(--sc-f) !important; color: var(--ink) !important; opacity: .82; box-shadow: none !important; }
+@media (max-height: 760px) { .sc-side { gap: 4px; } .sc-n { --max: 46px; } .sc-n.get { --max: 40px; } .sc-tok { min-height: 42px; } .sc-tok .cstack .coin { width: 30px; height: 30px; } .sc-pct button { height: 30px; } .sc-flip { width: 42px; height: 42px; } .sc-lw, .sc-line { min-height: 34px; } }
+@media (max-height: 640px) { .sc-side { gap: 1px; } .sc-n { --max: 36px; } .sc-n.get { --max: 32px; } .sc-tok { min-height: 38px; } .sc-tn b { font-size: 15.5px; } .sc-tn small { font-size: 12.5px; } .sc-flip { width: 36px; height: 36px; margin: 0; } .sc-pct button { height: 27px; font-size: 14px; } .sc-lw, .sc-line { min-height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .sc-n.on::after, .sc-n.ld, .sc-det { animation: none; } }
+
+/* choosing a coin: the usual ones first, then yours; a coin on several networks opens them under its row */
+.bx-qk { display: flex; justify-content: space-between; gap: 6px; padding: 6px 2px 4px; }
+.bx-qk button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 7px; padding: 10px 2px 8px; border: 0; border-radius: 18px; background: none; color: var(--ink); cursor: pointer; } .bx-qk b { font: 600 14.5px var(--font); }
+.bx-qk .coin { width: 46px; height: 46px; } .bx-qk .cmini .coin, .bx-qk .cmini.coin { width: 19px; height: 19px; } .bx-qk button.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+#panel .bx-mr { display: flex; align-items: center; } #panel .bx-mr > .arow:not(#z) { flex: 1 1 auto; min-width: 0; border: 0 !important; background: none !important; box-shadow: none !important; }
+.bx-nb { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 50px; height: 36px; margin: 0 10px 0 2px; padding: 0 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font: 600 14.5px var(--font); cursor: pointer; }
+.bx-nb svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; transition: transform .2s; } .bx-nb.on svg { transform: rotate(180deg); }
+.bx-nx { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 12px 14px; animation: sc-det .2s cubic-bezier(.2, .9, .2, 1); }
+.bx-nx .chip { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 8px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font: 600 15px var(--font); cursor: pointer; } .bx-nx .chip .coin { width: 22px; height: 22px; } .bx-nx .chip.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
+html:root[data-theme="light"] #panel .bx-pick > .bx-search:not(#z) { background: #fff !important; box-shadow: inset 0 0 0 1px rgba(16, 24, 56, .1) !important; }
+@media (prefers-reduced-motion: reduce) { .bx-nx { animation: none; } }
+html:root:root[data-theme] #panel .pane.x-sc .sc-foot .btn.primary:not(:disabled):not(#z):not(#y):not(#x) { background: var(--sc-on) !important; color: var(--sc-ont) !important; }
+.sc-det { background: var(--sc-c, #131a33); }
+/* the review sits on the same two colours: its cards are clear, not blue */
+html:root:root[data-theme] #panel .pane.x-sc .bx-rv :is(.bx-side, .sx-kv):not(#z):not(#y) { background: var(--sc-f) !important; border-color: transparent !important; box-shadow: none !important; }
+html:root:root[data-theme="light"] #panel .pane.x-sc .bx-rv :is(.bx-side, .sx-kv):not(#z):not(#y) { background: rgba(255, 255, 255, .72) !important; }
+html:root:root[data-theme] #panel .pane.x-sc .bx-rv .bx-gem:not(#z):not(#y) { background: var(--sc-on) !important; color: var(--sc-ont) !important; border-radius: 50% !important; box-shadow: 0 8px 22px -6px rgba(0, 0, 20, .45) !important; }
+html:root:root[data-theme] #panel .pane.x-sc .hold:not(:disabled):not(#z):not(#y):not(#x) { background: var(--sc-on) !important; color: var(--sc-ont) !important; }
+html:root:root:root[data-theme] #panel .sc-sub .bad:not(#z):not(#y) { color: var(--ink) !important; }
+@media (max-height: 760px) { .sc-det { top: auto; bottom: calc(100% + 8px); } }
+@media (max-height: 640px) { #panel .pane.x-sc .bx-rv { gap: 8px; padding-bottom: 0; } #panel .pane.x-sc .bx-rv .bx-side { padding-top: 9px; padding-bottom: 9px; } html:root:root[data-theme] #panel .pane.x-sc .bx-rv .sx-kv:not(#z) { gap: 3px; padding: 8px 16px; } #panel .pane.x-sc > .pfoot { margin-top: 4px; } }
+
+/* ---- Send, first page: Paste reads as a button; contacts are on the page */
+html:root:root #panel .pane .who-in .in-paste:not(#z):not(#y) { height: auto !important; margin: 6px !important; padding: 0 14px !important; border: 0 !important; border-radius: 11px !important; background: color-mix(in srgb, var(--ink) 13%, transparent) !important; box-shadow: none !important; color: var(--ink) !important; }
+#panel .who-pills > .btn:only-child { flex: 1 1 100%; width: 100%; }
+#panel .who-all { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; border: 0; background: none; color: var(--ink); font: 600 16px var(--font); cursor: pointer; } .who-all svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* Send, amount: what the Wallet holds sits under the amount, centred */
+html:root:root #panel .pane .amt.x-pad .avail:not(#z) { display: block !important; width: 100% !important; margin: 8px auto 0 !important; padding: 0 !important; text-align: center !important; }
+/* Send, review: one page, no box in a box */
+.rv { padding: 0 4px; } .rv-top { display: grid; justify-items: center; gap: 3px; padding: 10px 0 16px; text-align: center; } .rv-top .cstack, .rv-top > .coin { margin-bottom: 8px; } .rv-top > .coin, .rv-top .cstack > .coin { width: 48px; height: 48px; }
+.rv-top b { font: 500 38px/1.1 var(--num, var(--font)); letter-spacing: -.03em; color: var(--ink); overflow-wrap: anywhere; } .rv-top b i { font: 500 20px var(--font); letter-spacing: 0; color: var(--muted); } .rv-top small { font-size: 15.5px; color: var(--muted); }
+html:root:root #panel .rv .warn-n:not(#z) { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border: 0; border-radius: 16px; background: color-mix(in srgb, #ffb020 15%, transparent) !important; box-shadow: none !important; color: var(--ink) !important; font-size: 15px; line-height: 1.42; text-align: left; } #panel .rv .warn-n > svg:not(#z) { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: #ffb020; stroke-width: 1.9; } :root[data-theme="light"] #panel .rv .warn-n > svg:not(#z) { stroke: #a86400; }
+.rv-l { margin: 0; border-top: 1px solid var(--line-2); } .rv-l > div { display: flex; justify-content: space-between; gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--line-2); font-size: 16px; } .rv-l dt { flex: none; color: var(--muted); } .rv-l dd { min-width: 0; margin: 0; color: var(--ink); font-weight: 600; text-align: right; } .rv-l dd b { display: block; } .rv-l dd small { display: block; margin-top: 2px; color: var(--muted); font-weight: 500; font-size: 14.5px; }
+.rv-l .rv-to { display: block; max-width: 23ch; margin-left: auto; color: var(--muted); font-weight: 500; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; } .rv-l .rv-to b { display: inline; color: var(--ink); font-weight: 700; }
+.rv-sp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 16px 0 0; padding: 4px; border-radius: 20px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.rv-sp button { display: grid; justify-items: center; gap: 2px; min-height: 68px; padding: 9px 4px; border: 0; border-radius: 16px; background: none; color: var(--ink); font: inherit; cursor: pointer; transition: background-color .15s; } .rv-sp b { font-weight: 600; font-size: 16px; } .rv-sp small { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rv-sp .on { background: color-mix(in srgb, var(--ink) 13%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 75%, transparent); } :root[data-theme="light"] .rv-sp .on { background: #fff; } .rv-sp .sk { display: inline-block; width: 38px; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+html:root:root[data-theme] #panel .pfoot.rv-foot:not(#z) { grid-template-columns: minmax(0, 1fr); } #panel .rv-foot .btn { grid-column: 1 / -1; } html:root:root #panel .rv-foot .hold:not(#z) { width: 100% !important; max-width: none !important; margin: 0 !important; }
+@media (max-height: 700px) { .rv-top { padding: 0 0 10px; } .rv-top .cstack, .rv-top > .coin { margin-bottom: 3px; } .rv-top > .coin, .rv-top .cstack > .coin { width: 36px; height: 36px; } .rv-top b { font-size: 30px; } .rv-l > div { padding: 8px 0; } .rv-sp { margin-top: 10px; } .rv-sp button { min-height: 58px; padding: 6px 4px; } html:root:root #panel .rv .warn-n:not(#z) { padding: 9px 12px; margin-bottom: 10px; font-size: 14.5px; } }
+#panel .who-chip .who-k { margin-right: 4px; }
+@media (max-height: 700px) { #panel .rv { margin-top: -6px; } .rv-top { padding-bottom: 8px; } .rv-top b { font-size: 28px; } .rv-top small { font-size: 15.5px; } .rv-l > div { padding: 6px 0; font-size: 15.5px; } .rv-l dd small { margin-top: 0; } #panel .rv > *:not(.rv-top) { margin-top: 0 !important; } #panel .rv > .rv-sp { margin-top: 10px !important; } }
+/* (the number's line keeps its height whatever its size, so nothing around it moves) */
+.sc-n { height: calc(var(--max) * 1.14); line-height: calc(var(--max) * 1.14); }
+.sxc:not(.padded) .sc-det { top: auto; bottom: calc(100% + 8px); }
+#panel .pane.x-rv { display: flex; flex-direction: column; } #panel .pane.x-rv > * { flex: none; } html:root:root[data-theme] #panel .pane.x-rv > .pfoot.rv-foot:not(#z):not(#y) { margin-top: auto !important; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
