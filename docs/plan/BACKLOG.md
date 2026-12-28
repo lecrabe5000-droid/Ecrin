@@ -21,6 +21,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- **Mon Dec 28: a full afternoon, from 12 PM Eastern (owner's ask, Dec 27, late). Nothing for the owner before noon. The morning plan starts from this list.**
+  Claude, before noon: write the plan for the updated main network contracts (what each network holds, the app reading older contracts, a deploy script that refuses to replace a contract in use, exact cost); refresh `docs/security/admin-keys.md`; try the Polygon Amoy publish again.
+  Owner, from noon, in order: 1) read that plan and decide; 2) phone test of 0.30.206 (search); 3) store reviews: App Store, Google Play 0.30.206, Chrome 0.30.205; 4) guardian test on Sepolia; 5) the second multisig signer; 6) say whether Safe v2 starts, and with which phase.
+  If time is left: French Privacy and Terms, then received alerts for more coins.
 - **Sun Dec 27: the owner's day, about 3 h (owner's ask, Dec 26, late: a full day, no stalling). The morning plan starts from this list.**
   **Checked 12:50 UTC:** Google Play public is now 0.30.196 (updated Dec 26). App Store 0.30.110 still waiting for review (day 13). Chrome's review of 0.30.172
   can't be read from here (owner checks the dashboard). Alerts: every main network up to date. 0.30.201 on TestFlight and Google Play internal testing. No new
@@ -35,7 +39,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Morning, from 8:00 (about 1 h 05)
   1. **[P0] Today's yes or no answers, 10 min.** Everything Claude needs approved, asked in one message.
   - **0.30.205 (Dec 27, owner's phone notes): SHIPPED to the web and the phone test tracks.** New Explore search (best answer as a card with price and day line, live prices on every result, exact symbol first, recent coins kept on the device, field under the clock fixed); the earlier bottom bar is back (Wallet, Safe, Explore, round Swap), Activity behind the clock on Home; coins held in a Safe get their day line; a finger that scrolls lights nothing; more room and a shorter fade at the end of pages. Phone test passed (owner, Dec 27); submitted to the Chrome Web Store.
-  - **0.30.206 (Dec 27, owner: make the search smart): SHIPPED to the web and the phone test tracks.** Search understands spelling slips, nicknames, English and French, whole sentences ("send sol to mom", "prix du bitcoin"), contacts of every network, token and wallet addresses, .sol and .eth names; copies of known coins go last; a pasted recovery phrase or private key is never sent anywhere and gets a warning. Rules in `extension/src/smart.js`, tested. Google Play production waits for the owner's go.
+  - **0.30.206 (Dec 27, owner: make the search smart): SHIPPED to the web and the phone test tracks.** Search understands spelling slips, nicknames, English and French, whole sentences ("send sol to mom", "prix du bitcoin"), contacts of every network, token and wallet addresses, .sol and .eth names; copies of known coins go last; a pasted recovery phrase or private key is never sent anywhere and gets a warning. Rules in `extension/src/smart.js`, tested. Sent to Google Play production Dec 27 (owner's go), in Google's review.
   - **Before replacing any mainnet Safe contract:** check its native coin AND its tokens, and make the app keep showing an older contract that still holds something. Never replace one that isn't empty.
   2. **[P1] Phone test of 0.30.204 (includes 0.30.201 to 0.30.203, and the five new cards), 30 min.** Pages, swiping back, buttons, new Home, Explore, Activity; also copied words and keys leaving the clipboard after 60 s, and
      Android refusing screenshots of them. If it is good: the owner's go for Google Play production.
