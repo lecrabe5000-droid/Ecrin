@@ -1415,3 +1415,14 @@ FR_RE.unshift([/^(Bitcoin|XRP) Safe$/, "Safe $1"], [/^Your (Bitcoin|XRP) Safe is
   [/^Started\. Come back with your words (.+) to finish\. The old wallet can't take anything out meanwhile\.$/, "C'est lancé. Revenez avec vos mots $1 pour terminer. L'ancien portefeuille ne peut rien sortir d'ici là."],
   [/^Promises to yourself that can't be undone, for when you want protection from your own urges\. Once one is on, nothing turns it off: not you, not Ecrin\. The ones marked "waits first" start after (\d+) (days?|h), so nobody can lock your money with a stolen key\.$/, (_, n, u) => `Des promesses à vous-même qui ne peuvent pas être défaites, pour vous protéger de vos propres impulsions. Une fois activées, rien ne les désactive : ni vous, ni Ecrin. Celles marquées « attend d'abord » commencent après ${n} ${u[0] === "d" ? "jour" : "heure"}${n > 1 ? "s" : ""}, pour que personne ne puisse bloquer votre argent avec une clé volée.`],
   [/^Commitment: (.+)$/, "Engagement : $1"]);
+// ---- Safe v2 phase 3: watching a Safe
+Object.assign(FR, {
+  "to their own wallet": "vers son propre portefeuille", "ready": "prêt", "Checking their other coins…": "Vérification de ses autres cryptos…",
+  "Some coins couldn't be checked, so this list may be missing something.": "Certaines cryptos n'ont pas pu être vérifiées : il manque peut-être quelque chose à cette liste.",
+  "Only the owner can stop this one.": "Seul le propriétaire peut arrêter celui-ci.", "Check again": "Vérifier de nouveau",
+  "You're not this Safe's watcher": "Vous n'êtes pas le veilleur de ce Safe", "This Safe doesn't name you": "Ce Safe ne vous désigne pas",
+  "If its owner just added you, it starts after their waiting period. Otherwise they picked someone else, or removed you.": "Si son propriétaire vient de vous ajouter, votre rôle commence après son délai d'attente. Sinon, il a choisi quelqu'un d'autre, ou vous a retiré.",
+  "Its owner may have changed it.": "Son propriétaire l'a peut-être modifié.",
+});
+// (these come first: a looser pattern further up would only translate half of the line)
+FR_RE.unshift([/^to a trusted address, (.+)$/, "vers une adresse de confiance, $1"], [/^Watcher → none$/, "Veilleur → aucun"], [/^Watcher → (.+)$/, "Veilleur → $1"]);

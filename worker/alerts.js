@@ -58,8 +58,8 @@ export function suiSnap(j) {
   };
 }
 export const USDC = { unit: "USDC", decimals: 6 };
-// Solana's tags and the Ethereum contracts' Kind enum share this order; Safe v2 adds the last five.
-const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey"];
+// Solana's tags and the Ethereum contracts' Kind enum share this order; Safe v2 adds the last six.
+const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey", "SetCommit"];
 
 // ------------------------------------------------------------------ small helpers
 
@@ -339,8 +339,8 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
   const head = `<b>Ecrin · ${n.name}</b> · Safe <code>${esc(short(owner))}</code>${them ? (fr ? " (pas le vôtre)" : " (not yours)") : ""}\n\n`;
   const at = (x) => `${inTime(x, now, fr)} (${when(x, fr)})`, T = (en, f) => (fr ? f : en);
   if (role === "namedWatcher") {
-    if (e.type === "changeQueued") return { text: head + T(`<b>You're being made this Safe's watcher</b>\nFrom ${when(e.readyAt)}, you'll get its alerts and can stop withdrawals or freeze it. You can never move its money.`, `<b>Vous devenez le surveillant de ce Safe</b>\nÀ partir du ${when(e.readyAt, true)}, vous recevrez ses alertes et pourrez arrêter un retrait ou le geler. Vous ne pourrez jamais déplacer ses fonds.`) };
-    if (e.type === "changed") return { text: head + T("<b>You're now this Safe's watcher</b>\nOpen Ecrin to see it under Safes you look after.", "<b>Vous êtes maintenant le surveillant de ce Safe</b>\nOuvrez Ecrin pour le voir parmi les coffres dont vous vous occupez.") };
+    if (e.type === "changeQueued") return { text: head + T(`<b>You're being made this Safe's watcher</b>\nFrom ${when(e.readyAt)}, you'll get its alerts and can stop withdrawals or freeze it. You can never move its money.`, `<b>Vous devenez le veilleur de ce Safe</b>\nÀ partir du ${when(e.readyAt, true)}, vous recevrez ses alertes et pourrez arrêter un retrait ou le geler. Vous ne pourrez jamais déplacer ses fonds.`) };
+    if (e.type === "changed") return { text: head + T("<b>You're now this Safe's watcher</b>\nOpen Ecrin to see it under Safes you look after.", "<b>Vous êtes maintenant le veilleur de ce Safe</b>\nOuvrez Ecrin pour le voir parmi les coffres dont vous vous occupez.") };
     return null;
   }
   if (role === "namedHeir") return e.type === "changeQueued" ? { text: head + T(`<b>You're being named for this Safe's lost access protection</b>\nIf its owner stops using it for ${months(e.value.inactivity)}, you can claim it.`, `<b>Vous êtes désigné pour la protection en cas de perte d'accès de ce Safe</b>\nSi son propriétaire ne l'utilise plus pendant ${months(e.value.inactivity, true)}, vous pourrez le réclamer.`) } : null;
@@ -348,7 +348,7 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
     case "rescueRequested":
       return { urgent: true, text: head + (them
         ? T(`<b>A rescue is moving this Safe</b>\nTo <code>${esc(short(e.to))}</code> ${at(e.readyAt)}, with the owner's rescue key.\n\nIf they didn't ask for it, open Ecrin and stop it.`, `<b>Une récupération déplace ce Safe</b>\nVers <code>${esc(short(e.to))}</code> ${at(e.readyAt)}, avec la clé de secours du propriétaire.\n\nS'il ne l'a pas demandé, ouvrez Ecrin et arrêtez-la.`)
-        : T(`<b>Your Safe is being moved</b>\nTo <code>${esc(short(e.to))}</code> ${at(e.readyAt)}, with your rescue key. Your wallet is frozen meanwhile.\n\n<b>Not you?</b> Ask your watcher to stop it, or stop it yourself with your rescue key in Ecrin.`, `<b>Votre Safe est en train d'être déplacé</b>\nVers <code>${esc(short(e.to))}</code> ${at(e.readyAt)}, avec votre clé de secours. Votre portefeuille est gelé d'ici là.\n\n<b>Pas vous?</b> Demandez à votre surveillant de l'arrêter, ou arrêtez-la avec votre clé de secours dans Ecrin.`)) };
+        : T(`<b>Your Safe is being moved</b>\nTo <code>${esc(short(e.to))}</code> ${at(e.readyAt)}, with your rescue key. Your wallet is frozen meanwhile.\n\n<b>Not you?</b> Ask your watcher to stop it, or stop it yourself with your rescue key in Ecrin.`, `<b>Votre Safe est en train d'être déplacé</b>\nVers <code>${esc(short(e.to))}</code> ${at(e.readyAt)}, avec votre clé de secours. Votre portefeuille est gelé d'ici là.\n\n<b>Pas vous?</b> Demandez à votre veilleur de l'arrêter, ou arrêtez-la avec votre clé de secours dans Ecrin.`)) };
     case "rescueCancelled": return { text: head + T("<b>The rescue was stopped</b>\nThe Safe stays where it was.", "<b>La récupération a été arrêtée</b>\nLe Safe reste où il était.") };
     case "claimStarted":
       if (role === "heir") return { text: head + T(`<b>Your claim started</b>\nYou can take this Safe over ${at(e.readyAt)}, unless its owner shows up.`, `<b>Votre réclamation a commencé</b>\nVous pourrez reprendre ce Safe ${at(e.readyAt)}, sauf si son propriétaire se manifeste.`) };
@@ -356,9 +356,9 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
         ? T(`<b>Someone is claiming this Safe</b>\nIts heir can take it over ${at(e.readyAt)}. You can stop the claim once, in Ecrin.`, `<b>Quelqu'un réclame ce Safe</b>\nSon héritier pourra le reprendre ${at(e.readyAt)}. Vous pouvez arrêter la réclamation une fois, dans Ecrin.`)
         : T(`<b>Your heir started a claim</b>\nThey can take your Safe over ${at(e.readyAt)}.\n\n<b>Still here?</b> Open Ecrin and tap I'm still here: it stops the claim.`, `<b>Votre héritier a commencé une réclamation</b>\nIl pourra reprendre votre Safe ${at(e.readyAt)}.\n\n<b>Toujours là?</b> Ouvrez Ecrin et touchez Je suis toujours là : ça arrête la réclamation.`)) };
     case "claimCancelled": return { text: head + T("<b>The claim was stopped</b>", "<b>La réclamation a été arrêtée</b>") };
-    case "frozen": return { text: head + (them ? T(`<b>Frozen</b>\nNothing can leave this Safe until ${when(e.until)}.`, `<b>Gelé</b>\nRien ne peut sortir de ce Safe avant le ${when(e.until, true)}.`) : T(`<b>Your watcher froze your Safe</b>\nNothing can leave it until ${when(e.until)}.`, `<b>Votre surveillant a gelé votre Safe</b>\nRien ne peut en sortir avant le ${when(e.until, true)}.`)) };
-    case "watcherCancelled": return them ? null : { text: head + T("<b>Your watcher stopped a withdrawal</b>\nThe money stays in your Safe.", "<b>Votre surveillant a arrêté un retrait</b>\nL'argent reste dans votre Safe.") };
-    case "rescueKeyDisabled": return { urgent: !them, text: head + T("<b>The rescue key was switched off</b>\nBy the watcher. Set new rescue words in Ecrin.", "<b>La clé de secours a été désactivée</b>\nPar le surveillant. Créez une nouvelle clé de secours dans Ecrin.") };
+    case "frozen": return { text: head + (them ? T(`<b>Frozen</b>\nNothing can leave this Safe until ${when(e.until)}.`, `<b>Gelé</b>\nRien ne peut sortir de ce Safe avant le ${when(e.until, true)}.`) : T(`<b>Your watcher froze your Safe</b>\nNothing can leave it until ${when(e.until)}.`, `<b>Votre veilleur a gelé votre Safe</b>\nRien ne peut en sortir avant le ${when(e.until, true)}.`)) };
+    case "watcherCancelled": return them ? null : { text: head + T("<b>Your watcher stopped a withdrawal</b>\nThe money stays in your Safe.", "<b>Votre veilleur a arrêté un retrait</b>\nL'argent reste dans votre Safe.") };
+    case "rescueKeyDisabled": return { urgent: !them, text: head + T("<b>The rescue key was switched off</b>\nBy the watcher. Set new rescue words in Ecrin.", "<b>La clé de secours a été désactivée</b>\nPar le veilleur. Créez une nouvelle clé de secours dans Ecrin.") };
     case "moved":
       if (role === "newOwner") return { text: head + T("<b>This Safe is now yours</b>\nEverything in it came with its rules.", "<b>Ce Safe est maintenant à vous</b>\nTout ce qu'il contient est arrivé avec ses règles.") };
       return { text: head + T(`<b>The Safe moved</b>\nIt now belongs to <code>${esc(short(e.to))}</code>.`, `<b>Le Safe a changé de propriétaire</b>\nIl appartient maintenant à <code>${esc(short(e.to))}</code>.`) };
@@ -366,13 +366,20 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
   // Withdrawals and rule changes, for a watcher: the same news, about someone else's Safe, with what they can do.
   if (them) {
     if (role !== "watcher" || (e.type !== "requested" && e.type !== "changeQueued")) return null;
-    const what = e.type === "requested" ? T("<b>A withdrawal was requested</b>", "<b>Un retrait a été demandé</b>") : T("<b>A rule change was requested</b>", "<b>Un changement de règle a été demandé</b>");
+    // what's leaving and where to, or which rule: enough to know whether to ask them about it
+    const a = e.asset || n, fmt = (u) => `${fr ? coin(u, a.decimals).replace(".", ",") : coin(u, a.decimals)} ${a.unit}`; if (e.asset) fmt.unit = a.unit;
+    const own = e.dest && String(e.dest).toLowerCase() === String(owner).toLowerCase();
+    const what = e.type === "requested" ? `${T("<b>A withdrawal was requested</b>", "<b>Un retrait a été demandé</b>")}\n${esc(fmt(e.amount))} ${own ? T("to their own wallet", "vers son propre portefeuille") : `${T("to", "vers")} <code>${esc(short(e.dest))}</code>`}`
+      : `${T("<b>A rule change was requested</b>", "<b>Un changement de règle a été demandé</b>")}\n${esc(changeWords(e.kind, e.value, fmt, fr))}`;
     return { urgent: true, text: head + `${what}\n${T(`It can happen ${at(e.readyAt)}.`, `Il peut avoir lieu ${at(e.readyAt)}.`)}\n\n<b>${T("Not them?", "Pas eux?")}</b> ${T("Open Ecrin to stop it.", "Ouvrez Ecrin pour l'arrêter.")}` };
   }
   return message(e, { net, owner, now, lang });
 }
 
 // ------------------------------------------------------------------ words
+
+const COMMITS = [[1, "trusted sends always wait", "les envois de confiance attendent toujours"], [2, "no shorter delays", "pas de délais plus courts"], [4, "no higher daily limits", "pas de limites quotidiennes plus hautes"],
+  [8, "your guardian approves any loosening", "votre gardien approuve tout assouplissement"], [16, "betting-site warning always on", "alerte sur les sites de paris toujours active"]];
 
 function changeWords(kind, value, fmt, fr) {
   const w = (v) => words(v, fr);
@@ -386,11 +393,15 @@ function changeWords(kind, value, fmt, fr) {
     case "RemoveTrusted": return fr ? `Adresse de confiance retirée : ${short(value)}` : `Trusted address removed: ${short(value)}`;
     case "SetTrustedWaits": return value !== "0" ? (fr ? "Les envois de confiance attendent aussi" : "Trusted sends also wait") : fr ? "Les envois de confiance redeviennent immédiats" : "Trusted sends are instant again";
     case "SetNoExit": return value !== "0" ? (fr ? "Aucune sortie d'urgence" : "No emergency exit") : fr ? "Sortie d'urgence rétablie" : "Emergency exit back on";
-    case "SetWatcher": return value ? (fr ? `Surveillant : ${short(value)}` : `Watcher: ${short(value)}`) : fr ? "Surveillant retiré" : "Watcher removed";
+    case "SetWatcher": return value ? (fr ? `Veilleur : ${short(value)}` : `Watcher: ${short(value)}`) : fr ? "Veilleur retiré" : "Watcher removed";
     case "SetHeir": return value ? (fr ? `Protection en cas de perte d'accès : ${short(value.heir)}, après ${months(value.inactivity, fr)} sans activité` : `Lost access protection: ${short(value.heir)}, after ${months(value.inactivity)} without activity`) : fr ? "Protection en cas de perte d'accès retirée" : "Lost access protection removed";
     case "SetRescueKey": return value ? (fr ? "Nouvelle clé de secours" : "New rescue key") : fr ? "Clé de secours retirée" : "Rescue key removed";
+    case "SetCommit": { // the switches that can never be undone, as the contract packs them (one bit each)
+      const on = COMMITS.filter(([bit]) => Number(value) & bit).map((x) => (fr ? x[2] : x[1])).join(", ");
+      return fr ? `Règles définitives : ${on || "aucune"}` : `Rules for good: ${on || "none"}`;
+    }
   }
-  return kind;
+  return fr ? "Une règle de votre Safe" : "A rule of your Safe"; // never a code name
 }
 
 /**
@@ -405,6 +416,12 @@ export function alertLink(event, net, site = "https://ecrinprotocol.app", owner 
   if (event.type === "requested") return { label: cancel, url: `${base}&act=cancel-w&id=${event.id}&asset=${asset}${who}` };
   if (event.type === "changeQueued") return { label: cancel, url: `${base}&act=cancel-c&id=${event.id}&asset=${asset}${who}` };
   return { label: open, url: base };
+}
+
+/** For a watcher or an heir: the wallet's own page about the Safe they look after, where they can stop what's waiting. */
+export function lookLink(event, net, site = "https://ecrinprotocol.app", owner = "", role = "watcher", lang = "en") {
+  const t = event.asset?.token && event.asset.unit !== "USDC" ? `&asset=tok:${String(event.asset.token).toLowerCase()}` : "";
+  return { label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${site}/wallet/?net=${net}&act=watch&as=${/heir/i.test(role) ? "heir" : "watcher"}&o=${encodeURIComponent(owner)}${t}` };
 }
 
 /** The buttons under an alert: the item itself, and for anything that could be an attack, a freeze. */

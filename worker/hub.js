@@ -47,7 +47,7 @@ import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushE
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
-import { alertLinks, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES } from "./alerts.js";
+import { alertLinks, lookLink, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
 // The Bitcoin and XRP Safes (kept by the co-signer, ./cosafe): alerts follow each Safe's own address on its own network.
@@ -980,7 +980,8 @@ export class AlertHub extends DurableObject {
         for (const [addr, role] of who) {
           const a = addr.toLowerCase();
           if (!subs.has(a)) continue;
-          const open = (lang) => [{ label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/app?net=${net}&tab=vault` }];
+          // (a new owner opens their own Safe; a watcher or an heir opens the wallet's page about this one)
+          const open = (lang) => [role === "newOwner" ? { label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/wallet/?net=${net}&go=vault` } : lookLink(d.event, net, SITE, d.event.type === "moved" ? d.event.to : d.owner, role, lang)];
           await this.notify(net, { col: "owner", val: a }, (lang) => {
             const m = messageV2(d.event, { net, owner: d.owner, role, now, lang });
             return m && { ...m, links: role === "owner" ? alertLinks(d.event, net, SITE, d.owner, lang) : open(lang) };

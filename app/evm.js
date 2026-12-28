@@ -236,10 +236,35 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     };
   })() : null;
 
+  /** Past events of the contract. Asks for the whole range first (events of one owner are few); a server that refuses
+   *  a range that long is asked again in shorter ones. Throws when even short ranges fail: never a partial answer. */
+  async function logsOf(filter, from, to) {
+    const out = []; let step = Math.max(1, to - from + 1), at = from;
+    while (at <= to) {
+      const end = Math.min(to, at + step - 1);
+      try { out.push(...(await contract.queryFilter(filter, at, end))); at = end + 1; }
+      catch (e) { if (step <= 2000) throw e; step = step > 50_000 ? 50_000 : step > 10_000 ? 10_000 : 2000; }
+    }
+    return out;
+  }
+
   /** Safe v2: the watcher, heir and rescue key of a Safe, and what each of them can do. Times in seconds. */
   const roles = EVM.v2 ? {
     chainId: Number(EVM.chainId), contract: EVM.address,
     vault: (owner) => fetchVault(owner),
+    /** Every token that was ever put in this Safe, so someone watching it can see each one leave. The Safe keeps its
+     *  tokens when it changes wallets, so what its earlier owners put in counts too. `known` = an earlier answer. */
+    async tokensOf(owner, known = null) {
+      const latest = await read.getBlockNumber(), born = Number(EVM.fromBlock || 0), from = known ? known.next : born;
+      const tokens = new Set(known?.tokens || []); let owners = known?.owners || null;
+      if (!owners) {
+        owners = [H(owner)];
+        for (let i = 0; i < 16; i++) { const m = (await logsOf(contract.filters.SafeMoved(null, null, owners.at(-1)), born, latest)).at(-1); if (!m || owners.includes(m.args.from)) break; owners.push(m.args.from); }
+      }
+      if (from <= latest) for (const o of owners) for (const l of await logsOf(contract.filters.TokenDeposited(o), from, latest)) tokens.add(String(l.args.token).toLowerCase());
+      return { tokens: [...tokens], owners, next: Math.max(from, latest + 1) };
+    },
+    tokenVault: (owner, t) => token(t).fetch(owner),
     async fetch(owner) {
       const o = H(owner);
       if (!(await contract.hasVault(o))) return null;
@@ -277,18 +302,15 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       }
       return (await contract.hasVault(owner)) ? new Addr(owner) : null;
     },
-    /** Safes where `me` is the watcher or the heir now: [{ owner, as: "watcher" | "heir" }]. Reads the contract's history in steps. */
-    async findMine(me, step = 9000) {
+    /** Safes where `me` is the watcher or the heir now: [{ owner, as: "watcher" | "heir" }]. Reads the contract's history. */
+    async findMine(me) {
       const m = H(me).toLowerCase(), latest = await read.getBlockNumber(), from = Number(EVM.fromBlock || 0), seen = new Set();
       const W = KINDS.indexOf("SetWatcher"), Hk = KINDS.indexOf("SetHeir");
-      for (let a = from; a <= latest; a += step) {
-        const logs = await contract.queryFilter(contract.filters.ChangeApplied(), a, Math.min(latest, a + step - 1));
-        for (const l of logs) if ([W, Hk].includes(Number(l.args.kind)) && String(l.args.addr).toLowerCase() === m) seen.add(l.args.owner);
-      }
+      for (const l of await logsOf(contract.filters.ChangeApplied(), from, latest)) if ([W, Hk].includes(Number(l.args.kind)) && String(l.args.addr).toLowerCase() === m) seen.add(l.args.owner);
       const out = [];
       for (let owner of seen) {
         // follow a move (rescue or takeover) to where the Safe is now
-        for (let hops = 0; hops < 16; hops++) { let moved = null; for (let a = from; a <= latest; a += step) { const x = await contract.queryFilter(contract.filters.SafeMoved(null, owner), a, Math.min(latest, a + step - 1)); if (x.length) moved = x.at(-1); } if (!moved) break; owner = moved.args.to; }
+        for (let hops = 0; hops < 16; hops++) { const moved = (await logsOf(contract.filters.SafeMoved(null, owner), from, latest)).at(-1); if (!moved) break; owner = moved.args.to; }
         if (!(await contract.hasVault(owner))) continue;
         const r = await contract.getRoles(owner);
         if (String(r.watcher).toLowerCase() === m) out.push({ owner: new Addr(owner), as: "watcher" });
@@ -301,6 +323,8 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       freeze: (owner) => tx((c) => c.watcherFreeze(H(owner))),
       cancelWithdrawal: (owner, id) => tx((c) => c.watcherCancelWithdrawal(H(owner), id)),
       cancelChange: (owner, id) => tx((c) => c.watcherCancelChange(H(owner), id)),
+      cancelTokenWithdrawal: (owner, t, id) => tx((c) => c.watcherCancelTokenWithdrawal(H(owner), H(t), id)),
+      cancelTokenChange: (owner, t, id) => tx((c) => c.watcherCancelTokenChange(H(owner), H(t), id)),
       cancelClaim: (owner) => tx((c) => c.watcherCancelClaim(H(owner))),
       cancelRescue: (owner) => tx((c) => c.watcherCancelRescue(H(owner))),
       disableRescueKey: (owner) => tx((c) => c.watcherDisableRescueKey(H(owner))),

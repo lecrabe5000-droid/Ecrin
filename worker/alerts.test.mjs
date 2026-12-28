@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 // Tests for worker/alerts.js. Run from evm/ (it borrows ethers from there): node ../worker/alerts.test.mjs
 import { createRequire } from "node:module";
-import { decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES, alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC, NETS, suiSnap, WALLET_NETS } from "./alerts.js";
+import { decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES, alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC, NETS, suiSnap, WALLET_NETS, lookLink } from "./alerts.js";
 
 const require = createRequire(new URL("../evm/package.json", import.meta.url));
 const { ethers } = require("ethers");
@@ -226,6 +227,24 @@ test("alerts speak French to French subscribers", () => {
     const m = messageV2(d.event, { net: "eth", owner: O, role: "watcher", now: 1_899_000_000 });
     ok(m.urgent && /withdrawal was requested/.test(m.text) && /Not them/.test(m.text), m.text);
     eq(messageV2(d.event, { net: "eth", owner: O, role: "heir" }), null);
+  });
+  test("a watcher is told how much leaves and where, or which rule changes, in both languages", () => {
+    const w = decodeV2Log(log("WithdrawalQueued", [O, 7, X, 5n * 10n ** 17n, 1_900_000_000])), say = (d, lang) => messageV2(d.event, { net: "eth", owner: O, role: "watcher", now: 1_899_000_000, lang }).text;
+    ok(/0\.5 ETH to <code>0x44/.test(say(w, "en")), say(w, "en")); ok(/0,5 ETH vers <code>0x44/.test(say(w, "fr")), say(w, "fr"));
+    ok(/to their own wallet/.test(say(decodeV2Log(log("WithdrawalQueued", [O, 8, O, 1n, 1_900_000_000])), "en")));
+    ok(/Withdrawals wait 1 day/.test(say(decodeV2Log(log("ChangeQueued", [O, 3, 0, 86400, ethers.ZeroAddress, 1_900_000_000])), "en")));
+  });
+  test("every rule the contract knows has plain words, never a code name", () => {
+    const zero = ethers.ZeroAddress, src = readFileSync(new URL("../evm/contracts/EcrinSafe.sol", import.meta.url), "utf8"), kinds = src.match(/enum Kind \{([^}]+)\}/)[1].split(",").map((x) => x.trim());
+    eq(kinds.length, 13);
+    kinds.forEach((k, i) => { const d = decodeV2Log(log("ChangeQueued", [O, 3, i, k === "SetHeir" ? (180n * 86400n) | ((90n * 86400n) << 64n) : 86400, ["SetGuardian", "AddTrusted", "RemoveTrusted", "SetWatcher", "SetHeir"].includes(k) ? X : zero, 1_900_000_000]));
+      eq(d.event.kind, k); for (const role of ["owner", "watcher"]) for (const lang of ["en", "fr"]) { const m = messageV2(d.event, { net: "eth", owner: O, role, now: 1_899_000_000, lang }).text; ok(!/\bSet[A-Z]|TrustedW|undefined|AddTrusted|RemoveTrusted/.test(m), `${k} ${role} ${lang}: ${m}`); } });
+    const c = messageV2(decodeV2Log(log("ChangeQueued", [O, 3, 12, 10, zero, 1_900_000_000])).event, { net: "eth", owner: O, role: "owner", now: 1_899_000_000 }).text;
+    ok(/no shorter delays, your guardian approves any loosening/.test(c), c);
+  });
+  test("a watcher's button opens the Safe they watch, with the coin that's leaving", () => {
+    eq(lookLink({ type: "frozen" }, "base", undefined, O, "watcher").url, `https://ecrinprotocol.app/wallet/?net=base&act=watch&as=watcher&o=${O}`);
+    ok(lookLink({ asset: { unit: "LINK", decimals: 18, token: X } }, "base", undefined, O, "watcher").url.endsWith(`&asset=tok:${X.toLowerCase()}`)); ok(/as=heir/.test(lookLink({}, "eth", undefined, O, "namedHeir", "fr").url));
   });
   test("a move tells the old and the new owner", () => {
     const d = decodeV2Log(log("SafeMoved", [1, O, X, false]));

@@ -1,6 +1,6 @@
 // Ecrin service worker: makes the app installable and keeps its shell available on a bad connection.
 // Network first for everything; the cache is only a fallback. Never caches the API or other origins.
-const CACHE = "ecrin-v417";
+const CACHE = "ecrin-v418";
 const SHELL = ["/app", "/app.css", "/dapp.js", "/chain.js", "/evm.js", "/vault.js", "/config.js", "/config-evm.js", "/deployments-evm.js", "/deployments-evm-v2.js", "/config-tokens.js", "/config-wc.js", "/i18n.js", "/theme.js", "/vendor/solana-web3.min.js", "/vendor/ethers.umd.min.js", "/icon2-192.png",
   "/wallet/wallet.css", "/wallet/wallet.js", "/wallet/theme-boot.js", "/wallet/sw-reg.js"]; // the phone wallet always has a copy to fall back on
 
@@ -38,8 +38,10 @@ self.addEventListener("notificationclick", (e) => {
   e.waitUntil(openWith().then((app) => {
     if (app === "wallet") return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => new URL(c.url).pathname.startsWith("/wallet"));
-      if (open) { open.navigate("/wallet/?go=vault").catch(() => {}); return open.focus(); }
-      return self.clients.openWindow("/wallet/?go=vault");
+      // an alert about a Safe you look after opens that Safe's page; any other opens your own Safe
+      const u = String(e.notification.data?.url || ""), to = /^https:\/\/ecrinprotocol\.app\/wallet\/\?[^#]*\bact=watch\b/.test(u) ? u.slice("https://ecrinprotocol.app".length) : "/wallet/?go=vault";
+      if (open) { open.navigate(to).catch(() => {}); return open.focus(); }
+      return self.clients.openWindow(to);
     });
     return openApp(e);
   }));

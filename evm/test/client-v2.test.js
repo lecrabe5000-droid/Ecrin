@@ -74,6 +74,27 @@ describe("app/evm.js client on Safe v2", () => {
     expect(r.frozenUntil - (await time.latest())).to.be.closeTo(72 * 3600, 5);
   });
 
+  it("shows the watcher every token in the Safe, and lets them stop each one leaving", async () => {
+    const T = await ethers.getContractFactory("TestToken"), a = await T.deploy("AAA", 0), b = await T.deploy("BBB", 0), A = await a.getAddress(), B = await b.getAddress();
+    for (const [t, ad, n] of [[a, A, 500n], [b, B, 70n]]) { await t.mint(owner.address, n); await me.token(ad).ops.deposit(n); }
+    const seen = await wc.roles.tokensOf(owner.address);
+    expect(seen.tokens.sort()).to.deep.equal([A, B].map((x) => x.toLowerCase()).sort());
+    await time.increase(8 * DAY); // (the freeze of the test above is over)
+    await me.token(A).ops.requestWithdrawal(bank.address, 200n);
+    const v = await wc.roles.tokenVault(owner.address, A);
+    expect(v.withdrawals.map((w) => [w.raw, String(w.dest)])).to.deep.equal([[200n, bank.address]]);
+    await wc.roles.ops.cancelTokenWithdrawal(owner.address, A, v.withdrawals[0].id);
+    expect((await wc.roles.tokenVault(owner.address, A)).withdrawals.length).to.equal(0);
+    // a token limit being loosened, too
+    await me.token(B).ops.proposeLimit(5n); await me.token(B).ops.proposeLimit(null);
+    const c = (await wc.roles.tokenVault(owner.address, B)).changes; expect(c.length).to.equal(1);
+    await wc.roles.ops.cancelTokenChange(owner.address, B, c[0].id);
+    expect((await wc.roles.tokenVault(owner.address, B)).changes.length).to.equal(0);
+    // asked again later, it reads only what's new and keeps what it knew
+    const c2 = await T.deploy("CCC", 0), C = await c2.getAddress(); await c2.mint(owner.address, 3n); await me.token(C).ops.deposit(3n);
+    const again = await wc.roles.tokensOf(owner.address, seen); expect(again.tokens.length).to.equal(3); expect(again.next).to.be.greaterThan(seen.next);
+  });
+
   it("lets the heir claim after the inactivity period and take the Safe over", async () => {
     await time.increase(180 * DAY);
     await hc.roles.ops.startClaim(owner.address);
@@ -87,6 +108,11 @@ describe("app/evm.js client on Safe v2", () => {
     const v = await me.fetchVault(fresh);
     expect(v.balance).to.equal(1e9);
   });
+  it("still finds every token after the Safe moved to another wallet", async () => {
+    const fresh = (await ethers.getSigners())[6], r = await wc.roles.tokensOf(fresh.address);
+    expect(r.tokens.length).to.equal(3); expect(r.owners.map(String)).to.deep.equal([fresh.address, owner.address]);
+  });
+
   it("reads the strict options and commitments, and sets them the way the wallet does", async () => {
     const [, , , , other] = await ethers.getSigners(), EVM = { chainId: 31337, address: await me.roles.contract, v2: true };
     const me2 = mod.createEvmClient({ ethers, EVM, readProvider: ethers.provider, getSigner: async () => other });

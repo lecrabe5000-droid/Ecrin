@@ -534,7 +534,7 @@ function evmEngine({ ethers, acct, N, dev }) {
     /** The contract this Safe is on right now, and the block it was deployed in. */
     get safeAt() { return client ? { address: (gen.get(client) || E).address, fromBlock: Number((gen.get(client) || E).fromBlock || 0) } : null; },
     /** The v2 contract's roles whichever contract this wallet's own Safe is on: for rescuing another wallet's Safe here. */
-    get v2() { return c2?.roles ? { ...c2.roles, accept: (owner) => c2.roles.acceptSig(owner, wallet, wallet.address) } : null; },
+    get v2() { return c2?.roles ? { ...c2.roles, accept: (owner) => c2.roles.acceptSig(owner, wallet, wallet.address), tokInfo } : null; },
     reserve: async (asset, speed) => (asset === "native" ? gasUnits(21_000, speed) : 0),
     feeText: () => "a little " + N.unit + " for gas",
     /** Today's fee for a plain send, in the network's coin: the current gas price times a transfer's gas (a token: about 65,000). */

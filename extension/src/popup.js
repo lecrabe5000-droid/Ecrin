@@ -483,6 +483,7 @@ async function runLink() {
   let q; try { q = new URL(url, location.href).searchParams; } catch (_) { return; }
   const k = q.get("net"), act = q.get("act"), id = Number(q.get("id")), qa = String(q.get("asset") || ""), a = qa === "usdc" ? "usdc" : /^tok:0x[0-9a-f]{40}$/i.test(qa) ? qa.toLowerCase() : "native";
   if (act === "cancel-c") return openPanel("rules");
+  if (act === "watch") { const o = String(q.get("o") || ""), as = q.get("as") === "heir" ? "heir" : "watcher"; if (NETS[k]?.fam !== "evm" || !validFor("evm", o)) return openPanel("vault"); return openPanel("watch", { k, o, as, t: a.startsWith("tok:") ? tokAddrOf(a) : null }); }
   openPanel("vault");
   if (act !== "cancel-w" || !k || !NETS[k] || !Number.isFinite(id)) return;
   let w = null;
@@ -5493,8 +5494,8 @@ const actions = {
     if (sure && !yesNo(sure)) return;
     P.busy = true; renderPanel();
     try { const e = await v2Eng(P.k), o = e.v2.ops;
-      if (op === "finishClaim") await o.finishClaim(P.o, ACCT.evm.address); else if (id != null) await o[op](P.o, id); else await o[op](P.o);
-      toast({ freeze: "Safe frozen for 72 hours", cancelWithdrawal: "Withdrawal stopped", cancelChange: "Change stopped", cancelRescue: "Rescue stopped", cancelClaim: "Claim stopped", disableRescueKey: "Rescue key switched off", startClaim: "Claim started", finishClaim: "The Safe is yours" }[op] || "Done", "win");
+      if (op === "finishClaim") await o.finishClaim(P.o, ACCT.evm.address); else if (el.dataset.t) await o[op](P.o, el.dataset.t, id); else if (id != null) await o[op](P.o, id); else await o[op](P.o);
+      toast({ freeze: "Safe frozen for 72 hours", cancelWithdrawal: "Withdrawal stopped", cancelTokenWithdrawal: "Withdrawal stopped", cancelChange: "Change stopped", cancelTokenChange: "Change stopped", cancelRescue: "Rescue stopped", cancelClaim: "Claim stopped", disableRescueKey: "Rescue key switched off", startClaim: "Claim started", finishClaim: "The Safe is yours" }[op] || "Done", "win");
       if (op === "finishClaim") { S.people = null; S.all = null; closePanel(); await refresh(); await loadAll(); return render(); }
     } catch (e) { toast(errText(e), "err"); }
     P.busy = false; P.data = null; renderPanel();
@@ -5857,7 +5858,8 @@ const actions = {
     if (P.quiz.some((x) => !x.ok)) return;
     S.backup = { ...S.backup, done: true }; await local.set({ backup: S.backup }); P.words = P.quiz = null; P.step = "done"; renderPanel(); render(); haptic("success"); },
   // Back to where the check was started: Recovery phrase, or Home when it came from the reminder.
-  "watch-retry": () => { const P = S.panel; if (P?.p !== "watch") return; P.err = null; renderPanel(); },
+  "watch-retry": () => { const P = S.panel; if (P?.p !== "watch") return; P.err = null; P.data = null; P.toks = null; renderPanel(); },
+  "watch-toks": () => { const P = S.panel; if (P?.p !== "watch") return; watchToks(P); renderPanel(); },
   "bk-close": () => { S.panel.step = "form"; goBack(); },
   "pk-open": (el) => { S.panel.ki = +el.dataset.i; renderPanel(); }, "pk-list": () => { S.panel.ki = null; renderPanel(); },
   // Later on the words screen at setup: the wallet opens now; the words are shown and checked when real coins arrive.
@@ -8983,25 +8985,51 @@ function peopleCards() {
   const list = S.people?.list || []; if (!list.length) return "";
   return vtSec("Safes you look after", "", list.map((x) => vtRow(x.as === "watcher" ? "eye" : "heir", esc(short(x.owner)), `<span>${x.as === "watcher" ? "You're their watcher" : "You'd inherit it"}</span> · <span>${esc(NETS[x.k].name)}</span>`, `data-act="panel" data-p="watch" data-k="${x.k}" data-o="${esc(x.owner)}" data-as="${x.as}"`)).join(""));
 }
+/** A token amount from its exact base units, as shown. */
+const tokUnits = (raw, dec) => (Number(raw) / 10 ** Number(dec)).toLocaleString(numLoc(), { maximumFractionDigits: Math.min(Number(dec), 6) });
+/** The other coins in a Safe you watch: every token it ever took in, and what's waiting for each. What was found is kept
+ *  on this device, so the next look only reads what's new. A coin that can't be read is said, never left out quietly. */
+async function watchToks(P) {
+  if (P.toks?.busy) return; P.toks = { ...(P.toks || {}), busy: true, err: null };
+  const id = `${P.k}:${String(P.o).toLowerCase()}`, kept = (await local.get("watchToks")).watchToks || {};
+  let list = [], err = null;
+  try {
+    const v2 = (await v2Eng(P.k)).v2; let had = kept[id] || null, seen = had?.at === v2.contract ? had : null;
+    try { seen = { ...(await v2.tokensOf(P.o, seen)), at: v2.contract }; await local.set({ watchToks: { ...kept, [id]: seen } }); } catch (_) { err = true; } // still show the ones already known
+    const usdc = String(NETS[P.k].usdc || NETS[P.k].E?.usdc || "").toLowerCase(), hint = String(P.t || "").toLowerCase();
+    const all = [...new Set([usdc, hint, ...(seen?.tokens || [])].filter((x) => /^0x[0-9a-f]{40}$/.test(x)))];
+    await Promise.all(all.map(async (ad) => { try { const v = await v2.tokenVault(P.o, ad); if (!v || (!v.raw.balance && !v.withdrawals.length && !v.changes.length)) return;
+      const i = ad === usdc ? { sym: "USDC", dec: 6 } : await v2.tokInfo(ad); list.push({ ...v, addr: ad, sym: i.sym, dec: i.dec, known: ad === usdc }); } catch (_) { err = true; } }));
+  } catch (_) { err = true; }
+  P.toks = { list: list.sort((a, b) => a.sym.localeCompare(b.sym)), err, busy: false }; if (S.panel === P) renderPanel();
+}
 function watchView() {
   const P = S.panel, N = NETS[P.k], title = P.as === "watcher" ? "Watching a Safe" : "A Safe you'd inherit";
+  const me = ACCT?.evm?.address;
   // the network's own clock (what the contract checks), not the phone's
   const t = P.data ? P.data.t0 + Math.floor((Date.now() - P.data.at) / 1000) : now();
   if (!P.data) { if (!P.loading && !P.err) { P.loading = true; // a failed read waits for "Try again": retrying on every redraw froze the screen
-    (async () => { try { const e = await v2Eng(P.k); const [roles, v, t0] = await Promise.all([e.v2.fetch(P.o), e.v2.vault(P.o), e.chainTime().catch(() => now())]); P.data = { roles, v, t0, at: Date.now() }; } catch (e) { P.err = errText(e).replace(/ and nothing was sent\. Try again in a moment\.$/, ". Try again in a moment."); } P.loading = false; if (S.panel === P) renderPanel(); })(); }
+    (async () => { try { const e = await v2Eng(P.k); const [roles, v, t0] = await Promise.all([e.v2.fetch(P.o), e.v2.vault(P.o), e.chainTime().catch(() => now())]); P.data = { roles, v, t0, at: Date.now() }; if (P.as === "watcher") watchToks(P); } catch (e) { P.err = errText(e).replace(/ and nothing was sent\. Try again in a moment\.$/, ". Try again in a moment."); } P.loading = false; if (S.panel === P) renderPanel(); })(); }
     return `${phead(title)}${P.err ? `<p class="co-err pad">${esc(P.err)}</p><button class="btn" data-act="watch-retry">Try again</button>` : `<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`}`; }
   const { roles: r, v } = P.data, day = (s) => new Date(s * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const b = (act, label, extra = "", pri = false) => `<button class="btn ${pri ? "primary" : ""}" data-act="${act}" ${extra} ${P.busy ? "disabled" : ""}>${label}</button>`;
-  const head = `<div class="ap-card w-head"><span class="sx-k">${esc(short(P.o))} · ${esc(N.name)}</span><b class="sx-fig">${amt(v?.balance || 0, "native")} ${N.unit}</b>
+  // the role is read from the Safe itself, never taken from the link or the list that brought you here
+  if (!r || !v || String(P.as === "watcher" ? r.watcher : r.heir || "").toLowerCase() !== String(me || "").toLowerCase()) return `${phead(title)}<div class="pad-x"><div class="ap-card"><b>${P.as === "watcher" ? "You're not this Safe's watcher" : "This Safe doesn't name you"}</b><p class="sub">${P.as === "watcher" ? "If its owner just added you, it starts after their waiting period. Otherwise they picked someone else, or removed you." : "Its owner may have changed it."}</p></div><button class="btn" data-act="watch-retry">Check again</button></div>`;
+  const head = `<div class="ap-card w-head"><span class="sx-k w-who">${esc(short(P.o))} · ${esc(N.name)}</span><b class="sx-fig">${amt(v?.balance || 0, "native")} ${N.unit}</b>
     ${r.frozenUntil && r.frozenUntil > t ? `<small class="sx-mut">Frozen until ${day(r.frozenUntil)}</small>` : ""}</div>`;
   let body = "";
   if (P.as === "watcher") {
-    const ws = v?.withdrawals || [], cs = (v?.changes || []).filter((c) => c.change.kind !== "SetWatcher");
+    const tk = P.toks, mine = String(P.o).toLowerCase(), trusted = (v.trusted || []).map((x) => String(x).toLowerCase());
+    const native = (w) => ({ ...w, txt: `${amt(w.amount, "native")} ${N.unit}` });
+    const ws = [...(v.withdrawals || []).map(native), ...(tk?.list || []).flatMap((x) => x.withdrawals.map((w) => ({ ...w, tok: x.addr, txt: `${tokUnits(w.raw, x.dec)} ${x.sym}`, tag: x.known ? "" : short(x.addr) })))].sort((a, b) => a.readyAt - b.readyAt);
+    const whereTo = (d) => { const a = String(d).toLowerCase(); return a === mine ? "to their own wallet" : trusted.includes(a) ? `to a trusted address, ${short(String(d))}` : `to ${short(String(d))}`; };
+    const cs = [...(v.changes || []).map((c) => ({ ...c, txt: ruleWords(c.change, v, r.commits || 0), fixed: c.change.kind === "SetWatcher" })), ...(tk?.list || []).flatMap((x) => (x.changes || []).map((c) => ({ ...c, tok: x.addr, txt: `Daily limit → ${c.change.value ? `${tokUnits(BigInt(Math.round(c.change.value)), x.dec)} ${x.sym}` : "none"}` })))];
+    const more = !tk || tk.busy ? `<p class="sub pad-s" role="status">Checking their other coins…</p>` : tk.err ? `<div class="ap-b note" role="alert">${I.warn}<span>Some coins couldn't be checked, so this list may be missing something.</span></div><button class="btn sm" data-act="watch-toks">Check again</button>` : "";
     const canFreeze = !r.lastFreeze || r.lastFreeze + 7 * 86400 <= t, canOff = r.rescueKey && r.watcherSince && r.watcherSince + 30 * 86400 <= t;
     body = `${r.rescueReadyAt ? `<div class="ap-card w-alert"><b>A rescue is moving this Safe</b><p class="sub">To ${esc(short(String(r.rescueTo)))}, ${day(r.rescueReadyAt)}. If they didn't ask for it, stop it.</p>${b("wt-do", "Stop the rescue", 'data-op="cancelRescue"', true)}</div>` : ""}
       ${r.claimReadyAt ? `<div class="ap-card w-alert"><b>Someone is claiming this Safe</b><p class="sub">Their heir can take it over on ${day(r.claimReadyAt)}.</p>${r.claimVetoed ? `<p class="fine">You already stopped one claim; this one can only be stopped by the owner using their Safe.</p>` : b("wt-do", "Stop the claim", 'data-op="cancelClaim"', true)}</div>` : ""}
-      <div class="set-h">Leaving the Safe</div>${ws.length ? `<div class="sets">${ws.map((w) => `<div class="srow"><span class="ar-t"><b>${amt(w.amount, "native")} ${N.unit}</b><small>to ${esc(short(String(w.dest)))} · ${w.readyAt > t ? clockTxt(w.readyAt - t) : "ready"}</small></span>${b("wt-do", "Cancel", `data-op="cancelWithdrawal" data-id="${w.id}"`)}</div>`).join("")}</div>` : `<p class="sub pad-s">Nothing is leaving.</p>`}
-      ${cs.length ? `<div class="set-h">Rule changes waiting</div><div class="sets">${cs.map((c) => `<div class="srow"><span class="ar-t"><b>${esc(c.change.kind.replace(/^Set/, ""))}</b><small>${c.readyAt > t ? clockTxt(c.readyAt - t) : "ready"}</small></span>${b("wt-do", "Cancel", `data-op="cancelChange" data-id="${c.id}"`)}</div>`).join("")}</div>` : ""}
+      <div class="set-h">Leaving the Safe</div>${ws.length ? `<div class="sets">${ws.map((w) => `<div class="srow w-row"><span class="ar-t"><b>${esc(w.txt)}</b>${w.tag ? `<small class="mono">${esc(w.tag)}</small>` : ""}<small><span>${esc(whereTo(w.dest))}</span> · <span>${w.readyAt > t ? clockTxt(w.readyAt - t) : "ready"}</span></small></span>${b("wt-do", "Cancel", `data-op="${w.tok ? "cancelTokenWithdrawal" : "cancelWithdrawal"}" data-id="${w.id}" ${w.tok ? `data-t="${esc(w.tok)}"` : ""} aria-label="${esc(trText("Cancel", S.lang))} ${esc(w.txt)}"`)}</div>`).join("")}</div>` : more ? "" : `<p class="sub pad-s">Nothing is leaving.</p>`}${more}
+      ${cs.length ? `<div class="set-h">Rule changes waiting</div><div class="sets">${cs.map((c) => `<div class="srow w-row"><span class="ar-t"><b>${esc(c.txt)}</b><small>${c.readyAt > t ? clockTxt(c.readyAt - t) : "ready"}</small>${c.fixed ? `<small>Only the owner can stop this one.</small>` : ""}</span>${c.fixed ? "" : b("wt-do", "Cancel", `data-op="${c.tok ? "cancelTokenChange" : "cancelChange"}" data-id="${c.id}" ${c.tok ? `data-t="${esc(c.tok)}"` : ""}`)}</div>`).join("")}</div>` : ""}
       <div class="co-pts"><p>You can stop withdrawals and rule changes, and freeze the Safe for 72 hours once a week. You can never move the money or change the rules.</p></div>
       <div class="pfoot w-acts">${b("wt-do", canFreeze ? "Freeze for 72 hours" : "Freeze used this week", `data-op="freeze" ${canFreeze ? "" : "disabled"}`)}${canOff ? b("wt-do", "Switch off their rescue key", 'data-op="disableRescueKey"') : ""}</div>`;
   } else {
@@ -9045,6 +9073,8 @@ function rescueView() {
 /** "6 months" from seconds (the heir's inactivity period). */
 const months = (sec) => { const m = Math.round(Number(sec) / (30 * 86400)); return m >= 12 && m % 12 === 0 ? `${m / 12} year${m > 12 ? "s" : ""}` : `${m} month${m === 1 ? "" : "s"}`; };
 
+/** A waiting rule change in words. `m` = the Safe's rules now; `on` = the commitments it already has. */
+const ruleWords = (c, m, on = 0) => ({ SetWithdrawDelay: `Withdrawal delay: ${delay(m.withdrawDelay)} → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off", SetWatcher: c.value ? `Watcher → ${short(String(c.value))}` : "Remove watcher", SetHeir: c.value ? `Lost access · ${months(c.value.inactivity)}` : "Remove lost access protection", SetRescueKey: c.value ? "New rescue key" : "Remove rescue key", SetCommit: `Commitment: ${COMMIT_LIST.filter(([b]) => Number(c.value) & b && !(on & b)).map((x) => trText(x[1], S.lang)).join(", ")}` }[c.kind] || c.kind);
 function rulesView() {
   const P = S.panel, vs = openVaults();
   // the rescue key's words live only while its screens are open
@@ -9061,7 +9091,7 @@ function rulesView() {
   const intro = (t) => `<p class="p-intro">${t}</p>`;
   const trusted = vs.flatMap((r) => (r.v.main.trusted || []).map((a) => [famOf(r.k), String(a)])).filter((x, i, a) => a.findIndex((y) => y[1] === x[1]) === i);
   const pending = vs.flatMap((r) => (r.v.main.changes || []).map((c) => ({ ...c, k: r.k })));
-  const label = (c) => ({ SetWithdrawDelay: `Withdrawal delay: ${delay(m.withdrawDelay)} → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off", SetWatcher: c.value ? `Watcher → ${short(String(c.value))}` : "Remove watcher", SetHeir: c.value ? `Lost access · ${months(c.value.inactivity)}` : "Remove lost access protection", SetRescueKey: c.value ? "New rescue key" : "Remove rescue key", SetCommit: `Commitment: ${COMMIT_LIST.filter(([b]) => Number(c.value) & b && !committed(b)).map((x) => trText(x[1], S.lang)).join(", ")}` }[c.kind] || c.kind);
+  const label = (c) => ruleWords(c, m, COMMIT_LIST.reduce((x, [b]) => x | (committed(b) ? b : 0), 0));
   // Strict options exist only on Safes opened on contracts that have them (for now: the newest Sui Safe).
   const sv = vs.filter((r) => r.v.main.strict), stOn = (key) => sv.length > 0 && sv.every((r) => r.v.main.strict[key]);
   // Safe v2's people and keys, read from the first Safe on v2 (they're set on every v2 network together).
