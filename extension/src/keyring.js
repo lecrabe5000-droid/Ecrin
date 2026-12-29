@@ -34,12 +34,14 @@ export function slip10(seed, path) {
 }
 
 /** The account's keys for both families. `web3` and `ethers` are passed in so this file stays small and testable. */
-export function deriveAccount(phrase, { web3, ethers }, index = 0) {
-  const seed = mnemonicToSeedSync(normalize(phrase));
+export const deriveAccount = (phrase, libs, index = 0) => accountsOf(phrase, libs)(index);
+/** The same, for several accounts of one phrase: the slow step (phrase to seed) is done once. */
+export function accountsOf(phrase, { web3, ethers }) {
+  const seed = mnemonicToSeedSync(normalize(phrase)), root = ethers.HDNodeWallet.fromSeed(seed);
+  return (index = 0) => {
   const sol = web3.Keypair.fromSeed(slip10(seed, `m/44'/501'/${index}'/0'`));
   // Every key comes from this one seed. (Ethereum and Tron used to be made with fromPhrase, which turns the phrase into
   // the seed again each time: the slowest step, done three times, right as the "unlocked" animation plays.)
-  const root = ethers.HDNodeWallet.fromSeed(seed);
   const evm = root.derivePath(`m/44'/60'/0'/0/${index}`);
   // Tron: its own path (TronLink's), so its address is not the Ethereum one.
   const tron = root.derivePath(`m/44'/195'/0'/0/${index}`);
@@ -49,6 +51,7 @@ export function deriveAccount(phrase, { web3, ethers }, index = 0) {
   const pair = (path) => { const n = root.derivePath(path); return { priv: ethers.getBytes(n.privateKey), pub: ethers.getBytes(n.publicKey) }; };
   const btc = pair(`m/84'/0'/0'/0/${index}`), btcT = pair(`m/84'/1'/0'/0/${index}`), xrp = pair(`m/44'/144'/0'/0/${index}`);
   return { sol, evm, tron, sui, btc, btcT, xrp };
+  };
 }
 
 const b64 = (u8) => btoa(String.fromCharCode(...u8));

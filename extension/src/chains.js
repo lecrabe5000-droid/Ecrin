@@ -2,7 +2,7 @@
 // base units (lamports on Solana, gwei elsewhere), USDC in 1e6 units. The vault code is the web app's own
 // (app/chain.js, app/evm.js), so the wallet and the site always agree on the rules.
 import { createClient } from "../../app/chain.js";
-import { createEvmClient, explainEvmError } from "../../app/evm.js";
+import { createEvmClient, explainEvmError, abiOf } from "../../app/evm.js";
 import { explainError } from "../../app/chain.js";
 import { CONFIG } from "../../app/config.js";
 import { SOL_MAINNET } from "../../app/config-mainnet.js";
@@ -411,7 +411,7 @@ function evmEngine({ ethers, acct, N, dev }) {
   // contracts of a real network (prev) are kept reachable after a replacement.
   const gens = [c2, c1, ...(E.prev || []).map((p) => mk({ ...E, ...p }))].filter(Boolean), gen = new Map(gens.map((c) => [c, c === c2 ? E.safeV2 : c === c1 ? E : E.prev[gens.indexOf(c) - gens.indexOf(c1) - 1]]));
   let client = c1 || c2, picked = gens.length < 2, pickedN = 0;
-  const usdc = E.usdc && new ethers.Contract(E.usdc, ["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"], wallet);
+  const usdc = E.usdc && new ethers.Contract(E.usdc, abiOf(ethers, ["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"]), wallet);
   const GWEI = 1_000_000_000n;
   // Waits for the transaction; if it was sped up, the faster copy counts; if it was cancelled, it says so.
   const done = async (t) => {
@@ -446,7 +446,7 @@ function evmEngine({ ethers, acct, N, dev }) {
   const tokSide = (asset) => client.token(tokOf(asset));
   async function tokInfo(a) {
     const k = a.toLowerCase(); if (TOK_INFO[k]) return TOK_INFO[k];
-    const c = new ethers.Contract(a, ["function symbol() view returns (string)", "function decimals() view returns (uint8)"], provider);
+    const c = new ethers.Contract(a, abiOf(ethers, ["function symbol() view returns (string)", "function decimals() view returns (uint8)"]), provider);
     const [sym, dec] = await Promise.all([c.symbol().catch(() => "?"), c.decimals().catch(() => 18)]); // never hide a token for a missing decimals()
     return (TOK_INFO[k] = { sym: String(sym).replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12) || "?", dec: Number(dec) });
   }
@@ -502,7 +502,7 @@ function evmEngine({ ethers, acct, N, dev }) {
   const OPSTACK = new Set([8453, 84532, 10, 11155420]);
   async function l1Fee(bytes = 140) {
     if (!OPSTACK.has(Number(E.chainId))) return 0n;
-    try { const o = new ethers.Contract("0x420000000000000000000000000000000000000F", ["function getL1FeeUpperBound(uint256) view returns (uint256)"], provider); return await o.getL1FeeUpperBound(bytes); } catch (_) { return 0n; }
+    try { const o = new ethers.Contract("0x420000000000000000000000000000000000000F", abiOf(ethers, ["function getL1FeeUpperBound(uint256) view returns (uint256)"]), provider); return await o.getL1FeeUpperBound(bytes); } catch (_) { return 0n; }
   }
   /** What to keep aside for a transaction's fee (in gwei): its gas at the max fee, plus the posting fee, plus 5%. */
   async function gasUnits(limit, speed) {
@@ -577,7 +577,7 @@ function evmEngine({ ethers, acct, N, dev }) {
       const gas = BigInt(tx?.gasLimit || 0), value = BigInt(tx?.value || 0); if (!gas) return null;
       const need1 = fromToken !== "0x0000000000000000000000000000000000000000" && approval;
       const [fd, bal, l1, okd] = await Promise.all([provider.getFeeData(), provider.getBalance(wallet.address), l1Fee(Math.ceil(String(tx.data || "").length / 2) + 140),
-        need1 ? new ethers.Contract(fromToken, ["function allowance(address,address) view returns (uint256)"], provider).allowance(wallet.address, approval) : 0n]);
+        need1 ? new ethers.Contract(fromToken, abiOf(ethers, ["function allowance(address,address) view returns (uint256)"]), provider).allowance(wallet.address, approval) : 0n]);
       const max = fd.maxFeePerGas ?? fd.gasPrice ?? 0n; if (!max) return null;
       const ap = need1 && okd < BigInt(fromAmount) ? (Number(E.chainId) === 42161 ? 150_000n : 70_000n) : 0n; // Arbitrum counts Ethereum's posting cost as gas
       const need = ((gas + ap) * max * margin) / 100n + l1;
@@ -594,7 +594,7 @@ function evmEngine({ ethers, acct, N, dev }) {
       else {
         if (value !== 0n) throw new Error("This bridge asks for more coins on top of your token. Ecrin refused it.");
         if (!approval || ethers.getAddress(approval) !== to) throw new Error("This bridge asks to approve a different contract. Ecrin refused it.");
-        const erc = new ethers.Contract(fromToken, ["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)"], wallet);
+        const erc = new ethers.Contract(fromToken, abiOf(ethers, ["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)"]), wallet);
         if ((await erc.allowance(wallet.address, to)) < want) {
           const a = await erc.approve(to, want); const r = await a.wait(); if (!r || r.status !== 1) throw new Error("The approval failed on-chain.");
           approved = true;
@@ -628,7 +628,7 @@ function evmEngine({ ethers, acct, N, dev }) {
       const ov = await feeFor(opts.speed);
       if (asset === "native") return done(await wallet.sendTransaction({ to: ethers.getAddress(to), value: BigInt(amount) * GWEI, ...ov }));
       // Any other token sends itself, never USDC in its place.
-      if (tokOf(asset)) return done(await new ethers.Contract(tokOf(asset), ["function transfer(address,uint256) returns (bool)"], wallet).transfer(ethers.getAddress(to), BigInt(amount), ov));
+      if (tokOf(asset)) return done(await new ethers.Contract(tokOf(asset), abiOf(ethers, ["function transfer(address,uint256) returns (bool)"]), wallet).transfer(ethers.getAddress(to), BigInt(amount), ov));
       if (asset !== "usdc" || !usdc) throw new Error("This coin can't be sent from here. Nothing was sent.");
       return done(await usdc.transfer(ethers.getAddress(to), BigInt(amount), ov));
     },
@@ -636,7 +636,7 @@ function evmEngine({ ethers, acct, N, dev }) {
     async listTokens(list = []) {
       return (await Promise.all(list.map(async (t) => {
         try {
-          const c = new ethers.Contract(t.mint, ["function balanceOf(address) view returns (uint256)"], provider);
+          const c = new ethers.Contract(t.mint, abiOf(ethers, ["function balanceOf(address) view returns (uint256)"]), provider);
           return { ...t, raw: String(await c.balanceOf(wallet.address)) };
         } catch (_) { return { ...t, raw: "0", err: true }; }
       })));
@@ -644,14 +644,14 @@ function evmEngine({ ethers, acct, N, dev }) {
     /** The tokens in Ecrin's coin list this address holds here (read-only, see tokenscan.js). */
     findTokens: (coins, skip) => scanTokens({ who: wallet.address, k: N.key, coins, skip: new Set([...skip, String(E.usdc || "").toLowerCase()]), call: (data) => provider.send("eth_call", [{ data }, "latest"]) }),
     async tokenInfo(addr) {
-      const c = new ethers.Contract(ethers.getAddress(addr), ["function symbol() view returns (string)", "function name() view returns (string)", "function decimals() view returns (uint8)"], provider);
+      const c = new ethers.Contract(ethers.getAddress(addr), abiOf(ethers, ["function symbol() view returns (string)", "function name() view returns (string)", "function decimals() view returns (uint8)"]), provider);
       const [symbol, name, dec] = await Promise.all([c.symbol(), c.name().catch(() => ""), c.decimals()]);
       return { mint: ethers.getAddress(addr), symbol: String(symbol).slice(0, 12), name: String(name || symbol).slice(0, 40), dec: Number(dec) };
     },
     /** How much `spender` may still take of `token` (an ERC-20 allowance). */
-    allowance: async (token, spender) => BigInt(await new ethers.Contract(token, ["function allowance(address,address) view returns (uint256)"], provider).allowance(wallet.address, spender)),
-    revoke: async (t) => done(await new ethers.Contract(t.token, ["function approve(address,uint256) returns (bool)"], wallet).approve(t.spender, 0n)),
-    sendToken: async (t, to, raw) => done(await new ethers.Contract(t.mint, ["function transfer(address,uint256) returns (bool)"], wallet).transfer(ethers.getAddress(to), BigInt(raw))),
+    allowance: async (token, spender) => BigInt(await new ethers.Contract(token, abiOf(ethers, ["function allowance(address,address) view returns (uint256)"]), provider).allowance(wallet.address, spender)),
+    revoke: async (t) => done(await new ethers.Contract(t.token, abiOf(ethers, ["function approve(address,uint256) returns (bool)"]), wallet).approve(t.spender, 0n)),
+    sendToken: async (t, to, raw) => done(await new ethers.Contract(t.mint, abiOf(ethers, ["function transfer(address,uint256) returns (bool)"]), wallet).transfer(ethers.getAddress(to), BigInt(raw))),
     /** Staking from the Safe through Lido: the staked ETH (as wstETH) and each unstake request in Lido's exit queue. */
     staking: N.staking && client?.staking ? {
       kind: "lido", apy: "3%", unstakeTime: "about 1 to 5 days",

@@ -2,7 +2,7 @@
 // (index 1, 2, 3…) and report every one that has been used, stopping after a run of unused ones. "Used" means a
 // balance or any transaction on an Ethereum-style network, Solana or Bitcoin, in the mode Ecrin is in (Mainnet or
 // Testnet). Only public addresses are sent, to the same servers the wallet already uses for balances.
-import { deriveAccount } from "./keyring.js";
+import { accountsOf } from "./keyring.js";
 import { NETS } from "./chains.js";
 import { SOL_RPC } from "./netmode.js";
 import { btcAddress, BTC, BTC_MAIN } from "./btc.js";
@@ -50,7 +50,7 @@ export async function accountUsed(acct, { main = true } = {}) {
  * onStep(i) reports progress.
  */
 export async function usedIndexes(phrase, { web3, ethers, main = true, start = 1, gap = 2, max = 20, onStep, pause = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const found = []; let empty = 0, unsure = 0;
+  const accountAt = accountsOf(phrase, { web3, ethers }), found = []; let empty = 0, unsure = 0;
   const once = async (acct) => {
     // "both": activity on Mainnet or Testnet counts (a restored wallet may have been used in either).
     if (main !== "both") return accountUsed(acct, { main }).catch(() => null);
@@ -60,7 +60,7 @@ export async function usedIndexes(phrase, { web3, ethers, main = true, start = 1
   };
   for (let i = start; i < max && empty < gap; i++) {
     onStep?.(i);
-    const acct = deriveAccount(phrase, { web3, ethers }, i);
+    const acct = accountAt(i);
     let used = await once(acct);
     if (used === null) { await pause(3000); used = await once(acct); } // the networks were slow: ask again
     if (used) { found.push(i); empty = 0; unsure = 0; }

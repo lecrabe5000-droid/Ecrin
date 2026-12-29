@@ -84,10 +84,15 @@ export function explainEvmError(err, iface) {
   return { code: "Unknown", message: text.slice(0, 200) };
 }
 
+/** Reading a contract's description is slow on a phone, and the wallet needs the same few for every network and token:
+ *  each one is read once and kept. */
+const ABIS = new Map();
+export function abiOf(ethers, list) { const k = list.join("|"); let i = ABIS.get(k); if (!i) ABIS.set(k, i = new ethers.Interface(list)); return i; }
+
 export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
   const read = readProvider || new ethers.JsonRpcProvider(EVM.rpc, new ethers.Network(`ecrin-${EVM.chainId}`, EVM.chainId), { staticNetwork: true });
   // Safe v2 contracts answer everything v1 does, plus the roles (EVM.v2 = true).
-  const contract = new ethers.Contract(EVM.address, EVM.v2 ? [...ABI, ...ABI_V2] : ABI, read);
+  const contract = new ethers.Contract(EVM.address, abiOf(ethers, EVM.v2 ? [...ABI, ...ABI_V2] : ABI), read);
 
   // Tron reuses this client: EVM.toHex turns its T… addresses into the 0x form the contract speaks, EVM.show turns
   // them back for display, EVM.decimals is 6 (TRX), and EVM.sendTx signs and sends a call the Tron way.
@@ -166,7 +171,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
 
   /** One token's side of the Safe. Amounts are the token's base units (1e6 per USDC), no conversion. */
   function token(tokenAddr) {
-    const t = H(tokenAddr), erc = new ethers.Contract(t, ERC20, read);
+    const t = H(tokenAddr), erc = new ethers.Contract(t, abiOf(ethers, ERC20), read);
     async function fetch(owner) {
       const o = H(owner);
       if (!(await contract.hasVault(o))) return null;
@@ -215,7 +220,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
   /** Staking through Lido, on networks whose contract has it (deployment `staking: true`, `args` = Lido's stETH,
    *  wstETH, withdrawal queue). Amounts in the app's 1e9 units, except `wst` (raw, a string) for unstaking all. */
   const staking = EVM.staking && EVM.args?.[1] ? (() => {
-    const wstC = new ethers.Contract(EVM.args[1], LIDO_WST, read), queue = new ethers.Contract(EVM.args[2], LIDO_QUEUE, read);
+    const wstC = new ethers.Contract(EVM.args[1], abiOf(ethers, LIDO_WST), read), queue = new ethers.Contract(EVM.args[2], abiOf(ethers, LIDO_QUEUE), read);
     return {
       async fetch(owner) {
         const o = H(owner);

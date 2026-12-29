@@ -2047,7 +2047,7 @@ body.stacked #root, :root[data-theme] body.stacked #root { transform: translateX
     radial-gradient(34% 26% at 22% 30%, rgba(52, 70, 200, .16), transparent 70%),
     radial-gradient(46% 30% at 52% 4%, rgba(70, 100, 255, .14), transparent 72%),
     radial-gradient(30% 24% at 12% 92%, rgba(28, 40, 150, .16), transparent 70%) !important;
-  filter: blur(18px); animation: atmo 48s ease-in-out var(--at, 0ms) infinite alternate !important; }
+  animation: atmo 48s ease-in-out var(--at, 0ms) infinite alternate !important; }
 @keyframes atmo { 0% { transform: translate3d(0, 0, 0) scale(1); } 33% { transform: translate3d(-3%, 2%, 0) scale(1.05); } 66% { transform: translate3d(2%, -2%, 0) scale(1.03); } 100% { transform: translate3d(3%, 1%, 0) scale(1.07); } }
 :root[data-theme="dark"] #root[data-screen="loading"] { background: radial-gradient(40% 30% at 74% 78%, rgba(36, 62, 230, .24), transparent 72%), radial-gradient(46% 30% at 52% 4%, rgba(70, 100, 255, .12), transparent 72%), var(--bg); }
 /* lock screen: everything centred on the screen, "Forgot your password?" at the bottom */
@@ -4004,7 +4004,7 @@ html:root[data-theme] :is(.act-badge.t-protect, .act-badge.t-auto, .act-badge.t-
 .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 8px; } .sheet-body::-webkit-scrollbar { display: none; }
 .sheet-body > .list:first-child, .sheet-body > section:first-child { margin-top: 4px; }
 /* Home's account and network lists: the whole page is the sheet, Home stays visible and dimmed above it */
-#panel.sheeted.in { background: rgba(2, 4, 12, .5); transition: background-color .3s ease; }
+#panel.sheeted.in { background: rgba(1, 3, 8, .725); transition: background-color .3s ease; } :root[data-theme="light"] #panel.sheeted.in { background: rgba(2, 3, 10, .6); } /* (one dark layer: filtering all of Home was redone on every frame) */
 html:root[data-theme] #panel .pane.as-sheet { top: max(56px, calc(env(safe-area-inset-top, 0px) + 40px)) !important; border-radius: 26px 26px 0 0; box-shadow: 0 -1px 0 rgba(255, 255, 255, .08), 0 -24px 60px -20px rgba(0, 0, 0, .7); transform: translate3d(0, 100%, 0); transition: transform .42s cubic-bezier(.2, .9, .25, 1); }
 html:root[data-theme] #panel.in .pane.as-sheet { transform: none; }
 html:root[data-theme] #panel .pane.as-sheet .phead { position: relative; padding-top: 10px; }
@@ -4128,8 +4128,7 @@ html:root[data-theme] #panel .sx.kp-open { margin-top: auto !important; }
 }
 
 /* A sheet (Accounts, Networks) rises over the home: the home stays centred and only dims, it never slides sideways. */
-html:root[data-theme] body.stacked.x-sheet #root { transform: none !important; filter: brightness(.55) !important; border-radius: 0 !important; }
-html:root[data-theme="light"] body.stacked.x-sheet #root { filter: brightness(.8) !important; }
+html:root[data-theme] body.stacked.x-sheet #root { transform: none !important; filter: none !important; border-radius: 0 !important; }
 
 /* Earn diamond: the caption fits inside the diamond, the "estimate" note on its own smaller line */
 html:root[data-theme] .ern-mid small { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -5582,7 +5581,8 @@ html:root svg g.orb-on.orb-on.orb-on.orb-on { stroke: none !important; fill: non
 .btn, .srow, .sx-card, .preset, .chip { transition-duration: var(--m-quick); transition-timing-function: var(--m-ease); }
 /* While a page or sheet slides, its frosted glass is paused (iPhone recomputes the blur on every frame of the slide),
    and comes back the moment it stops. The glass stays tinted meanwhile, so nothing visibly jumps. */
-html.moving #panel .phead, html.moving #tb > * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.moving #panel .phead, html.moving #tb > *, html.moving #panel .sheet-bk { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.moving :is(.aura, .hero)::before, body.stacked :is(.aura, .hero)::before, html.moving .home .am-art, body.stacked .home .am-art { animation-play-state: paused !important; }
 /* Reduce Motion (iPhone settings): everything becomes a short fade, nothing travels or spins */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .2s !important; transition-property: opacity, background-color, color !important; scroll-behavior: auto !important; }
@@ -7269,4 +7269,8 @@ html:root:root[data-theme] #panel .pane.x-sc .rcx-ac .btn:not(.primary):not(#z):
 .vqp .vt-row { min-height: 58px; } .vqp .vt-row .vt-st b { font-weight: 500; text-align: left; color: var(--ink2); } .vqp .vt-row + .vt-row::before { display: none; } .vqp.hist .vt-bdg { width: 24px; } .vqp .vt-kept { margin-top: 4px; padding: 12px 0 3px; border-top: 0; }
 .vqp .vt-hint { padding: 12px 0 14px; margin: 0 !important; } html:root .vt .vt-note.ok:not(#z) { padding: 14px 16px; border: 0; border-radius: 22px; background: var(--pan); box-shadow: var(--pan-sh); }
 .vt-w .vq-r { min-height: 74px; } .vt-w .vqp { padding-left: 20px; padding-right: 20px; } .vt-w .vq-t { min-height: 84px; padding: 14px 18px; } .vt-R > .vt-sec:first-child { margin-top: 0; } .vt-w .vq-s { margin-top: 36px; }
-@media (max-width: 374px) { .vqp { padding-left: 12px; padding-right: 12px; } .vq-r { column-gap: 10px; } .vq-w .vq-e { flex-direction: column; align-items: flex-end; gap: 0; padding: 7px 0 3px; } .vq-w .vq-e .vq-v { font-size: 15px; } .vq-t { padding: 11px 10px; } .vq-t b { font-size: 16.5px; } .vt .vq-t small { font-size: 13px; } }
+/* on a phone the value sits above Cancel, so a long amount and its time keep their own line */
+@media (max-width: 480px) { .vq-w .vq-e { flex-direction: column; align-items: flex-end; gap: 0; padding: 7px 0 3px; } .vq-w .vq-e .vq-v { font-size: 15px; } }
+@media (max-width: 374px) { .vqp { padding-left: 12px; padding-right: 12px; } .vq-r { column-gap: 10px; } .vq-t { padding: 11px 10px; } .vq-t b { font-size: 16.5px; } .vt .vq-t small { font-size: 13px; } }
+/* Home's shortcuts sit on a plain soft light: their glass blurred nothing you can see, and cost a redraw on every frame */
+html:root:root .home .shortcuts .sc:not(#z) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

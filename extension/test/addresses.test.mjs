@@ -6,7 +6,7 @@ globalThis.chrome ||= { storage: { local: { get: async () => ({}), set: async ()
 const { deriveAccount } = await import("../src/keyring.js"), { NETS, engine } = await import("../src/chains.js"), { keysFor } = await import("../src/accounts.js");
 const { toTron } = await import("../src/tron.js"), { btcAddress } = await import("../src/btc.js"), { xrpAddress } = await import("../src/xrp.js"), { suiAddress } = await import("../src/sui.js");
 const src = fs.readFileSync(new URL("../src/popup.js", import.meta.url), "utf8"), line = (s) => { const l = src.split("\n").find((x) => x.startsWith(s)); assert.ok(l, s); return l; };
-const make = (ACCT) => new Function("NETS", "ACCT", "toTron", "btcAddress", "xrpAddress", "suiAddress", "ed25519", `${line("const suiOf = ")}\n${line("const addrOn = ")}\nreturn addrOn;`)(NETS, ACCT, toTron, btcAddress, xrpAddress, suiAddress, ed25519);
+const make = (ACCT) => new Function("NETS", "ACCT", "toTron", "btcAddress", "xrpAddress", "suiAddress", "ed25519", `${line("const SUI_OF = ")}\n${line("const suiOf = ")}\n${line("const addrOn = ")}\nreturn addrOn;`)(NETS, ACCT, toTron, btcAddress, xrpAddress, suiAddress, ed25519);
 const { ed25519 } = await import("@noble/curves/ed25519");
 const PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const A = deriveAccount(PHRASE, { web3, ethers }), addrOn = make(A); let n = 0;

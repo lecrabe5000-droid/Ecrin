@@ -5,6 +5,7 @@ import { safeListRows } from "./safelist.js";
 import { recvTokenKey } from "../../app/config-tokens.js";
 import { startCrashReports, reportMessage } from "./crash.js";
 import { usedIndexes } from "./discover.js";
+import { tapBook } from "./taps.js";
 import * as web3 from "@solana/web3.js";
 import { ethers } from "ethers";
 import qrcode from "qrcode-generator";
@@ -345,7 +346,8 @@ let ENG = null, ACCT = null, PHRASE = null;
 const DEF_ACCTS = [{ id: "hd0", kind: "hd", i: 0, name: "Account 1", c: 0 }];
 /** The networks the current account can use: all of them, or one family for an imported private key. */
 // Sui: the account address, and its private key in Sui's export format (suiprivkey…, which Slush and the Sui CLI import).
-const suiOf = (A) => (A?.sui ? suiAddress(ed25519.getPublicKey(A.sui)) : null);
+const SUI_OF = new WeakMap(); // (worked out once per account: it's asked for on every redraw)
+const suiOf = (A) => { if (!A?.sui) return null; let a = SUI_OF.get(A.sui); if (!a) SUI_OF.set(A.sui, a = suiAddress(ed25519.getPublicKey(A.sui))); return a; };
 const suiKeyHex = (k) => bech32.encode("suiprivkey", bech32.toWords(Uint8Array.of(0, ...k)));
 // Networks, like any major wallet: Mainnet (real money) or Testnet, chosen in Settings → Networks. Testnet stays the
 // default until mainnet launches; DEFAULT_MODE flips it.
@@ -652,6 +654,32 @@ function arrivalLeft() {
   }
   return Math.min(left, 2000 - since);
 }
+/** Before a network is prepared in the background: one at a time, each in its own turn, and not while a finger is on the
+ *  screen or a page is opening (never held more than 1.5 s). A tap then never waits behind this work. */
+let bgTurn = Promise.resolve(), touchT = -1e9;
+function quiet() {
+  const t0 = performance.now(), one = async () => { for (;;) { await new Promise((r) => setTimeout(r, 0)); const now = performance.now(), left = Math.max(320 - (now - touchT), 420 - (now - (S.slideT ?? -1e9))); if (left <= 16 || now - t0 > 1500) return; await new Promise((r) => setTimeout(r, Math.min(left, 120))); } };
+  return (bgTurn = bgTurn.then(one, one));
+}
+/** While a page or a sheet slides, Home's moving light and the frosted glass rest: the phone draws only the slide. */
+let movT = 0;
+function moving(ms = 460) { const H = document.documentElement; H.classList.add("moving"); clearTimeout(movT); movT = setTimeout(() => H.classList.remove("moving"), ms); }
+// A tap made on one screen never presses a button of the next one (taps.js).
+const TAPS = tapBook();
+function newScreen() {
+  const P = S.panel, key = P ? [P.p, P.step, P.mode, P.pick, P.picking ? 1 : 0, P.nsel ? 1 : 0, P.whoDone ? 1 : 0, S.pstack?.length || 0].join(":") : "home"; if (!TAPS.open(key)) return;
+  const seen = () => TAPS.shown(key, performance.now()); requestAnimationFrame(() => setTimeout(seen, 0)); setTimeout(seen, 400);
+}
+window.addEventListener("pointerdown", (e) => {
+  const now = performance.now(), t = e.timeStamp > now - 8000 && e.timeStamp <= now ? e.timeStamp : now; touchT = now;
+  TAPS.down({ x: e.clientX, y: e.clientY, id: e.pointerId }, t, now);
+}, true);
+window.addEventListener("pointercancel", (e) => TAPS.cancel(e.pointerId), true);
+window.addEventListener("click", (e) => {
+  if (!e.isTrusted || !e.detail) return; // (a keyboard, a screen reader or the wallet itself)
+  if (!TAPS.late(e.clientX, e.clientY, performance.now()) || e.target.closest?.("#tb") || !e.target.closest?.("#panel, #root")) return; // (the bottom bar is there on every tab)
+  e.stopImmediatePropagation(); e.preventDefault();
+}, true);
 const BG_Q = new Map(); let bgPending = false;
 function bgDraw(which, draw) {
   BG_Q.set(which, draw); if (bgPending) return; bgPending = true;
@@ -1016,7 +1044,7 @@ function openTab(p) {
 /** Back to Wallet: Home was there all along, exactly where you left it. */
 function leaveTab() {
   keepTab(); const el = $("#panel"); S.panel = null; S.pstack = []; S.cardFrom = null; S.closeGen = (S.closeGen || 0) + 1; document.activeElement?.blur?.();
-  el.classList.remove("in", "tabbed", "sheeted"); el.innerHTML = ""; document.body.classList.remove("stacked"); keepCard(null); guardScreen(); syncTabbar();
+  el.classList.remove("in", "tabbed", "sheeted"); el.innerHTML = ""; document.body.classList.remove("stacked"); keepCard(null); guardScreen(); syncTabbar(); newScreen();
   requestAnimationFrame(() => { if (!S.panel && S.screen === "home" && viewSig(homeView()) !== S.homeSig) render(); });
 }
 /** Tapping the Safe on Home: its strip opens out into the full card, in one movement. Moves and clips only. */
@@ -2660,6 +2688,7 @@ async function loadAllNow() {
 }
 async function readNet(k, dev) {
     try {
+      const at = ACCT; await quiet(); if (ACCT !== at) return { k, ok: false };
       const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
       const FAIL = {}, [b, v0, st] = await Promise.all([e.balances(), e.vault().catch(() => FAIL), e.staking && stakeable(k) ? e.staking.fetch().catch(() => null) : null]);
       if (st) (S.stakes ||= {})[k] = st;
@@ -2731,6 +2760,7 @@ async function loadExtras(dev, early) {
   let lost = false; const held = S.extra || [], who = curAcct()?.id || "hd0", lists = await Promise.all(netKeys().map(async (k) => {
     const lk = `${mode || DEFAULT_MODE}:${who}:${k}`;
     try {
+      await quiet(); if (S.mode !== mode || ACCT !== acct) return [];
       const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} });
       if (!e.listTokens) return [];
       const was = TOK_LAST.get(lk) || held.filter((t) => t.k === k), l = (await Promise.race([e.listTokens(NETS[k].fam === "evm" ? S.tokList[k] || [] : undefined), new Promise((_, no) => setTimeout(no, 10_000, new Error("slow")))])).map((t) => (t.err ? was.find((x) => x.mint === t.mint) : null) || { ...t, k });
@@ -3394,7 +3424,7 @@ function goBack() {
 // page instead, so it jumps up over the first token rows: a blank or faded strip until the slide ends. body.stacked
 // and body.settling hide it while home is moved, and it fades back once home is still.
 function settleHome() { const b = document.body; clearTimeout(S.settleT); b.classList.add("settling"); S.settleT = setTimeout(() => b.classList.remove("settling"), 460); }
-function closePanel() { pgEnd(); if (S.earnNet != null) earnLeave(); if (atTab()) return leaveTab(); $("#panel").classList.remove("tabbed"); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
+function closePanel() { moving(); requestAnimationFrame(newScreen); pgEnd(); if (S.earnNet != null) earnLeave(); if (atTab()) return leaveTab(); $("#panel").classList.remove("tabbed"); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
   // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
   const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
   syncTabbar(); // the bottom bar rises back in under the page leaving, at once, not after Home's update
@@ -3470,7 +3500,7 @@ function patchPanel() {
   stepIn(pane, P);
   const shNow = el.querySelector(".sheet"), shWant = sheetOf(P);
   if (!!shNow !== !!shWant) return renderPanel();
-  bindHolds(el); depth(el); fieldFade(el, P); queueMicrotask(syncTabbar);
+  bindHolds(el); depth(el); fieldFade(el, P); queueMicrotask(syncTabbar); newScreen();
 }
 /** Where a flow is: entering details, reviewing, following the transfer, reading the receipt. */
 function stepPhase(P) {
@@ -3538,7 +3568,7 @@ function renderPanel(enter = false) {
   globalThis.__pm?.("p0");
   if (S.holdPanel && !enter) { S.panelDirty = true; return; } // a moment is playing on this page: redraw right after it
   queueMicrotask(syncTabbar);
-  const el = $("#panel"), P = S.panel; guardScreen();
+  const el = $("#panel"), P = S.panel; guardScreen(); if (enter || P?.sheetFresh || S.pgDir) moving(); newScreen();
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
   let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
@@ -6188,7 +6218,8 @@ const actions = {
       else if (!ok(S.net)) { const k = netKeys().find(canSafe); if (k) await useNet(k); }
     }
     const who = { ...(el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {}), ...(p === "receive" && !el.dataset.a ? { picking: true } : {}) }; // (Receive opens on its coin list)
-    if (S.panel && p !== S.panel.p) { pushPanel(p); S.panel = { p, step: "form", asset: el.dataset.a || "native", amount: "", to: "", k: el.dataset.k, ...who }; renderPanel(); }
+    if (p === "swap" && S.panel) { if (S.panel.p === "bridge" && S.panel.step === "form") return; openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who }); } // (always the one Swap, from any page)
+    else if (S.panel && p !== S.panel.p) { pushPanel(p); S.panel = { p, step: "form", asset: el.dataset.a || "native", amount: "", to: "", k: el.dataset.k, ...who }; renderPanel(); }
     else openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who });
     if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); }
     if (p === "all" || p === "vault" || p === "rules") loadAll();
