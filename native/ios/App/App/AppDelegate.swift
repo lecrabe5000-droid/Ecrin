@@ -34,13 +34,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
         // Apple refused a push address: hand its reason to the wallet, which shows it if you turn on Safe alerts.
-        let reason = error.localizedDescription.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\n", with: " ")
+        let reason = error.localizedDescription
         let hand: () -> Void = {
             for scene in UIApplication.shared.connectedScenes {
                 guard let ws = scene as? UIWindowScene else { continue }
                 for w in ws.windows {
                     if let vc = w.rootViewController as? CAPBridgeViewController {
-                        vc.webView?.evaluateJavaScript("window.__apnsErr = \"\(reason)\";", completionHandler: nil)
+                        vc.webView?.callAsyncJavaScript("window.__apnsErr = reason;", arguments: ["reason": reason], in: nil, in: .page, completionHandler: nil)
                     }
                 }
             }

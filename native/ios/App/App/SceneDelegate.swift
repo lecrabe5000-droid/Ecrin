@@ -173,12 +173,17 @@ public class EcrinLivePlugin: CAPPlugin, CAPBridgedPlugin {
     static func open(_ url: URL) {
         let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func v(_ k: String) -> String { q.first(where: { $0.name == k })?.value ?? "" }
+        // Any app or page can open an ecrin:// link: only a known shape is read, and it reaches the page as data.
+        func ok(_ s: String, _ shape: String) -> Bool { s.range(of: "\\A(?:" + shape + ")\\z", options: .regularExpression) != nil }
         var link = "https://ecrinprotocol.app/app?tab=vault"
-        if url.host == "cancel" { link += "&net=\(v("net"))&act=cancel-w&id=\(v("id"))&asset=\(v("asset"))" }
-        let js = "(window.ecrinOpenLink ? window.ecrinOpenLink('\(link)') : (window.__ecrinLink = '\(link)'));"
+        let net = v("net"), id = v("id"), asset = v("asset")
+        if url.host == "cancel", ok(net, "[a-z0-9]{1,24}"), ok(id, "[0-9]{1,18}") {
+            link += "&net=\(net)&act=cancel-w&id=\(id)&asset=\(ok(asset, "usdc|tok:0x[0-9a-fA-F]{40}") ? asset : "native")"
+        }
+        let js = "if (window.ecrinOpenLink) window.ecrinOpenLink(link); else window.__ecrinLink = link;"
         let run: () -> Void = {
             for scene in UIApplication.shared.connectedScenes { guard let ws = scene as? UIWindowScene else { continue }
-                for w in ws.windows { if let vc = w.rootViewController as? CAPBridgeViewController { vc.webView?.evaluateJavaScript(js, completionHandler: nil) } } }
+                for w in ws.windows { if let vc = w.rootViewController as? CAPBridgeViewController { vc.webView?.callAsyncJavaScript(js, arguments: ["link": link], in: nil, in: .page, completionHandler: nil) } } }
         }
         DispatchQueue.main.async(execute: run)
     }

@@ -16,7 +16,7 @@ import { SOL_USDC } from "../../app/config-tokens.js";
 import { AMOUNTS, setText, askText } from "../../app/alert-amount.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
-import { bioEnable, bioUnlock, bioName, bioPossible, bioForget } from "./bio.js";
+import { bioEnable, bioUnlock, bioName, bioPossible, bioForget, bioSettle } from "./bio.js";
 import { sealKeys, openKeys, parseKey, keysFor, COLORS, b58 } from "./accounts.js";
 import { translate, trText, LANGS } from "./i18n.js";
 import { toTron } from "./tron.js";
@@ -404,7 +404,7 @@ async function boot() {
   local.get("privRpc").then(({ privRpc }) => { setPrivate(privRpc?.list); if (privRpc && Date.now() - privRpc.at < 3600_000) return;
     fetch(PROXY + "status").then((r) => r.json()).then((d) => { setPrivate(d.private); local.set({ privRpc: { at: Date.now(), list: d.private || [] } }); }).catch(() => {}); }).catch(() => {});
   S.lang = st.lang || "en"; /* English unless French is chosen in Settings */ document.documentElement.lang = S.lang;
-  S.bio = globalThis.ECRIN_WEB && st.bio ? st.bio : null;
+  S.bio = globalThis.ECRIN_WEB && st.bio ? st.bio : null; await settleBio();
   if (st.prices?.p && Date.now() - st.prices.at < 86400_000) S.prices = st.prices.p;
   if (st.nums) S.nums = { ...S.nums, ...st.nums };
   if (["1", "7", "30", "365"].includes(st.range)) S.range = st.range;
@@ -463,6 +463,7 @@ async function home() {
   if (!S.linkRead) { S.linkRead = true; const ql = new URLSearchParams(location.search); if (ql.get("act")) S.pendingLink = location.href; }
   if (S.pendingLink) setTimeout(runLink, 500);
   if (globalThis.ECRIN_WEB) pushCheck();
+  if (S.bioLost) { S.bioLost = false; S.offerBio = false; toast(`${bioName()} needs to be turned on again. You can do it in Settings.`, "info"); }
   if (S.offerBio) { S.offerBio = false; if (globalThis.ECRIN_WEB && bioPossible() && !S.bio) setTimeout(offerBio, 1400); }
 }
 /** iPhone: the Lock Screen / Dynamic Island Live Activity follows the Safe's earliest waiting withdrawal, and ends
@@ -600,6 +601,11 @@ async function pushStop() {
     if (sub) { await fetch("/api/push/unsubscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); if (!S.pxAl?.length && !Object.values(S.palerts || {}).some(Boolean) && S.recvNotify !== true) await sub.unsubscribe().catch(() => {}); } } catch (_) {}
   await local.set({ pushOn: false }); S.pushOn = false;
 }
+const keepBio = async (b) => { S.bio = b; await local.set({ bio: b }); };
+const dropBio = async () => { S.bio = null; await local.remove("bio"); await bioForget(); };
+const openBio = () => bioUnlock(S.bio, keepBio);
+/** Face ID as it really is on this phone: an older copy is moved under the phone's lock, a leftover one is deleted. */
+async function settleBio() { if (globalThis.ECRIN_DEMO) return; const had = S.bio; try { const b = await bioSettle(had, keepBio); if (had && !b) { await dropBio(); S.bioLost = true; } } catch (_) {} }
 async function offerBio() {
   const c = await choose({ icon: I.face, title: `Unlock with ${bioName()}?`, text: `<p>Open Ecrin with a glance instead of typing your password. Your recovery phrase stays encrypted on this device.</p>`, safe: "Turn on", go: "Not now", fine: "You can change this any time in Settings." });
   if (c === "safe") actions["bio-toggle"]();
@@ -4405,8 +4411,8 @@ function receiveView() {
 /** Face ID (or the device's biometrics) before money leaves the Safe or a rule changes, when it's turned on. */
 async function confirmBio(why) {
   if (!S.bio || globalThis.ECRIN_DEMO) return true;
-  try { await bioUnlock(S.bio); haptic("success"); return true; }
-  catch (e) { if (e?.name !== "NotAllowedError") toast(trText(`${bioName()} didn't confirm it. ${why} wasn't done.`, S.lang), "err"); return false; }
+  try { await openBio(); haptic("success"); return true; }
+  catch (e) { if (e?.gone) toast(e.message, "err"); else if (e?.name !== "NotAllowedError") toast(trText(`${bioName()} didn't confirm it. ${why} wasn't done.`, S.lang), "err"); return false; }
 }
 /** The Safe's diamond, small and still: for pages about the Safe that aren't the Safe itself. */
 const sbMini = () => `<svg class="sb-mini" viewBox="0 0 120 142" aria-hidden="true"><defs><linearGradient id="sbmF" x1="0" y1="0" x2=".25" y2="1"><stop class="f1" offset="0"/><stop class="f2" offset=".55"/><stop class="f3" offset="1"/></linearGradient></defs>
@@ -5394,7 +5400,7 @@ const actions = {
   "ct-del": async (el) => { const f = el.dataset.f, a = el.dataset.a, n = S.book?.[f]?.[a]; if (!(await ask(`Delete ${n} from your contacts?`, { ok: "Delete", danger: true }))) return; delete S.book[f][a]; await local.set({ book: S.book }); renderPanel(); },
   report: async () => { S.stats = (await local.get("stats")).stats || {}; await loadActivity(); openPanel("report", { month: monthKey() }); },
   "rp-m": (el) => { if (!el.dataset.v) return; S.panel.month = el.dataset.v; renderPanel(); },
-  "reveal-bio": async () => { try { const words = await bioUnlock(S.bio); S.panel.words = S.panel.p === "backup" ? normalize(words) : await phraseOfOpenWallet(normalize(words)); renderPanel(); } catch (e) { toast(`${bioName()} didn't work. Use your password.`, "err"); } },
+  "reveal-bio": async () => { try { const words = await openBio(); S.panel.words = S.panel.p === "backup" ? normalize(words) : await phraseOfOpenWallet(normalize(words)); renderPanel(); } catch (e) { toast(`${bioName()} didn't work. Use your password.`, "err"); } },
   cur: async (el) => { S.cur = el.dataset.v; await local.set({ cur: S.cur }); await loadFx(); toast(S.cur === "USD" || S.fx?.[S.cur] ? `Showing ${S.cur}` : `Couldn't get today's ${S.cur} rate. Showing USD until it loads.`, S.cur === "USD" || S.fx?.[S.cur] ? "win" : ""); renderPanel(); render(); },
   lang: async (el) => { S.lang = el.dataset.v; document.documentElement.lang = S.lang; await local.set({ lang: S.lang }); render(); renderPanel(); },
   "tour-go": (el) => { const i = Number(el.dataset.v), now = S.tour || 0; if (S.tour == null || S.tour >= TOUR.length || i === now) return; S.tourDir = i > now ? "fwd" : "back"; S.tour = i; render(); },
@@ -6010,9 +6016,9 @@ const actions = {
     S.bioRun = true; S.bioBusy = "scan"; render();
     try {
       // The check plays first, then the keys are made (heavy work that used to stall the scan just before the check)
-      const phrase = await bioUnlock(S.bio); await session.set({ phrase });
+      const phrase = await openBio(); await session.set({ phrase });
       S.bioBusy = "ok"; render(); await new Promise((r) => setTimeout(r, 650)); await useAccount(phrase); await touch(); S.bioBusy = null; S.bioRun = false; home();
-    } catch (e) { S.bioBusy = null; S.bioRun = false; render(); if (e?.name !== "NotAllowedError") toast(e?.message || `${bioName()} didn't work. Use your password.`, "err"); }
+    } catch (e) { S.bioBusy = null; S.bioRun = false; if (e?.gone) await dropBio(); render(); if (e?.name !== "NotAllowedError") toast(e?.message || `${bioName()} didn't work. Use your password.`, "err"); }
   },
   "bio-toggle": async (el) => {
     await flipSwitch(el);
@@ -6513,7 +6519,7 @@ const actions = {
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
 };
 
-async function forget() { S.recvNotify = false; await Promise.race([recvSync(), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); await chrome.storage.local.clear(); await session.clear(); location.reload(); }
+async function forget() { S.recvNotify = false; await bioForget(); await Promise.race([recvSync(), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); await chrome.storage.local.clear(); await session.clear(); location.reload(); }
 
 async function saveWallet(phrase, pw) {
   await local.set({ box: await seal(phrase, pw) });
@@ -6928,7 +6934,7 @@ document.addEventListener("submit", async (e) => {
       // heavy work, and doing it at the same time made that animation stall just as it played.
       await session.set({ phrase }); S.pwTries = 0;
       await new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600));
-      await useAccount(phrase); await touch();
+      await useAccount(phrase); await touch(); if (S.bio) await settleBio();
       S.busy = false; AP.id ? startApproval() : home();
     } catch (_) {
       S.busy = false; S.pwTries = (S.pwTries || 0) + 1;
