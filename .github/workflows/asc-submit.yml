@@ -1,12 +1,13 @@
 name: asc-submit
 # App Store review through App Store Connect's API (same key as the uploads).
 #   mode=status : prints the app's versions, review submissions and latest builds.
+#   mode=texts  : prints the live description, keywords and promotional text. mode=set-texts replaces them with store/*.md.
 #   mode=submit : puts the given build on the version being prepared (renaming the version to the build's version),
 #                 withdraws a submission still waiting for review if there is one, and submits for review.
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: "status or submit", default: "status" }
+      mode: { description: "status, listing, texts (read only), set-texts or submit", default: "status" }
       build: { description: "build number to submit, e.g. 3049.15 (submit mode)", default: "" }
 jobs:
   asc:
@@ -21,6 +22,8 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           MODE: ${{ inputs.mode }}
           BUILD: ${{ inputs.build }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
           cat > a.mjs <<'JS'
           import crypto from "node:crypto";
@@ -55,6 +58,22 @@ jobs:
             const r = rd?.data?.attributes; console.log("L review contact", r ? `${r.contactFirstName ? "name ok" : "NAME MISSING"}, ${r.contactPhone ? "phone ok" : "PHONE MISSING"}, ${r.contactEmail ? "email ok" : "EMAIL MISSING"}, sign-in required ${r.demoAccountRequired}, notes ${r.notes ? r.notes.length + " chars" : "MISSING"}` : "MISSING");
             const pr = await api(`/v1/apps/${app.id}/appPriceSchedule?include=manualPrices`).catch(() => null); console.log("L pricing", pr ? "set" : "NOT SET");
             const av = await api(`/v2/appAvailabilities/${app.id}`).catch(() => null); console.log("L availability", av ? `set, new territories ${av.data?.attributes?.availableInNewTerritories}` : "unknown");
+            process.exit(0); }
+          if (process.env.MODE === "texts" || process.env.MODE === "set-texts") {
+            // texts: prints the live description, keywords and promotional text. set-texts: puts the ones of store/listing-en.md
+            // and store/review-notes.md in their place, and sets the release to manual. Nothing is submitted.
+            const v = (await vers()).find((x) => ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(x.attributes.appStoreState)); if (!v) { console.log("No editable version"); process.exit(1); }
+            const loc = (await api(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data[0];
+            if (process.env.MODE === "set-texts") {
+              const raw = async (f) => { const r = await fetch(`https://raw.githubusercontent.com/${process.env.REPO}/${process.env.SHA}/${f}`); if (!r.ok) throw new Error(f + " " + r.status); return r.text(); };
+              const L = (await raw("store/listing-en.md")).split("## Google Play")[0], R = await raw("store/review-notes.md"), F = "`".repeat(3);
+              const description = L.split(F)[1].trim(), keywords = L.match(/\| Keywords \| `([^`]+)`/)[1], promotionalText = L.match(/\| Promotional text \| ([^|]+) \|/)[1].trim(), notes = R.split(F)[1].trim();
+              if (description.length > 4000 || keywords.length > 100 || promotionalText.length > 170 || notes.length > 4000) { console.log("A text is too long"); process.exit(1); }
+              await api(`/v1/appStoreVersionLocalizations/${loc.id}`, "PATCH", { data: { type: "appStoreVersionLocalizations", id: loc.id, attributes: { description, keywords, promotionalText } } });
+              const rd = await api(`/v1/appStoreVersions/${v.id}/appStoreReviewDetail`); await api(`/v1/appStoreReviewDetails/${rd.data.id}`, "PATCH", { data: { type: "appStoreReviewDetails", id: rd.data.id, attributes: { notes } } });
+              await api(`/v1/appStoreVersions/${v.id}`, "PATCH", { data: { type: "appStoreVersions", id: v.id, attributes: { releaseType: "MANUAL" } } }); console.log("SET description, keywords, promotional text, review notes, manual release"); }
+            const a = (await api(`/v1/appStoreVersionLocalizations/${loc.id}`)).data.attributes, w = (await vers()).find((x) => x.id === v.id);
+            console.log(`T ${a.locale} release ${w.attributes.releaseType}\nT keywords ${a.keywords}\nT promo ${a.promotionalText}`); for (const l of a.description.split("\n")) console.log("T | " + l);
             process.exit(0); }
           if (process.env.MODE === "fix") {
             const info = (await api(`/v1/apps/${app.id}/appInfos`)).data[0];
