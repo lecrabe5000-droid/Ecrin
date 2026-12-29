@@ -21,6 +21,12 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- **Tue Dec 29, checked 12:55 UTC:** Google Play public is now 0.30.222. Chrome Web Store public is now 0.30.210, so its review is over. **App Store: 0.30.110 was rejected this morning** (guideline 2.2, "beta" wording in our description; 2.3, the description mentions swap and card purchase, which the App Store version doesn't have). Alerts: every main network up to date. No new pull request, nothing new on Astra's fork.
+  1. **[P0] 0.30.223, ready and tested, waits for the owner's yes:** Swap shows the right balance for a coin you don't hold on that network; pages no longer redraw when you come back; faster page opening. Then web, phone test tracks and Chrome.
+  2. **[P1] App Store:** correct the description, keywords and review notes; take every mention of swap, card purchase, beta and test coins out of the App Store version (its What's new and help pages too); show which networks accept new Safe deposits; set the release to manual; keep "not audited". Send the current version, not 0.30.110. Best sent once Safe deposits are open again (Thu Dec 31), so the reviewer finds a Safe that works.
+  3. **[P2] Extension, full screen:** plan, then polish.
+  4. **Safe v2:** plan for phase 4 (reminders, scam check), then the list of what phase 5 needs.
+  5. **[P2] Evening:** Astra's full visual review.
 - **Still to do, checked Dec 28 at night (each has its details further down):**
   1. **[P0] Google Play: the owner said yes (Dec 28, night)** to replacing 0.30.206 with 0.30.222; Claude sends it once the build is ready. **App Store: the owner keeps 0.30.110 waiting** (owner's call, Dec 28, night): don't withdraw it. Decide first thing Dec 29: it is set to go public by itself on approval; ask the owner whether to switch it to a manual release, which should keep its place in line (check that Apple allows the change while it waits), then ship the current version as its first update. Chrome: upload 0.30.222 once the review of 0.30.210 is over.
   2. **[P0] Claude:** the rest of the security notes received Dec 28, one by one, then an answer to each person. Details stay out of this file until every store has the fixed version.
