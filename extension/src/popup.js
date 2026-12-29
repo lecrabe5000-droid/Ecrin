@@ -3543,7 +3543,7 @@ const SHEET_PANES = new Set(["accts", "nets"]);
 function sheetOf(P) {
   if (!P) return null;
   if (P.p === "bridge" && P.pick) { S.sheetBuild = true; try { return { t: P.nsel ? `${brSym(P[P.pick === "from" ? "fa" : "ta"])} network` : P.pick === "from" ? "Pay with" : "Get", html: bridgeView(), close: "br-pick-close" }; } finally { S.sheetBuild = false; } }
-  if (P.picking && P.p === "receive") return { t: P.nsel ? `${unitOfA(P.asset || "native")} network` : "Receive", html: rcPick(P), close: "pick-close" };
+  if (P.picking && P.p === "receive") return { t: P.nsel ? (P.evm ? "EVM networks" : `${unitOfA(P.asset || "native")} network`) : "Receive", html: rcPick(P), close: "pick-close" };
   if (P.picking) {
     const real = S.panel; S.panel = { p: "pick", back: P.p, step: "form", openG: P.openG, showAllTok: P.showAllTok };
     try { return { t: { send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", payreq: "Request which coin?" }[P.p] || "Choose a coin", html: pickView().replace(/<header class="phead">[\s\S]*?<\/header>/, ""), close: "pick-close" }; }
@@ -4350,9 +4350,17 @@ function rcCoins() {
     const a = `tok:${String(t.mint).toLowerCase()}`, m = tokMeta(t.k, t.mint), px = tokUsd(a, t.k); put(`${t.k}:${a}`, { k: t.k, a, unit: m.sym, name: m.name || m.sym, coin: tokKey(t.k, a), usd: px != null ? tokAmt(t) * px : 0, held: true }); }
   const all = [...by.values()]; return [...all.filter((G) => G.held).sort((x, y) => y.usd - x.usd), ...all.filter((G) => !G.held)];
 }
+/** One address, one line: the networks that share an address stand together (every Ethereum-style one is "EVM networks"). */
+function rcAddrs() {
+  const by = new Map(), usd = new Map(), held = new Set();
+  for (const k of netKeys()) { const v = addrOn(k); if (v) by.set(v, [...(by.get(v) || []), k]); }
+  for (const G of rcCoins()) for (const i of G.items) { const v = addrOn(i.k); usd.set(v, (usd.get(v) || 0) + (i.usd || 0)); if (i.held) held.add(v); }
+  return [...by].map(([v, ks]) => ({ v, ks, evm: NETS[ks[0]].fam === "evm" && ks.length > 1, usd: usd.get(v) || 0, held: held.has(v) })).sort((a, b) => b.held - a.held || b.usd - a.usd);
+}
+const evmNets = () => netKeys().filter((k) => NETS[k].fam === "evm");
 const rcSame = (items) => new Set(items.map((i) => addrOn(i.k))).size === 1;
-const rcCopy = (k) => `<button class="rcl-c" data-act="rc-copy" data-n="${k}" aria-label="Copy ${esc(nname(NETS[k]))} address">${I.copy}</button>`;
-/** The coin list: tap a coin for its QR code, or its copy icon for the address. A coin whose address isn't the same on
+const rcCopy = (k, evm) => `<button class="rcl-c" data-act="rc-copy" data-n="${k}"${evm ? ' data-evm="1"' : ""} aria-label="Copy ${evm ? "EVM" : esc(nname(NETS[k]))} address">${I.copy}</button>`;
+/** The list: one line per address. Searching, or choosing a network, shows its coins: tap one for its QR code, or its copy icon for the address. A coin whose address isn't the same on
  *  every network opens its networks first, so the address copied is always the right network's. */
 function rcList(P) {
   const q = String(P.q || "").trim().toLowerCase(), f = P.pnet || "";
@@ -4365,17 +4373,31 @@ function rcList(P) {
     const eq = (a, b) => a.toLowerCase() === b.toLowerCase(), sub = one ? [eq(G.unit, G.name) ? "" : esc(G.unit), eq(net, G.name) ? "" : esc(net)].filter(Boolean).join(" · ") || `${esc(net)} network` : `<span class="rcl-n">${G.items.slice(0, 4).map((i) => coin(i.k)).join("")}</span><i>${same ? `Same on ${G.items.length} networks` : `${G.items.length} networks`}</i>`;
     const main = one || same ? `data-act="rc-go" data-n="${x.k}" data-a="${esc(x.a)}"` : `data-act="rc-open" data-g="${esc(G.g)}" aria-expanded="${open}"`;
     return `<div class="rcl${open ? " open" : ""}"><button class="rcl-m" ${main}><span class="cstack">${coin(G.coin)}${isTokA(x.a) ? netMini(G.coin, x.k, tokAddrOf(x.a)) : ""}</span><span class="rcl-t"><b>${esc(G.name)}</b><small>${sub}</small></span>${one || same ? "" : I.chev}</button>${one || same ? rcCopy(x.k) : ""}</div>${open ? `<div class="rcl-g">${G.items.map((i) => `<div class="rcl"><button class="rcl-m" data-act="rc-go" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="rcl-t"><b>${esc(nname(NETS[i.k]))}</b></span></button>${rcCopy(i.k)}</div>`).join("")}</div>` : ""}`; };
+  const addr = (A) => { const k = A.ks.includes(S.net) ? S.net : A.ks[0], N = NETS[k], nm = A.evm ? "EVM networks" : nname(N).replace(/ (Mainnet|One)$/, "");
+    const what = [...new Set(A.ks.flatMap((x) => [NETS[x].unit, ...(NETS[x].usdc ? ["USDC"] : []), ...(NETS[x].fam === "tron" ? ["USDT"] : [])]))].join(", ");
+    return `<div class="rcl"><button class="rcl-m" data-act="rc-go" data-n="${k}" data-a="native"${A.evm ? ' data-evm="1"' : ""}><span class="cstack">${coin(A.evm ? "eth" : k)}</span><span class="rcl-t"><b>${esc(nm)}</b><small>${A.evm ? `<span class="rcl-n">${A.ks.slice(0, 5).map((x) => coin(x)).join("")}</span><i>${A.ks.length} networks</i>` : `<i data-notr>${esc(what)}</i>`}</small></span></button>${rcCopy(k, A.evm)}</div>`; };
+  if (!q && !f) return rcAddrs().map(addr).join("");
+  const evm = q && /^evms?$/.test(q) ? rcAddrs().filter((A) => A.evm) : []; if (evm.length) return evm.map(addr).join("");
   const sec = (t, l) => (l.length ? `<h3 class="rcl-h">${t}</h3>${l.map(row).join("")}` : ""), mine = list.filter((G) => G.held).sort((a, b) => rank(a) - rank(b)), rest = list.filter((G) => !G.held).sort((a, b) => rank(a) - rank(b));
   return `${sec("Your coins", mine)}${sec(mine.length ? "More coins" : "Coins", rest)}${q && !list.length ? `<p class="bx-none">No coin matches "${esc(P.q)}".</p>` : ""}${q ? `<p class="bx-none rcl-o">For any other token, use your address on the network it's on.</p>` : ""}`;
 }
 /** The networks of the coin on the page. */
 function rcNets(P) {
+  if (P.evm) return `<div class="bx-pick fit"><div id="brlist"><section class="list bx-nl">${evmNets().map((k) => `<button class="arow" data-act="rc-go" data-n="${k}" data-a="native">${coin(k)}<span class="ar-t"><b>${esc(nname(NETS[k]))}</b></span></button>`).join("")}</section></div></div>`;
   const G = rcCoins().find((g) => g.items.some((i) => i.k === S.net && i.a === (P.asset || "native"))), me = addrOn(S.net);
   return `<div class="bx-pick fit"><div id="brlist"><section class="list bx-nl">${(G?.items || []).map((i) => { const on = i.k === S.net; return `<button class="arow${on ? " on" : ""}" data-act="rc-go" data-n="${i.k}" data-a="${i.a}">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b>${!on && addrOn(i.k) === me ? "<small>Same address</small>" : ""}</span>${on ? `<span class="acc-ok">${I.check}</span>` : ""}</button>`; }).join("")}</section></div></div>`;
 }
 const rcFilter = (P) => (netKeys().length < 2 ? "" : `<button class="bx-fb${P.pnet ? " on" : ""}" data-act="rc-fopen" aria-expanded="${!!P.fopen}" aria-label="Network: ${P.pnet ? esc(nname(NETS[P.pnet])) : "All networks"}">${P.pnet ? coin(P.pnet) : NETS_IC}<span>${P.pnet ? esc(nname(NETS[P.pnet])) : "Networks"}</span>${I.chev}</button>`);
-const rcPick = (P) => (P.nsel ? rcNets(P) : `<div class="bx-pick"><div class="bx-top"><label class="bx-search">${I.search || ""}<input data-rcq placeholder="Search" aria-label="Search a coin" value="${esc(P.q || "")}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>${rcFilter(P)}</div><div id="brlist" class="rcl-l">${rcList(P)}</div></div>`);
-const rcRedraw = (P) => { const fb = $("#panel .bx-fb"); if (fb) { fb.outerHTML = rcFilter(P); translate($("#panel .bx-top"), S.lang); } const el = $("#brlist"); if (el) { el.innerHTML = rcList(P); translate(el, S.lang); } };
+// The menu is as tall as its lines. It grows for the search (room for the keyboard) and for the list of networks.
+const rcFit = (P) => !P.q && !P.fopen && !P.srch;
+const rcPick = (P) => (P.nsel ? rcNets(P) : `<div class="bx-pick${rcFit(P) ? " fit" : ""}"><div class="bx-top"><label class="bx-search">${I.search || ""}<input data-rcq placeholder="Search" aria-label="Search a coin" value="${esc(P.q || "")}" autocomplete="off" autocapitalize="none" spellcheck="false"/></label>${rcFilter(P)}</div><div id="brlist" class="rcl-l">${rcList(P)}</div></div>`);
+addEventListener("focusin", (e) => { const P = S.panel; if (P?.picking && !P.srch && e.target.matches?.("[data-rcq]")) { P.srch = true; rcSize(P); } });
+function rcSize(P) {
+  const pk = $("#panel .bx-pick"), sh = pk?.closest(".sheet"), fit = rcFit(P); if (!sh || pk.classList.contains("fit") === fit) return;
+  const was = sh.offsetHeight; pk.classList.toggle("fit", fit); sh.classList.toggle("x-bxfit", fit); const now = sh.offsetHeight;
+  if (was !== now && !pressReduced.matches) sh.animate([{ height: `${was}px` }, { height: `${now}px` }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+}
+const rcRedraw = (P) => { const fb = $("#panel .bx-fb"); if (fb) { fb.outerHTML = rcFilter(P); translate($("#panel .bx-top"), S.lang); } const el = $("#brlist"); if (el) { el.innerHTML = rcList(P); translate(el, S.lang); } rcSize(P); };
 /** The page takes the coin's colour, like Swap. */
 function rcField(P, m, a) {
   const id = isTokA(a) ? brTokId(S.net, tokMeta(S.net, tokAddrOf(a)).x?.mint || tokAddrOf(a)) : ""; if (id) learnTint(id);
@@ -4391,20 +4413,26 @@ function rcNote(N, unit, items) {
   const more = same.length > 4 ? same.length - 3 : 0, show = more ? same.slice(0, 3) : same.slice(0, -1), last = more ? (fr ? `${more} autres réseaux` : `${more} more networks`) : same[same.length - 1];
   return `<span data-notr>${fr ? `Fonctionne pour ${u} sur` : `Works for ${u} on`} ${show.join(", ")} ${fr ? "et" : "and"} ${last}.</span>`;
 }
+/** The address every Ethereum-style network shares. */
+function rcNoteEvm(ks) {
+  const fr = S.lang === "fr", n = ks.map((k) => `<b>${esc(nname(NETS[k]))}</b>`), more = n.length > 4 ? n.length - 3 : 0, show = more ? n.slice(0, 3) : n.slice(0, -1), last = more ? (fr ? `${more} autres réseaux` : `${more} more networks`) : n[n.length - 1];
+  return `<span data-notr>${fr ? "Pour toute crypto sur" : "For any coin on"} ${show.join(", ")} ${fr ? "et" : "and"} ${last}.</span>`;
+}
 function receiveView() {
   const P = S.panel, N = NETS[S.net], ad = addrOn(S.net);
   let a = P.asset || "native"; if ((a === "usdc" && !N.usdc) || (isTokA(a) && !(S.extra || []).some((t) => t.k === S.net && String(t.mint).toLowerCase() === tokAddrOf(a)))) a = P.asset = "native";
-  const m = a === "usdc" ? "usdc" : isTokA(a) ? tokKey(S.net, a) : N.unit === "ETH" ? "eth" : S.net, unit = unitOfA(a), G = rcCoins().find((g) => g.items.some((i) => i.k === S.net && i.a === a)), items = G?.items || [];
+  const evm = P.evm && N.fam === "evm" ? evmNets() : null; if (evm) a = P.asset = "native";
+  const m = evm ? "eth" : a === "usdc" ? "usdc" : isTokA(a) ? tokKey(S.net, a) : N.unit === "ETH" ? "eth" : S.net, unit = evm ? "EVM" : unitOfA(a), G = rcCoins().find((g) => g.items.some((i) => i.k === S.net && i.a === a)), items = G?.items || [];
   const cut = ad.length > 16 ? 6 : 0, addrHTML = cut ? `<b>${esc(ad.slice(0, cut))}</b>${esc(ad.slice(cut, -cut))}<b>${esc(ad.slice(-cut))}</b>` : esc(ad);
-  const net = `${coin(S.net)}<b>${esc(nname(N))}</b>`, mini = netMini(m, S.net, isTokA(a) ? tokAddrOf(a) : "");
+  const net = `${coin(S.net)}<b>${esc(nname(N))}</b>`, mini = evm ? "" : netMini(m, S.net, isTokA(a) ? tokAddrOf(a) : "");
   return `${rcField(P, m, a)}${phead("Receive")}
     <div class="rcx">
-      <div class="sc-pair"><button class="sc-tok" data-act="pick-coin" aria-label="Coin to receive: ${esc(unit)}">${coin(m)}<b>${esc(unit)}</b>${I.chev}</button>${items.length > 1 ? `<button class="sc-net" data-act="rc-nsel" aria-label="Network: ${esc(nname(N))}, ${items.length} networks">${net}${I.chev}</button>` : `<span class="sc-net one">${net}</span>`}</div>
+      <div class="sc-pair"><button class="sc-tok" data-act="pick-coin" aria-label="Coin to receive: ${esc(unit)}">${coin(m)}<b>${esc(unit)}</b>${I.chev}</button>${evm ? `<button class="sc-net" data-act="rc-nsel"><b>${evm.length} networks</b>${I.chev}</button>` : items.length > 1 ? `<button class="sc-net" data-act="rc-nsel" aria-label="Network: ${esc(nname(N))}, ${items.length} networks">${net}${I.chev}</button>` : `<span class="sc-net one">${net}</span>`}</div>
       <div class="rcx-m">
         <div class="qr rcx-qr">${qrFor(ad)}<span class="qr-c">${coin(m)}${mini ? `<span class="qr-b">${coin(S.net)}</span>` : ""}</span></div>
         ${(S.accts || []).length > 1 ? `<span class="rcx-who">${acctIc(curAcct(), "sm")}<b>${esc(acNm(curAcct().name))}</b></span>` : ""}
         <button class="rc-addr mono" data-act="copy-addr-tap" data-v="${esc(ad)}" data-notr aria-label="Copy address">${addrHTML}</button>
-        <p class="rcx-w">${rcNote(N, unit, items)}${N.fam === "xrp" ? ` <span>The first 1 XRP stays in the account as its reserve.</span>` : N.fam === "tron" && a === "native" ? ` <span>USDT on Tron works here too.</span>` : ""}</p>
+        <p class="rcx-w">${evm ? rcNoteEvm(evm) : rcNote(N, unit, items)}${N.fam === "xrp" ? ` <span>The first 1 XRP stays in the account as its reserve.</span>` : N.fam === "tron" && a === "native" ? ` <span>USDT on Tron works here too.</span>` : ""}</p>
       </div>
     </div>
     <div class="pfoot sc-foot rcx-f">
@@ -5885,7 +5913,7 @@ const actions = {
   "tk-netpop": () => { const P = S.panel; if (!P || P.p !== "tok") return; P.netPop = !P.netPop; renderPanel(); },
   "mkt-all": () => { S.mktAll = !S.mktAll; render(); },
   "pick-grp": (el) => { const g = el.dataset.g; S.panel.openG = S.panel.openG === g ? null : g; S.panel.picking ? renderPanel() : patchPanel(); },
-  "pick-coin": () => { const P = S.panel; if (!P) return; Object.assign(P, { picking: true, sheetFresh: true, nsel: false, fopen: false, q: "", pnet: "", openG: null }); renderPanel(); },
+  "pick-coin": () => { const P = S.panel; if (!P) return; Object.assign(P, { picking: true, sheetFresh: true, nsel: false, fopen: false, srch: false, q: "", pnet: "", openG: null }); renderPanel(); },
   "pick-all-tok": () => { const P = S.panel; if (!P) return; P.showAllTok = true; renderPanel(); },
   "pick-go": async (el) => {
     if (isTokA(el.dataset.a) && el.dataset.p !== "protect" && el.dataset.p !== "withdraw") { // a token sends (and is received) through its own screen
@@ -6196,10 +6224,10 @@ const actions = {
   },
   "copy-addr": async (el) => { if (!(await copyText(el.dataset.v))) return; if (copied(el)) litEnds(); else copyNote(el.dataset.v); },
   // Receive's coin list: an icon copies that network's address and a notice names the network
-  "rc-copy": async (el) => { const k = el.dataset.n, v = addrOn(k); if (!(await copyText(v))) return; if (!copied(el)) haptic("light"); copyNote(v, `${nname(NETS[k])} address copied`, k); },
+  "rc-copy": async (el) => { const k = el.dataset.n, v = addrOn(k); if (!(await copyText(v))) return; if (!copied(el)) haptic("light"); copyNote(v, `${el.dataset.evm ? "EVM" : nname(NETS[k])} address copied`, k); },
   "rc-go": (el) => {
     const P = S.panel, { n, a } = el.dataset; if (P?.p !== "receive" || P.choosing) return; P.choosing = true;
-    closeSheet(() => { P.choosing = false; if (S.panel !== P) return; Object.assign(P, { picking: false, nsel: false, fopen: false, q: "", pnet: "", openG: null, asset: a }); if (n !== S.net) useNet(n).catch((e) => console.warn("network", e)); renderPanel();
+    closeSheet(() => { P.choosing = false; if (S.panel !== P) return; Object.assign(P, { picking: false, evm: !!el.dataset.evm, nsel: false, fopen: false, q: "", pnet: "", openG: null, asset: a }); if (n !== S.net) useNet(n).catch((e) => console.warn("network", e)); renderPanel();
       if (!pressReduced.matches) for (const q of [".rcx-m", ".sc-pair"]) $(`#panel ${q}`)?.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 320, easing: "ease-out" }); });
   },
   "rc-open": (el) => { const P = S.panel, g = el.dataset.g; P.openG = P.openG === g ? null : g; rcRedraw(P); },
@@ -6235,7 +6263,7 @@ const actions = {
       else if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
       else if (!ok(S.net)) { const k = netKeys().find(canSafe); if (k) await useNet(k); }
     }
-    const who = { ...(el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {}), ...(p === "receive" && !el.dataset.a ? { picking: true } : {}) }; // (Receive opens on its coin list)
+    const who = { ...(el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {}), ...(p === "receive" && !el.dataset.a && NETS[S.net].fam === "evm" && evmNets().length > 1 ? { evm: true } : {}) }; // (Receive opens on your address; its coin button opens the list)
     if (p === "swap" && S.panel) { if (S.panel.p === "bridge" && S.panel.step === "form") return; openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who }); } // (always the one Swap, from any page)
     else if (S.panel && p !== S.panel.p) { pushPanel(p); S.panel = { p, step: "form", asset: el.dataset.a || "native", amount: "", to: "", k: el.dataset.k, ...who }; renderPanel(); }
     else openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who });

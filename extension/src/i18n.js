@@ -1467,3 +1467,4 @@ Object.assign(FR, { "Ecrin doesn't know this coin's price, so your daily limit a
   "This swap would let someone else close one of your token accounts. Ecrin refused it.": "Cet échange permettrait à quelqu'un d'autre de fermer un de vos comptes de jetons. Ecrin l'a refusé." });
 Object.assign(FR, { "This swap would bring you less than the amount shown. Ecrin refused it.": "Cet échange vous apporterait moins que le montant affiché. Ecrin l'a refusé.",
   "Phone backups don't include your wallet. A new phone needs these words.": "Les sauvegardes du téléphone n'incluent pas votre portefeuille. Un nouveau téléphone demande ces mots." });
+Object.assign(FR, { "EVM networks": "Réseaux EVM" });
