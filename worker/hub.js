@@ -44,7 +44,7 @@ import { readAmount, usdOfEvent, staysQuiet } from "./alertmin.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
 import { emailFrom, emailPage, webPage } from "./email.js";
 import { RECV, goodAddr, readBalances, step as recvStep, receivedText, assetKey } from "./received.js";
-import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushErr, fcmReady } from "./push.js";
+import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushErr, fcmReady, realDevice } from "./push.js";
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
@@ -127,6 +127,9 @@ export async function runChecks(send, at) {
   const again = []; for (const path of CHECKS) if (await go(path)) again.push(path);
   for (const path of again) await go(path);
 }
+/** One home or phone can use a whole range of IPv6 addresses: count the range (/64) as one connection. */
+const netOfIp = (ip) => (ip.includes(":") ? ip.split("::")[0].split(":").slice(0, 4).join(":") : ip);
+
 export class AlertHub extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -168,6 +171,8 @@ export class AlertHub extends DurableObject {
     // network, and what a Safe just released to its own owner (that has its own alert, so it isn't announced twice).
     this.sql.exec(`CREATE TABLE IF NOT EXISTS recv_subs (endpoint TEXT, fam TEXT, addr TEXT, p256dh TEXT, auth TEXT, lang TEXT, quiet INTEGER, created INTEGER, PRIMARY KEY (endpoint, fam, addr));
       CREATE INDEX IF NOT EXISTS recv_subs_addr ON recv_subs (fam, addr);
+      CREATE TABLE IF NOT EXISTS new_devices (ip TEXT, at INTEGER);
+      CREATE TABLE IF NOT EXISTS mail_tries (email TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS recv_emails (email TEXT, fam TEXT, addr TEXT, token TEXT UNIQUE, confirmed INTEGER, created INTEGER, lang TEXT, quiet INTEGER, tries INTEGER, day INTEGER, n INTEGER, PRIMARY KEY (email, fam, addr));
       CREATE TABLE IF NOT EXISTS recv_bal (net TEXT, addr TEXT, data TEXT, PRIMARY KEY (net, addr));
       CREATE TABLE IF NOT EXISTS recv_out (net TEXT, addr TEXT, asset TEXT, amount TEXT, at INTEGER)`);
@@ -253,17 +258,18 @@ export class AlertHub extends DurableObject {
     const fw = famWhere(net);
     if (this.env.TELEGRAM_BOT_TOKEN) for (const s of this.sql.exec(`SELECT chat, MAX(lang) AS lang FROM subs WHERE ${fw} AND ${match.col} = ? GROUP BY chat`, match.val).toArray()) { const m = get(s.lang); if (m) await this.say(s.chat, m.text, net, m.links, s.lang); }
     if (this.env.RESEND_API_KEY) for (const e of this.sql.exec(`SELECT email, MIN(token) AS token, MAX(lang) AS lang FROM emails WHERE confirmed = 1 AND ${fw} AND ${match.col} = ? GROUP BY email`, match.val).toArray()) { const m = get(e.lang); if (m) await this.emailAlert(e, m, net); }
-    const pushes = this.sql.exec(`SELECT endpoint, MAX(p256dh) AS p256dh, MAX(auth) AS auth, MAX(lang) AS lang FROM push_subs WHERE ${fw} AND ${match.col} = ? GROUP BY endpoint`, match.val).toArray();
+    const pushes = this.sql.exec(`SELECT endpoint, MAX(p256dh) AS p256dh, MAX(auth) AS auth, MAX(lang) AS lang FROM push_subs WHERE ${fw} AND ${match.col} = ? GROUP BY endpoint ORDER BY MIN(created)`, match.val).toArray();
     if (pushes.length) {
       const keys = await this.vapid();
-      for (const p of pushes) {
+      const send = async (p) => {
         const m = get(p.lang);
-        if (!m) continue;
+        if (!m) return;
         const status = await sendPush(p, AlertHub.pushPayload(m.text, m.links, net), keys).catch(() => 0);
         this.noteSend(p.endpoint.startsWith("fcm:") ? "app" : "web", status);
         // The browser unsubscribed or the subscription expired: forget it.
         if (status === 404 || status === 410) this.forgetDevice(p.endpoint);
-      }
+      };
+      for (let i = 0; i < pushes.length; i += 10) await Promise.all(pushes.slice(i, i + 10).map(send)); // ten at a time: one slow device doesn't hold the others up
     }
   }
 
@@ -394,7 +400,7 @@ export class AlertHub extends DurableObject {
         return json({ ok, again: ok && !!WATCH_EVM[net]?.real && !!JSON.parse(this.get(`health:cursor_${net}`) || "{}").err }); // every source refused
       }
       if (url.pathname === "/tickrelay") return json({ ok: await this.once("relay", () => this.tickRelay(Math.floor(Date.now() / 1000))) });
-      if (url.pathname === "/recvsub" && request.method === "POST") return this.recvSubscribe(await request.json());
+      if (url.pathname === "/recvsub" && request.method === "POST") { const b = await request.json(); return (Array.isArray(b.seen) ? null : await this.newDevice(b.sub, request)) || this.recvSubscribe(b); }
       if (url.pathname === "/tick") return json({ ok: await this.once("tick", () => this.tick(at)) });
       if (url.pathname === "/report" && request.method === "POST") return await this.report(request);
       if (url.pathname === "/waitlist" && request.method === "POST") return mail ? await this.joinWaitlist(await request.json()) : json({ error: "The waitlist isn't open yet." }, 503);
@@ -402,7 +408,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/stats") return this.stats();
       if (url.pathname === "/faucet" && request.method === "POST") return await this.faucet(request);
       if (url.pathname === "/relay" && request.method === "POST") return await this.relay(request);
-      if (url.pathname === "/pricealert" && request.method === "POST") return this.priceAlertAdd(await request.json());
+      if (url.pathname === "/pricealert" && request.method === "POST") { const b = await request.json(); return (await this.newDevice(b.sub, request)) || this.priceAlertAdd(b); }
       if (url.pathname === "/pricealertdel" && request.method === "POST") return this.priceAlertDel(await request.json());
       if (url.pathname === "/pricealerts" && request.method === "POST") return this.priceAlertList(await request.json());
       if (url.pathname === "/cosafe" && request.method === "POST") return await this.cosafe(request);
@@ -410,7 +416,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/rampget") { const r = this.sql.exec("SELECT data, at FROM ramp WHERE ext = ?", url.searchParams.get("ext") || "").toArray()[0]; return json(r ? { ...JSON.parse(r.data), at: r.at } : null); }
       if (url.pathname === "/watchmin" && request.method === "POST") return this.watchMin(await request.json());
       if (url.pathname === "/pushkey") return json({ key: vapidPublic((await this.vapid()).publicJwk) });
-      if (url.pathname === "/pushsub" && request.method === "POST") return this.pushSubscribe(await request.json());
+      if (url.pathname === "/pushsub" && request.method === "POST") { const b = await request.json(); return (await this.newDevice(b.sub, request)) || this.pushSubscribe(b); }
       if (url.pathname === "/pushtest" && request.method === "POST") return this.pushTest(await request.json());
       if (url.pathname === "/pushunsub" && request.method === "POST") { const { endpoint } = await request.json(); this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", String(endpoint || "")); return json({ ok: true }); }
     } catch (e) { console.error(e); return json({ error: "Something went wrong. Try again." }, 500); }
@@ -475,6 +481,12 @@ export class AlertHub extends DurableObject {
     if (row && Date.now() - row.created < 120_000) return json({ ok: true, sent: true });
     if (this.sql.exec("SELECT COUNT(*) AS n FROM emails WHERE email = ?", email).one().n >= 10) return json({ error: "That address already follows 10 Safes." }, 429);
     if (this.sql.exec("SELECT COUNT(*) AS n FROM emails WHERE confirmed = 0 AND created > ?", Date.now() - 3600_000).one().n > 500) return json({ error: "Too many requests right now. Try again later." }, 429);
+    // Five confirmation emails a day to one address: nobody can use Ecrin to flood someone's inbox.
+    this.sql.exec("DELETE FROM mail_tries WHERE at < ?", Date.now() - 86400_000);
+    if (this.sql.exec("SELECT COUNT(*) AS n FROM mail_tries WHERE email = ?", email).one().n >= 5) return json({ error: "We already sent several emails to that address today. Check your spam folder, or try again tomorrow." }, 429);
+    this.sql.exec("INSERT INTO mail_tries (email, at) VALUES (?, ?)", email, Date.now());
+    // Never confirmed after a week: forgotten.
+    this.sql.exec("DELETE FROM emails WHERE confirmed = 0 AND created < ?", Date.now() - 7 * 86400_000);
     // Every wallet in this request shares one moment, so one click confirms them all.
     const now = Date.now(), t = token();
     todo.forEach((x, i) => this.sql.exec("INSERT OR REPLACE INTO emails (email, net, owner, vault, token, confirmed, created, lang) VALUES (?, ?, ?, ?, ?, 0, ?, ?)", email, x.net, x.owner, x.vault || "", i ? token() : t, now, lang));
@@ -529,14 +541,30 @@ export class AlertHub extends DurableObject {
     return JSON.parse(k);
   }
 
+  /** A device seen for the first time: a few dozen a day per connection (phones on mobile data share one address), and it
+   *  has to be a real phone. Without this, made-up devices could fill the list and keep real ones out. Returns the
+   *  refusal, or null. A device already here is never refused. */
+  async newDevice(sub, request) {
+    const endpoint = String(sub?.endpoint || ""); if (!allowedEndpoint(endpoint)) return null; // refused with its own words below
+    if (["push_subs", "recv_subs", "price_alerts"].some((t) => this.sql.exec(`SELECT 1 AS n FROM ${t} WHERE endpoint = ? LIMIT 1`, endpoint).toArray().length)) return null;
+    const ip = netOfIp(request.headers.get("cf-connecting-ip") || "?"), now = Date.now();
+    this.sql.exec("DELETE FROM new_devices WHERE at < ?", now - 86400_000);
+    if (this.sql.exec("SELECT COUNT(*) AS n FROM new_devices WHERE ip = ?", ip).one().n >= 60) return json({ error: "Too many new devices from this connection today. Try again tomorrow." }, 429);
+    this.sql.exec("INSERT INTO new_devices (ip, at) VALUES (?, ?)", ip, now);
+    return (await realDevice(endpoint)) ? null : json({ error: "That device can't receive notifications." }, 400);
+  }
+
   pushSubscribe({ net, owner, vault, lang, sub, also }) {
     const bad = this.validVault(net, owner, vault);
     if (bad) return json({ error: bad }, 400);
     const endpoint = String(sub?.endpoint || ""), p256dh = String(sub?.keys?.p256dh || ""), auth = String(sub?.keys?.auth || "");
     if (!allowedEndpoint(endpoint) || (endpoint.startsWith("fcm:") ? p256dh !== "fcm" || auth !== "fcm" : !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth))) return json({ error: "That browser can't receive notifications." }, 400);
-    if (this.sql.exec("SELECT COUNT(*) AS n FROM push_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
+    // A device already here can always renew, and keeps its first date: the oldest followers of a wallet are told first,
+    // so a crowd that follows the same public address can't hold its owner's alerts up.
+    const first = this.sql.exec("SELECT MIN(created) AS at FROM push_subs WHERE endpoint = ?", endpoint).one().at;
+    if (!first && this.sql.exec("SELECT COUNT(*) AS n FROM push_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
     for (const t of this.targets(net, owner, vault, also))
-      this.sql.exec("INSERT OR REPLACE INTO push_subs (endpoint, net, owner, vault, p256dh, auth, lang, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, t.net, t.owner, t.vault || "", p256dh, auth, lang === "fr" ? "fr" : "en", Date.now());
+      this.sql.exec("INSERT OR REPLACE INTO push_subs (endpoint, net, owner, vault, p256dh, auth, lang, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, t.net, t.owner, t.vault || "", p256dh, auth, lang === "fr" ? "fr" : "en", first || Date.now());
     return json({ ok: true });
   }
 
@@ -619,9 +647,10 @@ export class AlertHub extends DurableObject {
     const endpoint = String(sub?.endpoint || ""), p256dh = String(sub?.keys?.p256dh || ""), auth = String(sub?.keys?.auth || "");
     if (!allowedEndpoint(endpoint) || (endpoint.startsWith("fcm:") ? p256dh !== "fcm" || auth !== "fcm" : !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth))) return json({ error: "That device can't receive notifications." }, 400);
     const list = (Array.isArray(wallets) ? wallets : []).slice(0, 30).map((x) => ({ fam: String(x?.fam || ""), addr: x?.fam === "sol" ? String(x?.addr || "") : String(x?.addr || "").toLowerCase() })).filter((x) => goodAddr(x.fam, x.addr));
-    if (this.sql.exec("SELECT COUNT(*) AS n FROM recv_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
+    const first = this.sql.exec("SELECT MIN(created) AS at FROM recv_subs WHERE endpoint = ?", endpoint).one().at; // same rule as Safe alerts
+    if (!first && this.sql.exec("SELECT COUNT(*) AS n FROM recv_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
     this.sql.exec("DELETE FROM recv_subs WHERE endpoint = ?", endpoint);
-    for (const x of list) this.sql.exec("INSERT OR REPLACE INTO recv_subs (endpoint, fam, addr, p256dh, auth, lang, quiet, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, x.fam, x.addr, p256dh, auth, lang === "fr" ? "fr" : "en", quiet ? 1 : 0, Date.now());
+    for (const x of list) this.sql.exec("INSERT OR REPLACE INTO recv_subs (endpoint, fam, addr, p256dh, auth, lang, quiet, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, x.fam, x.addr, p256dh, auth, lang === "fr" ? "fr" : "en", quiet ? 1 : 0, first || Date.now());
     return json({ ok: true, following: list.length });
   }
   /** Remembers a Safe's release to its own owner's wallet (kept 20 minutes). */
@@ -658,11 +687,12 @@ export class AlertHub extends DurableObject {
         for (const r of [...(prev ? [] : ["first"]), ...say.map(() => "announced"), ...quiet]) tally[r] = (tally[r] || 0) + 1;
         for (const id of used) this.sql.exec("DELETE FROM recv_out WHERE rowid = ?", id);
         for (const g of say) await this.recvMail(net, addr, g);
-        for (const g of say) for (const s of this.sql.exec("SELECT endpoint, p256dh, auth, lang, quiet FROM recv_subs WHERE fam = ? AND addr = ?", RECV[net].fam, addr).toArray()) {
+        const subs = say.length ? this.sql.exec("SELECT endpoint, p256dh, auth, lang, quiet FROM recv_subs WHERE fam = ? AND addr = ? ORDER BY created", RECV[net].fam, addr).toArray() : [];
+        for (const g of say) for (let i = 0; i < subs.length; i += 10) await Promise.all(subs.slice(i, i + 10).map(async (s) => {
           const status = await sendPush(s, { ...receivedText(net, g, s.lang, s.quiet), url: `${SITE}/wallet/?net=${net}` }, keys).catch(() => 0);
           this.noteSend(s.endpoint.startsWith("fcm:") ? "app" : "web", status);
           if (status === 404 || status === 410) this.forgetDevice(s.endpoint);
-        }
+        }));
       }
     }));
     this.set("health:received", JSON.stringify({ net: "received", behind: 0, at: Date.now(), ok: bad.length ? 0 : Date.now(), err: bad.join("; ").slice(0, 300) || null, requests: jobs.length, skipped: 0, wallets: Object.values(byFam).reduce((n, x) => n + x.length, 0),

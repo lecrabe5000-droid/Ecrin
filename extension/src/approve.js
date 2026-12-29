@@ -12,6 +12,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 const TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", TOKEN22 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 const SYSTEM = "11111111111111111111111111111111";
 const STAKE = "Stake11111111111111111111111111111111111111", PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
+const LOADER = "BPFLoaderUpgradeab1e11111111111111111111111", PLAIN = new Set([SYSTEM, "ComputeBudget111111111111111111111111111111", "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo"]); // programs that can't hand anything over by themselves
 const MAX = 2n ** 159n; // "everything" (Permit2 counts on 160 bits, tokens on 256)
 const byChain = evmByChain;
 
@@ -32,11 +33,13 @@ export function solRights(web3, a) {
   if (!d?.length) return null;
   const v = new DataView(Uint8Array.from(d).buffer);
   if (prog === TOKEN || prog === TOKEN22) {
-    if (d.length < 165 || (d.length > 165 && d[165] !== 2)) return null; // a mint or a multisig, not a token account
+    if (d.length === 82 || (d.length > 165 && d[165] === 1)) return { t: "mint", minter: v.getUint32(0, true) ? b58(web3, d, 4) : null, freezer: v.getUint32(46, true) ? b58(web3, d, 50) : null }; // the token itself: who can create more, who can freeze it
+    if (d.length < 165 || (d.length > 165 && d[165] !== 2)) return null; // a multisig, not a token account
     const spender = v.getUint32(72, true) ? b58(web3, d, 76) : null;
     return { t: "token", mint: b58(web3, d, 0), owner: b58(web3, d, 32), amount: v.getBigUint64(64, true), spender, allowed: spender ? v.getBigUint64(121, true) : 0n, closer: v.getUint32(129, true) ? b58(web3, d, 133) : null };
   }
-  if (prog === STAKE && d.length >= 76 && [1, 2].includes(v.getUint32(0, true))) return { t: "stake", owner: b58(web3, d, 44) }; // who may withdraw
+  if (prog === STAKE && d.length >= 76 && [1, 2].includes(v.getUint32(0, true))) return { t: "stake", owner: b58(web3, d, 44), manager: b58(web3, d, 12) }; // who may withdraw, who may delegate
+  if (prog === LOADER && d.length >= 45 && v.getUint32(0, true) === 3) return { t: "program", boss: d[12] ? b58(web3, d, 13) : null }; // who may replace the program
   return null;
 }
 /** Compares one account before and after the simulation: what you gain or lose, and any control that goes to someone
@@ -50,6 +53,12 @@ export function solChange(web3, me, key, before, after) {
     return out;
   }
   const a = solRights(web3, before), b = solRights(web3, after), was = a?.owner === me, is = b?.owner === me;
+  // Power over a token or a program: no coin moves, so it's said in words.
+  const gone = (x) => a?.[x] === me && b?.[x] !== me, to = (x) => (b?.[x] ? `to ${short(b[x])}` : "for good: nobody will have it");
+  if (gone("minter")) out.danger.push(["minter", `Gives up your right to create more of the token ${short(key)}, ${to("minter")}.`]);
+  if (gone("freezer")) out.danger.push(["freezer", `Gives up your right to freeze the token ${short(key)}, ${to("freezer")}.`]);
+  if (gone("boss")) out.danger.push(["boss", `Gives up your control of a program you own, ${to("boss")}.`]);
+  if (a?.t === "stake" && b?.t === "stake" && gone("manager")) out.danger.push(["manager", `Lets ${short(b.manager)} decide where your staked SOL is staked.`]);
   if (!was && !is) return out;
   if ((a || b).t === "stake") {
     add("stake", (is ? BigInt(after.lamports) : 0n) - (was ? BigInt(before.lamports) : 0n));
@@ -150,6 +159,8 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
         const T = ethers.id("Transfer(address,address,uint256)"), NATIVE = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", meL = me.toLowerCase(), leaves = [], gets = [];
         const who = (t) => "0x" + t.slice(26).toLowerCase();
         for (const lg of call.logs || []) {
+          const many = items1155(ethers, lg);
+          if (many) { for (const [id, n] of many.items) { const item = { amt: n.toString(), unit: `NFT #${id.toString().slice(0, 8)} (${short(lg.address)})` }; if (many.from === meL && many.to !== meL) leaves.push({ ...item, to: ethers.getAddress(many.to) }); else if (many.to === meL && many.from !== meL) gets.push(item); } continue; }
           if (lg.topics?.[0] !== T) continue;
           const from = who(lg.topics[1]), to = who(lg.topics[2]);
           if (from !== meL && to !== meL) continue;
@@ -160,7 +171,16 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
           if (from === meL) leaves.push({ ...item, to: ethers.getAddress(to) }); else gets.push(item);
         }
         for (const g of await evmGrants(provider, call.logs || [], me, out.permit)) if (!out.danger.includes(g)) out.danger.push(g);
+        // Control handed over: no coin moves, so it has to be said in words.
+        for (const lg of call.logs || []) {
+          const t = lg.topics || [], word = t[1] ? "0x" + t[1].slice(26) : "0x" + String(lg.data || "0x").slice(26, 66), at = short(lg.address), id = ethers.id, say = (x) => { if (!out.danger.includes(x)) out.danger.push(x); };
+          if (t[0] === id("AddedOwner(address)")) say(`Adds ${short(ethers.getAddress(word))} as an owner of the shared wallet ${at}.`);
+          else if (t[0] === id("EnabledModule(address)")) say(`Lets ${short(ethers.getAddress(word))} move everything in the shared wallet ${at}.`);
+          else if (t[0] === id("OwnershipTransferred(address,address)") && t.length === 3 && who(t[1]) === meL) say(`Hands ownership of the contract ${at} to ${short(ethers.getAddress(who(t[2])))}.`);
+        }
         out.leaves = leaves; out.gets = gets; out.simulated = true;
+        // A call Ecrin can't read, that moves nothing now: it can still be a permission.
+        if (out.unseen && !leaves.length && !gets.length && !out.danger.length && call.status !== "0x0") { out.notes = out.notes.filter((n) => !/^Calls a contract/.test(n)); out.quiet = "Nothing moves now, but this can give a permission or change who controls something. Approve it only if you trust this site."; }
         if (call.status === "0x0") out.fail = "Ecrin ran this transaction on a copy of the chain and it fails. Approving it would only waste the fee.";
       }
     } catch (_) {}
@@ -236,13 +256,30 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     return solIsMain(chain) ? solConnection(web3, SOL_RPC.main, false, SOLM_RPC_BACKUPS) : solConnection(web3, SOL_RPC.test);
   }
 
+  /** The signed transaction works on whichever Solana network knows its blockhash (or its nonce account), whatever the
+   *  screen says. In Testnet mode it must be one this test network knows. Returns why not, or "". */
+  async function wrongCluster(req, conn, txs) {
+    if (solIsMain(req.chain)) return "";
+    for (const { message: msg } of txs) {
+      const hash = String(msg.recentBlockhash), n = nonceOf(msg);
+      try {
+        if (n) { const i = await conn.getAccountInfo(new web3.PublicKey(n), "confirmed"); if (i && String(i.owner) === SYSTEM && i.data.length === 80 && new web3.PublicKey(i.data.slice(40, 72)).toBase58() === hash) continue; }
+        else if ((await conn.isBlockhashValid(hash, { commitment: "processed" })).value) continue;
+      } catch (_) { return "Ecrin couldn't check that this transaction belongs to the test network, so it won't sign it. Try again."; }
+      return "This transaction isn't for the test network, or it has expired. It could move real money, so Ecrin won't sign it.";
+    }
+    return "";
+  }
+
   /** Simulates the transaction and compares your balances before and after. */
   async function previewSolTx(req) {
     const conn = await solConn(req.chain), me = getAcct().sol.publicKey, meS = me.toBase58();
     const main = solIsMain(req.chain), out = { leaves: [], gets: [], danger: [], notes: [], net: main ? "Solana Mainnet" : "Solana Devnet" };
     const txs = req.txs.map((b) => web3.VersionedTransaction.deserialize(Uint8Array.from(b)));
     const usdc = main ? SOL_USDC.mainnet : SOL_USDC.devnet, dev = await getDev(), usdcMint = dev?.usdcMint || usdc;
-    let feeTotal = 0;
+    let feeTotal = 0, strange = false;
+    out.blocked = await wrongCluster(req, conn, txs); if (out.blocked) return out;
+    if (txs.some((t) => nonceOf(t.message))) out.danger.push("This signature never expires. The site can send this transaction at any time, even months from now.");
     for (const vtx of txs) {
       const msg = vtx.message;
       // Account keys, including those in lookup tables.
@@ -258,6 +295,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
       const read = [];
       for (const ix of msg.compiledInstructions) {
         const prog = keys[ix.programIdIndex], acc = (i) => keys[ix.accountKeyIndexes[i]], d = ix.data;
+        if (!PLAIN.has(prog) || (prog === SYSTEM && [1, 5, 7].includes(d[0]))) strange = true; // System: assign, empty a nonce account, hand one over
         if (prog === SYSTEM && d[0] === 1 && acc(0) === meS) read.push(["assign", `Gives your whole account to the program ${short(new web3.PublicKey(d.slice(4, 36)).toBase58())}. You would lose control of it.`]);
         if ((prog === TOKEN || prog === TOKEN22) && d[0] === 6 && acc(1) === meS) read.push(["owner", "Hands control of one of your token accounts to someone else."]);
         if ((prog === TOKEN || prog === TOKEN22) && (d[0] === 4 || d[0] === 13) && acc(d[0] === 4 ? 2 : 3) === meS) read.push(["spend", `Lets ${short(acc(d[0] === 4 ? 1 : 2))} spend tokens from your account without asking again.`]);
@@ -299,6 +337,8 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
       }
     }
     out.fee = `${units(BigInt(feeTotal), 9)} SOL`;
+    // Nothing moves, yet a program Ecrin can't read is called: it can still be a permission or a change of control.
+    if (strange && !out.leaves.length && !out.gets.length && !out.danger.length && !out.fail) out.quiet = "Nothing moves now, but this can give a permission or change who controls something. Approve it only if you trust this site.";
     if (txs.length > 1) out.notes.push(`${txs.length} transactions, shown together.`);
     return out;
   }
@@ -321,9 +361,9 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
       return Array.from(ed25519.sign(Uint8Array.from(req.message), A.sol.secretKey.slice(0, 32)));
     }
     if (req.kind === "soltx") {
-      const conn = await solConn(req.chain), out = [];
-      for (const b of req.txs) {
-        const vtx = web3.VersionedTransaction.deserialize(Uint8Array.from(b));
+      const conn = await solConn(req.chain), out = [], txs = req.txs.map((b) => web3.VersionedTransaction.deserialize(Uint8Array.from(b)));
+      const wrong = await wrongCluster(req, conn, txs); if (wrong) throw new Error(wrong); // checked again here, whatever the screen said
+      for (const vtx of txs) {
         vtx.sign([A.sol]);
         if (req.send) { await conn.sendRawTransaction(vtx.serialize(), { maxRetries: 5 }); out.push(Array.from(vtx.signatures[0])); }
         else out.push(Array.from(vtx.serialize()));
@@ -342,6 +382,21 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     return {};
   }
   return { preview, sign };
+}
+
+/** The nonce account of a Solana transaction that never expires (its first instruction moves that nonce on), or null. */
+export function nonceOf(msg) {
+  const ix = msg.compiledInstructions[0]; if (!ix || String(msg.staticAccountKeys[ix.programIdIndex]) !== SYSTEM) return null;
+  const d = ix.data; return d.length >= 4 && d[0] === 4 && !d[1] && !d[2] && !d[3] ? String(msg.staticAccountKeys[ix.accountKeyIndexes[0]] || "") || null : null;
+}
+/** The items an ERC-1155 collection says it moved: { from, to, items: [[id, amount]] }, or null when it's another event. */
+export function items1155(ethers, lg) {
+  const t = lg.topics || [], one = t[0] === "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62", all = t[0] === "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb";
+  if ((!one && !all) || t.length !== 4) return null;
+  try {
+    const c = ethers.AbiCoder.defaultAbiCoder(), who = (x) => "0x" + x.slice(26).toLowerCase(), [a, b] = c.decode(one ? ["uint256", "uint256"] : ["uint256[]", "uint256[]"], lg.data);
+    return { from: who(t[2]), to: who(t[3]), items: one ? [[a, b]] : [...a].map((id, i) => [id, b[i]]) };
+  } catch (_) { return null; }
 }
 
 /** A sign-in in the standard form (EIP-4361) for this very site and this wallet, with nothing added: { says }. Anything

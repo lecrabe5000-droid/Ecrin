@@ -30,10 +30,12 @@ chrome.storage.local.get("openIn").then(({ openIn }) => applyOpenIn(openIn)).cat
 chrome.action.onClicked.addListener(() => { openFullTab().catch(() => {}); });
 
 // "Always" auto-lock: the popup keeps a connection open; when it closes, lock at once.
+const windows = new Set();
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === "approval") { port.onMessage.addListener(() => {}); return; } // keeps this worker awake while you decide
   if (port.name !== "popup") return;
-  port.onDisconnect.addListener(async () => { const { autolock } = await chrome.storage.local.get("autolock"); if (autolock === 0) { chrome.alarms.clear("lock"); lock(); } });
+  windows.add(port); // locks when the last one closes: locking also closes the others (see popup.js)
+  port.onDisconnect.addListener(async () => { windows.delete(port); const { autolock } = await chrome.storage.local.get("autolock"); if (autolock === 0 && !windows.size) { chrome.alarms.clear("lock"); lock(); } });
 });
 
 /* ---------- websites ---------- */

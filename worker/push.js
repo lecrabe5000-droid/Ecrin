@@ -75,7 +75,21 @@ async function sendFcm(token, payload) {
   if (r.ok) return 201;
   const e = await r.json().catch(() => ({}));
   lastErr = `${e?.error?.status || r.status} ${e?.error?.details?.find?.((d) => d.errorCode)?.errorCode || ""} ${String(e?.error?.message || "").slice(0, 140)}`.trim();
-  return r.status === 404 || JSON.stringify(e).includes("UNREGISTERED") ? 410 : r.status;
+  return r.status === 404 || JSON.stringify(e).includes("UNREGISTERED") || notToken(r.status, e) ? 410 : r.status;
+}
+/** Google's answer for text that was never a phone's address (as opposed to a mistake in the message itself). */
+const notToken = (status, e) => status === 400 && /registration token/i.test(String(e?.error?.message || ""));
+
+/** Is this phone address a real one? Asks Google without sending anything. Only a clear "no" counts: when Google can't
+ *  answer, the phone is accepted, so nobody loses alerts to a hiccup. */
+export async function realDevice(endpoint) {
+  if (!FCM || !String(endpoint).startsWith("fcm:")) return true;
+  try {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${FCM.project_id}/messages:send`, { signal: AbortSignal.timeout(6000), method: "POST", headers: { authorization: `Bearer ${await fcmToken()}`, "content-type": "application/json" }, body: JSON.stringify({ validate_only: true, message: { token: endpoint.slice(4), data: { check: "1" } } }) });
+    if (r.ok) return true;
+    const e = await r.json().catch(() => ({}));
+    return !(r.status === 404 || JSON.stringify(e).includes("UNREGISTERED") || notToken(r.status, e));
+  } catch (_) { return true; }
 }
 
 /** Sends one push. Returns the push service's status (201 = accepted; 404/410 = the subscription is gone). */

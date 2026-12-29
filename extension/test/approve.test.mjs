@@ -61,7 +61,7 @@ red(await sol(token(), { [K]: token({ spender: evil, allowed: 1n }) }, [direct])
 simErr = { InstructionError: [0, "Custom"] }; o = await sol(token(), {}, [direct]); red(o, /spend tokens/); assert.ok(o.fail); simErr = null;
 noAccounts = true; o = await sol(token(), {}); assert.ok(o.fail && o.unseen, "a server that hides the result is never read as Nothing"); noAccounts = false;
 assert.ok(asked.length <= 4 && asked.includes(K), "only what the transaction can write to is asked for (servers refuse more accounts than the transaction has)");
-assert.equal(solRights(web3, { owner: TOKEN, data: new Uint8Array(82) }), null); // a mint is not an account
+assert.equal(solRights(web3, { owner: TOKEN, data: new Uint8Array(82) }).t, "mint"); // a mint is not an account
 console.log("approve: Solana control changes seen through other programs ✓");
 
 // ---- Ethereum

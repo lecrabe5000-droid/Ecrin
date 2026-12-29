@@ -5459,6 +5459,7 @@ html:root[data-skin="ecrin"] #panel .pane.scrolled > .phead:not(#z)::before { di
 /* 0.30.92 — screen intros, 3 presets per row, trusted list, Safe alerts email */
 #panel .p-intro { margin: 2px 2px 16px; font-size: 14.5px; line-height: 1.5; color: var(--muted); text-align: left; }
 #panel .presets.p3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#panel .presets.p5 { grid-template-columns: repeat(6, minmax(0, 1fr)); } #panel .presets.p5 .preset { grid-column: span 2; min-width: 0; } #panel .presets.p5 .preset:nth-child(n + 4) { grid-column: span 3; }
 #panel .presets.p3 .preset { min-width: 0; } #panel .presets.p3 .preset small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #panel .sets .srow.tr-row .ar-t { min-width: 0; } #panel .sets .srow.tr-row .ar-t small { color: var(--muted); }
 #panel .fld.al-mail { margin-top: 14px; }

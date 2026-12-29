@@ -267,7 +267,10 @@ function solEngine({ web3, acct, N, dev }) {
       const progs = [TOKEN, TOKEN22];
       const held = (await Promise.all(progs.map((pid) => conn.getTokenAccountsByOwner(me, { programId: pid }, "confirmed").then((r) => r.value)))).flat();
       const u64 = (d, o) => new DataView(d.buffer, d.byteOffset + o, 8).getBigUint64(0, true);
-      const pre = held.map((h) => { const d = h.account.data; return { key: h.pubkey.toBase58(), mint: new web3.PublicKey(d.slice(0, 32)).toBase58(), amount: u64(d, 64), deleg: new DataView(d.buffer, d.byteOffset + 72, 4).getUint32(0, true) }; });
+      // who else has a say over a token account: a spender (and up to how much), and who may close it
+      const say = (d, o) => (new DataView(d.buffer, d.byteOffset + o, 4).getUint32(0, true) ? new web3.PublicKey(d.slice(o + 4, o + 36)).toBase58() : null);
+      const readTok = (d) => ({ amount: u64(d, 64), spender: say(d, 72), allowed: u64(d, 121), closer: say(d, 129) });
+      const pre = held.map((h) => { const d = h.account.data; return { key: h.pubkey.toBase58(), mint: new web3.PublicKey(d.slice(0, 32)).toBase58(), ...readTok(d) }; });
       const solPre = BigInt(await conn.getBalance(me, "confirmed"));
       const sim = await conn.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed", accounts: { encoding: "base64", addresses: [me.toBase58(), ...pre.map((x) => x.key)] } });
       if (sim.value.err) {
@@ -278,17 +281,23 @@ function solEngine({ web3, acct, N, dev }) {
         throw new Error("This transaction would fail right now on Solana. Try again in a moment.");
       }
       const [solAcc, ...toks] = sim.value.accounts || [];
-      if (!solAcc) throw new Error("Couldn't check this swap. Try again.");
+      if (!solAcc || toks.length !== pre.length) throw new Error("Couldn't check this swap. Try again.");
       const spentSol = solPre - BigInt(solAcc.lamports), want = BigInt(inRaw);
-      if (spentSol > (inMint === SOL_MINT ? want : 0n) + FEE_ROOM) throw new Error("This swap would take more SOL than you asked. Ecrin refused it.");
+      // Added up over all your accounts of the coin you pay, closed ones included. Wrapped SOL counts as SOL: unwrapping
+      // it brings it back to your wallet, so only what really leaves is left in the sum.
+      let paid = 0n, wrapped = 0n;
       toks.forEach((acc, i) => {
-        const p0 = pre[i]; if (!acc) { if (p0.amount > 0n && p0.mint !== inMint && p0.mint !== SOL_MINT) throw new Error("This swap would close one of your token accounts. Ecrin refused it."); return; }
+        const p0 = pre[i], count = (n) => { if (p0.mint === SOL_MINT) wrapped += n; else if (p0.mint === inMint) paid += n; else if (n > 0n) throw new Error(acc?.lamports ? "This swap would take a coin you didn't choose. Ecrin refused it." : "This swap would close one of your token accounts. Ecrin refused it."); };
+        if (!acc?.lamports) return count(p0.amount); // closed: everything that was in it left
         const d = Uint8Array.from(atob(acc.data[0]), (c) => c.charCodeAt(0));
         if (!new web3.PublicKey(d.slice(32, 64)).equals(me)) throw new Error("This swap would hand one of your token accounts to someone else. Ecrin refused it.");
-        if (new DataView(d.buffer, 72, 4).getUint32(0, true) && !p0.deleg) throw new Error("This swap would give someone permission to spend your tokens. Ecrin refused it.");
-        const out = p0.amount - u64(d, 64);
-        if (out > 0n && (p0.mint !== inMint || out > want)) throw new Error(p0.mint === inMint ? "This swap would take more than you typed. Ecrin refused it." : "This swap would take a coin you didn't choose. Ecrin refused it.");
+        const t = readTok(d);
+        if (t.spender && (t.spender !== p0.spender || t.allowed > p0.allowed)) throw new Error("This swap would give someone permission to spend your tokens. Ecrin refused it.");
+        if (t.closer && t.closer !== p0.closer && t.closer !== me.toBase58()) throw new Error("This swap would let someone else close one of your token accounts. Ecrin refused it.");
+        count(p0.amount - t.amount);
       });
+      if (spentSol + wrapped > (inMint === SOL_MINT ? want : 0n) + FEE_ROOM) throw new Error("This swap would take more SOL than you asked. Ecrin refused it.");
+      if (inMint !== SOL_MINT && paid > want) throw new Error("This swap would take more than you typed. Ecrin refused it.");
       if (dry) return null;
       tx.sign([kp]);
       let s = ""; const b = tx.serialize(); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);

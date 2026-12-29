@@ -430,6 +430,9 @@ async function boot() {
   go("unlock");
 }
 
+// Locked somewhere else (another Ecrin window, or the timer): this window forgets the keys too. Starting over is the
+// surest way: nothing of the open wallet stays in memory.
+chrome.storage.session.onChanged?.addListener((c) => { if (c.phrase && !c.phrase.newValue && ACCT && !S.locking) location.reload(); });
 /** Keeps the wallet unlocked while it's being used; the background locks it after the chosen idle time. */
 async function touch() {
   // "Always" (0): stays unlocked while open, locks the moment the window closes (the background sees it go).
@@ -2846,7 +2849,8 @@ function xtokView() {
     <div class="rv-amt">${letterIc(t)}<b>${esc(numShow(P.amount))} <small>${esc(t.symbol || "")}</small></b><span>${esc(tokName(t))}</span></div>
     <div class="tk-info"><div><span>From</span><b>${esc(acNm(curAcct().name))}</b></div><div><span>To</span><b class="mono wrap">${esc(P.to)}</b></div><div><span>Network</span><b>${N.name} ${N.net}</b></div><div><span>Network fee</span><b>${esc(N.fam === "sol" ? frNum("≈ 0.000005 SOL") : "a little " + N.unit + " for gas")}</b></div></div>
     ${P.lookalike ? lookalikeNote(P) : P.newTo ? `<div class="note warn">${I.shield}<span>You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.</span></div>` : ""}
-    <div class="pfoot">${hold("Hold to send")}<button class="btn ghost" data-act="x-back">Back</button></div>`;
+    ${P.usd == null && N.real && (S.guard.daily || S.guard.cool) ? `<p class="fine">Ecrin doesn't know this coin's price, so your daily limit and cooling-off can't count it.</p>` : ""}${coolNote(P)}
+    <div class="pfoot">${P.coolUntil > Date.now() ? `<button class="btn primary xl" disabled>${I.clock}Wait for the pause</button>` : hold("Hold to send")}<button class="btn ghost" data-act="x-back">Back</button></div>`;
   return `${phead(t.nft ? "Collectible" : esc(t.symbol || "Token"))}
     ${t.nft ? `<div class="nft-big">${m.img ? `<img src="${esc(m.img)}" alt="" referrerpolicy="no-referrer"/>` : `<span class="nft-ph">${I.img}</span>`}</div>` : `<div class="tk-top">${letterIc(t)}<span><b>${esc(tokName(t))}</b><small>${N.name}</small></span></div>
     <div class="tk-bal"><b>${mask(tokAmt(t).toLocaleString(numLoc(), { maximumFractionDigits: 6 }))} ${esc(t.symbol || "")}</b><small>${(() => { const px = S.tokPx?.[brTokId(t.k, t.mint)]; return px ? `≈ ${mask(money(tokAmt(t) * px))}` : N.real ? "No price yet" : "No market price on test networks"; })()}</small></div>`}
@@ -3775,7 +3779,7 @@ function sendView() {
         ${evm ? `<div class="rv-sp" role="radiogroup" aria-label="Network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = sp === k;
           return `<button class="${on ? "on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}"><b>${l}</b><small>${speedEta(S.net, k)}</small><small>${f ? (f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : f.coin.replace("≈ ", "")) : `<i class="sk"></i>`}</small></button>`; }).join("")}</div>` : ""}
       </div>
-      ${P.coolUntil > Date.now() ? `<div class="cool"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="cl-p" cx="20" cy="20" r="17" style="stroke-dashoffset:${(106.8 * (P.coolUntil - Date.now())) / (S.guard.cool * 1000)}"/></svg><span><b data-cool>${Math.ceil((P.coolUntil - Date.now()) / 1000)}s</b><small>Cooling-off pause for big sends. Take a breath: is this really who you think it is?</small></span></div>` : ""}
+      ${coolNote(P)}
       <div class="pfoot snd-foot rv-foot">${cool ? `<button class="btn primary xl" disabled>${I.clock}Wait for the pause</button>` : `${hold("Hold to send")}<button class="sr-only" data-act="send-confirm">Confirm</button>`}</div>`;
   }
   const nm = P.named && P.named.name === P.to.trim() ? P.named : null, nmOk = !!(nm?.addr && e.isAddress(nm.addr));
@@ -3824,6 +3828,8 @@ async function limitCheck(usd) {
   return null;
 }
 async function countSpend(usd) { if (usd == null) return; const { spent = {} } = await local.get("spent"), k = todayKey(); await local.set({ spent: { [k]: (spent[k] || 0) + usd } }); }
+/** The pause before a big send, with its countdown. */
+const coolNote = (P) => (P.coolUntil > Date.now() ? `<div class="cool"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="cl-p" cx="20" cy="20" r="17" style="stroke-dashoffset:${(106.8 * (P.coolUntil - Date.now())) / (S.guard.cool * 1000)}"/></svg><span><b data-cool>${Math.ceil((P.coolUntil - Date.now()) / 1000)}s</b><small>Cooling-off pause for big sends. Take a breath: is this really who you think it is?</small></span></div>` : "");
 function coolTick() {
   const P = S.panel; if (!P || !P.coolUntil) return;
   if (Date.now() >= P.coolUntil) return renderPanel();
@@ -5475,7 +5481,11 @@ const actions = {
     const [w, f = ""] = P.amount.split("."); if (f.length > t.dec) return toast(`This token has ${t.dec} decimals at most.`, "err");
     const raw = BigInt(w || "0") * 10n ** BigInt(t.dec) + BigInt((f + "0".repeat(t.dec)).slice(0, t.dec) || "0");
     if (raw > BigInt(t.raw)) return toast("You don't have that much.", "err");
-    P.raw = String(raw); P.newTo = !(await knownDest(P.to)); P.lookalike = P.newTo ? await lookalikeOf(P.to) : null; P.step = "review"; renderPanel();
+    // The same daily limit and cooling-off as every other send
+    const px = S.tokPx?.[brTokId(t.k, t.mint)]; P.usd = px != null && isFinite(px) ? v * Number(px) : null;
+    const lim = await limitCheck(P.usd); if (lim) return toast(lim, "err");
+    const G = S.guard; P.coolUntil = G.cool && P.usd != null && P.usd >= G.coolOver ? Date.now() + G.cool * 1000 : 0; if (P.coolUntil) bump("cool");
+    P.raw = String(raw); P.newTo = !(await knownDest(P.to)); P.lookalike = P.newTo ? await lookalikeOf(P.to) : null; P.step = "review"; renderPanel(); if (P.coolUntil) coolTick();
   },
   "x-back": () => { S.panel.step = "form"; renderPanel(); },
   "acct-switch": (el) => el.dataset.id === S.sel ? closePanel() : switchAccount(el.dataset.id),
@@ -5634,7 +5644,7 @@ const actions = {
         const items = [...(v?.main?.withdrawals || []).filter(mine).map((w) => ({ a: "native", id: w.id, n: w.amount, at: w.readyAt })), ...(v?.usdc?.withdrawals || []).filter(mine).map((w) => ({ a: "usdc", id: w.id, n: w.amount, at: w.readyAt })),
           ...Object.entries(v?.toks || {}).flatMap(([ad, t]) => (t.withdrawals || []).filter(mine).map((w) => ({ a: `tok:${ad}`, id: w.id, n: String(w.raw ?? w.amount), at: w.readyAt })))]; // token amounts kept exact, as text
         if (!items.length) { // an empty Safe has nothing to wait for: open the new one now, with the same rules
-          e.useNew(); if (!(await e.vault())) await e.createVault(rules.withdrawDelay > 86400 ? "strong" : "gentle"); short += await carryRules(e, rules) || 0; opened++; continue;
+          e.useNew(); if (!(await e.vault())) await e.createVault(rules.withdrawDelay >= 72 * 3600 ? "strong" : "gentle"); short += await carryRules(e, rules) || 0; opened++; continue;
         }
         done.push({ k: r.k, owner: me, items, readyAt: Math.max(...items.map((x) => x.at)), rules });
       } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
@@ -5661,7 +5671,7 @@ const actions = {
         const v1 = await e.vault(), left = (a) => new Set((safeSide(a, v1)?.withdrawals || []).map((w) => w.id));
         for (const x of u.items) if (left(x.a).has(x.id)) await e.execute(x.a, x.id);
         e.useNew();                                                       // 2. from here on: the newest contract
-        if (!(await e.vault())) await e.createVault(u.rules.withdrawDelay > 86400 ? "strong" : "gentle");
+        if (!(await e.vault())) await e.createVault(u.rules.withdrawDelay >= 72 * 3600 ? "strong" : "gentle");
         const nat = u.items.filter((x) => x.a === "native").reduce((s, x) => s + x.n, 0), usd = u.items.filter((x) => x.a === "usdc").reduce((s, x) => s + x.n, 0);
         // (what already went in is remembered: finishing again after a failed step never puts the same coins in twice)
         const put = async (a, go) => { if (u.put?.includes(a)) return; await go(); u.put = [...(u.put || []), a]; await local.set({ upgrades: S.upgrades }); };
@@ -6515,7 +6525,7 @@ const actions = {
   autolock: async (el) => { S.autolock = Number(el.dataset.v); await local.set({ autolock: S.autolock }); await touch(); renderPanel(); },
   card: async (el) => { const id = cardId(el.dataset.v); if (id === S.card && !isLive(id)) return; S.card = id; haptic("select"); if (!isLive(id)) warmCard(id); local.set({ card: id }); renderPanel(); if (isLive(id)) playCard($("#panel"), id, 0); if (S.screen === "home") bgDraw("root", render); },
   theme: async (el) => { S.theme = el.dataset.v; applyTheme(); await local.set({ theme: S.theme }); render(); renderPanel(); },
-  lock: async () => { await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = null; S.panel = S.tabs = null; guardScreen(); S.counted = false; S.entered = false; S.lnOk = false; S.lnSh = null; S.allWait = null; lnWas = null; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
+  lock: async () => { S.locking = true; await session.clear(); chrome.runtime.sendMessage({ type: "lock" }).catch(() => {}); ACCT = ENG = PHRASE = null; setTimeout(() => { S.locking = false; }, 500); S.panel = S.tabs = null; guardScreen(); S.counted = false; S.entered = false; S.lnOk = false; S.lnSh = null; S.allWait = null; lnWas = null; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); go("unlock"); },
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
 };
 
@@ -6559,10 +6569,12 @@ function bindHolds(root) {
 async function xSendNow() {
   const P = S.panel, t = (S.extra || []).find((x) => x.mint === P.m && x.k === P.n);
   if (S.upd?.must) return toast("A security update is required before you can send. Update Ecrin Wallet first.", "err");
+  if (P.coolUntil > Date.now()) return;
+  const lim = await limitCheck(P.usd); if (lim) { P.step = "form"; renderPanel(); return toast(lim, "err"); }
   const { dev } = await local.get("dev"); const e = engine({ web3, ethers, acct: ACCT, net: t.k, dev: dev || {} });
   P.step = "sending"; P.sig = null; ntName(P, "send", numShow(P.amount), t.symbol || tokName(t), t.k); motionStart(P, STEPS(NETS[t.k])); renderPanel();
   try {
-    const sig = await e.sendToken(t, P.to, BigInt(P.raw)); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P); await rememberDest(P.to); P.step = "done"; loadExtras(dev);
+    const sig = await e.sendToken(t, P.to, BigInt(P.raw)); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P); await rememberDest(P.to); await countSpend(P.usd); P.step = "done"; loadExtras(dev);
     const k = `act:${t.k}:${e.address}`, o = await local.get(k); await local.set({ [k]: [{ at: Date.now(), t: "tsend", to: P.to, n: Number(P.amount), sym: t.symbol || tokName(t), sig: P.sig }, ...(o[k] || [])].slice(0, 60) });
   }
   catch (err) { console.warn(err); txEvents.sent = null; P.mo = null; txNote(P, "off"); P.step = "review"; toast(errText(err), "err"); }
@@ -6678,6 +6690,9 @@ document.addEventListener("click", (e) => {
   globalThis.__pm?.("act0");actions[el.dataset.act]?.(el); globalThis.__pm?.("act1");
   if (ACCT) touch(); globalThis.__pm?.("touch");
 });
+
+// Typing and scrolling count as using the wallet too, so it doesn't lock while you read or write.
+let usedAt = 0; for (const ev of ["keydown", "wheel", "touchmove"]) document.addEventListener(ev, () => { if (ACCT && Date.now() - usedAt > 20_000) { usedAt = Date.now(); touch(); } }, { passive: true });
 
 document.addEventListener("focusin", (e) => { const t = e.target; if (t?.matches?.("[data-iw]") && S.panel) { S.panel.iwF = Number(t.dataset.iw); iwPaint(); } });
 document.addEventListener("focusout", (e) => { if (e.target?.matches?.("[data-w]")) setTimeout(() => wMark([...document.querySelectorAll("[data-w]")]), 0); if (e.target?.matches?.("[data-iw]")) setTimeout(iwPaint, 0); });
@@ -7295,6 +7310,7 @@ function approveView() {
   for (const d of pv?.danger || []) banners.push(["bad", d === A?.said ? (A.t === "send" ? "<b>This moves money.</b> Once you sign, anyone can carry it out, without asking you again." : "<b>Only sign if you trust this site.</b> Scammers use this kind of permission to empty wallets.") : esc(d)]);
   if (pv?.blocked) banners.push(["bad", esc(pv.blocked)]);
   if (pv?.fail) banners.push(["warn", esc(pv.fail)]);
+  if (pv?.quiet) banners.push(["warn", esc(pv.quiet)]);
   for (const n of pv?.notes || []) banners.push(["nt", esc(n)]);
   const risky = bad || (pv?.danger || []).length > 0 || ((kind === "tx" || kind === "soltx") && !!pv?.fail), loading = kind !== "connect" && kind !== "mode" && !pv;
   const ban = banners.map(([k, t]) => `<div class="cx-b ${k}">${k === "nt" ? CXI.shield : CXI.warn}<span>${t}</span></div>`).join("");
@@ -7311,7 +7327,7 @@ function approveView() {
   else if ((kind === "sign" || kind === "solmsg") && pv.siwe && !ban) body = `${cxTiles(site.host, icon)}<h2 class="cx-h"><span>Sign in to</span>${H}</h2><p class="cx-p">This proves the wallet is yours.</p>${card(cxWallet(R.fam, netKey, netName))}
     ${card(pv.siwe.says && `<div class="cx-r"><span class="g cx-says" data-notr>“${esc(pv.siwe.says)}”</span></div>`, li(CXI.ok, "Costs nothing, moves nothing"), li(CXI.ok, "Made for this site and this wallet"), more("Read the full message", `<pre class="cx-msg" data-notr>${esc(pv.text)}</pre>`))}`;
   else if (kind === "sign" || kind === "solmsg") body = `${head("wants a signature")}<h2 class="cx-h l">Sign this message?</h2>${ban}<div class="cx-c"><pre class="cx-msg" data-notr>${esc(pv.text)}</pre></div>${pv.blocked || (pv.danger || []).length ? "" : `<p class="cx-fine">${pv.raw ? "Signing a message costs nothing and moves nothing, unless the data is a hidden permission." : "Signing a message costs nothing and moves nothing."}</p>`}`;
-  else if (kind === "typed" && pv.blocked) body = `${head("wants a signature")}<h2 class="cx-h l">Ecrin blocked this request</h2>${ban}`;
+  else if ((kind === "typed" || kind === "soltx") && pv.blocked) body = `${head(kind === "soltx" ? "wants to make a transaction" : "wants a signature")}<h2 class="cx-h l">Ecrin blocked this request</h2>${ban}`;
   else if (kind === "typed" && A) {
     const amt = A.all ? `<b>${A.unit ? "All your" : "All your tokens"}</b>${A.unit ? `<b data-notr>${esc(A.unit)}</b>` : ""}` : A.amt == null ? "<b>Your tokens</b>" : `<b data-notr>${cxNum(A.amt)}${A.unit ? ` ${esc(A.unit)}` : ""}</b>`, L = String(A.amt || "").length + String(A.unit || "").length;
     body = `${head(A.t === "send" ? "wants to move money" : "wants a permission")}<div class="cx-big ${L > 24 ? "xs" : L > 13 ? "sm" : ""}"><span>${A.t === "send" ? "Send from your wallet" : "Let it take, without asking again"}</span><div class="n">${cxCoin(netKey, { addr: A.addr, unit: A.unit || "?" })}${amt}</div>${!A.unit && !A.all && A.amt != null ? "<small>raw units: Ecrin couldn't read this token</small>" : ""}</div>${ban}
@@ -7320,8 +7336,8 @@ function approveView() {
   else if (kind === "typed") body = `${head("wants a signature")}<h2 class="cx-h l">Sign this?</h2>${ban}<div class="cx-c"><div class="cx-ttl" data-notr>${esc(pv.title)}</div>${fields(pv.fields)}</div>`;
   else {
     const lv = pv.leaves || [], gt = pv.gets || [], side = (sign, l, x) => `<div class="${sign}">${cxCoin(netKey, x)}<span class="g"><small><span>${l}</span>${x.addr && !cxKnown(netKey, x.addr) ? `<span data-notr> · ${esc(cxShort(x.addr))}</span>` : ""}</small><b data-notr>${cxNum(x.amt)} ${esc(x.unit)}</b></span></div>`;
-    const seen = pv.simulated || (kind === "soltx" && !pv.unseen), none = `<div class="none">${CXI.lock}<span class="g"><small>You send</small><b>${pv.fail || (pv.unseen && !pv.simulated) ? "Nothing that Ecrin can see" : "Nothing"}</b></span></div>`;
-    body = `${head("wants to make a transaction")}<div class="cx-sw ${gt.length ? "" : "solo"}"><div class="side">${lv.length ? lv.map((x) => side("out", "You send", x)).join("") : none}</div>${gt.length ? `<div class="ar">${CXI.down}</div><div class="side">${gt.map((x) => side("in", "You receive", x)).join("")}</div>` : ""}</div>${seen && !pv.fail && !(pv.danger || []).length ? `<div class="cx-ok">${CXI.shield}<span>Tested on a copy of the network first</span></div>` : ""}${ban}
+    const seen = pv.simulated || (kind === "soltx" && !pv.unseen), none = `<div class="none">${CXI.lock}<span class="g"><small>You send</small><b>${pv.quiet ? "Nothing now" : pv.fail || (pv.unseen && !pv.simulated) ? "Nothing that Ecrin can see" : "Nothing"}</b></span></div>`;
+    body = `${head("wants to make a transaction")}<div class="cx-sw ${gt.length ? "" : "solo"}"><div class="side">${lv.length ? lv.map((x) => side("out", "You send", x)).join("") : none}</div>${gt.length ? `<div class="ar">${CXI.down}</div><div class="side">${gt.map((x) => side("in", "You receive", x)).join("")}</div>` : ""}</div>${seen && !pv.fail && !pv.quiet && !(pv.danger || []).length ? `<div class="cx-ok">${CXI.shield}<span>Tested on a copy of the network first</span></div>` : ""}${ban}
     ${card((pv.to || lv[0]?.to) && kv("To", esc(cxShort(pv.to || lv[0].to))), kv("Network fee", esc(frNum(pv.fee ? trText(pv.fee, S.lang) : "—"))))}`;
   }
   const label = kind === "mode" ? "Switch to Mainnet" : kind === "connect" ? "Connect" : kind === "tx" || (kind === "soltx" && R.send) ? "Approve" : pv?.siwe && !ban ? "Sign in" : "Sign";
@@ -9415,7 +9431,7 @@ function rulesView() {
         <div class="presets p3">${[3, 6, 12].map((mo) => `<button class="preset ${mo === (P.hMo || 6) ? "on" : ""}" data-act="heir-m" data-heirm="${mo}" aria-pressed="${mo === (P.hMo || 6)}"><b>${mo === 12 ? "1 year" : `${mo} months`}</b></button>`).join("")}</div>
         <p class="fine">Any action of yours, even opening Ecrin and tapping “I'm still here”, restarts the count. Setting it up waits ${delay(m.ruleDelay)}.</p>
         <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="heir" data-need="[data-heir]" disabled>Save</button></div>`],
-      delay: ["Withdrawal delay", `${intro(`How long anything leaving your Safe waits. Longer applies now; shorter waits ${delay(m.ruleDelay)}.`)}<div class="presets p3">${[[86400, "24 h"], [3 * 86400, "72 h"], [7 * 86400, "7 days"]].map(([v2, l]) => `<button class="preset ${m.withdrawDelay === v2 ? "on" : ""}" data-act="rule-set" data-k="delay" data-v="${v2}"><b>${l}</b></button>`).join("")}</div>`],
+      delay: ["Withdrawal delay", `${intro(`How long anything leaving your Safe waits. Longer applies now; shorter waits ${delay(m.ruleDelay)}.`)}<div class="presets p5">${[[86400, "24 h"], [2 * 86400, "48 h"], [3 * 86400, "72 h"], [7 * 86400, "7 days"], [31 * 86400, "31 days"]].map(([v2, l]) => `<button class="preset ${m.withdrawDelay === v2 ? "on" : ""}" data-act="rule-set" data-k="delay" data-v="${v2}"><b>${l}</b></button>`).join("")}</div>`],
       limit: ["Daily limit", `${intro(`The most that can leave your Safe in a day, per network. Lower applies now; higher waits ${delay(m.ruleDelay)}. Enter 0 for no limit.`)}
         <div class="stack">${fams.map((f) => `<label class="fld"><span>${FAM[f].name} · ${FAM[f].unit} per day</span><input data-lim="${f}" inputmode="decimal" placeholder="${f === "evm" || f === "btc" ? "e.g. 0.5" : "e.g. 5"}"/></label>`).join("")}</div>
         <div class="pfoot"><button class="btn primary xl" data-act="rule-set" data-k="limit">Save limit</button></div>`],

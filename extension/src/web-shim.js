@@ -13,6 +13,9 @@ const write = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } cat
 const pick = (o, k) => (k == null ? o : Object.fromEntries((Array.isArray(k) ? k : [k]).filter((x) => x in o).map((x) => [x, o[x]])));
 let mem = {}, timer = 0;
 const lockNow = () => { const had = !!mem.phrase; mem = {}; clearTimeout(timer); if (had) location.reload(); };
+// Lock in one tab locks the wallet in every tab.
+const others = typeof BroadcastChannel === "function" ? new BroadcastChannel("ecrin-lock") : null;
+if (others) others.onmessage = (e) => { if (e.data === "lock") lockNow(); };
 globalThis.ECRIN_WEB = true;
 // Inside the native iPhone/Android app the wallet runs from the app itself (capacitor://localhost), not from the
 // website, so its short server addresses ("/api/…") are sent to ecrinprotocol.app in full.
@@ -108,7 +111,7 @@ globalThis.chrome = {
     getManifest: () => ({ version: __ECRIN_VERSION__ }),
     sendMessage: async (m) => {
       if (m?.type === "autolock" && m.until) { clearTimeout(timer); timer = setTimeout(lockNow, Math.max(0, m.until - Date.now())); }
-      if (m?.type === "lock") lockNow();
+      if (m?.type === "lock") { others?.postMessage("lock"); lockNow(); }
       return null;
     },
     connect: () => ({ onDisconnect: { addListener() {} }, postMessage() {} }),
