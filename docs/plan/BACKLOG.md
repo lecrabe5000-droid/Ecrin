@@ -22,7 +22,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 
 ## Dated
 - **Still to do, checked Dec 28 at night (each has its details further down):**
-  1. **[P0] App Store and Google Play: the owner said yes (Dec 28, night)** to replacing 0.30.110 and 0.30.206 with 0.30.222. Claude sends both once the builds are ready. Chrome: upload 0.30.222 once the review of 0.30.210 is over.
+  1. **[P0] Google Play: the owner said yes (Dec 28, night)** to replacing 0.30.206 with 0.30.222; Claude sends it once the build is ready. **App Store: the owner keeps 0.30.110 waiting** (owner's call, Dec 28, night): don't withdraw it. Decide first thing Dec 29: it is set to go public by itself on approval; ask the owner whether to switch it to a manual release, which should keep its place in line (check that Apple allows the change while it waits), then ship the current version as its first update. Chrome: upload 0.30.222 once the review of 0.30.210 is over.
   2. **[P0] Claude:** the rest of the security notes received Dec 28, one by one, then an answer to each person. Details stay out of this file until every store has the fixed version.
   3. **Sending from @ecrinprotocol.app addresses: DONE** (Dec 28, the owner's tests passed).
   4. **Tue Dec 29:** full-screen polish of the extension (plan first), then Safe v2: plan for phase 4, then what phase 5 needs (deposit cap and a few contract changes, before any main network). Evening: Astra's full visual review (item 9).
