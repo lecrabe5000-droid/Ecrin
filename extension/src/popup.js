@@ -2006,7 +2006,7 @@ function syncDesk() {
 }
 /** Before a page is drawn: where it goes on a wide window (the whole page, a side panel, or a small menu). */
 function deskMode(el, P, enter) {
-  const H = document.documentElement, was = el.classList.contains("in") ? H.dataset.dwp || "" : "", m = !wide() ? "" : deskPlace(P) ? "place" : P.p === "accts" ? "menu" : P.p === "nets" ? "menu r" : "side";
+  const H = document.documentElement, was = el.classList.contains("in") ? H.dataset.dwp || "" : "", m = !wide() ? "" : deskPlace(P) ? "place" : P.p === "accts" ? "menu" : "side";
   if (H.dataset.dwp !== m) H.dataset.dwp = m;
   if (was === "place" && m && m !== "place") {
     const pane = el.querySelector(".pane"), un = document.getElementById("under"), y = pane?.scrollTop || 0;
@@ -2046,7 +2046,7 @@ function deskHome(w, { loading, sumWait, conn, savedAt }) {
   return `<div class="dw${introCls()}${conn ? ` conn-${conn}` : ""}${S.hide ? " masked" : ""}"${introVar()}>
     <div class="dw-chart" data-chart aria-hidden="true">${S.dkSvg || ""}</div>
     <header class="dw-top"><button class="dw-ac" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<b data-notr>${esc(acNm(curAcct().name))}</b>${I.chev}</button>${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
-      <button class="dw-ib" data-act="tb-go" data-p="search" aria-label="Explore" title="Explore">${I.search}</button><button class="dw-ib" data-act="panel" data-p="nets" aria-label="Networks" title="Networks">${I.globe}</button><button class="dw-ib" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances" title="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></header>
+      <button class="dw-ib" data-act="tb-go" data-p="search" aria-label="Explore" title="Explore">${I.search}</button><button class="dw-ib" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances" title="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></header>
     <main class="dw-l">
       ${S.err && conn !== "none" && conn !== "saved" ? `<div class="banner">${esc(S.err)}</div>` : ""}${unk.length ? secBanner(unk) : ""}${updateBanner()}
       <section class="dw-hero"><span class="dw-lbl">${conn === "saved" ? "Last balance" : "Net worth"}</span>
@@ -2096,7 +2096,7 @@ function deskFit(root) {
 /** Everything that happened, as its own place. */
 const histView = () => `${phead("Activity")}<div class="dw-hist">${activityList()}</div>`;
 /** Settings on a wide window: the sections stay on the left, the one you're reading is on the right. */
-const SET_NAV = () => [["setSec", I.shield, "Security"], ["setAcc", I.users, "Accounts & apps"], ...(STORE ? [] : [["setNet", I.nodes, "Networks"]]), ["setPref", I.sort, "Preferences"], ["setLook", I.spark, "Appearance"], ["setHelp", I.help, "Help & about"]];
+const SET_NAV = () => [["setSec", I.shield, "Security"], ["setAcc", I.users, "Accounts & apps"], ...(STORE ? [] : [["setNet", I.nodes, "Mainnet or Testnet"]]), ["setPref", I.sort, "Preferences"], ["setLook", I.spark, "Appearance"], ["setHelp", I.help, "Help & about"]];
 function deskSettings(body, p) {
   const st = (S.pstack || []).filter((x) => /^set/.test(x.p)), nav = SET_NAV(), keys = nav.map(([k]) => k), cur = keys.includes(p) ? p : [...st].reverse().find((x) => keys.includes(x.p))?.p || "setSec", root = keys.includes(p) && !st.some((x) => x.p !== "settings");
   return `<div class="dw-set"><nav class="dw-set-l" aria-label="Settings"><h1>Settings</h1>${nav.map(([k, ic, l]) => `<button class="${k === cur ? "on" : ""}" data-act="set-nav" data-p="${k}" ${k === cur ? 'aria-current="page"' : ""}><span>${ic}</span>${l}</button>`).join("")}<small class="dw-ver">Version ${VERSION} · beta · not audited</small></nav><section class="dw-set-r${root ? " root" : ""}">${body}</section></div>`;
@@ -2140,7 +2140,6 @@ function homeView() {
       <div class="top-r">
         ${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
         ${IS_EXT && !FULL ? `<button class="ib" data-act="open-full" aria-label="Open full screen" title="Full screen">${EXPAND}</button>` : ""}
-        <button class="ib" data-act="panel" data-p="nets" aria-label="Networks" title="Networks">${I.globe}</button>
         <button class="ib" data-act="panel" data-p="hist" aria-label="Activity" title="Activity">${I.clock}</button>
         <button class="ib" data-act="settings" aria-label="Settings">${I.gear}</button>
       </div>
@@ -2403,7 +2402,7 @@ const SRCH_ACTS = () => [
   ...(stakeNets().length ? [["Earn", "earn stake staking yield rewards", I.spark, 'data-act="srch-go" data-x="panel" data-p="earn"']] : []),
   ["Net worth", "net worth portfolio chart total balance", I.bars || I.spark, 'data-act="srch-go" data-x="panel" data-p="worth"'], ["Activity", "activity history transactions sent received", I.clock, 'data-act="srch-go" data-x="activity"'],
   ["Monthly report", "monthly report summary month", I.spark, 'data-act="srch-go" data-x="report"'], ["Contacts", "contacts address book people names", I.users, 'data-act="srch-go" data-x="panel" data-p="contacts"'],
-  ["Accounts", "accounts wallets switch add import new wallet", I.key, 'data-act="srch-go" data-x="panel" data-p="accts"'], ["Networks", "networks mainnet testnet chains reseaux switch change", I.globe, 'data-act="srch-go" data-x="panel" data-p="nets"'],
+  ["Accounts", "accounts wallets switch add import new wallet", I.key, 'data-act="srch-go" data-x="panel" data-p="accts"'], ...(STORE ? [] : [["Mainnet or Testnet", "networks mainnet testnet chains reseaux switch change test mode", I.globe, 'data-act="srch-go" data-x="panel" data-p="setNet"']]),
 ];
 const SRCH_SETS = () => [
   ["Language", "language french english langue francais anglais", I.globe, 'data-act="srch-go" data-x="panel" data-p="setLang"'], ["Private key", "private key export cle privee", I.key, 'data-act="srch-go" data-x="panel" data-p="pkey"'], ["Safe rules", "safe rules delay daily limit guardian trusted addresses lock freeze time regles delai gardien limite", I.shield, 'data-act="srch-go" data-x="panel" data-p="rules"'], ["Notifications", "notifications push alerts phone", I.bell, 'data-act="srch-go" data-x="panel" data-p="notifs"'],
@@ -2544,7 +2543,7 @@ function searchRows(raw) {
   const nNets = (u, nm) => { const n = coinNets(u, nm).length; return n > 1 ? ` · ${n} networks` : ""; };
   const coinRow = (c) => row(coin(c.logo), c.name, c.usd ? `${c.unit} · you have ${mask(money(c.usd))}` : `${c.unit}${nNets(c.unit, c.name)}${S.prices[c.cg]?.usd != null ? ` · ${money(S.prices[c.cg].usd)}` : ""}`, `data-act="srch-go" data-x="tok" data-u="${c.unit}"`);
   const pend = safePend(), pendHit = pend.filter((x) => !q || words.every((w2) => `withdrawal ${unitOfA(x.a, x.r.k)} ${NETS[x.r.k]?.name} ${amtOn(x.amount, x.a, x.r.k)}`.toLowerCase().includes(w2)));
-  const pendSec = pendHit.length ? `<p class="who-h">Pending requests</p><div class="sr-pend">${pendHit.map(pendRecord).join("")}</div>` : "";
+  const pendSec = pendHit.length ? `<h2 class="hv-d">Leaving your Safe</h2><div class="sr-pend">${pendHit.map(pendRecord).join("")}</div>` : "";
   const hd = (t, x = "") => `<h2 class="hx-h sr-h"><b>${t}</b>${x}</h2>`;
   const ln = (ic, title, sub, attrs) => `<button class="cl sr-a" ${attrs}>${ic}<span class="cl-t"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${I.arrow}</button>`;
   if (!q && !wide() && S.typing) { // the field is open and empty: where you were, and the way to the usual things
@@ -2589,7 +2588,7 @@ function searchRows(raw) {
   const adH = own ? hd("Yours") + ln(icn(I.recv), "Your address", `<span class="mono">${esc(short(typed))}</span>`, `data-act="srch-go" data-x="panel" data-p="receive"`) : fam && tn && !people.length && !cs.length && !waiting ? hd("Send") + ln(icn(I.send), name ? `Send to ${typed.toLowerCase()}` : "Send to this address", name ? NETS[tn].name : `<span class="mono">${esc(short(typed))}</span>`, `data-act="srch-go" data-x="${name ? "send-nm" : "send-to"}" data-a="${esc(typed)}" data-n="${tn}"`) : "";
   const doH = acts.length || vb ? hd("Actions") + (vb ? ln(icn(vb[0]), vb[1], "", vb[2]) : "") + acts.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "", setH = sets.length ? hd("Settings") + sets.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "";
   const manH = people.length ? hd("People") + people.map((x) => ln(personAv(x.a, x.nm), x.nm, `<span class="mono">${esc(short(x.a))}</span>`, `data-act="srch-go" data-x="send-to" data-a="${esc(x.a)}" data-n="${x.n}"`)).join("") : "";
-  const netH = nets.length ? hd("Networks") + nets.map((k) => ln(coin(k), NETS[k].name, `${NETS[k].net}${k === S.net ? " · current" : ""}`, `data-act="srch-go" data-x="net" data-n="${k}"`)).join("") : "";
+  const netH = nets.length ? hd("Networks") + nets.map((k) => ln(coin(k), NETS[k].name, "Your address", `data-act="srch-go" data-x="net" data-n="${k}"`)).join("") : "";
   // "send" or "backup" means the button, "sol" means the coin: whichever starts with what you typed goes first
   const says = (l) => l.some((x) => [x[0], trText(x[0], "fr")].some((n) => { const t = plainTxt(n); return t === q || (t.startsWith(q) && !(best?.sc >= 80 && !small)); }) || (small && pt >= 1) || (say && srHit(typed, x) >= 1));
   const parts = netUp ? [netH, coinsH, manH, doH, setH] : vb || extra.length || says(acts) ? [doH, coinsH, manH, netH, setH] : says(sets) ? [setH, coinsH, doH, manH, netH] : people.length && people[0].k >= 3 && (small || !(best?.sc >= 80)) ? [manH, coinsH, doH, netH, setH] : [coinsH, manH, doH, netH, setH];
@@ -2713,7 +2712,7 @@ function finishAll(rows, acct, mode, dev) {
   S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows); liveSync(); heldPrices(true); // (the Safe's tokens at once: the Wallet's list can take long)
   loadExtras(dev).then(() => { findTokens(dev).catch((e) => console.warn("find tokens", e)); return scanSafeToks(rows, dev); });
   if (S.panel?.p === "all") { S.panel.rows = rows; bgDraw("panel", () => S.panel?.p === "all" && renderPanel()); }
-  if (S.panel?.p === "vault" || S.panel?.p === "rules" || S.panel?.p === "nets") bgDraw("panel", () => ["vault", "rules", "nets"].includes(S.panel?.p) && renderPanel());
+  if (S.panel?.p === "vault" || S.panel?.p === "rules") bgDraw("panel", () => ["vault", "rules"].includes(S.panel?.p) && renderPanel());
   if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
   loadSeries();
 }
@@ -3048,33 +3047,11 @@ function allView() {
     ${total ? `<div class="alloc">${coins.map((c) => `<i style="flex:${c.usd || 0.0001};background:${COL[c.unit] || "#888"}"></i>`).join("")}</div>
     <div class="alloc-l">${coins.filter((c) => c.usd / total >= 0.005).map((c) => `<span><i style="background:${COL[c.unit] || "#888"}"></i>${c.unit} ${pctTxt(Math.round((c.usd / total) * 100), 0)}</span>`).join("")}</div>` : ""}
     <div class="list-h"><b>By network</b><span>Wallet · Safe</span></div>
-    <section class="list">${items.length ? items.sort((a, b) => (b.usd || 0) - (a.usd || 0)).map((i) => `<button class="arow" data-act="net-go" data-n="${i.k}"><span class="cstack">${coin(i.coin)}${netMini(i.coin, i.k, i.tok ? tokAddrOf(i.a) : "")}</span>
+    <section class="list">${items.length ? items.sort((a, b) => (b.usd || 0) - (a.usd || 0)).map((i) => `<button class="arow" data-act="tok" data-u="${esc(i.unit)}"><span class="cstack">${coin(i.coin)}${netMini(i.coin, i.k, i.tok ? tokAddrOf(i.a) : "")}</span>
       <span class="ar-t"><b>${i.net}</b><small>${i.unit} · ${mask(n(i.chq, i.dec))}${i.sav ? ` <span class="sv">${I.lock}${mask(n(i.sav, i.dec))}</span>` : ""}</small></span>
       <span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></button>`).join("")
       : `<div class="empty">${I.shield}<b>No coins yet</b><span>${isMain() ? "Use Receive to add coins on any network." : "Use Receive to get test coins on any network."}</span></div>`}</section>
     ${rows.some((r) => !r.ok) ? `<p class="fine pad">Couldn't reach ${rows.filter((r) => !r.ok).map((r) => NETS[r.k].name).join(", ")} right now.</p>` : ""}`;
-}
-
-/** The network picker: Mainnet or Testnet, your networks first with what you hold on each, then every other one. */
-function netsView() {
-  const rows = Object.fromEntries((S.all || []).map((r) => [r.k, r])), w = worth();
-  const usdOn = (k) => w.items.filter((i) => i.k === k).reduce((t, i) => t + (i.usd || 0), 0);
-  const addrOf = (k) => { const N = NETS[k]; return N.fam === "sol" ? ACCT?.sol?.publicKey?.toBase58?.() : N.fam === "tron" ? (ACCT?.tron ? toTron(ACCT.tron.address) : "") : N.fam === "sui" ? suiOf(ACCT) : N.fam === "btc" ? btcAddress(ACCT, N) : N.fam === "xrp" ? xrpAddress(ACCT) : ACCT?.evm?.address; };
-  const keys = netKeys(), mine = keys.filter((k) => usdOn(k) > 0 || rows[k]?.v).sort((a, b) => usdOn(b) - usdOn(a)), rest = keys.filter((k) => !mine.includes(k));
-  // When none could be reached (offline), say it once at the top instead of under every network
-  const allDown = !!S.all && keys.length > 1 && keys.every((k) => rows[k] && !rows[k].ok);
-  const row = (k) => { const N = NETS[k], r = rows[k], st = !S.all ? "" : r?.ok ? "ok" : "down", v = usdOn(k);
-    return `<button class="nr${k === S.net ? " on" : ""}" data-act="net-go" data-n="${k}">${coin(k)}
-      <span class="nr-t"><b>${esc(N.name)}${r?.v ? `<i class="nr-safe">${I.lock}Safe</i>` : ""}</b><small>${st === "down" && !allDown ? "Can't reach it right now" : `${esc(N.net)} · <span class="mono">${esc(short(addrOf(k) || ""))}</span>`}</small></span>
-      <span class="nr-r">${v ? `<b>${mask(money(v))}</b>` : `<small>—</small>`}</span>${k === S.net ? `<i class="nr-ck">${I.check}</i>` : ""}</button>`; };
-  return `${phead("Networks")}
-    <div class="nets">${allDown ? `<div class="banner">Ecrin can't reach the networks right now. Your coins are safe where they are.<button class="btn sm ghost" data-act="bal-retry">Retry</button></div>` : ""}
-      ${STORE ? "" : `<div class="nets-mode"><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span>
-        <p>${isMain() ? `${keys.length} networks` : `Test coins with no value · ${keys.length} networks`}</p></div>`}
-      ${mine.length ? `<div class="list-h"><b>Your networks</b><span>${mask(money(mine.reduce((t, k) => t + usdOn(k), 0)))}</span></div><section class="list nlist">${mine.map(row).join("")}</section>` : ""}
-      ${rest.length ? `<div class="list-h"><b>${mine.length ? "Other networks" : "All networks"}</b><span>${rest.length}</span></div><section class="list nlist">${rest.map(row).join("")}</section>` : ""}
-      <p class="fine pad">Ethereum-style networks share one address. Coins sent on the wrong network can be lost: check the network before you send.</p>
-    </div>`;
 }
 
 const host = (o) => { try { return new URL(o).hostname.replace(/^www\./, ""); } catch (_) { return String(o || "a website"); } };
@@ -3109,7 +3086,7 @@ const ACT_LBL = {
  *  swapped, into the Safe). Coins Ecrin doesn't know by sight keep the action icon with the network in the corner. */
 function actIco(e, cu, ic, cls) {
   const N = NETS[e.k], unit = e.t === "bridge" ? e.sym : cu;
-  const key = unit === "USDC" ? "usdc" : unit === "USDT" ? "usdt" : N && unit === N.unit ? (N.unit === "ETH" ? "eth" : e.k) : null;
+  const key = isTokA(e.a) && N ? tokKey(e.k, e.a) : unit === "USDC" ? "usdc" : unit === "USDT" ? "usdt" : N && unit === N.unit ? (N.unit === "ETH" ? "eth" : e.k) : null;
   if (!key) return `<span class="act-ico">${ic}${e.k ? `<span class="cmini">${coin(e.k)}</span>` : ""}</span>`;
   return `<span class="act-ico act-coin">${coin(key)}<span class="act-badge ${cls || ""} t-${e.t}">${ic}</span></span>`;
 }
@@ -3135,6 +3112,9 @@ function relWhen(sec) {
   const dn = diff === 0 ? (fr ? "aujourd'hui" : "today") : diff === 1 ? (fr ? "demain" : "tomorrow") : diff < 7 ? d.toLocaleDateString(numLoc(), { weekday: "short" }) : d.toLocaleDateString(numLoc(), { month: "short", day: "numeric" });
   return `${dn} ${fr ? "à" : "at"} ${tm}`;
 }
+/** An amount short enough for a list: "72.87", "1,737.86", "0.00081". The exact one is on its own page. */
+const shortN = (v, u = "") => { const n = Number(v) || 0; return n > 0 && n < 1e-6 ? "<" + (0.000001).toLocaleString(numLoc(), { maximumFractionDigits: 6 }) : n.toLocaleString(numLoc(), n >= 1 ? { maximumFractionDigits: 2, ...(/USD/i.test(u) && n % 1 ? { minimumFractionDigits: 2 } : {}) } : { maximumSignificantDigits: 4, maximumFractionDigits: 8 }); };
+const numOn = (units, a, k) => Number(units) / (a === "usdc" ? USDC_BASE : isTokA(a) ? 10 ** tokMeta(k, tokAddrOf(a)).dec : BASE);
 function pendRecord(x) {
   const t = now() + (S.clockOff || 0), left = x.readyAt - t, ready = left <= 0, N = NETS[x.r.k], unit = esc(unitOfA(x.a, x.r.k)), key = pendKey(x), open = !!S.pendOpen?.[key];
   const co = isCo(x.r.k), off = x.r.stale ? " disabled" : "", dl = x.r.v?.main?.withdrawDelay;
@@ -3143,9 +3123,9 @@ function pendRecord(x) {
   const fr = S.lang === "fr", to = own ? (fr ? "votre Wallet" : "your Wallet") : nm ? esc(nm) : esc(short(String(x.dest ?? x.ds ?? "")));
   const when = new Date(x.readyAt * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   // Ready isn't done: until it's released the money is still in the Safe (only a confirmed outcome gets a check)
-  const st = ready ? (co ? "Ready to leave" : "Still in your Safe · release or cancel") : `${co ? "Leaves" : "Ready to release"} <span data-notr>${esc(relWhen(x.readyAt))}</span> · <span class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`;
-  return `<article class="pq${open ? " open" : ""}${ready ? " ready" : ""}"><button class="pq-h" data-act="pend-open" data-k="${esc(key)}" aria-expanded="${open}">${assetCoin(x.a)}
-      <span class="pq-t"><b>Withdrawal · ${mask(amtOn(x.amount, x.a, x.r.k))} ${unit}</b><small><i class="pq-dot"></i><span>${st}</span> · <span>${esc(nname(N))}</span></small></span><span class="pq-chev">${I.chev}</span></button>
+  const st = ready ? (co ? "Ready to leave" : "Ready to release") : `${co ? "Leaves" : "Ready"} <span data-notr>${esc(relWhen(x.readyAt)).replace(/(\S+ (?:h \d+|h|[AP]M))$/, '<span class="nb">$1</span>')}</span>`;
+  return `<article class="pq${open ? " open" : ""}${ready ? " ready" : ""}"><button class="hv" data-act="pend-open" data-k="${esc(key)}" aria-expanded="${open}"><span class="act-ico act-coin">${assetCoinOn(x)}<span class="act-badge t-withdraw">${ready ? I.check : I.clock}</span></span>
+      <span class="hv-t"><b data-notr>${mask(shortN(numOn(x.amount, x.a, x.r.k), unit))} ${unit}</b><small>${st}</small></span><span class="hv-a">${ready ? "<b>Ready</b>" : `<b class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</b>`}<small>${esc(nname(N))}</small></span><span class="pq-chev">${I.chev}</span></button>
     ${open ? `<ol class="pq-tl">${dl ? `<li><b>Withdrawal delay</b><small>${esc(delay(dl))}</small></li>` : ""}
       <li><b>${ready ? (co ? "Ready to leave" : "Ready to release") : co ? "Leaves" : "Ready to release"}</b><small data-notr>${esc(when)} · ${fr ? "vers" : "to"} ${to}</small>${co ? "" : `<small>Until you release it, it stays in your Safe.</small>`}</li></ol>
       <div class="pq-acts${ready && !co ? " two" : ""}"><button class="btn ghost" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>${ready && !co ? `<button class="btn primary" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : ""}</div>` : ""}</article>`;
@@ -3154,28 +3134,37 @@ function actLive() {
   const run = S.inflight, pend = safePend();
   if (!run && !pend.length) return "";
   const spin = `<svg class="al-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`;
-  return `<div class="act-day live"><i></i>Pending requests</div><div class="act-live">
+  return `<h2 class="hv-d">Leaving your Safe</h2><div class="act-live">
     ${run ? `<button class="arow al-row" data-act="mo-last" style="--cc:${COIN_COL[run.unit] || "#5b84ff"}"><span class="act-ico al-ic">${spin}</span><span class="ar-t"><b>${esc(run.title)}</b><small>${esc(run.sub || "")} · confirming</small></span></button>` : ""}
     ${pend.map(pendRecord).join("")}</div>`;
 }
+const actUsd = (e) => { if (e.t === "tsend" || e.t === "bridge") return null; if (e.a !== "usdc" && !isTokA(e.a) && (e.sym || S.prices[NETS[e.k]?.cg]?.usd == null)) return null; if (isTokA(e.a) && tokUsd(e.a, e.k) == null) return null; return usdOfEntry(e); };
 function actRows(only) {
-  const q = only ? "" : (S.actQ || "").trim().toLowerCase(), all = only || S.activity || [];
+  const q = only ? "" : (S.actQ || "").trim().toLowerCase(), all = only || S.activity || [], live = only || q ? "" : actLive();
   const when = (ms) => (ms ? new Date(ms).toLocaleTimeString(S.lang === "fr" ? "fr-CA" : "en-US", { hour: "numeric", minute: "2-digit" }) : ""); // the day is the heading above
-  const rows = all.map((e) => { const [title, ic, cls] = (ACT_LBL[e.t] || (() => ["Transaction", I.arrow, ""]))(e); return { e, title, ic, cls }; })
+  const valOf = (e) => (e.n ? (e.a === "usdc" ? e.n / USDC_BASE : isTokA(e.a) ? Number(e.n) / 10 ** (e.dec ?? 18) : e.t === "tsend" ? e.n : e.n / BASE) : null);
+  let rows = all.map((e) => { const [title, ic, cls] = (ACT_LBL[e.t] || (() => ["Transaction", I.arrow, ""]))(e); return { e, title, ic, cls }; })
     .filter((r) => !q || `${r.title} ${r.e.to || ""} ${r.e.from || ""} ${r.e.origin || ""} ${NETS[r.e.k]?.name || ""}`.toLowerCase().includes(q));
-  if (!rows.length) return q ? `<div class="empty art">${emptyArt("search")}<b>Nothing matches “${esc(q)}”</b><span>Try a name, an address or a site.</span></div>` : only ? "" : actLive();
+  let tiny = 0;
+  if (!only && !q) {
+    // A withdrawal still waiting is already at the top: it joins the history once it's released or cancelled.
+    const wait = live ? safePend().map((x) => ({ k: x.r.k, a: x.a, n: Number(x.amount) })) : [];
+    rows = rows.filter(({ e }) => { if (e.t !== "withdraw") return true; const i = wait.findIndex((x) => x.k === e.k && x.a === (e.a || "native") && Math.abs(x.n - Number(e.n)) <= x.n * 1e-9); if (i < 0) return true; wait.splice(i, 1); return false; });
+    // Specks sent by strangers (scammers use them to slip their address into your history) are folded away.
+    const speck = (r) => { if (r.e.t !== "recv") return false; const u = actUsd(r.e), v = valOf(r.e); return v != null && (v < 1e-6 || (u != null && u < 0.01)); };
+    tiny = rows.filter(speck).length; if (tiny && !S.actTiny) rows = rows.filter((r) => !speck(r));
+  }
+  const fold = tiny ? `<button class="hv-x" data-act="act-tiny"><span>${S.actTiny ? "Hide tiny deposits" : `${tiny} tiny ${tiny === 1 ? "deposit" : "deposits"} hidden`}</span><small>Often sent by scammers. Never copy an address from them.</small></button>` : "";
+  if (!rows.length) return q ? `<div class="empty art">${emptyArt("search")}<b>Nothing matches “${esc(q)}”</b><span>Try a name, an address or a site.</span></div>` : only ? "" : live + fold;
   let day = ""; S.actShown ||= {};
-  return (only ? "" : actLive()) + rows.slice(0, 120).map((row) => { const { e, title, ic, cls } = row, ix = `${e.at || 0}:${e.t}:${e.sig || e.n || ""}`.replace(/"/g, ""); S.actShown[ix] = row;
-    const d = dayLabel(e.at), head = d !== day ? `<div class="act-day">${(day = d)}</div>` : "";
-    const N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit), val = e.n ? (e.a === "usdc" ? e.n / USDC_BASE : isTokA(e.a) ? Number(e.n) / 10 ** (e.dec ?? 18) : e.t === "tsend" ? e.n : e.n / BASE) : null;
-    const sign = cls === "out" ? "−" : cls === "in" ? "+" : "";
-    const tag = `button data-act="txd" data-i="${ix}"`;
-    const safeEv = /^(protect|auto|withdraw|release|cancel|vault|freeze)$/.test(e.t), cu = e.a === "usdc" ? "USDC" : unit;
-    return `${head}<${tag} class="arow act-row ${e.t} ${cls}${safeEv ? " safe-ev" : ""}" style="--cc:${COIN_COL[cu] || "#9aa0b4"}">${actIco(e, cu, ic, cls)}
-      <span class="ar-t"><b>${title}</b><small>${safeEv ? `<em class="sv-tag">${I.lock}Safe</em>` : ""}${when(e.at)}${e.k ? ` · ${N.name}` : ""}</small></span>
-      ${e.t === "bridge" && e.amt ? `<span class="ar-r"><b class="pos">${e.got != null ? `+${mask(bxShort(e.got))} ${esc(e.toSym || e.sym || "")}` : `${esc(e.toSym || e.sym || "")}`}</b><small>−${mask(esc(String(e.amt)))} ${esc(e.sym || "")}</small></span>` : ""}
-      ${val != null && e.t !== "bridge" ? `<span class="ar-r"><b class="${cls === "out" ? "neg" : cls === "in" ? "pos" : ""}">${sign}${mask(val.toLocaleString(numLoc(), { maximumFractionDigits: 6 }))} ${esc(unit)}</b>${(() => { const px = cu === "USDC" ? 1 : S.prices[N.cg]?.usd; return px != null && e.t !== "tsend" && !e.sym ? `<small>≈ ${mask(money(val * px))}</small>` : ""; })()}</span>` : ""}</${tag.split(" ")[0]}>`;
-  }).join("");
+  return live + rows.slice(0, 120).map((row) => { const { e, title, ic, cls } = row, ix = `${e.at || 0}:${e.t}:${e.sig || e.n || ""}`.replace(/"/g, ""); S.actShown[ix] = row;
+    const d = dayLabel(e.at), head = d !== day && !only ? `<h2 class="hv-d">${d[0].toUpperCase() + d.slice(1)}</h2>` : ""; day = d;
+    const N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit), val = valOf(e), usd = val != null ? actUsd(e) : null;
+    const sign = cls === "out" ? "−" : cls === "in" ? "+" : "", cu = e.a === "usdc" ? "USDC" : unit;
+    const right = e.t === "bridge" && e.amt ? `<b class="pos">${e.got != null ? `+${mask(shortN(e.got, e.toSym || e.sym))} ${esc(e.toSym || e.sym || "")}` : esc(e.toSym || e.sym || "")}</b><small>−${mask(shortN(String(e.amt).replace(/,/g, ""), e.sym))} ${esc(e.sym || "")}</small>`
+      : val != null && e.t !== "bridge" ? `<b class="${cls === "in" ? "pos" : ""}">${val < 1e-6 ? "" : sign}${mask(shortN(val, unit))} ${esc(unit)}</b>${usd != null ? `<small>${mask(money(usd))}</small>` : ""}` : "";
+    return `${head}<button class="hv ${cls}" data-act="txd" data-i="${ix}" style="--cc:${COIN_COL[cu] || "#9aa0b4"}">${actIco(e, cu, ic, cls)}<span class="hv-t"><b>${title.replace(/…(?=\S)/, "\u2060…\u2060")}</b><small>${when(e.at)}${e.k ? ` · ${esc(nname(N))}` : ""}</small></span>${right ? `<span class="hv-a" data-notr>${right}</span>` : ""}</button>`;
+  }).join("") + fold;
 }
 // ------------------------------------------------------------------ monthly report
 const monthKey = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 7);
@@ -3318,8 +3307,8 @@ function activityList() {
   // not loaded yet: shimmering rows, never "Nothing here yet" for someone who has history
   if (S.activity == null) return `${pendingRows()}<div class="sk-list">${[0, 1, 2, 3].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
   const list = S.activity || [];
-  if (!list.length) return `${pendingRows()}${actLive() ? `<section class="list">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
-  return `${pendingRows()}<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${(() => { const m = new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" }); return S.lang === "fr" ? `${m[0].toUpperCase()}${m.slice(1)} en cours` : `${m} so far`; })()}</small></span>${I.arrow}</button><label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label><section class="list" id="actl">${actRows()}</section>`;
+  if (!list.length) return `${pendingRows()}${actLive() ? `<section class="hv-l">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
+  return `${pendingRows()}<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${(() => { const m = new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" }); return S.lang === "fr" ? `${m[0].toUpperCase()}${m.slice(1)} en cours` : `${m} so far`; })()}</small></span>${I.arrow}</button><label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label><section class="hv-l" id="actl">${actRows()}</section>`;
 }
 function paintActivity() {
   const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); return; }
@@ -3539,7 +3528,7 @@ function stepIn(pane, P, enter) {
 // The swap's coin picker, and the coin picker of Send / Receive / Protect / Withdraw / Request, open as a sheet over the
 // screen you're on (it stays there, dimmed), close with a swipe down, a tap outside, or Back. Opened from Home, the
 // account and network lists are sheets too.
-const SHEET_PANES = new Set(["accts", "nets"]);
+const SHEET_PANES = new Set(["accts"]);
 function sheetOf(P) {
   if (!P) return null;
   if (P.p === "bridge" && P.pick) { S.sheetBuild = true; try { return { t: P.nsel ? `${brSym(P[P.pick === "from" ? "fa" : "ta"])} network` : P.pick === "from" ? "Pay with" : "Get", html: bridgeView(), close: "br-pick-close" }; } finally { S.sheetBuild = false; } }
@@ -3582,7 +3571,7 @@ function renderPanel(enter = false) {
   const el = $("#panel"), P = S.panel; guardScreen(); queueMicrotask(guardScreen); if (enter || P?.sheetFresh || S.pgDir) moving(); newScreen();
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
-  let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  let body = ({ search: searchView, hist: histView, worth: worthView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
@@ -4961,8 +4950,8 @@ function settingsView() {
   const ok = phraseChecked();
   return `${phead("Settings")}<div class="set2">${ok ? "" : setGrp(setPhraseRow(1))}
     ${setGrp(`${ok ? setPhraseRow(0) : ""}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("setSec", I.key, "All security settings")}`, "Security")}
-    ${setGrp(`${setTo("setAcc", I.users, "Accounts & apps")}${STORE ? "" : setTo("setNet", I.nodes, "Networks", isMain() ? "Mainnet" : "Testnet")}${setTo("setPref", I.sort, "Preferences")}${setTo("setHelp", I.help, "Help & about")}`, "Wallet")}
-    <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · ${STORE ? "" : "beta · "}not audited</small></div></div>`;
+    ${setGrp(`${setTo("setAcc", I.users, "Accounts & apps")}${STORE ? "" : setTo("setNet", I.nodes, "Mainnet or Testnet", isMain() ? "Mainnet" : "Testnet")}${setTo("setPref", I.sort, "Preferences")}${setTo("setHelp", I.help, "Help & about")}`, "Wallet")}
+    <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · smart contracts not audited</small></div></div>`;
 }
 function setSecView() {
   return `${phead("Security")}<div class="set2">${setGrp(`${setPhraseRow(0)}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}`)}
@@ -4977,7 +4966,7 @@ function setAccView() {
 }
 function setNetView() {
   const main = isMain(), early = main && Object.values(NETS).some((N) => N.real && N.contract);
-  return `${phead("Networks")}<div class="set2">${setPick("net-mode", [["main", "Mainnet", "Real money"], ["test", "Testnet", "Free test coins"]], S.mode || DEFAULT_MODE)}
+  return `${phead("Mainnet or Testnet")}<div class="set2">${setPick("net-mode", [["main", "Mainnet", "Real money"], ["test", "Testnet", "Free test coins"]], S.mode || DEFAULT_MODE)}
     ${early ? setGrp(setSw("tog", I.lock, "Safe on mainnet · early access", S.earlySafe, 'data-k="earlySafe"')) : ""}
     <p class="set-note">${main ? (S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p></div>`;
 }
@@ -6165,7 +6154,7 @@ const actions = {
     // A result that opens another page replaces Search in place (no detour through Home, which flashed for half a
     // second with its logos reloading). Only results that lead to Home itself close Search first. From the Search tab,
     // the page opens over it, and back returns to your results.
-    const toHome = d.x === "activity" || d.x === "net";
+    const toHome = d.x === "activity";
     if (S.panel && !(atTab() && !toHome)) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in", "tabbed"); document.body.classList.remove("stacked"); } }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
     if (d.x === "activity") return openPanel("hist");
@@ -6183,7 +6172,7 @@ const actions = {
     if (d.x === "send-nm") { if (d.n) await useNet(d.n); await actions.panel({ dataset: { p: "send", a: "native" } }); if (S.panel?.p !== "send") return; S.panel.to = d.a; S.panel.whoDone = false; S.panel.whoPick = false; renderPanel(); lookupTo(d.a); return renderPanel(); }
     if (d.x === "send-to" && d.n && d.n !== S.net) { await useNet(d.n); await actions.panel({ dataset: { p: "send", a: "native" } }); if (S.panel?.p !== "send") return; return actions["send-to"]({ dataset: { a: d.a } }); }
     if (d.x === "send-to") { await actions.panel({ dataset: { p: "send" } }); return actions["send-to"]({ dataset: { a: d.a } }); }
-    if (d.x === "net") { render(); return actions["net-go"]({ dataset: { n: d.n } }); }
+    if (d.x === "net") { if (d.n !== S.net) await useNet(d.n); return openPanel("receive", { a: "native" }); }
     if (d.x === "report" || d.x === "perms" || d.x === "lock" || d.x === "settings") return actions[d.x]();
   },
   "demo-quick": async () => { if (!globalThis.ECRIN_DEMO) return; S.busy = true; render(); await saveWallet(newPhrase(), "demo-wallet-1"); S.busy = false; home(); },
@@ -6547,7 +6536,7 @@ const actions = {
   },
   net: async (el) => { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; S.drawChart = true; closePanel(); await eng(); loadActivity(); refresh(); loadSeries(); },
   "row-send": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); loadActivity(); await refresh(); } openPanel("send", { a: el.dataset.a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); },
-  "net-go": async (el) => { if (el.dataset.n !== S.net) await actions.net(el); else closePanel(); },
+  "act-tiny": () => { S.actTiny = !S.actTiny; paintActivity(); },
   tab: async (el) => { if (S.tab !== el.dataset.t) { S.tabT0 = performance.now(); S.tabSynced = false; } S.tab = el.dataset.t; render(); if (S.tab === "activity") loadActivity(); },
   "range-next": async () => { const o = ["1", "7", "30", "365"]; S.range = o[(o.indexOf(S.range) + 1) % o.length]; await local.set({ range: S.range }); render(); loadSeries(); },
   range: async (el) => { S.range = el.dataset.d; await local.set({ range: S.range }); S.drawChart = true; render(); if (S.panel?.p === "tok") { renderPanel(); loadSeriesFor(S.panel.cg).then(() => S.panel?.p === "tok" && renderPanel()); } else if (S.panel?.p === "worth") { renderPanel(); loadSeries().then(() => S.panel?.p === "worth" && (S.drawChart = true, renderPanel())); } else loadSeries(); },
@@ -8991,7 +8980,7 @@ function tokenView() {
       <div><span>In your Safe</span><b>${tot.amt ? pctTxt(savPct, 0) : "—"}</b></div>
     </div>
     </div>
-    ${acts.length ? `<div class="list-h"><b>Activity</b><span></span></div><div class="tab-body"><section class="list">${actRows(acts).replace(/<div class="act-day">[^<]*<\/div>/g, "")}</section></div>` : ""}
+    ${acts.length ? `<div class="list-h"><b>Activity</b><span></span></div><div class="tab-body"><section class="hv-l">${actRows(acts)}</section></div>` : ""}
     <div class="list-h"><b>About ${esc(name)}</b><span></span></div>
     <p class="tk-about">${P.x ? esc(P.about || `${name} (${P.u}) on ${NETS[P.x.k].name}. Contract ${short(P.x.mint)}.`) : ABOUT[P.u] || ""}</p></div>`;
 }

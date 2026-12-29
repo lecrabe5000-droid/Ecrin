@@ -7275,6 +7275,18 @@ html:root:root[data-theme] #panel .pane.x-sc .rcx-ac .btn:not(.primary):not(#z):
 @media (max-width: 374px) { .vqp { padding-left: 12px; padding-right: 12px; } .vq-r { column-gap: 10px; } .vq-t { padding: 11px 10px; } .vq-t b { font-size: 17px; } .vt .vq-t small { font-size: 13.5px; } }
 /* Home's shortcuts sit on a plain soft light: their glass blurred nothing you can see, and cost a redraw on every frame */
 html:root:root .home .shortcuts .sc:not(#z) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Activity: one plain list. No box around it, no box inside it. */
+.hv-l { display: block; } .hv-d { margin: 26px 0 4px; color: var(--ink); font: 500 19px/1.3 var(--font); letter-spacing: -.01em; } .hv-l > .hv-d:first-child { margin-top: 14px; }
+.hv { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 9px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+html:root[data-theme] .hv > .act-ico { flex: none; width: 40px; height: 40px; }
+.hv-t { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; } .hv-t b { font: 500 17px/1.3 var(--font); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.hv-t small, .hv-a small { color: var(--muted); font: 400 15px/1.4 var(--font); } .hv-a { flex: none; max-width: 48%; display: grid; gap: 2px; justify-items: end; text-align: right; }
+.hv-a b { font: 500 17px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; } .hv-a b.pos { color: var(--nt-ok, #83E3C2); }
+.hv > .pq-chev { margin-left: -4px; }
+html:root[data-theme] .pq:not(#z) { margin: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; } .pq.ready .hv-a b { color: var(--nt-ok, #83E3C2); }
+.pq-tl { padding-left: 54px; } .pq-tl::before { left: 39px; } .pq-acts { padding: 6px 0 14px; } .act-live { gap: 0; }
+.hv-x { display: grid; gap: 3px; width: 100%; margin: 14px 0 6px; padding: 12px 0; border: 0; background: none; color: var(--ink); font: 500 16px/1.35 var(--font); text-align: left; cursor: pointer; } .hv-x small { color: var(--muted); font: 400 14.5px/1.4 var(--font); }
+.hv .nb { white-space: nowrap; } .set-sig small { text-wrap: balance; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
