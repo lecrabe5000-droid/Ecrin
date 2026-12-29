@@ -1,5 +1,6 @@
 // Is this site safe to deal with? Three checks, all on your computer:
-// 1. Phishing lists: MetaMask's and ScamSniffer's public lists of scam domains, refreshed once a day.
+// 1. Phishing lists: MetaMask's and ScamSniffer's public lists of scam domains, refreshed once a day. The phone apps and the
+//    website version load the same lists in a small form from Ecrin (tools/scamlist), whole, so what's checked stays here.
 // 2. Look-alikes: a name close to a well-known app (uniswaap.org, jup-claim.ag) or written with look-alike letters.
 // 3. First visit: you have never connected this site to Ecrin.
 const LISTS = [
@@ -27,7 +28,25 @@ export function base(host) {
   return /^(co|com|org|net|gov|ac|edu)\.[a-z]{2}$/.test(two) ? p.slice(-3).join(".") : two;
 }
 
+const COMPACT = () => !!(globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO), LIST_URL = "https://ecrinprotocol.app/api/scamlist";
+/** The small list, read: has(name) for the blocked and the allowed names (each kept as 5 bytes of its SHA-256). */
+export function readCompact(buf) {
+  const d = new Uint8Array(buf), v = new DataView(d.buffer, d.byteOffset, d.byteLength); if (d.length < 16 || String.fromCharCode(...d.subarray(0, 4)) !== "ECS1") return null;
+  const set = (at, n) => { const from = new Uint32Array(65537); for (let i = 0; i < 65536; i++) from[i + 1] = from[i] + d[at + i]; if (from[65536] !== n) return null; const o = at + 65536;
+    return { size: n, has: async (name) => { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(name))), b = (h[0] << 8) | h[1]; for (let i = from[b]; i < from[b + 1]; i++) if (d[o + i * 3] === h[2] && d[o + i * 3 + 1] === h[3] && d[o + i * 3 + 2] === h[4]) return true; return false; } }; };
+  const nb = v.getUint32(8, true), na = v.getUint32(12, true); if (d.length !== 16 + 2 * 65536 + 3 * (nb + na)) return null;
+  const block = set(16, nb), allow = set(16 + 65536 + nb * 3, na); return block && allow ? { block, allow, updated: v.getUint32(4, true) * 1000 } : null;
+}
+let asking = null;
+async function loadCompact() {
+  if (mem && Date.now() - mem.at < DAY / 2) return mem;
+  const L = await (asking ||= fetch(LIST_URL, { signal: AbortSignal.timeout(20_000) }).then(async (r) => (r.ok ? readCompact(await r.arrayBuffer()) : null)).catch(() => null).finally(() => { asking = null; }));
+  if (L) mem = { ...L, at: Date.now() }; else if (!mem) return { block: new Set(), allow: new Set(), at: 0, updated: 0 }; // (asked again next time)
+  return mem;
+}
+
 async function load() {
+  if (COMPACT()) return loadCompact();
   if (mem && Date.now() - mem.at < DAY) return mem;
   const st = await chrome.storage.local.get(["phishList"]);
   let list = st.phishList;
@@ -85,16 +104,17 @@ export function lookalike(host) {
 export async function check(host) {
   host = clean(host);
   const { siteAllow = {} } = await chrome.storage.local.get("siteAllow");
-  let phish = false;
+  let phish = false, listed = false; // listed: a scam list was there to compare with (none on a first use offline)
   try {
-    const L = await load();
+    const L = await load(); listed = L.block.size > 0;
     const parts = host.split(".");
     const cands = parts.map((_, i) => parts.slice(i).join(".")).filter((h) => h.includes("."));
-    if (!cands.some((h) => L.allow.has(h))) phish = cands.some((h) => L.block.has(h));
+    const any = async (S) => (await Promise.all(cands.map((h) => S.has(h)))).some(Boolean);
+    if (!(await any(L.allow))) phish = await any(L.block);
   } catch (_) {}
   // A test name so the warning can be tried safely (it never resolves to a real site).
   if (host === "phishing-test.ecrinprotocol.app") phish = true;
-  return { host, phish, ignored: !!siteAllow[host], like: lookalike(host) };
+  return { host, phish, ignored: !!siteAllow[host], like: lookalike(host), listed };
 }
 
 export async function stats() {
@@ -103,4 +123,4 @@ export async function stats() {
 }
 
 // A new list (daily refresh, or "Update now") takes effect at once.
-chrome.storage?.onChanged?.addListener((ch, area) => { if (area === "local" && ch.phishList) mem = null; });
+globalThis.chrome?.storage?.onChanged?.addListener((ch, area) => { if (area === "local" && ch.phishList) mem = null; });

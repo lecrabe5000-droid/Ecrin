@@ -7392,6 +7392,23 @@ html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d)[data-dwp="side"] #panel .
 @media (prefers-reduced-motion: reduce) { html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d)[data-dwp="side"] #panel > .pane { transition: none !important; } }
 @media (max-width: 1280px) { html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) #panel .vt-w .vq-ts { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; } html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) #panel .vt-w .vq-ts > * { grid-column: span 2; } html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) #panel .vt-w .vq-ts > :nth-child(n+4) { grid-column: span 3; } html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) #panel .tk-acts { gap: 8px !important; } html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) #panel .tk-acts > button { height: 50px !important; padding: 0 15px !important; gap: 8px !important; font-size: 16px !important; } }
 
+/* ---- 0.30.226: the heads-up line under a waiting withdrawal, and the scam check */
+.up-l { margin: 0; font: 400 15px/1.45 var(--font); color: var(--soft, var(--muted)); text-wrap: pretty; }
+.vq-w > .up-l { margin: -4px 0 12px 54px; } .vqp .vt-det p.up-l { padding: 0 0 4px; font-size: 15px; } .up-l.look { color: var(--ink2, var(--ink)); }
+.up-l.look::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 8px 1.5px 0; border-radius: 50%; background: #f0b65a; } :root[data-theme="light"] .up-l.look::before { background: #b97708; }
+.pq > .up-l { margin: 0 0 10px 54px; }
+.scm-in, .scm-r { padding: 14px 4px 8px; } #panel :is(.scm-in, .scm-r) h2 { margin: 0; font: 500 26px/1.2 var(--font); letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
+html:root[data-theme] #panel :is(.scm-in, .scm-r) > .sub:not(#z) { margin: 8px 0 0; font-weight: 400; font-size: 16px; line-height: 1.5; color: var(--muted); text-align: left; text-wrap: pretty; }
+.scm-box { position: relative; display: block; margin-top: 20px; } html:root[data-theme] #panel .scm-box textarea:not(#z) { display: block; box-sizing: border-box; width: 100%; min-height: 196px; padding: 16px 16px 58px; border: 0; border-radius: 22px; resize: none; background: var(--pan, var(--s1)); box-shadow: var(--pan-sh, 0 0 0 1px var(--line)) !important; color: var(--ink); font: 400 17px/1.5 var(--font); }
+html:root[data-theme] #panel .scm-box textarea:not(#z):focus { outline: none; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 34%, transparent) !important; }
+.scm-paste { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 15px; border: 0; border-radius: 19px; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); font: 500 15.5px var(--font); cursor: pointer; } .scm-paste svg, .scm-priv svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.scm-priv { display: flex; gap: 9px; align-items: flex-start; margin: 14px 4px 0; font: 400 15px/1.45 var(--font); color: var(--muted); } .scm-priv svg { margin-top: 1px; }
+.scm-r { animation: vt-in .26s both; } .scm-i { display: grid; place-items: center; width: 52px; height: 52px; margin: 6px 0 18px; border-radius: 50%; background: color-mix(in srgb, var(--sc, var(--ink)) 14%, transparent); color: var(--sc, var(--ink)); } .scm-i svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.scm-r.scam { --sc: #ff9d98; } .scm-r.look { --sc: #f0b65a; } :root[data-theme="light"] .scm-r.scam { --sc: #ab2b38; } :root[data-theme="light"] .scm-r.look { --sc: #94600a; }
+.scm-b { margin-top: 26px; } #panel .scm-b h3 { margin: 0 0 4px; font: 500 15.5px/1.4 var(--font); color: var(--muted); } .scm-r ul { margin: 0; padding: 0; list-style: none; } .scm-r .scm-do { margin-top: 22px; }
+.scm-r li { padding: 12px 0; border-top: 1px solid var(--ln, var(--line)); font: 400 15.5px/1.45 var(--font); color: var(--ink); overflow-wrap: anywhere; text-wrap: pretty; } .scm-r li:first-child { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .scm-r { animation: none; } }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

@@ -1,0 +1,20 @@
+# The scam list phones and the website version check links against: built from two public lists once a day and kept as a
+# file on this repository's "scam-list" release (served by ecrinprotocol.app/api/scamlist). No secrets needed.
+name: Scam list
+on:
+  schedule: [{ cron: "23 7 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/scamlist/build.mjs scamlist.bin
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view scam-list >/dev/null 2>&1 || gh release create scam-list --latest=false --prerelease --title "Scam list" --notes "The list of scam websites Ecrin checks links against, rebuilt every day from MetaMask's and ScamSniffer's public lists."
+          gh release upload scam-list scamlist.bin --clobber

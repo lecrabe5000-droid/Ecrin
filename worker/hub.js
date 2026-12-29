@@ -48,7 +48,7 @@ import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushE
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
-import { alertLinks, lookLink, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES } from "./alerts.js";
+import { alertLinks, lookLink, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, decodeRoleTimes, GET_ROLES, GET_VAULT, GET_TOKEN_VAULT, heldNow, stillHereDue, reminder } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
 // The Bitcoin and XRP Safes (kept by the co-signer, ./cosafe): alerts follow each Safe's own address on its own network.
@@ -165,6 +165,8 @@ export class AlertHub extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS relay_log (k TEXT, at INTEGER)");
     // Safe v2: the amount from which a watcher wants alerts, and what started leaving each watched Safe in the last day
     this.sql.exec("CREATE TABLE IF NOT EXISTS watch_min (watcher TEXT, owner TEXT, usd INTEGER, at INTEGER, PRIMARY KEY (watcher, owner)); CREATE TABLE IF NOT EXISTS watch_day (owner TEXT, k TEXT, usd REAL, at INTEGER, PRIMARY KEY (owner, k));");
+    // Safe v2 reminders: when each owner was last looked at and told; claims in progress; and where each Safe has sent before
+    this.sql.exec("CREATE TABLE IF NOT EXISTS v2_look (net TEXT, owner TEXT, at INTEGER, active INTEGER, stage INTEGER, PRIMARY KEY (net, owner)); CREATE TABLE IF NOT EXISTS v2_claims (net TEXT, owner TEXT, at INTEGER, told INTEGER, stage INTEGER, PRIMARY KEY (net, owner)); CREATE TABLE IF NOT EXISTS v2_dest (net TEXT, owner TEXT, dest TEXT, PRIMARY KEY (net, owner, dest));");
     this.sql.exec("CREATE TABLE IF NOT EXISTS relay_finish (net TEXT, owner TEXT, at INTEGER, PRIMARY KEY (net, owner))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS reports (at INTEGER, ip TEXT, text TEXT, contact TEXT, info TEXT)");
     // Price alerts: one notification when a coin goes above or below a price, then the alert is gone.
@@ -916,7 +918,8 @@ export class AlertHub extends DurableObject {
     if (!WATCH_EVM[net]) return;
     const now = Math.floor(Date.now() / 1000), real = WATCH_EVM[net].real, even = Math.floor(at / 60) % 2 === 0;
     if (real || even) return this.tickEvm(net, now);
-    return this.tickEvmV2(net, now);
+    await this.tickEvmV2(net, now);
+    return this.tickRemind(net, now).catch((e) => console.error("remind", net, e));
   }
   /** Runs one check unless the same one is still going from the minute before: two at once would alert twice. */
   async once(name, fn) {
@@ -1029,6 +1032,11 @@ export class AlertHub extends DurableObject {
           const q = this.sql.exec("SELECT data FROM snaps WHERE net = ? AND k = ?", net, key).toArray()[0];
           if (q) { Object.assign(d.event, { amount: JSON.parse(q.data).amount }); this.sql.exec("DELETE FROM snaps WHERE net = ? AND k = ?", net, key); }
         }
+        const own = d.owner.toLowerCase();
+        if (d.event.type === "claimStarted") this.sql.exec("INSERT OR REPLACE INTO v2_claims (net, owner, at, told, stage) VALUES (?, ?, ?, ?, 0)", net, own, now, now);
+        if (d.event.type === "claimCancelled") this.sql.exec("DELETE FROM v2_claims WHERE net = ? AND owner = ?", net, own);
+        if (/^sent/.test(d.event.type) && d.event.dest) this.sql.exec("INSERT OR IGNORE INTO v2_dest (net, owner, dest) VALUES (?, ?, ?)", net, own, String(d.event.dest).toLowerCase());
+        if (d.event.type === "requested" && d.event.dest) d.event.up = await this.headsUpOf(net, E, V, own, d.event);
         const who = v2Recipients(d.event, d.owner, await rolesOf(d.event.type === "moved" ? d.event.to : d.owner));
         // what it's worth, added to the last day's (each withdrawal once): for the watcher's alert amount
         let worth = null;
@@ -1052,6 +1060,53 @@ export class AlertHub extends DurableObject {
       }
     }
     });
+  }
+
+  /** What a waiting withdrawal's heads-up is made of: where it goes, and whether it's nearly all the Safe holds of that coin
+   *  (90% or more). A balance that can't be read says nothing about the amount. */
+  async headsUpOf(net, E, V, owner, event) {
+    const dest = String(event.dest).toLowerCase(), token = event.asset?.token || (event.asset?.unit === "USDC" ? E.usdc : null), pad = (a) => String(a).toLowerCase().replace(/^0x/, "").padStart(64, "0");
+    const known = this.sql.exec("SELECT 1 AS x FROM v2_dest WHERE net = ? AND owner = ? AND dest = ?", net, owner, dest).toArray().length > 0;
+    const held = event.asset && !token ? null : heldNow(await rpc(E.rpc, "eth_call", [{ to: V.address, data: token ? GET_TOKEN_VAULT + pad(owner) + pad(token) : GET_VAULT + pad(owner) }, "latest"]).catch(() => null));
+    return { dest: dest === owner ? "own" : known ? "seen" : "new", most: !!held && BigInt(event.amount) * 10n >= held * 9n };
+  }
+
+  /** Safe v2 reminders, a few Safes a minute so each is looked at about once a day: "Still here?" 30, 7 and 1 days before
+   *  an heir could start a claim; during a claim, the owner and the watcher every 7 days and on its last day; and the heir
+   *  once it's ready. Everything is read from the contract at that moment, never from what an old alert said. */
+  async tickRemind(net, now) {
+    const E = WATCH_EVM[net], V = E?.safeV2, DAY = 86400, AGAIN = 20 * 3600, MAX = 4;
+    if (!V?.address || E.real) return;
+    const subs = new Set(this.watched(net, "owner").map((a) => String(a).toLowerCase()).filter((a) => ETH_ADDR.test(a)));
+    // null: this address has no Safe here. A network that can't answer throws, and it's asked again an hour later.
+    const read = async (o) => { try { return decodeRoleTimes(await rpc(E.rpc, "eth_call", [{ to: V.address, data: GET_ROLES + o.slice(2).padStart(64, "0") }, "latest"])); } catch (e) { if (/revert/i.test(String(e?.message))) return null; throw e; } };
+    const tell = async (to, role, owner, kind, x) => { if (!to || !subs.has(to.toLowerCase())) return;
+      await this.notify(net, { col: "owner", val: to.toLowerCase() }, (lang) => ({ ...reminder(kind, { net, owner, role, now, lang, ...x }), links: [role === "owner" ? { label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/wallet/?net=${net}&go=vault` } : lookLink({}, net, SITE, owner, role, lang)] })); };
+    const later = (table, owner) => this.sql.exec(`UPDATE ${table} SET at = ? WHERE net = ? AND owner = ?`, now - AGAIN + 3600, net, owner);
+    for (const c of this.sql.exec("SELECT owner, told, stage FROM v2_claims WHERE net = ? AND at < ? AND stage < 2 ORDER BY at LIMIT ?", net, now - AGAIN, MAX).toArray()) {
+      try {
+        const r = await read(c.owner), done = (stage, told) => this.sql.exec("UPDATE v2_claims SET at = ?, stage = ?, told = ? WHERE net = ? AND owner = ?", now, stage, told, net, c.owner);
+        if (!r?.claimReadyAt) { this.sql.exec("DELETE FROM v2_claims WHERE net = ? AND owner = ?", net, c.owner); continue; } // stopped, or finished
+        const left = r.claimReadyAt - now;
+        if (left <= 0) { await tell(r.heir, "heir", c.owner, "ready", { at: r.claimReadyAt }); done(2, now); continue; }
+        const last = left <= DAY && c.stage < 1;
+        if (!last && now - c.told < 7 * DAY) { done(c.stage, c.told); continue; }
+        await tell(c.owner, "owner", c.owner, "claim", { at: r.claimReadyAt, last: left <= DAY });
+        await tell(r.watcher, "watcher", c.owner, "claim", { at: r.claimReadyAt, last: left <= DAY, vetoed: r.claimVetoed });
+        done(left <= DAY ? 1 : 0, now);
+      } catch (e) { console.error("claim reminder", net, e); later("v2_claims", c.owner); }
+    }
+    const looked = new Map(this.sql.exec("SELECT owner, at, active, stage FROM v2_look WHERE net = ?", net).toArray().map((x) => [x.owner, x]));
+    for (const owner of [...subs].filter((o) => (looked.get(o)?.at || 0) < now - AGAIN).sort((a, b) => (looked.get(a)?.at || 0) - (looked.get(b)?.at || 0)).slice(0, MAX)) {
+      const was = looked.get(owner), keep = (active, stage) => this.sql.exec("INSERT OR REPLACE INTO v2_look (net, owner, at, active, stage) VALUES (?, ?, ?, ?, ?)", net, owner, now, active, stage);
+      try {
+        const r = await read(owner);
+        if (r?.claimReadyAt) this.sql.exec("INSERT OR IGNORE INTO v2_claims (net, owner, at, told, stage) VALUES (?, ?, ?, ?, 0)", net, owner, 0, now);
+        const due = stillHereDue(r, now), told = was && was.active === r?.lastActive ? was.stage : 0; // (any action of theirs starts the count again)
+        if (due && !(told && told <= due)) { await tell(owner, "owner", owner, "still", { at: r.lastActive + r.inactivity }); keep(r.lastActive, due); } else keep(r?.lastActive || 0, told);
+      } catch (e) { console.error("still here", net, e); if (was) later("v2_look", owner); else this.sql.exec("INSERT OR REPLACE INTO v2_look (net, owner, at, active, stage) VALUES (?, ?, ?, 0, 0)", net, owner, now - AGAIN + 3600); }
+    }
+    for (const o of looked.keys()) if (!subs.has(o)) this.sql.exec("DELETE FROM v2_look WHERE net = ? AND owner = ?", net, o); // alerts turned off: nothing kept
   }
 
   /** Safe v2: a watcher sets, or reads back, the amount from which withdrawals alert them. Signed by their own wallet, and

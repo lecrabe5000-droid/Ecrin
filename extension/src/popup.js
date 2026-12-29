@@ -2,6 +2,8 @@
 // Ecrin vault: anything leaving waits its delay and can be cancelled). One recovery phrase, encrypted on disk;
 // while unlocked it sits only in the browser's memory (chrome.storage.session) and is wiped by auto-lock.
 import { safeListRows } from "./safelist.js";
+import { headsUp, twinOf } from "./headsup.js";
+import { scamCheck, scamSay, hasPhrase } from "./scamcheck.js";
 import { recvTokenKey } from "../../app/config-tokens.js";
 import { startCrashReports, reportMessage } from "./crash.js";
 import { usedIndexes } from "./discover.js";
@@ -453,7 +455,7 @@ function readyView() {
 }
 async function home() {
   if (FULL && S.setupFlow) { S.setupFlow = false; S.screen = "ready"; render(); return; }
-  checkUpdate(); loadBackup(); applyPendingLimit(); loadFx(); local.get(["safeToks", "safeScan"]).then((o) => { S.safeToks = o.safeToks || {}; S.safeScan = o.safeScan || {}; syncSafeToks(); }).catch(() => {});
+  loadSentTo(); checkUpdate(); loadBackup(); applyPendingLimit(); loadFx(); local.get(["safeToks", "safeScan"]).then((o) => { S.safeToks = o.safeToks || {}; S.safeScan = o.safeScan || {}; syncSafeToks(); }).catch(() => {});
   globalThis.__pm?.("home0"); S.screen = "home"; tokWait(); await restoreSnap(); heldSoon(); globalThis.__pm?.("home:snap"); await eng(); globalThis.__pm?.("home:eng"); S.histAt = 0; S.hist = []; render(); loadActivity();
   loadAll();
   refresh();
@@ -2443,6 +2445,7 @@ const SRCH_SETS = () => [
   ["Language", "language french english langue francais anglais", I.globe, 'data-act="srch-go" data-x="panel" data-p="setLang"'], ["Private key", "private key export cle privee", I.key, 'data-act="srch-go" data-x="panel" data-p="pkey"'], ["Safe rules", "safe rules delay daily limit guardian trusted addresses lock freeze time regles delai gardien limite", I.shield, 'data-act="srch-go" data-x="panel" data-p="rules"'], ["Notifications", "notifications push alerts phone", I.bell, 'data-act="srch-go" data-x="panel" data-p="notifs"'],
   ...(globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? [] : [["Connected apps", "connected apps sites websites walletconnect dapp disconnect connect", I.link, 'data-act="srch-go" data-x="panel" data-p="sites"']]),
   ["Settings", "settings preferences options reglages parametres", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup back up save restore mots sauvegarde", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="phrase"'],
+  ["Scam check", "scam check message link address phishing fake suspicious fraud is it safe arnaque escroquerie fraude hameconnage lien suspect verifier message", I.search, 'data-act="srch-go" data-x="panel" data-p="scam"'],
   ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'], ["Safe alerts", "alerts safe withdrawal notifications telegram email", I.shield, 'data-act="srch-go" data-x="panel" data-p="salerts"'],
   ["Currency", "currency dollar euro cad pound yen fiat change devise monnaie", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
   ["Safe card", "card safe color colour design art painting torn paper franklin coronation creation starry night athens mona lisa wave van gogh pearl carte couleur tableau", I.moon || I.gear, 'data-act="srch-go" data-x="panel" data-p="card"'],
@@ -3176,7 +3179,7 @@ function pendRecord(x) {
   const st = ready ? (co ? "Ready to leave" : "Ready to release") : `${co ? "Leaves" : "Ready"} <span data-notr>${esc(relWhen(x.readyAt)).replace(/(\S+ (?:h \d+|h|[AP]M))$/, '<span class="nb">$1</span>')}</span>`;
   return `<article class="pq${open ? " open" : ""}${ready ? " ready" : ""}"><button class="hv" data-act="pend-open" data-k="${esc(key)}" aria-expanded="${open}"><span class="act-ico act-coin">${assetCoinOn(x)}<span class="act-badge t-withdraw">${ready ? I.check : I.clock}</span></span>
       <span class="hv-t"><b data-notr>${mask(shortN(numOn(x.amount, x.a, x.r.k), unit))} ${unit}</b><small>${st}</small></span><span class="hv-a">${ready ? "<b>Ready</b>" : `<b class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</b>`}<small>${esc(nname(N))}</small></span><span class="pq-chev">${I.chev}</span></button>
-    ${open ? `<ol class="pq-tl">${dl ? `<li><b>Withdrawal delay</b><small>${esc(delay(dl))}</small></li>` : ""}
+    ${open ? `${upLine(upOf(x))}<ol class="pq-tl">${dl ? `<li><b>Withdrawal delay</b><small>${esc(delay(dl))}</small></li>` : ""}
       <li><b>${ready ? (co ? "Ready to leave" : "Ready to release") : co ? "Leaves" : "Ready to release"}</b><small data-notr>${esc(when)} · ${fr ? "vers" : "to"} ${to}</small>${co ? "" : `<small>Until you release it, it stays in your Safe.</small>`}</li></ol>
       <div class="pq-acts${ready && !co ? " two" : ""}"><button class="btn ghost" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>${ready && !co ? `<button class="btn primary" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : ""}</div>` : ""}</article>`;
 }
@@ -3639,7 +3642,7 @@ function renderPanel(enter = false) {
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
   const win0 = FULL && !enter && el._wk && el.classList.contains("in") && document.documentElement.dataset.dwp === "side" ? { width: el.offsetWidth, height: el.offsetHeight, top: el._wt } : null;
-  let body = ({ search: searchView, hist: histView, worth: worthView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  let body = ({ search: searchView, hist: histView, worth: worthView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, scam: scamView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
@@ -4155,11 +4158,11 @@ function acctIc(a, cls = "", over) {
 }
 /** Your other accounts' addresses on the network you're sending on (like MetaMask's "Your accounts"), worked out from your
  *  recovery phrase once and remembered for this session. Accounts from another phrase or key show only when they fit. */
-function ownAccts() {
-  const N = NETS[S.net], f = N.fam, out = []; S.ownCache ||= {};
+function ownAccts(k = S.net) {
+  const N = NETS[k], f = N.fam, out = []; S.ownCache ||= {};
   for (const a of S.accts || DEF_ACCTS) {
     if (a.id === S.sel) continue;
-    const ck = `${a.id}:${S.net}`;
+    const ck = `${a.id}:${k}`;
     if (!(ck in S.ownCache)) {
       let addr = null;
       try {
@@ -4847,7 +4850,7 @@ function vaultView() {
   const isOpen = (key) => S.vtOpen?.[key] ?? false;
   const line = (l, v) => `<div class="vt-ln"><span>${l}</span><b data-notr>${v}</b></div>`;
   const ringOf = (x, left) => { const D = Number(x.r.v?.main?.withdrawDelay) || 0, f = left <= 0 ? 1 : D ? Math.max(0.03, Math.min(1, 1 - left / D)) : 0.03; return `<svg class="vq-ring${left <= 0 ? " go" : ""}" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19.6"/><circle cx="21" cy="21" r="19.6" pathLength="100" style="--f:${(f * 100).toFixed(1)}"/></svg>`; };
-  const record = ({ key, ic, title, sub, tone = "", lines, side = "", btns = "", val = "" }) => `<article class="vt-rec vq-w${isOpen(key) ? " open" : ""}"><div class="vq-r">${ic}<button class="vt-sm" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${isOpen(key)}"><b>${title}</b><small class="${tone}">${sub}</small></button><span class="vq-e">${val ? `<b class="vq-v">${val}</b>` : ""}${side}</span></div><div class="vt-det" ${isOpen(key) ? "" : "inert"}><div>${lines}</div></div>${btns}</article>`;
+  const record = ({ key, ic, title, sub, tone = "", lines, side = "", btns = "", val = "", up = "" }) => `<article class="vt-rec vq-w${isOpen(key) ? " open" : ""}"><div class="vq-r">${ic}<button class="vt-sm" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${isOpen(key)}"><b>${title}</b><small class="${tone}">${sub}</small></button><span class="vq-e">${val ? `<b class="vq-v">${val}</b>` : ""}${side}</span></div>${up}<div class="vt-det" ${isOpen(key) ? "" : "inert"}><div>${lines}</div></div>${btns}</article>`;
   const numOf = (x) => Number(x.amount) / (x.a === "usdc" ? USDC_BASE : isTokA(x.a) ? 10 ** tokMeta(x.r.k, tokAddrOf(x.a)).dec : BASE);
   // short in the list (never rounded up), in full inside
   const amtShort = (x) => { const n = numOf(x), d = n >= 1000 ? 2 : 4; return n && n < 10 ** -d ? amtOn(x.amount, x.a, x.r.k) : (Math.floor(n * 10 ** d + 1e-6) / 10 ** d).toLocaleString(numLoc(), { maximumFractionDigits: d }); };
@@ -4857,11 +4860,12 @@ function vaultView() {
     const at = `data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"`;
     const cancel = vtBtn("Cancel", `data-act="cancel-w" ${at}`, { off }), rel = ready && !co;
     const when = ready ? `<span>${co ? "Ready to leave" : "Ready to release"}</span>` : `<span>${co ? "Leaves in" : "Ready in"}</span> <span data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`;
-    return record({ key: pendKey(x), ic: `<button class="vq-ic" data-act="tok" data-u="${esc(unit)}" data-n="${x.r.k}" aria-label="${esc(unit)}">${ringOf(x, left)}${assetCoinOn(x)}</button>`,
+    const up = upOf(x); // worth a second look: said on the row itself; otherwise with the details
+    return record({ key: pendKey(x), up: up?.look ? upLine(up) : "", ic: `<button class="vq-ic" data-act="tok" data-u="${esc(unit)}" data-n="${x.r.k}" aria-label="${esc(unit)}">${ringOf(x, left)}${assetCoinOn(x)}</button>`,
       title: `<span data-notr>${mask(amtShort(x))} ${esc(unit)}</span>${part ? " <span>leaving</span>" : ""}`, tone: ready ? "go" : "wait", val: usd && (!part || rel) ? mask(money(usd)) : "", // part of a coin: its own row says what it is worth
       // anywhere but your own Wallet, where it goes is said first
       sub: `${own || !who ? "" : `<span class="vq-to" data-notr>${S.lang === "fr" ? "Vers" : "To"} ${who}</span>`}${when}`,
-      lines: `${line("Amount", `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unit)}`)}${usd ? line("Value", mask(money(usd))) : ""}${own || who ? line("Going to", own ? trText("Your Wallet", S.lang) : who) : ""}${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}${co ? "" : `<p>Funds stay in your Safe until you release them.</p>`}`,
+      lines: `${up && !up.look ? upLine(up) : ""}${line("Amount", `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unit)}`)}${usd ? line("Value", mask(money(usd))) : ""}${own || who ? line("Going to", own ? trText("Your Wallet", S.lang) : who) : ""}${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}${co ? "" : `<p>Funds stay in your Safe until you release them.</p>`}`,
       side: rel ? "" : cancel, btns: rel ? vtActs(cancel + vtBtn("Release", `data-act="execute" ${at} data-d="${esc(String(x.dest))}"`, { pri: true, off })) : "" });
   };
   const inSafe = safeListRows(coins, pend, (x) => unitOfA(x.a, x.r.k), numOf).map((o) => (o.c ? coinRow(o.c) : wdRow(o.w, o.part))).join("");
@@ -5039,12 +5043,12 @@ const setPhraseRow = (dot) => `<button class="srow set-bk" data-act="panel" data
 function settingsView() {
   const ok = phraseChecked();
   return `${phead("Settings")}<div class="set2">${ok ? "" : setGrp(setPhraseRow(1))}
-    ${setGrp(`${ok ? setPhraseRow(0) : ""}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("setSec", I.key, "All security settings")}`, "Security")}
+    ${setGrp(`${ok ? setPhraseRow(0) : ""}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("scam", I.search, "Scam check")}${setTo("setSec", I.key, "All security settings")}`, "Security")}
     ${setGrp(`${setTo("setAcc", I.users, "Accounts & apps")}${STORE ? "" : setTo("setNet", I.nodes, "Mainnet or Testnet", isMain() ? "Mainnet" : "Testnet")}${setTo("setPref", I.sort, "Preferences")}${setTo("setHelp", I.help, "Help & about")}`, "Wallet")}
     <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · smart contracts not audited</small></div></div>`;
 }
 function setSecView() {
-  return `${phead("Security")}<div class="set2">${setGrp(`${setPhraseRow(0)}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}`)}
+  return `${phead("Security")}<div class="set2">${setGrp(`${setPhraseRow(0)}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("scam", I.search, "Scam check")}`)}
     ${setGrp(setTo("pkey", I.key, "Export private key"), "Private access")}
     <button class="set-rm" data-act="forget">${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : "Remove wallet from this browser"}</button></div>`;
 }
@@ -5114,6 +5118,7 @@ function helpView() {
   <div class="help">
     <div class="help-qa">${HELP_QA.map(([q, a]) => `<details class="hq"><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
     <div class="help-ways">
+      <button class="srow" data-act="panel" data-p="scam"><span>${I.search}Got a strange message? Check it</span><span class="sv">${I.arrow}</span></button>
       <button class="srow" data-act="panel" data-p="bug" data-k="support"><span>${I.msg}Message support</span><span class="sv">${I.arrow}</span></button>
       ${L.email ? `<a class="srow sr-2" href="mailto:${esc(L.email)}"><span>${I.mail}<span class="sr-t">Email<small>${esc(L.email)}</small></span></span><span class="sv">${I.ext}</span></a>` : ""}
       ${L.telegram ? `<a class="srow" href="${esc(L.telegram)}" target="_blank" rel="noopener"><span>${I.link}Telegram community</span><span class="sv">${I.ext}</span></a>` : ""}
@@ -5138,6 +5143,36 @@ function bugView() {
   </div>
   <div class="pfoot"><button class="btn primary xl" data-act="bug-send" ${P.busy ? "disabled" : ""}>${P.busy ? "Sending…" : "Send report"}</button></div>`;
 }
+// ---- Scam check: paste a message, a link or an address (scamcheck.js). All on this device; recovery words are cleared the
+// moment they're recognised. It never says "safe": only that nothing known was found.
+const scamTools = () => { const mine = usedAddrs(); return { words: WORDS, site: async (h) => (await import("./sitecheck.js")).check(h), knows: (a) => (isOwnAddress(a) || ownAll().some((o) => addrEq(a, o.addr)) ? "own" : mine.some((k) => addrEq(a, k)) ? "used" : null), twin: (a) => twinOf(a, [...mine, ...Object.keys(NETS).flatMap((k) => { try { return addrOn(k) || []; } catch (_) { return []; } })]) }; };
+const SCAM_SAY = { // what it says, and what to do about it
+  scam: ["Likely a scam", "It matches what scammers do.", ["Don't reply, don't open the link and don't send anything.", "Block whoever sent it.", "Already typed your recovery words somewhere? Create a new wallet and move your money to it now."]],
+  look: ["Look closely", "Something here is common in scams.", ["Don't use the link or the number in the message. Open the app or site yourself instead.", "If someone is rushing you, stop and wait. Anyone honest will too."]],
+  none: ["Nothing known found", "That doesn't mean it's safe: new scams appear every day.", ["Never give your recovery words to anyone, whatever the reason.", "Only send money you had already decided to send."]],
+};
+function scamView() {
+  const P = S.panel, fr = S.lang === "fr", head = phead("Scam check");
+  if (P.words) return `${head}<div class="scm-r scam"><span class="scm-i">${I.key}</span><h2>Those are recovery words</h2><p class="sub">Ecrin removed them from this page. They weren't kept or sent.</p>
+      <ul class="scm-do"><li>Did someone ask you for them? It's a scam. Don't send them.</li><li>Type them only to restore your own wallet, in the wallet app itself.</li><li>Already gave them to someone? Create a new wallet and move your money to it now.</li></ul></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="scam-again">Check something else</button></div>`;
+  if (P.res) { const [title, sub, todo] = SCAM_SAY[P.res.level], why = P.res.why.map(([id, d]) => scamSay(id, d, fr, short)).filter(Boolean);
+    return `${head}<div class="scm-r ${P.res.level}" role="status"><span class="scm-i">${P.res.level === "none" ? I.search : I.warn}</span><h2>${title}</h2><p class="sub">${sub}</p>
+      <div class="scm-b"><h3>What Ecrin noticed</h3>${why.length ? `<ul data-notr>${why.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<ul><li>No link, no address and no wording Ecrin knows from scams.</li></ul>`}</div>
+      <div class="scm-b"><h3>What to do</h3><ul>${todo.map((t) => `<li>${t}</li>`).join("")}</ul></div></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="scam-again">Check something else</button></div>`; }
+  return `${head}<div class="scm-in"><h2>Not sure about it?</h2><p class="sub">Paste a message, a link or an address before you answer, tap or send.</p>
+      <label class="scm-box"><textarea data-scam rows="7" maxlength="5000" aria-label="Message, link or address" placeholder="Paste it here" spellcheck="false" autocomplete="off" autocapitalize="off">${esc(P.text || "")}</textarea><button type="button" class="scm-paste" data-act="scam-paste">${I.copy}Paste</button></label>
+      <p class="scm-priv">${I.lock}<span>Checked on this device. What you paste isn't sent anywhere.</span></p></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="scam-go" ${P.busy || !(P.text || "").trim() ? "disabled" : ""}>${P.busy ? "Checking…" : "Check"}</button></div>`;
+}
+/** The text as it's typed or pasted. Recovery words never stay on the page. */
+function scamText(P, text) {
+  P.text = String(text || "").slice(0, 5000);
+  if (hasPhrase(P.text, WORDS)) { P.text = ""; P.words = true; haptic("warning"); return renderPanel(); }
+  const b = $("#panel [data-act=scam-go]"); if (b) b.disabled = !P.text.trim();
+}
+
 // What's new: shown once after an update (never on a fresh install), and any time from Settings → About.
 // Each item carries the version it arrived in: after an update, the card shows only what's newer than what you had.
 const NEWS = forStore([
@@ -5397,7 +5432,20 @@ async function lookalikeOf(to) {
   return null;
 }
 const lookalikeNote = (P) => P.lookalike ? `<div class="note bad-n">${I.shield}<span><b>Careful: this is not the address you used before.</b> It starts and ends like ${esc(short(P.lookalike))}, but the middle is different. Scammers create look-alike addresses to trick you. Check every character, or pick the address from your contacts.</span></div>` : "";
-async function rememberDest(to) { const { sent = {} } = await local.get("sent"); sent[`${S.net}:${to}`] = Date.now(); await local.set({ sent }); }
+async function rememberDest(to) { const { sent = {} } = await local.get("sent"); sent[`${S.net}:${to}`] = Date.now(); await local.set({ sent }); S.sentTo = sent; }
+const loadSentTo = () => local.get("sent").then(({ sent }) => { S.sentTo = sent || {}; }).catch(() => {});
+/** Every address you've used, on every network of one family (or all of them): past sends, contacts, your own accounts. */
+const usedAddrs = (fam) => [...Object.keys(S.sentTo || {}).map((k) => [NETS[k.slice(0, k.indexOf(":"))]?.fam, k.slice(k.indexOf(":") + 1)]).filter(([f]) => f && (!fam || f === fam)).map(([, a]) => a), ...Object.entries(S.book || {}).filter(([f]) => !fam || f === fam).flatMap(([, b]) => Object.keys(b || {})), ...ownAll(fam).map((o) => o.addr)];
+const ownAll = (fam) => [...new Map(Object.keys(NETS).filter((k) => !fam || NETS[k].fam === fam).map((k) => [NETS[k].fam === "btc" ? k : NETS[k].fam, k])).values()].flatMap((k) => ownAccts(k));
+const addrEq = (a, b) => (/^0x/i.test(a) ? String(a).toLowerCase() === String(b).toLowerCase() : String(a) === String(b));
+/** The heads-up line of one waiting withdrawal (headsup.js): { look, text }, or null when nothing's known about it. */
+function upOf(x) {
+  const own = x.dest === undefined ? x.own : isOwnAddress(x.dest), dest = x.dest == null ? "" : String(x.dest), v = x.r.v; if (!own && !dest) return null;
+  const held = Number(x.a === "native" ? v?.main?.balance : x.a === "usdc" ? v?.usdc?.balance : v?.toks?.[tokAddrOf(x.a)]?.balance) || 0, fam = NETS[x.r.k]?.fam, known = own ? [] : usedAddrs(fam);
+  const seen = known.some((a) => addrEq(a, dest)) || (v?.main?.trusted || []).some((a) => addrEq(String(a), dest)) || (S.activity || []).some((e) => e.t === "release" && e.w?.dest && addrEq(String(e.w.dest), dest));
+  return headsUp({ own, name: own ? null : nameFor(x.r.k, dest), seen, twin: own || seen ? null : twinOf(dest, known), most: held > 0 && Number(x.amount) >= held * 0.9, unit: unitOfA(x.a, x.r.k) }, S.lang === "fr");
+}
+const upLine = (up) => (up ? `<p class="up-l${up.look ? " look" : ""}" data-notr>${esc(up.text)}</p>` : "");
 
 async function useNet(n) {
   if (!n || n === S.net) return;
@@ -6518,6 +6566,19 @@ const actions = {
     const k = ENG.key?.(v) || v;
     P.dest = mineAddr(k) ? null : String(k); P.step = null; renderPanel(); },
   "wd-mine": () => { const P = S.panel; P.dest = null; P.to = ""; P.step = null; renderPanel(); },
+  "scam-paste": async () => {
+    const P = S.panel; let t = ""; try { t = await navigator.clipboard.readText(); } catch (_) { $("#panel [data-scam]")?.focus(); return toast("Paste into the box instead (long-press, then Paste).", "err"); }
+    if (S.panel !== P || !t.trim()) return; scamText(P, t); if (P.words) { try { await navigator.clipboard.writeText(""); } catch (_) {} return; }
+    const b = $("#panel [data-scam]"); if (b) b.value = P.text; haptic("light");
+  },
+  "scam-go": async () => {
+    const P = S.panel; if (P.busy || !(P.text || "").trim()) return; P.busy = true; renderPanel();
+    const res = await scamCheck(P.text, scamTools()).catch(() => null); P.busy = false;
+    if (!res) { if (S.panel === P) renderPanel(); return toast("Couldn't check it. Try again.", "err"); }
+    if (res.level === "phrase") { P.text = ""; P.words = true; } else P.res = res;
+    if (S.panel === P) { haptic(res.level === "none" ? "light" : "warning"); renderPanel(); const b = $("#panel .pane-body, #panel .pane"); if (b) b.scrollTop = 0; }
+  },
+  "scam-again": () => { const P = S.panel; P.res = null; P.words = false; P.text = ""; renderPanel(); },
   "bug-send": async () => {
     const P = S.panel; if (P.busy) return;
     if (String(P.text || "").trim().length < 5) { const keep = S.lastErr; toast("Tell us a little more about what happened.", "err"); S.lastErr = keep; return; }
@@ -6856,6 +6917,7 @@ document.addEventListener("input", (e) => {
     if (v?.kind === "reply") readReply(P, v); else if (v) { P.wAddr = ""; toast("That's an invite, not their reply. Send it to them first.", "info"); renderPanel(); }
     else if (P.wFrom && P.wAddr !== P.wFrom) { P.wFrom = null; document.querySelector("#panel .iv-got")?.remove(); } }
   else if (t.matches("[data-bugtext]")) S.panel.text = t.value;
+  else if (t.matches("[data-scam]")) scamText(S.panel, t.value);
   else if (t.matches("[data-bugwho]")) S.panel.who = t.value;
   else if (t.matches("[data-wdto]")) { S.panel.to = t.value; const ok = !t.value.trim() || !!ENG?.isAddress(t.value.trim()); t.closest(".fld")?.classList.toggle("bad-in", !ok); }
   else if (t.matches("[data-npwrote]")) { S.panel.wrote = t.checked; const b = $("#panel [data-act='acct-import-phrase']"); if (b) b.disabled = !(S.panel.shown && S.panel.wrote); }

@@ -109,7 +109,7 @@ await test("A check still going from the minute before isn't started twice; it c
   free(); ok(await first); ok((await once.call(h, "net:ethm", async () => { throw new Error("test: expected"); })) === false); ok(await once.call(h, "net:ethm", async () => { n++; }) && n === 2);
 });
 await test("Test networks: v1 on even minutes, v2 on odd; main networks every minute", async () => {
-  const seen = [], h = { tickEvm: async (k) => seen.push("v1:" + k), tickEvmV2: async (k) => seen.push("v2:" + k) }, T = AlertHub.prototype.tickNet;
+  const seen = [], h = { tickEvm: async (k) => seen.push("v1:" + k), tickEvmV2: async (k) => seen.push("v2:" + k), tickRemind: async () => {} }, T = AlertHub.prototype.tickNet;
   for (const at of [1200, 1260]) for (const k of ["hypem", "arb", "nope"]) await T.call(h, k, at); ok(seen.join() === "v1:hypem,v1:arb,v1:hypem,v2:arb", seen.join());
 });
 await test("First run on a network: starts at the head", async () => {

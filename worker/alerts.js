@@ -295,6 +295,43 @@ export const TOPICS_V2 = {
 /** getRoles(address): its selector, and the two fields of its answer alerts need (one 32-byte word each, inline). */
 export const GET_ROLES = "0xce6ccfaf";
 export const decodeRoles = (data) => (!data || data.length < 2 + 64 * 15 ? null : { watcher: addr(word(data, 0)), heir: addr(word(data, 3)) });
+/** The same answer with what reminders need: the inactivity clock, a claim in progress, and whether the watcher already used their one stop. */
+export const decodeRoleTimes = (data) => { const r = decodeRoles(data), none = (a) => (/^0x0{40}$/i.test(a) ? null : a); return r && { watcher: none(r.watcher), heir: none(r.heir), inactivity: Number(uint(data, 4)), lastActive: Number(uint(data, 6)), claimReadyAt: Number(uint(data, 7)), claimVetoed: data.length >= 2 + 15 * 64 && uint(data, 14) !== "0" }; };
+/** getVault(address) and getTokenVault(address, address): the first word of both answers is what the Safe holds of that coin. */
+export const GET_VAULT = "0x0eb9af38", GET_TOKEN_VAULT = "0x6a9aeaca";
+export const heldNow = (data) => (!data || data.length < 66 ? null : BigInt("0x" + word(data, 0)));
+
+/** The heads-up under a waiting withdrawal: one plain sentence about where it goes and how much of the Safe it is.
+ *  up = { dest: "own" | "new" | "seen", most: almost all of that coin }, worked out from the contract. Empty when there's
+ *  nothing to add. them: written for a watcher, who already reads where it goes. */
+export function headsUp(up, unit, { them = false, fr = false } = {}) {
+  if (!up) return "";
+  const T = (en, f) => (fr ? f : en), safe = them ? T("this Safe", "ce Safe") : T("your Safe", "votre Safe"), of = them ? T("this Safe's", "de ce Safe") : T("your Safe's", "de votre Safe");
+  const all = T(`almost all of ${of} ${unit}`, `presque tous les ${unit} ${of}`);
+  if (up.dest === "new") return T(`It's the first time Ecrin sees ${safe} send to this address${up.most ? `, and it's ${all}` : ""}.`, `C'est la première fois qu'Ecrin voit ${safe} envoyer à cette adresse${up.most ? `, et ce sont ${all}` : ""}.`);
+  if (up.dest === "own" && !them) return up.most ? T(`It's going to your own Wallet, and it's ${all}.`, `Il va vers votre propre Wallet, et ce sont ${all}.`) : T("It's going to your own Wallet.", "Il va vers votre propre Wallet.");
+  if (up.most) return T(`It's ${all}.`, `Ce sont ${all}.`);
+  return up.dest === "seen" ? T(`${them ? "This Safe" : "Your Safe"} has sent to this address before.`, `${them ? "Ce Safe" : "Votre Safe"} a déjà envoyé à cette adresse.`) : "";
+}
+
+/** When the owner hasn't used their Safe for long: which reminder is due (30, 7 or 1 day before their heir could start a claim), or null. */
+export function stillHereDue(r, now) {
+  if (!r?.heir || !r.inactivity || r.claimReadyAt) return null;
+  const left = r.lastActive + r.inactivity - now;
+  return left <= 0 ? null : left <= 86400 ? 1 : left <= 7 * 86400 ? 7 : left <= 30 * 86400 ? 30 : null;
+}
+
+/** The reminders, written for who receives them. kind: "still" (owner), "claim" (owner or watcher; last: its final day),
+ *  "ready" (the heir). at: when the claim can start, or finish. */
+export function reminder(kind, { net, owner, role = "owner", at, last = false, vetoed = false, now = Math.floor(Date.now() / 1000), lang = "en" }) {
+  const fr = lang === "fr", T = (en, f) => (fr ? f : en), n = esc((NETS[net] || NETS.eth).name), them = role !== "owner";
+  const head = them ? `<b>Ecrin · ${n}</b> · Safe <code>${esc(short(owner))}</code>${T(" (not yours)", " (pas le vôtre)")}\n\n` : "", days = Math.round((Number(at) - now) / 86400), soon = `${Number(at) - now >= 2 * 86400 ? T(`in ${days} days`, `dans ${days} jours`) : inTime(at, now, fr)} (${when(at, fr)})`;
+  if (kind === "still") return { icon: "time", text: T(`<b>Still here?</b>\nYour heir could start a claim on your Safe ${soon}. Open Ecrin and tap I'm still here: it starts the count again. · ${n}`, `<b>Toujours là ?</b>\nVotre héritier pourrait commencer à réclamer votre Safe ${soon}. Ouvrez Ecrin et touchez Je suis toujours là : le compte repart. · ${n}`) };
+  if (kind === "ready") return { icon: "check", text: head + T("<b>You can take over this Safe</b>\nThe wait is over and its owner didn't stop your claim. Open Ecrin to finish.", "<b>Vous pouvez reprendre ce Safe</b>\nL'attente est terminée et son propriétaire n'a pas arrêté votre réclamation. Ouvrez Ecrin pour finir.") };
+  if (!them) return { urgent: true, text: T(`<b>${last ? "Last day: your heir is claiming your Safe" : "Your heir is still claiming your Safe"}</b>\nThey can take it over ${soon}. Open Ecrin and tap I'm still here: it stops the claim. · ${n}`, `<b>${last ? "Dernier jour : votre héritier réclame votre Safe" : "Votre héritier réclame toujours votre Safe"}</b>\nIl pourra le reprendre ${soon}. Ouvrez Ecrin et touchez Je suis toujours là : la réclamation s'arrête. · ${n}`) };
+  return { urgent: true, text: head + T(`<b>${last ? "Last day of the claim on this Safe" : "Someone is still claiming this Safe"}</b>\nIts heir can take it over ${soon}. ${vetoed ? "You've already used your one stop: only its owner can stop it now, in Ecrin." : "If its owner is still here, tell them. You can also stop the claim once, in Ecrin."}`,
+    `<b>${last ? "Dernier jour de la réclamation de ce Safe" : "Quelqu'un réclame toujours ce Safe"}</b>\nSon héritier pourra le reprendre ${soon}. ${vetoed ? "Vous avez déjà utilisé votre seul arrêt : seul son propriétaire peut encore l'arrêter, dans Ecrin." : "Si son propriétaire est toujours là, prévenez-le. Vous pouvez aussi arrêter la réclamation une fois, dans Ecrin."}`) };
+}
 
 /** Turns one Safe v2 log into { owner, event }: the v1-style events through decodeEvmLog, the v2 ones here. Null otherwise. */
 export function decodeV2Log(log, usdc = null) {
@@ -356,7 +393,7 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
       if (role === "heir") return { text: head + T(`<b>Your claim started</b>\nYou can take this Safe over ${at(e.readyAt)}, unless its owner shows up.`, `<b>Votre réclamation a commencé</b>\nVous pourrez reprendre ce Safe ${at(e.readyAt)}, sauf si son propriétaire se manifeste.`) };
       return { urgent: true, text: head + (them
         ? T(`<b>Someone is claiming this Safe</b>\nIts heir can take it over ${at(e.readyAt)}. You can stop the claim once, in Ecrin.`, `<b>Quelqu'un réclame ce Safe</b>\nSon héritier pourra le reprendre ${at(e.readyAt)}. Vous pouvez arrêter la réclamation une fois, dans Ecrin.`)
-        : T(`<b>Your heir started a claim</b>\nThey can take your Safe over ${at(e.readyAt)}.\n\n<b>Still here?</b> Open Ecrin and tap I'm still here: it stops the claim.`, `<b>Votre héritier a commencé une réclamation</b>\nIl pourra reprendre votre Safe ${at(e.readyAt)}.\n\n<b>Toujours là?</b> Ouvrez Ecrin et touchez Je suis toujours là : ça arrête la réclamation.`)) };
+        : T(`<b>Your heir started a claim</b>\nThey can take your Safe over ${at(e.readyAt)}.\n\n<b>Still here?</b> Open Ecrin and tap I'm still here: it stops the claim.`, `<b>Votre héritier a commencé une réclamation</b>\nIl pourra reprendre votre Safe ${at(e.readyAt)}.\n\n<b>Toujours là ?</b> Ouvrez Ecrin et touchez Je suis toujours là : ça arrête la réclamation.`)) };
     case "claimCancelled": return { text: head + T("<b>The claim was stopped</b>", "<b>La réclamation a été arrêtée</b>") };
     case "frozen": return { text: head + (them ? T(`<b>Frozen</b>\nNothing can leave this Safe until ${when(e.until)}.`, `<b>Gelé</b>\nRien ne peut sortir de ce Safe avant le ${when(e.until, true)}.`) : T(`<b>Your watcher froze your Safe</b>\nNothing can leave it until ${when(e.until)}.`, `<b>Votre veilleur a gelé votre Safe</b>\nRien ne peut en sortir avant le ${when(e.until, true)}.`)) };
     case "watcherCancelled": return them ? null : { text: head + T("<b>Your watcher stopped a withdrawal</b>\nThe money stays in your Safe.", "<b>Votre veilleur a arrêté un retrait</b>\nL'argent reste dans votre Safe.") };
@@ -373,7 +410,8 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
     const own = e.dest && String(e.dest).toLowerCase() === String(owner).toLowerCase();
     const what = e.type === "requested" ? `${T("<b>A withdrawal was requested</b>", "<b>Un retrait a été demandé</b>")}\n${esc(fmt(e.amount))} ${own ? T("to their own wallet", "vers son propre portefeuille") : `${T("to", "vers")} <code>${esc(short(e.dest))}</code>`}`
       : `${T("<b>A rule change was requested</b>", "<b>Un changement de règle a été demandé</b>")}\n${esc(changeWords(e.kind, e.value, fmt, fr))}`;
-    return { urgent: true, text: head + `${what}\n${T(`It can happen ${at(e.readyAt)}.`, `Il peut avoir lieu ${at(e.readyAt)}.`)}\n\n<b>${T("Not them?", "Pas eux?")}</b> ${T("Open Ecrin to stop it.", "Ouvrez Ecrin pour l'arrêter.")}` };
+    const up = e.type === "requested" ? headsUp(e.up, esc(fmt.unit || a.unit || n.unit), { them: true, fr }) : "";
+    return { urgent: true, text: head + `${what}\n${T(`It can happen ${at(e.readyAt)}.`, `Il peut avoir lieu ${at(e.readyAt)}.`)}${up ? ` ${up}` : ""}\n\n<b>${T("Not them?", "Pas eux?")}</b> ${T("Open Ecrin to stop it.", "Ouvrez Ecrin pour l'arrêter.")}` };
   }
   return message(e, { net, owner, now, lang });
 }
@@ -450,7 +488,7 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
   const L = (title, body, urgent) => ({ ...(urgent ? { urgent: true } : {}), icon, text: `<b>${title}</b>\n${body}` });
   switch (e.type) {
     case "requested": return L(e.amount ? T(`Withdrawal of ${fmt(e.amount)} started`, `Retrait de ${fmt(e.amount)} lancé`) : T("Withdrawal started", "Retrait lancé"),
-      `${mine(e.dest) || !e.dest ? "" : `${to(e.dest)} · `}${T("Ready", "Prêt")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`, true);
+      `${mine(e.dest) || !e.dest ? "" : `${to(e.dest)} · `}${T("Ready", "Prêt")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${notYou}`, true);
     case "cancelled": return L(e.amount ? T(`${fmt(e.amount)} kept in your Safe`, `${fmt(e.amount)} reste dans votre Safe`) : T("Withdrawal cancelled", "Retrait annulé"),
       `${e.amount ? T("Withdrawal cancelled", "Retrait annulé") : T("The money stays in your Safe", "L'argent reste dans votre Safe")} · ${net_}`);
     case "sent": case "sentAny": return L(T(`${fmt(e.amount)} left your Safe`, `${fmt(e.amount)} est sorti de votre Safe`), `${to(e.dest)} · ${net_}`);

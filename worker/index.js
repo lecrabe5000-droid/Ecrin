@@ -54,6 +54,13 @@ const worker = {
         x: ok(env.X_URL, /^https:\/\/(x|twitter)\.com\/\w+\/?$/),
       }, { headers: { "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
     }
+    // The scam list for phones and the website version: the whole file, so what someone checks never leaves their device.
+    // Made once a day by GitHub (.github/workflows/scam-list.yml), kept here six hours at a time.
+    if (url.pathname === "/api/scamlist") {
+      const r = await fetch("https://github.com/lecrabe5000-droid/Ecrin/releases/download/scam-list/scamlist.bin", { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 21600, "300-599": 0 } }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+      if (!r?.ok) return Response.json({ error: "The list isn't available right now." }, { status: 503, headers: { "cache-control": "no-store", "access-control-allow-origin": "*" } });
+      return new Response(r.body, { headers: { "content-type": "application/octet-stream", "cache-control": "public, max-age=43200", "access-control-allow-origin": "*" } });
+    }
     if (url.pathname === "/api/prices") return handlePrices(request, env);
     // Any coin, for the wallet's search and coin pages: CoinGecko through Ecrin (phones are often refused directly), cached.
     if (url.pathname === "/api/coin-chart") {
