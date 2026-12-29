@@ -22,7 +22,7 @@ chrome.alarms.onAlarm.addListener(async (a) => {
 chrome.storage.session.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 chrome.runtime.onStartup.addListener(lock);
 chrome.runtime.onInstalled.addListener((d) => {
-  refreshLists().catch(() => {}); chrome.alarms.create("lists", { periodInMinutes: 24 * 60 });
+  refreshLists().catch(() => {}); chrome.alarms.create("lists", { periodInMinutes: 24 * 60 }); getSites().catch(() => {});
   if (d?.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL(FULL_URL) }); // set-up opens in a full tab
 });
 // The toolbar button: side panel unless you chose otherwise (Settings, Preferences). Applied each time this starts.
@@ -45,8 +45,20 @@ const err = (code, message) => Object.assign(new Error(message), { code });
 const REJECT = () => err(4001, "You rejected the request in Ecrin Wallet.");
 const hex = (n) => "0x" + Number(n).toString(16);
 
-const getSites = async () => (await chrome.storage.local.get("sites")).sites || {};
 const setSites = (sites) => chrome.storage.local.set({ sites });
+// A site is connected to the account that said yes, in the mode (Testnet or Mainnet) it was asked in: another account,
+// or real money after a test, asks again. `ok` holds those yeses, e.g. "evm:test:0x12…".
+const yes = (fam, mode, addr) => `${fam}:${mode}:${addr}`;
+const okSite = (s, fam, mode, addr) => !!(addr && s?.[fam] && s.ok?.includes(yes(fam, mode, addr)));
+const grant = (s, fam, mode, addr) => ({ ...(s || {}), [fam]: true, ok: [...new Set([...(s?.ok || []), yes(fam, mode, addr)])].slice(-40) });
+const ungrant = (s, fam) => { s[fam] = false; s.ok = (s.ok || []).filter((x) => !x.startsWith(fam + ":")); };
+async function getSites() {
+  const { sites = {}, pub } = await chrome.storage.local.get(["sites", "pub"]);
+  // Connected before 0.30.220: kept for the account and mode in use now.
+  const old = Object.entries(sites).filter(([, s]) => (s.evm || s.sol) && !s.ok);
+  if (old.length && pub) { const mode = await getMode(); for (const [o, s] of old) { let n = { ...s, ok: [] }; for (const f of ["evm", "sol"]) if (s[f] && pub[f]) n = grant(n, f, mode, pub[f]); sites[o] = n; } await setSites(sites); }
+  return sites;
+}
 const pub = async () => (await chrome.storage.local.get("pub")).pub || null;
 
 /** Tell every open tab of this site (content.js filters by origin). */
@@ -65,7 +77,11 @@ async function raise(p) {
   if (!p.win) return true; // still opening
   try { await chrome.windows.update(p.win, { focused: true, drawAttention: true }); return true; } catch (_) { return false; }
 }
+// You just said no: the site waits a little before it can ask again, longer each time it insists.
+const refused = new Map(); // origin → { n, at }
+const said = (origin, ok) => { const r = refused.get(origin); if (ok) refused.delete(origin); else refused.set(origin, { n: r && Date.now() - r.at < 10 * 60_000 ? r.n + 1 : 1, at: Date.now() }); if (refused.size > 200) refused.delete(refused.keys().next().value); };
 async function approve(req) {
+  const no = refused.get(req.origin); if (no && Date.now() - no.at < [2, 10, 30, 60][Math.min(no.n, 4) - 1] * 1000) throw err(4001, "You just refused a request from this site. Wait a moment before trying again.");
   // One open request per site: a page can't flood the screen with approval windows. Clicking again brings the
   // waiting window to the front (it may have opened behind the browser); a request whose window is gone is dropped.
   for (const [oid, p] of pending) if (p.req.origin === req.origin) {
@@ -86,7 +102,7 @@ async function approve(req) {
   });
 }
 chrome.windows.onRemoved.addListener((wid) => {
-  for (const [id, p] of pending) if (p.win === wid) { settle(id); p.reject(REJECT()); }
+  for (const [id, p] of pending) if (p.win === wid) { said(p.req.origin, false); settle(id); p.reject(REJECT()); }
 });
 
 // The site's own icon, drawn small by content.js (a picture kept here: opening the wallet never contacts the site).
@@ -97,7 +113,7 @@ async function siteInfo(origin) {
   const u = new URL(origin);
   const c = await check(u.hostname);
   const sites = await getSites();
-  return { origin, host: u.hostname, https: u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1", phish: c.phish, like: c.like, first: !sites[origin], icon: icons.get(origin) || sites[origin]?.icon || null };
+  return { origin, host: u.hostname, https: u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1", phish: c.phish, like: c.like, first: !sites[origin]?.at, icon: icons.get(origin) || sites[origin]?.icon || null };
 }
 
 // Read-only calls a site may make through Ecrin's connection to the network.
@@ -118,7 +134,7 @@ async function handleEvm(origin, method, params) {
   // Only the networks of the chosen mode (Settings → Networks): a site never reaches mainnet while you're on Testnet.
   const mode = await getMode(), EVMS = evmOfMode(mode), byChain = (id) => EVMS.find((n) => n.chainId === Number(id));
   const net = byChain(site?.chainId) || EVMS[0];
-  const connected = !!site?.evm && !!p?.evm;
+  const connected = okSite(site, "evm", mode, p?.evm);
   switch (method) {
     case "eth_chainId": return hex(net.chainId);
     case "net_version": return String(net.chainId);
@@ -128,13 +144,13 @@ async function handleEvm(origin, method, params) {
       if (!connected) {
         if (!p?.evm) throw err(4100, "Open Ecrin Wallet and create or import a wallet first.");
         await approve({ fam: "evm", kind: "connect", origin, site: await siteInfo(origin), chainId: net.chainId });
-        const s = await getSites(); s[origin] = { ...(s[origin] || {}), evm: true, chainId: net.chainId, at: Date.now(), ...keepIcon(origin) }; await setSites(s);
+        const s = await getSites(); s[origin] = { ...grant(s[origin], "evm", mode, p.evm), chainId: net.chainId, at: Date.now(), ...keepIcon(origin) }; await setSites(s);
         broadcast(origin, "evm", "connect", { chainId: hex(net.chainId) });
       }
       return method === "wallet_requestPermissions" ? [{ parentCapability: "eth_accounts" }] : [p.evm];
     }
     case "wallet_getPermissions": return connected ? [{ parentCapability: "eth_accounts" }] : [];
-    case "wallet_revokePermissions": { const s = await getSites(); if (s[origin]) { s[origin].evm = false; await setSites(s); } broadcast(origin, "evm", "accountsChanged", []); return null; }
+    case "wallet_revokePermissions": { const s = await getSites(); if (s[origin]) { ungrant(s[origin], "evm"); await setSites(s); } broadcast(origin, "evm", "accountsChanged", []); return null; }
     case "wallet_switchEthereumChain": case "wallet_addEthereumChain": {
       let want = byChain(BigInt(params?.[0]?.chainId ?? "0x0"));
       const mainWant = !want && mode !== "main" && evmOfMode("main").find((n) => BigInt(n.chainId) === BigInt(params?.[0]?.chainId ?? "0x0"));
@@ -173,21 +189,21 @@ async function handleEvm(origin, method, params) {
 
 async function handleSol(origin, method, params) {
   const sites = await getSites(), site = sites[origin], p = await pub();
-  const connected = !!site?.sol && !!p?.sol;
+  const mode = await getMode(), connected = okSite(site, "sol", mode, p?.sol);
   switch (method) {
     case "connect": {
       if (connected) return p.sol;
       if (params?.silent) return null;
       if (!p?.sol) throw err(4100, "Open Ecrin Wallet and create or import a wallet first.");
       await approve({ fam: "sol", kind: "connect", origin, site: await siteInfo(origin) });
-      const s = await getSites(); s[origin] = { ...(s[origin] || {}), sol: true, at: Date.now(), ...keepIcon(origin) }; await setSites(s);
+      const s = await getSites(); s[origin] = { ...grant(s[origin], "sol", mode, p.sol), at: Date.now(), ...keepIcon(origin) }; await setSites(s);
       return p.sol;
     }
-    case "disconnect": { const s = await getSites(); if (s[origin]) { s[origin].sol = false; await setSites(s); } return null; }
+    case "disconnect": { const s = await getSites(); if (s[origin]) { ungrant(s[origin], "sol"); await setSites(s); } return null; }
     case "signTransactions": case "signMessage": {
       if (!connected) throw err(4100, "Connect Ecrin Wallet to this site first.");
       if (method === "signTransactions") {
-        const mode = await getMode(), chain = String(params?.chain || solChainFor(mode));
+        const chain = String(params?.chain || solChainFor(mode));
         if (solIsMain(chain) !== (mode === "main")) throw err(4100, mode === "main" ? "Ecrin Wallet is on Mainnet. Switch Settings → Networks to Testnet for test networks." : "Ecrin Wallet is on Testnet. Switch Settings → Networks to Mainnet for Solana mainnet.");
         if (!Array.isArray(params?.txs) || !params.txs.length) throw err(-32602, "No transaction to sign.");
         if (params.txs.length > 8 || params.txs.some((t) => !Array.isArray(t) || t.length > 1232 || t.some((x) => !Number.isInteger(x) || x < 0 || x > 255))) throw err(-32602, "That transaction is malformed or too large.");
@@ -231,7 +247,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "approval-get") { const p = pending.get(m.id); reply(p ? { ...p.req, id: m.id } : null); return; }
   if (m.type === "approval-done") {
     const p = pending.get(m.id);
-    if (p) { if (m.ok) p.resolve(m.result); else p.reject(m.error ? err(m.error.code ?? -32603, m.error.message) : REJECT()); }
+    if (p) { if (m.ok || !m.error) said(p.req.origin, !!m.ok); if (m.ok) p.resolve(m.result); else p.reject(m.error ? err(m.error.code ?? -32603, m.error.message) : REJECT()); }
     reply(true); return;
   }
   if (m.type === "site-disconnect") {
@@ -263,20 +279,17 @@ chrome.alarms.onAlarm.addListener(async (a) => {
   await chrome.storage.local.set({ seenBal: next });
 });
 
-// You switched accounts in the wallet: connected sites see the new address straight away (or none, when the new
-// account has no address of that kind, e.g. an imported Solana key on an Ethereum site).
+// You switched accounts, or went from Testnet to Mainnet: a site sees the address in use only if that account said yes
+// to it in that mode. Otherwise it sees no wallet, and has to ask.
+const tell = (origin, s, mode, pub) => { if (s.evm) broadcast(origin, "evm", "accountsChanged", okSite(s, "evm", mode, pub?.evm) ? [pub.evm] : []); if (s.sol) broadcast(origin, "sol", "accounts", okSite(s, "sol", mode, pub?.sol) ? [pub.sol] : []); };
 chrome.storage.onChanged.addListener(async (ch, area) => {
   // Settings → Networks changed: connected sites move to that mode's first network.
   if (area === "local" && ch.netMode) {
-    const sites = await getSites(), first = evmOfMode(await getMode())[0];
+    const sites = await getSites(), mode = await getMode(), first = evmOfMode(mode)[0], p = await pub();
     for (const [origin, s] of Object.entries(sites)) if (s.evm) { s.chainId = first.chainId; broadcast(origin, "evm", "chainChanged", hex(first.chainId)); }
-    await setSites(sites);
+    await setSites(sites); for (const [origin, s] of Object.entries(sites)) tell(origin, s, mode, p);
   }
   if (area !== "local" || !ch.pub) return;
-  const was = ch.pub.oldValue || {}, now = ch.pub.newValue || {};
-  const sites = await getSites();
-  for (const [origin, s] of Object.entries(sites)) {
-    if (s.evm && was.evm !== now.evm) broadcast(origin, "evm", "accountsChanged", now.evm ? [now.evm] : []);
-    if (s.sol && was.sol !== now.sol) broadcast(origin, "sol", "accounts", now.sol ? [now.sol] : []);
-  }
+  const was = ch.pub.oldValue || {}, now = ch.pub.newValue || {}; if (was.evm === now.evm && was.sol === now.sol) return;
+  const mode = await getMode(); for (const [origin, s] of Object.entries(await getSites())) tell(origin, s, mode, now);
 });

@@ -206,6 +206,12 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     if (/^(Transfer|Receive)WithAuthorization$/.test(pt) || ("from" in m && "to" in m && "value" in m && "validBefore" in m)) {
       out.danger.push(`This sends ${await much(m.value, dom.verifyingContract)} from your wallet to ${short(m.to)}. Once signed, anyone can carry it out, without asking you again.`);
       await big("send", m.value, dom.verifyingContract, m.to, m.validBefore);
+    } else if (/^Permit/.test(pt) && (Array.isArray(m.details) || Array.isArray(m.permitted)) && (m.details || m.permitted).length) {
+      // One signature, several coins (Permit2's batches): every coin is listed.
+      const its = Array.isArray(m.details) ? m.details : m.permitted, until = m.sigDeadline || m.deadline;
+      out.danger.push(`This is a permit for ${its.length} coin${its.length === 1 ? "" : "s"}: it lets ${short(m.spender || "someone")} take them without another approval${at(m.deadline || its[0]?.expiration || until)}. Scammers use these to empty wallets.`);
+      const list = await Promise.all(its.slice(0, 30).map(async (d) => { const k = await meta(d.token), all = d.amount == null || BigInt(d.amount) >= MAX; return { all, amt: all ? null : k ? amountText(BigInt(d.amount), k) : String(d.amount), unit: k ? k.symbol : null, addr: String(d.token) }; }));
+      out.ask = { t: "permit", list, n: its.length, to: m.spender ? String(m.spender) : null, until: when(m.deadline || its[0]?.expiration || until), said: out.danger.at(-1) };
     } else if (/^Permit/.test(pt) || "spender" in m) {
       const spender = m.spender || m.details?.spender, token = m.details?.token || m.permitted?.token || (pt === "Permit" ? dom.verifyingContract : null);
       const v = m.value ?? m.details?.amount ?? m.permitted?.amount, all = m.allowed === true || (v != null && BigInt(v) >= MAX), k = token && (all || v == null) ? await meta(token) : null;
@@ -216,7 +222,7 @@ export function makeApprovals({ web3, ethers, getAcct, getDev }) {
     if ("functionSignature" in m) out.danger.push("This lets someone else run a hidden action from your wallet. It could move your tokens.");
     if (/Order/.test(pt)) out.danger.push("This is a marketplace order: signing it can sell or hand over your items.");
     const flat = (o, p = "") => Object.entries(o || {}).flatMap(([k, v]) => (v && typeof v === "object" ? flat(v, p + k + ".") : [[p + k, String(v)]]));
-    const all = flat(m), SHOW = 40;
+    const all = flat(m), SHOW = 200;
     if (all.length > SHOW) out.danger.push(`This request has ${all.length - SHOW} more details than Ecrin can show here. Only sign it if you fully trust this site.`);
     out.fields = [["Signing for", [dom.name, dom.version && `v${dom.version}`].filter(Boolean).join(" ") || "—"], ...(dom.verifyingContract ? [["Contract", dom.verifyingContract]] : []), ...all.slice(0, SHOW)];
     return out;

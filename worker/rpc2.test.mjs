@@ -32,3 +32,11 @@ assert.equal(seen.at(-1).url, "https://graphql.mainnet.sui.io/graphql");
 assert.equal((await post("suim", { nope: 1 }, env)).status, 400);
 assert.equal((await handleRpc2(new Request("https://x/api/rpc/ethm"), env, "ethm")).status, 405);
 console.log("rpc2 ok");
+// Sui: reading, and sending one signed transaction; no other change
+{
+  const n = seen.length, send = "mutation($t:Base64!,$s:[Base64!]!){executeTransaction(transactionDataBcs:$t,signatures:$s){effects{digest status executionError{message}}}}";
+  assert.equal((await post("suim", { query: send, variables: {} }, env)).status, 200); assert.equal((await post("suim", { query: 'query { object(address: "mutation") { version } }' }, env)).status, 200);
+  for (const q of [send.replace("{executeTransaction", "{a:executeTransaction"), send.replace(/}$/, " executeTransaction(transactionDataBcs:$t,signatures:$s){effects{digest}}}"), "mutation { other }", "subscription { events { type } }", "# hi\nmutation X { other }", "query A { x } mutation B { y }"]) assert.equal((await post("suim", { query: q }, env)).status, 400, q);
+  assert.equal(seen.length, n + 2);
+}
+console.log("rpc2: sui ok");

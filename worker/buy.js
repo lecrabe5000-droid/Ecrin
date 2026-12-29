@@ -132,11 +132,12 @@ export async function handleBuy(request, env) {
   if (path === "/api/buy/hook") {
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const body = await request.text(), sig = request.headers.get("Moonpay-Signature-V2");
-    const ok = (await hookOk(sig, body, keys(env, true)?.hook)) || (await hookOk(sig, body, keys(env, false)?.hook));
-    if (!ok) return json({ error: "Bad signature" }, 401);
+    // Which key signed it says whether it is real money: the two never mix.
+    const from = (await hookOk(sig, body, keys(env, true)?.hook)) ? "live" : (await hookOk(sig, body, keys(env, false)?.hook)) ? "test" : null;
+    if (!from) return json({ error: "Bad signature" }, 401);
     let ev; try { ev = JSON.parse(body); } catch { return json({ error: "Bad body" }, 400); }
     const t = ev?.data, kind = /sell/i.test(ev?.type || "") ? "sell" : "buy", ext = t?.externalTransactionId;
-    if (ext && EXT.test(ext) && hub(env)) await hub(env).fetch("https://hub/rampset", { method: "POST", body: JSON.stringify({ ext, data: slim(t, kind) }) });
+    if (ext && EXT.test(ext) && hub(env)) await hub(env).fetch("https://hub/rampset", { method: "POST", body: JSON.stringify({ ext: `${from}:${kind}:${ext}`, data: slim(t, kind) }) });
     return json({ ok: true });
   }
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
@@ -153,7 +154,7 @@ export async function handleBuy(request, env) {
   if (path === "/api/buy/tx") {
     const ext = url.searchParams.get("ext") || "", kind = url.searchParams.get("kind") === "sell" ? "sell" : "buy", k = url.searchParams.get("main") === "1" ? live : test;
     if (!EXT.test(ext)) return json({ error: "Unknown purchase" }, 400);
-    const kept = hub(env) ? await hub(env).fetch(`https://hub/rampget?ext=${ext}`).then((r) => r.json()).catch(() => null) : null;
+    const kept = hub(env) ? await hub(env).fetch(`https://hub/rampget?ext=${url.searchParams.get("main") === "1" ? "live" : "test"}:${kind}:${ext}`).then((r) => r.json()).catch(() => null) : null;
     if (kept?.status && (Date.now() - kept.at < 60_000 || /completed|failed/.test(kept.status))) return json(kept);
     if (!k) return json(kept || { status: "unknown" });
     const api = kind === "sell" ? `https://api.moonpay.com/v3/sell_transactions/ext/${ext}` : `https://api.moonpay.com/v1/transactions/ext/${ext}`;

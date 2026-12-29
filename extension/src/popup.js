@@ -462,6 +462,7 @@ async function home() {
   const go = !S.wentTo && new URLSearchParams(location.search).get("go"); S.wentTo = true;
   if (go && ["send", "receive", "safety", "vault"].includes(go)) setTimeout(() => (go === "send" ? actions.panel({ dataset: { p: go } }) : openPanel(go)), 400);
   // a Safe alert's link (a notification's Cancel button, or the link in an email): opened once the wallet is unlocked
+  if (globalThis.Capacitor?.getPlatform?.() === "ios") globalThis.Capacitor.Plugins?.EcrinLive?.takeLink?.().then((x) => { if (x?.link) globalThis.ecrinOpenLink(x.link); }).catch(() => {}); // the link that started the app
   if (globalThis.__ecrinLink) { S.pendingLink = globalThis.__ecrinLink; globalThis.__ecrinLink = null; }
   if (!S.linkRead) { S.linkRead = true; const ql = new URLSearchParams(location.search); if (ql.get("act")) S.pendingLink = location.href; }
   if (S.pendingLink) setTimeout(runLink, 500);
@@ -1419,7 +1420,7 @@ function springEase(v0 = 0, dur = 0.36) {
   return `cubic-bezier(.2, ${y1.toFixed(3)}, .2, 1)`;
 }
 function render() {
-  globalThis.__pm?.("r0");
+  globalThis.__pm?.("r0"); queueMicrotask(guardScreen);
   const root = $("#root");
   root.dataset.screen = S.screen;
   if (S.screen === "home" && S.lastScreen !== "home") { S.homeT0 = performance.now(); S.homeSynced = false; } // arriving on home: the entrance plays once
@@ -3578,7 +3579,7 @@ function renderPanel(enter = false) {
   globalThis.__pm?.("p0");
   if (S.holdPanel && !enter) { S.panelDirty = true; return; } // a moment is playing on this page: redraw right after it
   queueMicrotask(syncTabbar);
-  const el = $("#panel"), P = S.panel; guardScreen(); if (enter || P?.sheetFresh || S.pgDir) moving(); newScreen();
+  const el = $("#panel"), P = S.panel; guardScreen(); queueMicrotask(guardScreen); if (enter || P?.sheetFresh || S.pgDir) moving(); newScreen();
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
   let body = ({ search: searchView, hist: histView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
@@ -3645,11 +3646,11 @@ async function copySecret(el, w) {
   }
   copied(el, "Copied · clears in 60 s", 3200);
 }
-/** While words or a key are on screen, Android keeps them out of screenshots, screen recordings and the recent-apps
+/** While words or a key are on screen, shown or being typed, Android keeps them out of screenshots, screen recordings and the recent-apps
  *  view (the iPhone app covers itself whenever you leave it). */
 let guardOn = false;
 function guardScreen() {
-  const P = S.panel, on = !!(P?.words || P?.keys || P?.ph || S.phrase); if (on === guardOn) return; guardOn = on;
+  const P = S.panel, on = !!(P?.words || P?.keys || P?.ph || S.phrase || document.querySelector("#root [data-w], #panel [data-iw], #panel [data-pk]")); if (on === guardOn) return; guardOn = on;
   try { secureNative()?.guard?.({ on })?.catch?.(() => {}); } catch (_) {}
 }
 // Leaving the app hides a key or the words you were viewing again: coming back asks for the password.
@@ -5130,7 +5131,7 @@ function phraseView() {
   return `${phead("Recovery phrase")}<div class="bks"><div class="bk-in">${bkMark(done ? 3 : 0)}<h2>${done ? "Paper copy checked" : never ? "Make a paper backup" : "Paper copy not checked"}</h2>
     <p>${done ? "Keep your paper copy somewhere private. You can check it again whenever you need to." : never ? "Your 12 words let you restore this wallet on another device. Have paper and a pen ready." : "Your 12 words let you restore this wallet on another device. Make sure your paper copy is right."}</p></div>
     ${bkRows([["Account", `<span data-notr>${esc(phraseCovers(own))}</span>`], ["Recovery phrase", "12 words"]])}
-    ${never ? "" : `<div class="sets s2 bk-go">${go("reveal", I.words, "View my 12 words")}</div>`}</div>
+    ${never ? "" : `<div class="sets s2 bk-go">${go("reveal", I.words, "View my 12 words")}</div>`}${globalThis.Capacitor?.isNativePlatform?.() ? `<p class="fine center">Phone backups don't include your wallet. A new phone needs these words.</p>` : ""}</div>
     <div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="backup">${never ? "View my 12 words" : "Check my paper copy"}</button>${never ? `<button class="btn link bk-2" data-act="close">Later</button>` : ""}</div>`;
 }
 /** The account on screen when it was imported with its own 12 words (else null: it belongs to the Ecrin phrase). */
@@ -6095,7 +6096,8 @@ const actions = {
   "br-gas": () => brGasSheet(S.panel),
   "swap-sol": async () => { await useNet(SWAP_NET); openPanel("swap", { jup: true }); const e = await eng(); S.panel.reserve = await e.reserve("native"); renderPanel(); },
   "ap-ok": async (el) => {
-    const R = S.req; if (!R || R.busy) return;
+    const R = S.req; if (!R || R.busy || Date.now() < (R.armAt || Infinity)) return;
+    if (S.updP) { R.busy = true; render(); await Promise.race([S.updP, new Promise((ok) => setTimeout(ok, 2500))]); R.busy = false; if (S.req !== R) return; }
     if (R.kind === "connect" && (S.guard.bet || committed(COMMIT.bet)) && isBetting(R.site?.host) && !(await betCheck(R.site.host))) return actions["ap-no"]();
     if (S.upd?.must) { R.err = "A security update is required before you can sign. Update Ecrin Wallet first."; return render(); }
     R.busy = true; render();
@@ -6529,7 +6531,8 @@ const actions = {
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
 };
 
-async function forget() { S.recvNotify = false; await bioForget(); await Promise.race([recvSync(), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); await chrome.storage.local.clear(); await session.clear(); location.reload(); }
+const liveOff = () => globalThis.Capacitor?.Plugins?.EcrinLive?.sync?.({ item: null, lang: "en", beta: !STORE })?.catch?.(() => {}); // iPhone: no banner left on the Lock Screen
+async function forget() { S.recvNotify = false; liveOff(); await bioForget(); await Promise.race([recvSync(), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); await chrome.storage.local.clear(); await session.clear(); location.reload(); }
 
 async function saveWallet(phrase, pw) {
   await local.set({ box: await seal(phrase, pw) });
@@ -7268,7 +7271,7 @@ async function startApproval() {
   try { const port = chrome.runtime.connect({ name: "approval" }); setInterval(() => port.postMessage(1), 20_000); } catch (_) {}
   const r = await chrome.runtime.sendMessage({ type: "approval-get", id: AP.id }).catch(() => null);
   if (!r) { S.req = { gone: true }; return render(); }
-  S.req = r; render();
+  S.req = r; S.updP = checkUpdate().finally(() => { S.updP = null; }); render(); // a required update counts here too, not only on Home
   try { r.pv = await APX.preview(r); } catch (e) { r.pv = { fail: `Ecrin couldn't check this request: ${e?.message || e}` }; }
   if (S.req === r) render();
 }
@@ -7317,7 +7320,7 @@ function approveView() {
   const head = (t) => `<header class="cx-top">${cxApp(site.host, icon, bad ? "bad" : "")}<div><b data-notr>${host}</b><small>${t}</small></div>${cxNet(netKey, netName)}</header>`;
   const card = (...rows) => `<div class="cx-c">${rows.filter(Boolean).join("")}</div>`, li = (ic, t) => `<div class="cx-r">${ic}<span class="g">${t}</span></div>`, kv = (k, v) => `<div class="cx-r"><span class="m">${k}</span><span class="v" data-notr>${v}</span></div>`;
   const more = (label, html) => `<details class="cx-more" ${R.more ? "open" : ""}><summary class="cx-r"><span class="g m">${label}</span>${CXI.go}</summary>${html}</details>`;
-  const plain = (v) => (/^0x[0-9a-fA-F]{40}$/.test(v) ? `<span class="ad">${esc(v)}</span>` : esc(v.length > 160 ? v.slice(0, 120) + "…" + v.slice(-20) : v));
+  const plain = (v) => (/^0x[0-9a-fA-F]{40}$/.test(v) ? `<span class="ad">${esc(v)}</span>` : esc(v));
   const fields = (f) => `<div class="cx-kvs">${(f || []).map(([k, v]) => `<div><span${/^(Signing for|Contract)$/.test(k) ? "" : " data-notr"}>${esc(k)}</span><b data-notr>${plain(String(v))}</b></div>`).join("")}</div>`;
   let body;
   if (loading) body = `${head({ sign: "wants a signature", solmsg: "wants a signature", typed: "wants a signature" }[kind] || "wants to make a transaction")}<div class="cx-c cx-load"><span class="sk">&nbsp;</span><span class="sk">&nbsp;</span><small>Checking exactly what this does…</small></div>`;
@@ -7328,6 +7331,9 @@ function approveView() {
     ${card(pv.siwe.says && `<div class="cx-r"><span class="g cx-says" data-notr>“${esc(pv.siwe.says)}”</span></div>`, li(CXI.ok, "Costs nothing, moves nothing"), li(CXI.ok, "Made for this site and this wallet"), more("Read the full message", `<pre class="cx-msg" data-notr>${esc(pv.text)}</pre>`))}`;
   else if (kind === "sign" || kind === "solmsg") body = `${head("wants a signature")}<h2 class="cx-h l">Sign this message?</h2>${ban}<div class="cx-c"><pre class="cx-msg" data-notr>${esc(pv.text)}</pre></div>${pv.blocked || (pv.danger || []).length ? "" : `<p class="cx-fine">${pv.raw ? "Signing a message costs nothing and moves nothing, unless the data is a hidden permission." : "Signing a message costs nothing and moves nothing."}</p>`}`;
   else if ((kind === "typed" || kind === "soltx") && pv.blocked) body = `${head(kind === "soltx" ? "wants to make a transaction" : "wants a signature")}<h2 class="cx-h l">Ecrin blocked this request</h2>${ban}`;
+  else if (kind === "typed" && A?.list) body = `${head("wants a permission")}<div class="cx-big sm"><span>Let it take, without asking again</span><div class="n"><b data-notr>${A.n} ${S.lang === "fr" ? (A.n > 1 ? "cryptos" : "crypto") : A.n > 1 ? "coins" : "coin"}</b></div></div>${ban}
+    ${card(...A.list.map((x) => `<div class="cx-r">${cxCoin(netKey, { addr: x.addr, unit: x.unit || "?" })}<span class="g"><b>${x.all ? `<span>${x.unit ? "All your" : "All your tokens"}</span>${x.unit ? ` <span data-notr>${esc(x.unit)}</span>` : ""}` : `<span data-notr>${cxNum(x.amt)}${x.unit ? ` ${esc(x.unit)}` : ""}</span>`}</b>${x.unit && cxKnown(netKey, x.addr) ? "" : `<small data-notr>${esc(cxShort(x.addr))}</small>`}</span></div>`), A.n > A.list.length && `<div class="cx-r"><span class="m" data-notr>+${A.n - A.list.length}</span></div>`)}
+    ${card(A.to && kv("Who can take it", esc(cxShort(A.to))), A.until && (A.until < Date.now() ? `<div class="cx-r"><span class="m">Until</span><span class="v">Already expired</span></div>` : kv("Until", esc(cxDay(A.until)))), more("All the details", fields(pv.fields)))}`;
   else if (kind === "typed" && A) {
     const amt = A.all ? `<b>${A.unit ? "All your" : "All your tokens"}</b>${A.unit ? `<b data-notr>${esc(A.unit)}</b>` : ""}` : A.amt == null ? "<b>Your tokens</b>" : `<b data-notr>${cxNum(A.amt)}${A.unit ? ` ${esc(A.unit)}` : ""}</b>`, L = String(A.amt || "").length + String(A.unit || "").length;
     body = `${head(A.t === "send" ? "wants to move money" : "wants a permission")}<div class="cx-big ${L > 24 ? "xs" : L > 13 ? "sm" : ""}"><span>${A.t === "send" ? "Send from your wallet" : "Let it take, without asking again"}</span><div class="n">${cxCoin(netKey, { addr: A.addr, unit: A.unit || "?" })}${amt}</div>${!A.unit && !A.all && A.amt != null ? "<small>raw units: Ecrin couldn't read this token</small>" : ""}</div>${ban}
@@ -7341,10 +7347,12 @@ function approveView() {
     ${card((pv.to || lv[0]?.to) && kv("To", esc(cxShort(pv.to || lv[0].to))), kv("Network fee", esc(frNum(pv.fee ? trText(pv.fee, S.lang) : "—"))))}`;
   }
   const label = kind === "mode" ? "Switch to Mainnet" : kind === "connect" ? "Connect" : kind === "tx" || (kind === "soltx" && R.send) ? "Approve" : pv?.siwe && !ban ? "Sign in" : "Sign";
-  const off = R.busy || loading;
+  // The button wakes up a moment after the request is on screen: a click meant for the page can't land on it.
+  if (!loading && !R.armAt) { R.armAt = Date.now() + 800; setTimeout(() => { const b = S.req === R && document.querySelector('[data-act="ap-ok"]'); if (b && !b.dataset.off && (!risky || R.risk)) b.disabled = false; }, 810); }
+  const off = R.busy || loading, early = Date.now() < (R.armAt || 0);
   return `<div class="cx"><div class="cx-body">${body}${R.err ? `<div class="cx-b bad">${CXI.warn}<span>${esc(R.err)}</span></div>` : ""}</div>
     <div class="cx-foot"><i class="cx-cue" aria-hidden="true">${CXI.down}</i>${risky && !pv?.blocked ? `<button class="cx-ck" role="checkbox" aria-checked="${!!R.risk}" data-act="ap-risk"><i>${CXI.ok}</i><span>I understand the risk and still want to continue</span></button>` : ""}
-    <div class="cx-f ${pv?.blocked ? "one" : ""}"><button class="btn" data-act="ap-no">Reject</button>${pv?.blocked ? "" : `<button class="btn primary ${risky ? "risky" : ""}" data-act="ap-ok" data-off="${off ? 1 : ""}" ${off || (risky && !R.risk) ? "disabled" : ""}>${R.busy ? "Working…" : label}</button>`}</div></div>
+    <div class="cx-f ${pv?.blocked ? "one" : ""}"><button class="btn" data-act="ap-no">Reject</button>${pv?.blocked ? "" : `<button class="btn primary ${risky ? "risky" : ""}" data-act="ap-ok" data-off="${off ? 1 : ""}" ${off || early || (risky && !R.risk) ? "disabled" : ""}>${R.busy ? "Working…" : label}</button>`}</div></div>
   </div>`;
 }
 
@@ -7493,6 +7501,8 @@ function swapQuoteSoon(ms = 400) {
   }, ms);
 }
 const SWAP_ERR = { 1: "Not enough balance for this swap.", 2: "You need a little SOL for network fees (about 0.01 SOL).", 3: "That amount is too small to swap." };
+/** The least the quote says you get (its slippage included). */
+const swapLeast = (d) => String([d.otherAmountThreshold, d.outAmount].find((x) => /^\d+$/.test(String(x ?? "")) && BigInt(x) > 0n) || 0);
 async function swapNow() {
   const P = S.panel, raw = toRaw(P.amount, P.from.dec);
   if (S.upd?.must) return toast("A security update is required before you can swap. Update Ecrin Wallet first.", "err");
@@ -7507,7 +7517,7 @@ async function swapNow() {
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.transaction) throw new Error(SWAP_ERR[d.errorCode] || (typeof d.error === "string" ? d.error : d.error?.message) || d.errorMessage || "Jupiter couldn't build this swap. Try again.");
     motionStep(P, "check");
-    const signed = await e.swapSign(d.transaction, { inMint: P.from.mint, inRaw: String(raw), coPayer: true }); // Jupiter may pay the fee (gasless)
+    const signed = await e.swapSign(d.transaction, { inMint: P.from.mint, inRaw: String(raw), outMint: P.to.mint, outMin: swapLeast(d), coPayer: true }); // Jupiter may pay the fee (gasless)
     motionStep(P, "sent");
     const x = await fetch(SWAP.api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ signedTransaction: signed, requestId: d.requestId }) });
     const res = await x.json().catch(() => ({}));

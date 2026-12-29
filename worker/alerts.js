@@ -120,7 +120,7 @@ export const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const short = (a) => { const s = String(a); return s.length > 12 ? s.slice(0, 4) + "…" + s.slice(-4) : s; };
 
 /** Writes an amount of a coin. A token whose decimals couldn't be read shows no amount: a guess would be wrong. */
-const fmtOf = (a, fr) => (u) => (a.decimals == null ? (fr ? a.unit.replace(/^tokens /, "jetons ") : a.unit) : `${fr ? coin(u, a.decimals).replace(".", ",") : coin(u, a.decimals)} ${a.unit}`);
+const fmtOf = (a, fr) => (u) => (a.decimals == null ? (fr ? a.unit.replace(/^tokens /, "jetons ") : a.unit) : `${fr ? coin(u, a.decimals).replace(".", ",") : coin(u, a.decimals)} ${fr ? a.unit.replace(/^tokens /, "jetons ") : a.unit}`);
 /** Formats base units (lamports, wei, USDC's 1e-6) as a coin amount with up to 4 decimals. */
 export function coin(units, decimals) {
   const one = 10n ** BigInt(decimals), v = BigInt(units);

@@ -47,6 +47,13 @@ export function privateNets(env) {
   return list;
 }
 
+/** Sui: reading, and the one change the wallet makes (sending a transaction it has already signed), once per request. */
+export const suiOk = (q) => {
+  const s = q.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\])*"/g, '""').replace(/#[^\n\r]*/g, " ");
+  if (!/\b(mutation|subscription)\b/.test(s)) return true;
+  return /^\s*mutation\s*\(\s*\$t:\s*Base64!\s*,\s*\$s:\s*\[Base64!\]!\s*\)\s*\{\s*executeTransaction\(\s*transactionDataBcs:\s*\$t\s*,\s*signatures:\s*\$s\s*\)\s*\{[\w\s{}]*\}\s*\}\s*$/.test(s) && (s.match(/executeTransaction/g) || []).length === 1;
+};
+
 export async function handleRpc2(request, env, path) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const [net, ...rest] = path.split("/");
@@ -81,6 +88,7 @@ export async function handleRpc2(request, env, path) {
   }
   if (net === "suim") {
     if (typeof body?.query !== "string" || body.query.length > 4000) return out({ error: "Bad query" }, 400);
+    if (!suiOk(body.query)) return out({ error: "Not available on this route" }, 400);
     return send(isUrl(env.SUI_MAINNET_GRAPHQL) ? env.SUI_MAINNET_GRAPHQL : "https://graphql.mainnet.sui.io/graphql");
   }
   return out({ error: "Unknown network" }, 404);

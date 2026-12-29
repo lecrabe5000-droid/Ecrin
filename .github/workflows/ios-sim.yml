@@ -30,6 +30,9 @@ jobs:
           for i in 1 2 3; do xcrun simctl install "$DEV" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" && break; sleep 20; done
           xcrun simctl launch --console-pty "$DEV" app.ecrinprotocol.wallet > "$RUNNER_TEMP/console.txt" 2>&1 &
           mkdir -p shots; sleep 12; xcrun simctl io "$DEV" screenshot shots/after-12s.png; sleep 10; xcrun simctl io "$DEV" screenshot shots/after-22s.png
+          D=$(xcrun simctl get_app_container "$DEV" app.ecrinprotocol.wallet data); echo "== kept out of backups?"; xattr -l "$D/Library/WebKit" | cut -c1-120 | tee shots/backup.txt; ls "$D/Library/WebKit"
+          # A link opens the app from closed: it has to start normally.
+          xcrun simctl terminate "$DEV" app.ecrinprotocol.wallet || true; sleep 2; xcrun simctl openurl "$DEV" "ecrin://cancel?net=arbm&id=1&asset=native" || true; sleep 14; xcrun simctl io "$DEV" screenshot shots/from-link.png
           # Only crash reasons go into the kept files (the full console can carry config keys).
           grep -E "Terminating app|reason:|Fatal error" "$RUNNER_TEMP/console.txt" | sed -E 's/AIza[0-9A-Za-z_-]+/[key]/g' > shots/crash.txt || true; cat shots/crash.txt
       - name: Keep the screenshots on the ci-shots branch

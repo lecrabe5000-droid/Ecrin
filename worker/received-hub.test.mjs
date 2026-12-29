@@ -71,4 +71,8 @@ await test("Safe emails: five confirmations a day to one address", async () => {
   const h = make(); h.env.RESEND_API_KEY = "k"; const NET = "arb", out = [];
   for (let i = 0; i < 7; i++) { const r = await h.subscribeEmail?.({ net: NET, owner: "0x" + String(i + 1).repeat(40), email: "v@v.co" }); if (!r) return; out.push(r.status); }
   eq(out.filter((x) => x === 200).length, 5); eq(out.at(-1), 429); });
+await test("waitlist emails count in the same five a day", async () => {
+  const h = make(); h.env.RESEND_API_KEY = "k"; const out = [];
+  for (let i = 0; i < 7; i++) { const r = await h.joinWaitlist({ email: "w@v.co", lang: "en" }); out.push(r.status); h.sql.exec("UPDATE waitlist SET created = 0"); }
+  eq(out, [200, 200, 200, 200, 200, 429, 429]); });
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

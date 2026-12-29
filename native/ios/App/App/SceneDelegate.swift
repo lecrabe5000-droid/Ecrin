@@ -14,6 +14,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // here left the app on a blank screen.
         guard scene is UIWindowScene else { return }
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+        // Ecrin was closed and a link opened it (Cancel on the Lock Screen): kept for the wallet, which asks once it's ready.
+        for c in connectionOptions.urlContexts where c.url.scheme == "ecrin" { EcrinLivePlugin.open(c.url) }
     }
 
     // Hide the wallet in the app switcher, like a banking app: as soon as the app stops being the active one (swiping up
@@ -167,7 +169,12 @@ struct SafeWithdrawalAttributes: ActivityAttributes {
 public class EcrinLivePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "EcrinLivePlugin"
     public let jsName = "EcrinLive"
-    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "sync", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "sync", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "takeLink", returnType: CAPPluginReturnPromise)]
+    private static var waiting: String?
+    /// The link that opened the app before the wallet could hear it. Given once.
+    @objc func takeLink(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { let l = EcrinLivePlugin.waiting; EcrinLivePlugin.waiting = nil; call.resolve(l == nil ? [:] : ["link": l!]) }
+    }
 
     /// A link from the banner: handed to the wallet (now, and again once it has surely loaded after a cold start).
     static func open(_ url: URL) {
@@ -180,10 +187,12 @@ public class EcrinLivePlugin: CAPPlugin, CAPBridgedPlugin {
         if url.host == "cancel", ok(net, "[a-z0-9]{1,24}"), ok(id, "[0-9]{1,18}") {
             link += "&net=\(net)&act=cancel-w&id=\(id)&asset=\(ok(asset, "usdc|tok:0x[0-9a-fA-F]{40}") ? asset : "native")"
         }
-        let js = "if (window.ecrinOpenLink) window.ecrinOpenLink(link); else window.__ecrinLink = link;"
+        let js = "if (!window.ecrinOpenLink) return false; window.ecrinOpenLink(link); return true;"
         let run: () -> Void = {
+            EcrinLivePlugin.waiting = link
             for scene in UIApplication.shared.connectedScenes { guard let ws = scene as? UIWindowScene else { continue }
-                for w in ws.windows { if let vc = w.rootViewController as? CAPBridgeViewController { vc.webView?.callAsyncJavaScript(js, arguments: ["link": link], in: nil, in: .page, completionHandler: nil) } } }
+                for w in ws.windows { if let vc = w.rootViewController as? CAPBridgeViewController { vc.webView?.callAsyncJavaScript(js, arguments: ["link": link], in: nil, in: .page, completionHandler: { r in
+                    if case .success(let v) = r, (v as? Bool) == true { EcrinLivePlugin.waiting = nil } }) } } }
         }
         DispatchQueue.main.async(execute: run)
     }

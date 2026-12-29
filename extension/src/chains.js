@@ -250,7 +250,7 @@ function solEngine({ web3, acct, N, dev }) {
      * you pay leaving than you typed, any other coin leaving, a token account handed to someone else or given a
      * spending permission, or more SOL than the swap plus fees. Returns the signed transaction (base64) if it passes.
      */
-    async swapSign(txB64, { inMint, inRaw, coPayer = false, dry = false }) {
+    async swapSign(txB64, { inMint, inRaw, outMint = null, outMin = 0, coPayer = false, dry = false }) {
       const SOL_MINT = "So11111111111111111111111111111111111111112", FEE_ROOM = 30_000_000n; // 0.03 SOL: network + priority fees and new token accounts
       const tx = web3.VersionedTransaction.deserialize(Uint8Array.from(atob(txB64), (c) => c.charCodeAt(0)));
       const keys = tx.message.staticAccountKeys;
@@ -271,8 +271,10 @@ function solEngine({ web3, acct, N, dev }) {
       const say = (d, o) => (new DataView(d.buffer, d.byteOffset + o, 4).getUint32(0, true) ? new web3.PublicKey(d.slice(o + 4, o + 36)).toBase58() : null);
       const readTok = (d) => ({ amount: u64(d, 64), spender: say(d, 72), allowed: u64(d, 121), closer: say(d, 129) });
       const pre = held.map((h) => { const d = h.account.data; return { key: h.pubkey.toBase58(), mint: new web3.PublicKey(d.slice(0, 32)).toBase58(), ...readTok(d) }; });
+      // The coin you buy: its usual account is watched too, even when the swap itself opens it.
+      const outAccs = outMint && outMint !== SOL_MINT ? progs.map((pid) => web3.PublicKey.findProgramAddressSync([me.toBytes(), pid.toBytes(), new web3.PublicKey(outMint).toBytes()], ATA)[0].toBase58()).filter((k) => !pre.some((x) => x.key === k)) : [];
       const solPre = BigInt(await conn.getBalance(me, "confirmed"));
-      const sim = await conn.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed", accounts: { encoding: "base64", addresses: [me.toBase58(), ...pre.map((x) => x.key)] } });
+      const sim = await conn.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed", accounts: { encoding: "base64", addresses: [me.toBase58(), ...pre.map((x) => x.key), ...outAccs] } });
       if (sim.value.err) {
         const why = JSON.stringify(sim.value.err) + " " + (sim.value.logs || []).join(" ");
         if (/InsufficientFundsForFee|InsufficientFundsForRent|insufficient lamports|AccountNotFound|no record of a prior credit/i.test(why)) throw feeShort(`Not enough SOL for the network fee. Keep about 0.005 SOL in this Wallet (you have ${(Number(solPre) / 1e9).toFixed(4)} SOL).`, 0.005, Number(solPre) / 1e9);
@@ -280,14 +282,14 @@ function solEngine({ web3, acct, N, dev }) {
         if (/slippage|0x1771|exceeds desired slippage/i.test(why)) throw new Error("The price moved while you were reviewing. Try again.");
         throw new Error("This transaction would fail right now on Solana. Try again in a moment.");
       }
-      const [solAcc, ...toks] = sim.value.accounts || [];
-      if (!solAcc || toks.length !== pre.length) throw new Error("Couldn't check this swap. Try again.");
+      const [solAcc, ...rest] = sim.value.accounts || [], toks = rest.slice(0, pre.length), fresh = rest.slice(pre.length);
+      if (!solAcc || toks.length !== pre.length || fresh.length !== outAccs.length) throw new Error("Couldn't check this swap. Try again.");
       const spentSol = solPre - BigInt(solAcc.lamports), want = BigInt(inRaw);
       // Added up over all your accounts of the coin you pay, closed ones included. Wrapped SOL counts as SOL: unwrapping
       // it brings it back to your wallet, so only what really leaves is left in the sum.
-      let paid = 0n, wrapped = 0n;
+      let paid = 0n, wrapped = 0n, got = 0n;
       toks.forEach((acc, i) => {
-        const p0 = pre[i], count = (n) => { if (p0.mint === SOL_MINT) wrapped += n; else if (p0.mint === inMint) paid += n; else if (n > 0n) throw new Error(acc?.lamports ? "This swap would take a coin you didn't choose. Ecrin refused it." : "This swap would close one of your token accounts. Ecrin refused it."); };
+        const p0 = pre[i], count = (n) => { if (p0.mint === outMint) got -= n; if (p0.mint === SOL_MINT) wrapped += n; else if (p0.mint === inMint) paid += n; else if (n > 0n) throw new Error(acc?.lamports ? "This swap would take a coin you didn't choose. Ecrin refused it." : "This swap would close one of your token accounts. Ecrin refused it."); };
         if (!acc?.lamports) return count(p0.amount); // closed: everything that was in it left
         const d = Uint8Array.from(atob(acc.data[0]), (c) => c.charCodeAt(0));
         if (!new web3.PublicKey(d.slice(32, 64)).equals(me)) throw new Error("This swap would hand one of your token accounts to someone else. Ecrin refused it.");
@@ -298,6 +300,12 @@ function solEngine({ web3, acct, N, dev }) {
       });
       if (spentSol + wrapped > (inMint === SOL_MINT ? want : 0n) + FEE_ROOM) throw new Error("This swap would take more SOL than you asked. Ecrin refused it.");
       if (inMint !== SOL_MINT && paid > want) throw new Error("This swap would take more than you typed. Ecrin refused it.");
+      // And what you buy has to arrive, on your account: at least the least the quote promised (a hair less for rounding).
+      if (outMint) {
+        fresh.forEach((acc) => { if (!acc?.lamports || !acc.data?.[0]) return; const d = Uint8Array.from(atob(acc.data[0]), (c) => c.charCodeAt(0)); if (d.length >= 72 && new web3.PublicKey(d.slice(0, 32)).toBase58() === outMint && new web3.PublicKey(d.slice(32, 64)).equals(me)) got += u64(d, 64); });
+        if (outMint === SOL_MINT) got = FEE_ROOM - spentSol - wrapped;
+        if (got <= 0n || got * 1000n < BigInt(outMin || 0) * 995n) throw new Error("This swap would bring you less than the amount shown. Ecrin refused it.");
+      }
       if (dry) return null;
       tx.sign([kp]);
       let s = ""; const b = tx.serialize(); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);

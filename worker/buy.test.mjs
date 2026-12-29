@@ -53,7 +53,12 @@ assert.equal(await hookOk(good, body, "wh_l"), true); assert.equal(await hookOk(
 let stored = null; const hubEnv = { ...both, HUB: { idFromName: () => 1, get: () => ({ fetch: async (u, o) => { if (u.includes("rampset")) stored = JSON.parse(o.body); return new Response(JSON.stringify(stored && { ...stored.data, at: Date.now() })); } }) } };
 const post = (h) => handleBuy(new Request("https://ecrinprotocol.app/api/buy/hook", { method: "POST", body, headers: h ? { "Moonpay-Signature-V2": h } : {} }), hubEnv);
 assert.equal((await post("t=1,s=00")).status, 401); assert.equal(stored, null);
-assert.equal((await post(good)).status, 200); assert.equal(stored.ext, ext); assert.equal(stored.data.status, "completed"); assert.equal(stored.data.crypto, 0.5);
+assert.equal((await post(good)).status, 200); assert.equal(stored.ext, "live:buy:" + ext); assert.equal(stored.data.status, "completed"); assert.equal(stored.data.crypto, 0.5);
+{ // a sandbox purchase is never kept as a real one, and each is asked for by its own name
+  const e2 = { ...hubEnv, MOONPAY_WEBHOOK_KEY_TEST: "wh_t" }, asked = []; e2.HUB = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => { asked.push(o?.body ? JSON.parse(o.body).ext : new URL(u).searchParams.get("ext")); return new Response("null"); } }) };
+  const sg = `t=${t0},s=${createHmac("sha256", "wh_t").update(`${t0}.${body}`).digest("hex")}`;
+  assert.equal((await handleBuy(new Request("https://ecrinprotocol.app/api/buy/hook", { method: "POST", body, headers: { "Moonpay-Signature-V2": sg } }), e2)).status, 200);
+  await handleBuy(new Request(`https://ecrinprotocol.app/api/buy/tx?ext=${ext}&kind=sell&main=1`), e2); assert.deepEqual(asked, ["test:buy:" + ext, "live:sell:" + ext]); }
 assert.ok(!JSON.stringify(stored).includes("x@y.z") && !JSON.stringify(stored).includes("4242")); // no personal data kept
 { const r = await handleBuy(new Request(`https://ecrinprotocol.app/api/buy/tx?ext=${ext}&kind=buy&main=1`), hubEnv); const b = await r.json(); assert.equal(b.status, "completed"); assert.equal(b.txHash, "5xyz"); }
 // Sale details: MoonPay's deposit address and tag (XRP needs the tag)

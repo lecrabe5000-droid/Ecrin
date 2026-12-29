@@ -80,6 +80,8 @@ export const webhookSecret = async (tok) => (await sha256hex("ecrin-webhook:" + 
 const KNOWN_TOK = new Map([["arbm:0x912ce59144191c1204e64559fe8253a0e49e6548", ["ARB", 18]], ["opm:0x4200000000000000000000000000000000000042", ["OP", 18]],
   ...Object.entries(RECV_TOKENS).flatMap(([net, l]) => Object.entries(l).filter(([, [a]]) => ETH_ADDR.test(a)).map(([k, [a, dec]]) => [`${net}:${a.toLowerCase()}`, [k.slice(0, 4).toUpperCase(), dec]]))]);
 const TOK_ASSET = new Map();
+const NAMES = new Set(["USDC", "USDT", "ETH", "BTC", "SOL", "BNB", "POL", "AVAX", "HYPE", "XRP", "SUI", "TRX", "ARB", "OP"]);
+const borrowed = (sym) => /[^\x20-\x7e]/.test(sym) || NAMES.has(sym.toUpperCase().replace(/[^A-Z0-9]/g, ""));
 export async function tokenAsset(net, E, asset) {
   const key = `${net}:${String(asset.token).toLowerCase()}`, known = KNOWN_TOK.get(key);
   if (known) return { unit: known[0], decimals: known[1], token: asset.token };
@@ -98,6 +100,8 @@ async function readTok(url, asset) {
   } catch (_) {}
   sym = sym.replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12);
   const dec = parseInt(String(d).slice(2) || "", 16);
+  // A token can call itself anything. One that borrows a name Ecrin knows (or uses look-alike letters) goes by its address.
+  if (sym && borrowed(sym)) sym = asset.unit;
   return sym && Number.isFinite(dec) && dec <= 36 ? { unit: sym, decimals: dec, token: asset.token } : null;
 }
 async function rpc(url, method, params) {
@@ -755,6 +759,10 @@ export class AlertHub extends DurableObject {
     if (row?.confirmed) return json({ ok: true, already: true });
     if (row && Date.now() - row.created < 120_000) return json({ ok: true, sent: true });
     if (this.sql.exec("SELECT COUNT(*) AS n FROM waitlist WHERE confirmed = 0 AND created > ?", Date.now() - 3600_000).one().n > 300) return json({ error: fr ? "Trop de demandes. Réessayez plus tard." : "Too many requests right now. Try again later." }, 429);
+    // Five emails a day to one address, all kinds together.
+    this.sql.exec("DELETE FROM mail_tries WHERE at < ?", Date.now() - 86400_000);
+    if (this.sql.exec("SELECT COUNT(*) AS n FROM mail_tries WHERE email = ?", email).one().n >= 5) return json({ error: fr ? "On a déjà envoyé plusieurs courriels à cette adresse aujourd'hui. Regardez vos indésirables, ou réessayez demain." : "We already sent several emails to that address today. Check your spam folder, or try again tomorrow." }, 429);
+    this.sql.exec("INSERT INTO mail_tries (email, at) VALUES (?, ?)", email, Date.now());
     const t = token();
     this.sql.exec("INSERT OR REPLACE INTO waitlist (email, lang, token, confirmed, created) VALUES (?, ?, ?, 0, ?)", email, lang, t, Date.now());
     const ok = await this.mail(email, fr ? "Confirmez votre place sur la liste Ecrin Wallet" : "Confirm your spot on the Ecrin Wallet list", emailPage({

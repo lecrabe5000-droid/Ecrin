@@ -15,6 +15,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
            let cfg = NSDictionary(contentsOfFile: path), cfg["GOOGLE_APP_ID"] != nil {
             FirebaseApp.configure()
         }
+        keepOutOfBackups()
         // Safe alerts about a withdrawal carry a Cancel button: it opens Ecrin straight to the cancel step
         // (Ecrin signs the cancel inside the app; nothing is cancelled from the notification by itself).
         let fr = (Locale.preferredLanguages.first ?? "").hasPrefix("fr")
@@ -55,7 +56,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.
     }
 
+    /// The wallet (encrypted with the password) lives in the web view's storage. It stays on this iPhone: never in an iCloud
+    /// or computer backup, where someone could try passwords on a copy. A new iPhone needs the recovery phrase.
+    private func keepOutOfBackups() {
+        guard let lib = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else { return }
+        var dir = lib.appendingPathComponent("WebKit", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var v = URLResourceValues(); v.isExcludedFromBackup = true
+        do { try dir.setResourceValues(v) } catch { NSLog("Ecrin: backup exclusion failed: %@", error.localizedDescription) }
+    }
+
     func applicationDidEnterBackground(_ application: UIApplication) {
+        keepOutOfBackups() // again, in case the system made the folder anew
         // Use this method to release shared resources, save user data, invalidate timers, and store enough application state information to restore your application to its current state in case it is terminated later.
         // If your application supports background execution, this method is called instead of applicationWillTerminate: when the user quits.
     }

@@ -40,7 +40,7 @@ The apps take the wallet's version automatically (`sync-version.mjs`): 0.30.19 b
 | Face ID / fingerprint | iOS Keychain, after Face ID or the passcode | Android Keystore, after the fingerprint or face |
 | Camera | QR codes only (reason shown by iOS) | QR codes only |
 | Orientation | Portrait | Portrait |
-| Backups | The wallet's storage stays on the phone | Excluded from Google backup and device transfer |
+| Backups | The wallet's storage is kept out of iCloud and computer backups (set at each start) | Excluded from Google backup and device transfer |
 | Encryption export | Standard only (`ITSAppUsesNonExemptEncryption` = NO) | n/a |
 
 ## Publishing
