@@ -103,6 +103,7 @@ export function engine({ acct, net }) {
       const d = kind === "gentle" ? 24 * 3600 : 72 * 3600;
       B.vault = { main: { balance: 0, withdrawDelay: d, ruleDelay: 7 * 86400, dailyLimit: null, lockedUntil: null, withdrawals: [], trusted: [], changes: [] }, usdc: { balance: 0, dailyLimit: null, withdrawals: [], changes: [] } };
     }); },
+    depPaused: async () => { const d = globalThis.__depPaused; if (d === "fail") throw new Error("no answer"); return d === "all" || !!d?.includes(N.key); }, // (tests only: what a paused network looks like)
     protect: (a, amount) => act(() => { B[a] -= amount; side(a).balance += amount; }),
     // like the contracts: a withdrawal can start while the Safe is frozen, but it can't be ready before the freeze ends
     request: (a, dest, amount) => act(() => { side(a).withdrawals.push({ id: B.id++, amount, dest, readyAt: Math.max(now() + B.vault.main.withdrawDelay, B.vault.main.lockedUntil || 0) }); }),

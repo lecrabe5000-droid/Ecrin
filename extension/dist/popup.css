@@ -7298,3 +7298,6 @@ html:root:root[data-theme]:not([data-fp-dash="1"]) :is(#panel, #under):not(.in) 
 /* the bottom bar is part of Home: it goes and comes back with it */
 .tb.under { translate: calc(-1 * min(24vw, 116px)); transition: translate 400ms cubic-bezier(.32, .72, 0, 1); } .tb.with-home { animation: tb-home 340ms cubic-bezier(.32, .72, 0, 1) backwards; } @keyframes tb-home { from { translate: calc(-1 * min(24vw, 116px)); } }
 @media (prefers-reduced-motion: reduce) { .tb.under { translate: none; transition: none; } .tb.with-home { animation: none; } }
+
+/* ---------- The Safe while new deposits are paused (0.30.224): one quiet line under the two actions */
+.vt p.vt-shut { margin: 12px 0 0; text-align: center; font-size: 14px; line-height: 1.4; color: var(--muted); }

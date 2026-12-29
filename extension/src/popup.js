@@ -2043,7 +2043,7 @@ function deskSafe(w, loading, conn) {
   const sum = conn === "none" ? "—" : loading ? "&nbsp;" : soon ? "Coming soon" : none ? "Not open yet" : S.hide ? mask("") : fig(txt);
   const inner = `<b class="vt-sum${soon || none ? " wd" : cls}${loading && conn !== "none" ? " sk" : ""}" data-notr>${soon || none ? trText(sum, S.lang) : sum}</b>${soon ? `<span class="vt-status"><span>On Mainnet after its security audit</span></span>` : none ? `<span class="vt-status"><span>It takes a minute</span></span>` : vtFacts(rows, frozen.length ? vtFact("Frozen", frozen.length > 1 ? `${frozen.length} networks` : esc(NETS[frozen[0].k].name), "st") : "")}<button class="crd-pen" data-act="panel" data-p="card" aria-label="Change the design">${I.pen}</button>`;
   const card = vtCard(inner, { tone, ring: frozen.length ? "" : ringSVG(pend.map((x) => ({ ...x, wd: x.r?.v?.main?.withdrawDelay })), t), cls: `${tone ? ` ${tone}` : ""}${len > 9 && !S.hide ? " long" : ""}`, tag: "div", act: 'data-act="panel" data-p="vault" role="button" tabindex="0" aria-label="Open your Safe"' });
-  const acts = soon ? `<button class="dw-b" data-act="panel" data-p="vault">About the Safe</button>` : none ? `<button class="dw-b pri" data-act="safe-go" data-n="${S.net}" data-p="protect">${I.protect}Open my Safe</button>`
+  const acts = soon ? `<button class="dw-b" data-act="panel" data-p="vault">About the Safe</button>` : none && allDepOff() ? `<button class="dw-b" data-act="panel" data-p="vault">About the Safe</button>` : none ? `<button class="dw-b pri" data-act="safe-go" data-n="${S.net}" data-p="protect">${I.protect}Open my Safe</button>`
     : !netKeys().some(canSafe) ? `<button class="dw-b pri" data-act="panel" data-p="vault">Open my Safe</button><button class="dw-b" data-act="safe-pick" data-p="withdraw">Withdraw</button>`
     : `<button class="dw-b pri" data-act="safe-pick" data-n="${S.net}" data-p="protect">${I.protect}Protect</button><button class="dw-b" data-act="safe-pick" data-p="withdraw">Withdraw</button>`;
   const lv = pend.slice(0, 3).map((x) => {
@@ -2201,10 +2201,11 @@ function lozShares(w) {
 /** Your Safe card on Home, cut to a strip: what it holds, one tap from the Safe. */
 function homeSafe(w, loading, conn) {
   const out = (S.all || []).filter((x) => x.ok).flatMap((x) => { const v = x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv; return v?.main ? pendIn(v, x).map((p) => ({ ...p, wd: v.main.withdrawDelay })) : []; }).filter((p) => p.readyAt != null), t = now() + (S.clockOff || 0), rd = out.filter((p) => p.readyAt <= t).length;
-  const next = loading || conn || out.length || !(w.sav > 0) ? "" : nextStep(w) /* nothing in it yet: the Protect button beside it says it */, note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
+  const shut = !loading && allDepOff(); // new deposits off everywhere for now: said here, no Protect button that leads nowhere
+  const next = shut || loading || conn || out.length || !(w.sav > 0) ? "" : nextStep(w) /* nothing in it yet: the Protect button beside it says it */, note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
   // the delay your Safe keeps, when it's the same everywhere (each network has its own)
-  const dl = [...new Set((S.all || []).filter((x) => x.ok).map((x) => (x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv)?.main?.withdrawDelay).filter((d) => d > 0))], wait = !note && !next && !loading && dl.length === 1 ? delay(dl[0]) : "";
-  return `<div class="hs-w${cardLight(S.card) ? " lt" : ""}"><button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${out.length ? (rd ? " go" : " wait") : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}${ringSVG(out, t)}<span class="hs-t"><small>${I.lock}${note ? `<em>${note}</em>` : `<span>Safe</span>`}${note ? "" : next ? `<i class="nx"> · <span>${next}</span></i>` : wait ? ` · <span>${wait} delay</span>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button><button class="hs-p" data-act="panel" data-p="protect">${I.protect}<span>Protect</span></button></div>`;
+  const dl = [...new Set((S.all || []).filter((x) => x.ok).map((x) => (x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv)?.main?.withdrawDelay).filter((d) => d > 0))], wait = !note && !next && !loading && dl.length === 1 && !shut ? delay(dl[0]) : "";
+  return `<div class="hs-w${cardLight(S.card) ? " lt" : ""}"><button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${out.length ? (rd ? " go" : " wait") : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}${ringSVG(out, t)}<span class="hs-t"><small>${I.lock}${note ? `<em>${note}</em>` : `<span>Safe</span>`}${note ? "" : next ? `<i class="nx"> · <span>${next}</span></i>` : wait ? ` · <span>${wait} delay</span>` : ""}${!note && shut ? ` · <span>Deposits paused</span>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>${shut ? "" : `<button class="hs-p" data-act="panel" data-p="protect">${I.protect}<span>Protect</span></button>`}</div>`;
 }
 /** While a withdrawal waits, the card's edge fills with the time already passed (the next one due); full once it's ready. */
 function ringSVG(list, t) {
@@ -2668,7 +2669,7 @@ const slimS = (m) => (m ? { balance: m.balance, withdrawals: (m.withdrawals || [
 const slimT = (t) => ({ ...slimS(t), withdrawals: (t.withdrawals || []).map((x) => ({ ...slimW(x), raw: String(x.raw ?? x.amount) })), addr: t.addr, sym: t.sym, dec: t.dec, raw: { balance: String(t.raw?.balance ?? t.balance) } });
 const slimV = (v) => (v ? { main: slimS(v.main), usdc: v.usdc ? slimS(v.usdc) : null, toks: Object.fromEntries(Object.entries(v.toks || {}).map(([ad, t]) => [ad, slimT(t)])) } : null);
 function saveSnap(rows) {
-  try { if (!rows.some((r) => r.ok)) return; const keep = rows.map((r) => (r.ok ? r : r.last)).filter((r) => r?.b).map((r) => ({ k: r.k, b: JSON.parse(JSON.stringify(r.b, (_, x) => (typeof x === "bigint" ? Number(x) : x))), sv: r.v ? slimV(r.v) : r.sv || null, ok: true, snap: true }));
+  try { if (!rows.some((r) => r.ok)) return; const keep = rows.map((r) => (r.ok ? r : r.last)).filter((r) => r?.b).map((r) => ({ k: r.k, b: JSON.parse(JSON.stringify(r.b, (_, x) => (typeof x === "bigint" ? Number(x) : x))), sv: r.v ? slimV(r.v) : r.sv || null, dp: r.dp, ok: true, snap: true }));
     if (keep.length) local.set({ [snapKey()]: { at: Date.now(), rows: keep } }); } catch (_) {}
 }
 /** The tokens and their prices from the last visit too, so the total is right the moment the wallet opens. */
@@ -2718,8 +2719,21 @@ async function readNet(k, dev) {
       // a Safe that couldn't be read this time keeps its last reading (it would otherwise count as empty)
       // (a reading from the last visit stays marked as such: shown, never acted on)
       const prev = (S.all || []).find((r) => r.k === k && r.ok), v = v0 === FAIL ? prev?.v || (k === S.net ? S.vault : null) || null : v0;
-      return { k, b, v, sv: v0 === FAIL && !v ? prev?.sv : undefined, st, ok: true };
+      const row = { k, b, v, sv: v0 === FAIL && !v ? prev?.sv : undefined, st, ok: true, dp: dpOf(k) };
+      if (e.depPaused && safeOn(k) && v0 !== FAIL) { const p = readDep(e, row); if (!row.dp) await Promise.race([p, new Promise((r) => setTimeout(r, 1500))]); } // (known from before: checked again quietly)
+      return row;
     } catch (_) { return { k, ok: false }; }
+}
+/** Whether a network's Safe takes new money, as its contract last said: { p: paused, a: which contract, t: when }. */
+const dpOf = (k) => { const r = (S.all || []).find((x) => x.k === k); return r?.dp ?? r?.last?.dp; };
+/** Asks the contract, at most every 5 minutes (often while the "paused" page is open). No answer changes nothing: the check before signing still stands. */
+async function readDep(e, row) {
+  const a = e.safeAt?.address || "", was = row.dp?.a === a ? row.dp : undefined; if (was && Date.now() - was.t < (S.panel?.p === "protect" ? 15_000 : 300_000)) return;
+  let p; try { p = await e.depPaused(); } catch (_) { if (!was) row.dp = undefined; return; }
+  row.dp = { p, a, t: Date.now() }; if (was?.p === p) return;
+  const cur = (S.all || []).find((x) => x.k === row.k); if (cur && cur !== row) cur.dp = row.dp;
+  if (["vault", "protect"].includes(S.panel?.p) && S.panel.step !== "sending") softPanel();
+  if (S.screen === "home") bgDraw("root", () => S.screen === "home" && render());
 }
 function finishAll(rows, acct, mode, dev) {
   if (ACCT !== acct || S.mode !== mode) return; // switched account or networks while this was loading
@@ -3878,7 +3892,7 @@ async function applyPendingLimit() {
 async function autoProtect(bal) {
   const G = S.guard, key = `${S.net}:${ENG?.address}`, { autoSeen = {} } = await local.get("autoSeen");
   const was = autoSeen[key]; autoSeen[key] = bal.native; await local.set({ autoSeen });
-  if (NETS[S.net].noDeposits || !G.auto || was == null || !(bal.native > was) || !S.vault || Date.now() - (S.lastTx || 0) < 90_000 || S.autoBusy) return;
+  if (depOff(S.net) || !G.auto || was == null || !(bal.native > was) || !S.vault || Date.now() - (S.lastTx || 0) < 90_000 || S.autoBusy) return;
   const amount = Math.floor(((bal.native - was) * G.auto) / 100);
   const fee = NETS[S.net].fam === "sol" ? 3_000_000 : 0, minimum = NETS[S.net].fam === "sol" ? 1_000_000 : 1_000;
   if (amount < minimum || amount + fee > bal.native) return;
@@ -4486,21 +4500,22 @@ const sbMini = () => `<svg class="sb-mini" viewBox="0 0 120 142" aria-hidden="tr
 function safeSoonView(title) {
   const early = !STORE && isMain() && Object.values(NETS).some((N) => N.real && N.contract); // the early-access Safe, one tap away
   if (STORE) return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
-    <p class="sub">Your Safe works on ${earlyList()}. Switch to one of them to protect coins. This network gets the Safe after Ecrin's independent security audit.</p>
+    <p class="sub">${earlyList() ? `Your Safe works on ${earlyList()}. Switch to one of them to protect coins.` : "New deposits are paused for now."} This network gets the Safe after Ecrin's independent security audit.</p>
     <div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The code has not had an independent security audit.</span></div></div>`;
   return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>${early ? "The Safe is in early access" : "The Safe comes to mainnet after its audit"}</h2>
-    <p class="sub">${early ? `Your Safe already works on ${earlyList()}, with USDC and each network's own coin.` : "Your Wallet works on mainnet today: send, receive and swap. The Safe, which makes every withdrawal wait, opens on mainnet once an independent security audit is done."}</p>
+    <p class="sub">${early && !earlyList() ? "New deposits are paused for now." : early ? `Your Safe already works on ${earlyList()}, with USDC and each network's own coin.` : "Your Wallet works on mainnet today: send, receive and swap. The Safe, which makes every withdrawal wait, opens on mainnet once an independent security audit is done."}</p>
     ${early ? `<div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The other networks get the Safe after Ecrin's independent security audit.</span></div>` : `<div class="note">${I.shield}<span>Want to try it now? It runs on Testnet with free test coins, exactly as it will on mainnet.</span></div>`}</div>
     <div class="pfoot">${early ? `<button class="btn primary xl" data-act="early-on">Use the Safe</button><button class="btn ghost" data-act="net-mode" data-v="test">Try it on Testnet instead</button>` : `<button class="btn xl" data-act="net-mode" data-v="test">Try the Safe on Testnet</button>`}</div>`;
 }
 /** The mainnets where the early-access Safe is live, by name ("Base, Ethereum … and Avalanche"). */
-const earlyList = () => { const n = Object.values(NETS).filter((N) => N.real && N.contract && !N.noDeposits).map((N) => N.name); return n.length > 1 ? `${n.slice(0, -1).join(", ")} ${S.lang === "fr" ? "et" : "and"} ${n[n.length - 1]}` : n[0] || "Base"; };
+const earlyList = () => { const n = Object.entries(NETS).filter(([k, N]) => N.real && N.contract && !depOff(k)).map(([, N]) => N.name); return n.length > 1 ? `${n.slice(0, -1).join(", ")} ${S.lang === "fr" ? "et" : "and"} ${n[n.length - 1]}` : n[0] || ""; };
 const noSafeHere = () => !netKeys().some(hasSafe);
 // The selected network has no Safe (none deployed there, or not in this mode): Protect never opens on it.
 function notHereView(title) {
-  const where = earlyList(), off = hasSafe(S.net) && NETS[S.net].noDeposits, more = netKeys().some(canSafe);
-  if (off) return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>Deposits are paused on ${esc(NETS[S.net].name)}</h2>
-    <p class="sub">New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected.</p></div>
+  const where = earlyList(), all = allDepOff(), off = all || (hasSafe(S.net) && depOff(S.net)), more = netKeys().some(canSafe);
+  if (off) recheckDep();
+  if (off) return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>${all ? "New deposits are paused" : `Deposits are paused on ${esc(NETS[S.net].name)}`}</h2>
+    <p class="sub">${anySafe() ? DEP_OFF : DEP_WAIT}</p></div>
     <div class="pfoot">${more ? `<button class="btn primary xl" data-act="safe-pick" data-p="protect">Choose another coin</button>` : ""}</div>`;
   return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
     <p class="sub">${where ? `Your Safe works on ${where}. Choose a coin there to protect it.` : "The Safe isn't available on this network yet."} Nothing was moved.</p></div>
@@ -4581,7 +4596,14 @@ const safeOn = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe)
 const safeOpen = (k) => (k === S.net && !!S.vault?.main) || (S.all || []).some((r) => r.k === k && !!(r.v || r.sv)?.main);
 const hasSafe = (k) => safeOn(k) || (!!NETS[k]?.contract && safeOpen(k));
 /** A Safe there takes new money. One that stopped taking deposits is still read, withdrawn from and managed (hasSafe). */
-const canSafe = (k) => safeOn(k) && !NETS[k].noDeposits;
+const canSafe = (k) => safeOn(k) && !depOff(k);
+/** New deposits are off there: by Ecrin's own list, or because its contract says so. Withdrawals always work. */
+const depOff = (k) => !!NETS[k]?.noDeposits || dpOf(k)?.p === true;
+/** Every network with a Safe has its deposits off for now. */
+const allDepOff = () => { const l = netKeys().filter((k) => safeOn(k) && !isCo(k)); return l.length > 0 && l.every(depOff); };
+const DEP_OFF = "New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected.", DEP_WAIT = "You can open a Safe as soon as deposits are back. Your Wallet works as usual.";
+/** The "paused" page asks again while it's open, so it goes away by itself when deposits are back. */
+function recheckDep() { if (Date.now() - (S.depT || 0) < 20_000) return; S.depT = Date.now(); loadAll().catch(() => {}); clearTimeout(S.depTm); S.depTm = setTimeout(() => { if (S.panel?.p === "protect") recheckDep(); }, 21_000); }
 /** Bitcoin and XRP: a co-signed Safe, opened on its own (it needs its recovery key first), never in a batch. */
 const isCo = (k) => !!NETS[k]?.cosafe;
 // Every network with an open Safe. The network you're on uses its fresh copy (S.vault), so callers never read a
@@ -4642,7 +4664,7 @@ function safeKind() { const r = S.vault ? { v: S.vault } : openRows()[0]; return
 const feeFloor = (k) => (NETS[k].fam === "sol" ? 3_000_000 : 1);
 async function openSafeEverywhere(kind) {
   const { dev } = await local.get("dev"), rows = S.all || [], done = [], skipped = [];
-  if (!canSafe(S.net) || isCo(S.net)) { const k = netKeys().find((x) => canSafe(x) && !isCo(x)); if (!k) throw new Error("The Safe isn't available on this network yet."); await useNet(k); }
+  if (!canSafe(S.net) || isCo(S.net)) { const k = netKeys().find((x) => canSafe(x) && !isCo(x)); if (!k) throw new Error(allDepOff() ? DEP_WAIT : "The Safe isn't available on this network yet."); await useNet(k); }
   // this network first: if it fails, say why and stop
   if (!S.vault) { await (await eng()).createVault(kind); done.push(S.net); }
   for (const k of netKeys().filter((k) => k !== S.net && canSafe(k) && !isCo(k))) {
@@ -4791,7 +4813,7 @@ function vaultView() {
   const same = frozen.length && frozen.every((r) => Math.abs(r.v.main.lockedUntil - frozen[0].v.main.lockedUntil) < 60);
   const fzNote = frozen.length ? vtNote("Funds can't leave", `${same ? `Frozen until <span data-notr>${fzDate(frozen[0].v.main.lockedUntil)}</span>.` : frozen.map((r) => `<span>${netOf(r.k)}</span> · <span data-notr>${fzDate(r.v.main.lockedUntil)}</span>`).join("<br>")}${same ? " " : "<br>"}<span>Check the freeze in Rules.</span>`, vtBtn("View rules", `data-act="panel" data-p="rules"`)) : "";
   const urgent = `${fzNote}${ownerCards()}${rescueCards()}${upgradeCard("running")}`;
-  const acts = vtActs(vtBtn("Protect", `data-act="safe-pick" data-n="${S.net}" data-p="protect"`, { pri: !ready.length }) + vtBtn("Withdraw", `data-act="safe-pick" data-p="withdraw"`, { off: stale }));
+  const shut = allDepOff(), acts = vtActs(vtBtn("Protect", `data-act="safe-pick" data-n="${S.net}" data-p="protect"`, { pri: !ready.length && !shut, off: shut }) + vtBtn("Withdraw", `data-act="safe-pick" data-p="withdraw"`, { off: stale })) + (shut ? `<p class="vt-shut">New deposits are paused for now.</p>` : "");
 
   // ---- one list: everything in your Safe, coin by coin, and under each coin what's on its way out of it. A coin is
   // always there until its money has left: on its own row, or on its withdrawal's when the whole of it is leaving.
@@ -4846,7 +4868,7 @@ function vaultView() {
 
   const people = peopleCards(), foot = `<p class="vt-foot">On-chain · Code not audited</p>`;
   if (intro) {
-    const card = `${stage(`<b class="vt-sum">${noSafe ? "Not open yet" : "Ready"}</b>${noSafe ? `<span class="vt-status"><span>It takes a minute</span></span>` : status}`)}`, hero = `<div class="vt-hero"><h2>Give yourself time to reconsider.</h2><p>${noSafe ? "Choose a withdrawal delay. Cancel any time before release." : delays.length === 1 ? `Your Safe is open. Move funds here to protect them with a ${vtDelay(delays[0])} delay.` : "Your Safe is open. Move funds here to protect them."}</p>
+    const card = `${stage(`<b class="vt-sum">${noSafe ? "Not open yet" : "Ready"}</b>${noSafe ? `<span class="vt-status"><span>${shut ? "&nbsp;" : "It takes a minute"}</span></span>` : status}`)}`, hero = shut ? `<div class="vt-hero"><h2>New deposits are paused</h2><p>${noSafe ? DEP_WAIT : DEP_OFF}</p></div>` : `<div class="vt-hero"><h2>Give yourself time to reconsider.</h2><p>${noSafe ? "Choose a withdrawal delay. Cancel any time before release." : delays.length === 1 ? `Your Safe is open. Move funds here to protect them with a ${vtDelay(delays[0])} delay.` : "Your Safe is open. Move funds here to protect them."}</p>
     ${vtActs(noSafe ? vtBtn("Open my Safe", `data-act="safe-go" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) : vtBtn("Protect funds", `data-act="safe-pick" data-p="protect"`, { ic: "shield", pri: true }))}</div>`;
     if (wide()) return `<div class="vt vt-w intro">${vtHead("")}<div class="vt-L">${card}</div><div class="vt-R">${hero}${urgent}${protection}${people}${foot}</div></div>`;
     return `<div class="vt intro">${vtHead("")}${card}
@@ -5004,13 +5026,13 @@ function setAccView() {
   const people = Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0);
   return `${phead("Accounts & apps")}<div class="set2">${setGrp(`${setTo("accts", I.users, "Switch account", `<span data-notr>${esc(acNm(curAcct().name))}</span>`)}${setTo("contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', "Contacts", people || "")}${setRow("report", I.bars, "Monthly report")}`)}
     ${setGrp(`${setRow("perms", I.ban, "Token permissions")}${globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? "" : setTo("sites", I.link, "Connected apps")}${globalThis.ECRIN_WEB ? setTo("wc", I.link, "Connected apps") : ""}`)}
-    ${STORE ? `<p class="set-note">The Safe works on ${earlyList()}. It has not been audited yet.</p>` : ""}</div>`;
+    ${STORE ? `<p class="set-note">${earlyList() ? `The Safe works on ${earlyList()}. It has not been audited yet.` : "New deposits are paused for now. The Safe has not been audited yet."}</p>` : ""}</div>`;
 }
 function setNetView() {
   const main = isMain(), early = main && Object.values(NETS).some((N) => N.real && N.contract);
   return `${phead("Mainnet or Testnet")}<div class="set2">${setPick("net-mode", [["main", "Mainnet", "Real money"], ["test", "Testnet", "Free test coins"]], S.mode || DEFAULT_MODE)}
     ${early ? setGrp(setSw("tog", I.lock, "Safe on mainnet · early access", S.earlySafe, 'data-k="earlySafe"')) : ""}
-    <p class="set-note">${main ? (S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p></div>`;
+    <p class="set-note">${main ? (S.earlySafe && !earlyList() ? "New deposits are paused for now. The Safe has not been audited yet." : S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p></div>`;
 }
 const setPick = (act, opts, cur) => `<div class="sets s2" role="radiogroup">${opts.map(([v, l, sub]) => `<button class="srow set-o" role="radio" aria-checked="${String(v) === String(cur)}" data-act="${act}" data-v="${v}"><span>${sub ? `<span class="set-2"><b>${l}</b><small>${sub}</small></span>` : l}</span><span class="sv">${String(v) === String(cur) ? I.check : ""}</span></button>`).join("")}</div>`;
 const setLockView = () => `${phead("Auto-lock")}<div class="set2"><p class="set-note">Ecrin locks itself after this long without being used.</p>${setPick("autolock", LOCK_T, S.autolock)}</div>`;
@@ -5050,12 +5072,15 @@ function bugInfo() {
 // ---- Help & support: quick answers, then the ways to reach a person (links set by the team on the server).
 const SITE_URL = "https://ecrinprotocol.app";
 async function loadLinks() { if (S.links) return S.links; try { S.links = await (await fetch(SITE_URL + "/api/links")).json(); } catch (_) { S.links = {}; } return S.links; }
-const HELP_QA = [
+/** The App Store version has no swap, no card purchase and no test networks: its help and news never mention them. */
+const NOT_STORE = /swap|bridge|buy |buying|moonpay|test ?net|test coin|test SOL|early access/i;
+const forStore = (list) => (STORE ? list.filter((x) => !NOT_STORE.test(`${x[0]} ${x[1]}`)) : list);
+const HELP_QA = forStore([
   ["My withdrawal hasn't arrived", "Every withdrawal waits the delay you chose, longer if your Safe is locked. Your Safe shows the countdown; when it ends, open the Safe to finish it. Until then you can cancel it."],
   ["I can't get test coins", "On Testnet, tap Get free test SOL (once a day). If Ecrin's faucet is empty or busy, Solana's own faucet opens with your address copied."],
   ["Can Ecrin reverse a transaction?", "No. Ecrin never holds your keys or your money. You can cancel your own withdrawal while it waits; money that has left can't be brought back by anyone."],
   ["Someone offered help in my messages", "That isn't Ecrin. We never message you first, and never ask for your recovery phrase or private key."],
-];
+]);
 function helpView() {
   if (!S.links) loadLinks().then(() => S.panel?.p === "help" && softPanel());
   const L = S.links || {};
@@ -5075,7 +5100,7 @@ function helpView() {
 function bugView() {
   const P = S.panel, sup = P.k === "support" || P.kind === "support", title = sup ? "Contact support" : "Report a problem";
   if (P.sent) return `${phead(title)}<div class="cv"><div class="cv-art">${I.check}</div><h2>Thank you</h2>
-    <p class="sub">${sup ? "Your message is with the Ecrin team. If you left a way to reach you, we'll answer there." : "Your report is with the Ecrin team. Reports like yours are how Ecrin gets better before mainnet."}</p></div>
+    <p class="sub">${sup ? "Your message is with the Ecrin team. If you left a way to reach you, we'll answer there." : "Your report is with the Ecrin team. Reports like yours are how Ecrin gets better."}</p></div>
     <div class="pfoot"><button class="btn xl" data-act="close">Done</button></div>`;
   const info = bugInfo();
   return `${phead(title)}
@@ -5089,7 +5114,7 @@ function bugView() {
 }
 // What's new: shown once after an update (never on a fresh install), and any time from Settings → About.
 // Each item carries the version it arrived in: after an update, the card shows only what's newer than what you had.
-const NEWS = [
+const NEWS = forStore([
   ["Search everything", "Tap the compass in the bar at the bottom: coins, people, networks, actions and settings, found as you type.", "0.30.32"],
   ["Feel every tap", "One set of haptics across the wallet: a tick when you pick something, a firmer tap when you confirm. Settings → Haptics turns them off.", "0.30.31"],
   ["Your net worth, in full", "Tap your balance: its line over a day, a week, a month or a year, your Wallet and Safe, and each coin's share.", "0.30.30"],
@@ -5136,7 +5161,7 @@ const NEWS = [
   ["A living chart", "On a coin's page the line draws itself, and a slow pulse marks the latest price."],
   ["A cooldown you can watch", "The ring on a pending withdrawal drains continuously, and pull-to-refresh turns the Ecrin mark."],
   ["The Ecrin mark, everywhere", "The same diamond and wordmark as our website, on home, at start-up and in Settings."],
-];
+]);
 function newsView() {
   return `${phead("What's new")}<div class="pad news"><p class="news-v">Ecrin Wallet ${VERSION}</p>
     ${NEWS.map(([t, d], i) => `<div class="news-i" style="--n:${i}"><span class="news-d"></span><span><b>${t}</b><small>${d}</small></span></div>`).join("")}
@@ -6292,7 +6317,7 @@ const actions = {
       const best = w.items.filter((i) => ok(i.k) && (p === "withdraw" ? i.sav : i.chq) > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0];
       if (p === "send") { /* chosen above */ }
       else if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
-      else if (!ok(S.net)) { const k = netKeys().find(canSafe); if (k) await useNet(k); }
+      else if (!ok(S.net) && !(safeOn(S.net) && depOff(S.net) && w.items.some((i) => i.k === S.net && i.chq > 0))) { const k = netKeys().find(canSafe); if (k) await useNet(k); } // (coins where deposits are paused: say so)
     }
     const who = { ...(el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {}), ...(p === "receive" && !el.dataset.a && NETS[S.net].fam === "evm" && evmNets().length > 1 ? { evm: true } : {}) }; // (Receive opens on your address; its coin button opens the list)
     if (p === "swap" && S.panel) { if (S.panel.p === "bridge" && S.panel.step === "form") return; openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who }); } // (always the one Swap, from any page)
@@ -6366,7 +6391,7 @@ const actions = {
   },
   kind: (el) => { const P = S.panel; if ((P.kind || "strong") !== el.dataset.k) { P.kindT = Date.now(); haptic("select"); } P.kind = el.dataset.k; renderPanel(); },
   "create-vault": async () => {
-    if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); return; }
+    if (!canSafe(S.net)) { toast(depOff(S.net) ? "New deposits are paused for now. Nothing was sent." : `The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); renderPanel(); return; }
     const P = S.panel, back = P.p;
     await txRun(async () => { const r = await openSafeEverywhere(P.kind || "strong"); P.opened = r; }, null, { t: "vault" });
     if (P.opened?.done?.length > 1) toast(P.opened.skipped.length ? `Your Safe is open on ${P.opened.done.length} networks. ${P.opened.skipped.map((k) => NETS[k].name).join(", ")} opens with your first deposit there.` : "Your Safe is open on every network.", "win");
@@ -6374,11 +6399,12 @@ const actions = {
     if (back === "protect" && S.panel === P && P.step === "done") { P.step = "form"; if (!(P.opened?.done?.length > 1)) toast("Your Safe is open", "win"); const e = await eng(); P.reserve = await e.reserve(P.asset); softPanel(); }
   },
   "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return;
-    if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); renderPanel(); return; } if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
+    if (!canSafe(S.net)) { toast(depOff(S.net) ? "New deposits are paused for now. Nothing was sent." : `The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); renderPanel(); return; } if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
     txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } const sig = await e.protect(P.asset, engAmt(P, P.asset, units)); if (isTokA(P.asset)) await rememberSafeTok(S.net, tokAddrOf(P.asset)); return sig; }, null, { t: "protect", a: P.asset, n: isTokA(P.asset) ? Number(sendRaw(P, P.asset)) : units, ...tokLog(P.asset) }); },
   "safe-pick": async (el) => {
     // Withdraw with a single coin in the Safe: straight to its amount, no "which coin?" with one answer
     if (el.dataset.p === "withdraw") { const one = worth().items.filter((i) => i.sav > 0); if (one.length === 1) { await useNet(one[0].k); openPanel("withdraw", { a: one[0].a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel(); } }
+    if (el.dataset.p === "protect" && allDepOff()) return openPanel("protect");
     openPanel("pick", { back: el.dataset.p }); },
   // Opening a Bitcoin or XRP Safe, and its recovery key
   "co-step": (el) => { const P = S.panel, to = el.dataset.s; P.err = null;

@@ -7299,6 +7299,9 @@ html:root:root[data-theme]:not([data-fp-dash="1"]) #panel:not(.in) .pane:not(.as
 .tb.under { translate: calc(-1 * min(24vw, 116px)); transition: translate 400ms cubic-bezier(.32, .72, 0, 1); } .tb.with-home { animation: tb-home 340ms cubic-bezier(.32, .72, 0, 1) backwards; } @keyframes tb-home { from { translate: calc(-1 * min(24vw, 116px)); } }
 @media (prefers-reduced-motion: reduce) { .tb.under { translate: none; transition: none; } .tb.with-home { animation: none; } }
 
+/* ---------- The Safe while new deposits are paused (0.30.224): one quiet line under the two actions */
+.vt p.vt-shut { margin: 12px 0 0; text-align: center; font-size: 14.5px; line-height: 1.4; color: var(--muted); }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

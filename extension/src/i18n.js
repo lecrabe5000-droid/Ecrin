@@ -548,7 +548,7 @@ Object.assign(FR, {
   "On Testnet, tap Get free test SOL (once a day). If Ecrin's faucet is empty or busy, Solana's own faucet opens with your address copied.": "En Testnet, touchez Obtenir des SOL de test (une fois par jour). Si le robinet d'Ecrin est vide ou occupé, celui de Solana s'ouvre avec votre adresse copiée.",
   "No. Ecrin never holds your keys or your money. You can cancel your own withdrawal while it waits; money that has left can't be brought back by anyone.": "Non. Ecrin ne détient jamais vos clés ni votre argent. Vous pouvez annuler votre propre retrait pendant qu'il attend ; l'argent parti ne peut être ramené par personne.",
   "That isn't Ecrin. We never message you first, and never ask for your recovery phrase or private key.": "Ce n'est pas Ecrin. Nous ne vous écrivons jamais en premier et ne demandons jamais votre phrase de récupération ni votre clé privée.", "Sending…": "Envoi…", "Thank you": "Merci",
-  "Your report is with the Ecrin team. Reports like yours are how Ecrin gets better before mainnet.": "Votre signalement est entre les mains de l'équipe Ecrin. C'est grâce à vous qu'Ecrin s'améliore avant le réseau principal.",
+  "Your report is with the Ecrin team. Reports like yours are how Ecrin gets better.": "Votre signalement est entre les mains de l'équipe Ecrin. C'est grâce à vous qu'Ecrin s'améliore.",
   "Tell us a little more about what happened.": "Dites-nous-en un peu plus.", "Couldn't send it. Try again in a minute.": "Envoi impossible. Réessayez dans une minute.",
   "Withdraw to": "Retirer vers", "Your Wallet": "Votre portefeuille", "Another address": "Autre adresse", "Change": "Modifier", "To": "Vers",
   "Use this address": "Utiliser cette adresse", "Review withdrawal": "Vérifier le retrait", "From": "De", "Can leave": "Peut partir", "Network fee": "Frais de réseau",
@@ -978,6 +978,10 @@ Object.assign(FR, { "Commitments": "Engagements", "Trusted sends always wait": "
   "On for good": "Activé pour de bon", "Turn on for good": "Activer pour de bon", "Add a guardian first.": "Ajoutez d'abord un gardien.",
   "On for good: a commitment": "Activé pour de bon : un engagement", "On for good: a commitment on your Safe": "Activé pour de bon : un engagement sur votre Safe",
   "This can never be undone: not by you, not by Ecrin, not after any delay. It applies now, on every network where your Safe has commitments.": "Ceci ne peut jamais être défait : ni par vous, ni par Ecrin, ni après aucun délai. Ça s'applique tout de suite, sur chaque réseau où votre Safe a des engagements.",
+  "Deposits paused": "Dépôts en pause", "New deposits are paused": "Les nouveaux dépôts sont en pause", "New deposits are paused for now.": "Les nouveaux dépôts sont en pause pour l'instant.",
+  "New deposits are paused for now. Nothing was sent.": "Les nouveaux dépôts sont en pause pour l'instant. Rien n'a été envoyé.",
+  "New deposits are paused for now. The Safe has not been audited yet.": "Les nouveaux dépôts sont en pause pour l'instant. Le Safe n'a pas encore été audité.",
+  "You can open a Safe as soon as deposits are back. Your Wallet works as usual.": "Vous pourrez ouvrir un Safe dès le retour des dépôts. Votre Wallet fonctionne comme d'habitude.",
   "New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected.": "Les nouveaux dépôts sont en pause pour l'instant. Votre Safe fonctionne toujours : les retraits, les annulations et les règles ne changent pas.",
   "A commitment on this Safe rules that out, for good.": "Un engagement sur ce Safe l'interdit, pour de bon.", "Your guardian must approve this change first.": "Votre gardien doit d'abord approuver ce changement." });
 FR_RE.unshift([/^(\d+) on$/, "$1 activés"]);

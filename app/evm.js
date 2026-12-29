@@ -352,6 +352,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       return [...new Set(logs.map((l) => ethers.getAddress(l.args.token)))];
     },
     latestBlock: () => read.getBlockNumber(),
+    depositsPaused: () => contract.depositsPaused(),
     ops: {
       create: async ({ kind, guardian, until }) => (await open(), tx((c) => c.createVault(PRESETS[kind], guardian ? H(guardian) : ethers.ZeroAddress, until || 0))),
       deposit: async (units) => (await open(), tx((c) => c.deposit({ value: toWei(units) }))),

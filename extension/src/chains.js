@@ -549,6 +549,8 @@ function evmEngine({ ethers, acct, N, dev }) {
     /** Upgrading: from now on this network's Safe actions go to the newest contract (the older Safe is being emptied into it). */
     useNew() { if (gens.length > 1) { use(gens[0]); forced = true; } return gens.length > 1; },
     /** The contract this Safe is on right now, and the block it was deployed in. */
+    /** Is this network's Safe taking new money? Asked of the contract this wallet's Safe is on; an older one that can't answer throws. */
+    depPaused: client ? async () => { if (!picked) await pick(); return !!(await client.depositsPaused()); } : null,
     get safeAt() { return client ? { address: (gen.get(client) || E).address, fromBlock: Number((gen.get(client) || E).fromBlock || 0) } : null; },
     /** The v2 contract's roles whichever contract this wallet's own Safe is on: for rescuing another wallet's Safe here. */
     get v2() { return c2?.roles ? { ...c2.roles, accept: (owner) => c2.roles.acceptSig(owner, wallet, wallet.address), tokInfo } : null; },
