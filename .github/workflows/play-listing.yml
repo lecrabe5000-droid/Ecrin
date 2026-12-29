@@ -2,12 +2,13 @@ name: play-listing
 # Google Play store listing pictures, through the Play Developer API (same service account as the releases).
 #   status : read only. The listing languages and how many phone screenshots / feature graphic each has.
 #   french : adds the fr-CA and fr-FR listings from store/listing-fr.md, with their pictures. English is left alone.
+#   texts  : replaces the full descriptions with those of store/listing-<en|fr>.md; everything else stays.
 #   upload : replaces the phone screenshots (store/screenshots/android/<en|fr>/*.png, in name order) and the feature
 #            graphic (store/graphics/play-feature-<en|fr>.png) for English and French, then commits the edit.
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: "status, upload (pictures) or french (add the French listings: text and pictures)", type: choice, options: [status, upload, french, no-moonpay], default: status }
+      mode: { description: "status, upload (pictures) or french (add the French listings: text and pictures)", type: choice, options: [status, upload, french, no-moonpay, texts], default: status }
 permissions: { contents: read }
 concurrency: play-listing
 jobs:
@@ -45,6 +46,16 @@ jobs:
               for l in ("fr-CA", "fr-FR"):
                   e.listings().update(packageName=pkg, editId=eid, language=l, body={"language": l, "title": title, "shortDescription": short, "fullDescription": full}).execute()
               langs = ["fr-CA", "fr-FR"]
+          elif os.environ["MODE"] == "texts":
+              # the full descriptions only, from store/listing-en.md and store/listing-fr.md; names, short lines and pictures stay
+              import re
+              for l in [x for x in langs if x.split("-")[0] in ("en", "fr")]:
+                  full = re.search(r"```\n(.+?)\n```", open(f"store/listing-{l[:2]}.md", encoding="utf-8").read(), re.S).group(1)
+                  assert len(full) <= 4000
+                  o = e.listings().get(packageName=pkg, editId=eid, language=l).execute()
+                  e.listings().update(packageName=pkg, editId=eid, language=l, body={**{k: o[k] for k in ("title", "shortDescription", "video") if o.get(k)}, "language": l, "fullDescription": full}).execute()
+                  print(f"{l}: new description, {len(full)} characters")
+              langs = []
           elif os.environ["MODE"] == "no-moonpay":
               full = "\n".join(l for l in en["fullDescription"].split("\n") if "moonpay" not in l.lower())
               print("Removed:", [l for l in en["fullDescription"].split("\n") if "moonpay" in l.lower()])

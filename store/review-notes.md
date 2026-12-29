@@ -9,30 +9,29 @@ not shown publicly).
 ---
 
 ```
-Ecrin is a non-custodial (self-custody) crypto wallet. The user's recovery phrase is created on the device, encrypted
-with their password, and never leaves the device. Ecrin has no accounts and cannot access or move user funds.
+Ecrin is a non-custodial (self-custody) crypto wallet, published by Technologies Ecrin Inc. The recovery phrase is
+created on the device, encrypted with the user's password, and never leaves it. Ecrin has no accounts and cannot
+access or move anyone's funds.
 
 What makes it different is the Safe: a smart contract on the blockchain that makes every withdrawal wait for a delay
-the user chooses (24 or 72 hours), which they can cancel at any time. It protects against stolen keys, phishing and
-impulsive decisions.
+the user chooses (24 hours to 31 days). The user can cancel during the whole wait. It protects against stolen keys,
+phishing and impulsive decisions.
 
 No login is needed. To review:
-1. Open the app and go through the short welcome, then tap "Create a new wallet", choose a password and write down
-   the 12 words (or tap "I have a recovery phrase" to import one).
-2. The app starts on test networks (shown by the TESTNET badge): no real money is involved. On the Solana network,
-   use "Get free test SOL" on the Receive screen to receive free test coins.
-3. Tap Protect → Open my Safe, then move some test coins into the Safe.
-4. Open the Safe and start a withdrawal: it shows a countdown. Tap Cancel: the coins stay in the Safe.
-5. Send, Receive and the network list work the same way on every network.
+1. Open the app, tap "Create a new wallet", choose a password and write down the 12 words (or tap "I have a recovery
+   phrase" to import one).
+2. Receive shows the wallet's address and QR code on each network. Send checks the address and shows the network fee
+   before confirming.
+3. Safe > Open my Safe: choose a delay, then move coins in with Protect. Withdraw starts the countdown; Cancel keeps
+   the coins in the Safe.
 
-Swaps run only on mainnet (Settings → Networks → Mainnet) and need real coins, so they can't be tried with test coins.
-Buying with a card isn't available in this version.
+The app works with real networks only, so opening a Safe and sending need a small amount of real cryptocurrency.
+The attached screen recording shows the whole Safe flow: open, protect, withdraw, cancel.
+
+This version has no purchase, sale, swap or exchange of cryptocurrency. It does not mine, offer ICOs, lending or
+margin trading, and does not take custody of funds.
 
 The camera is used only to scan QR codes. Face ID is optional and only unlocks the wallet on the device.
-
-The app does not mine cryptocurrency, does not offer an exchange, ICOs, lending or margin trading, and does not
-take custody of funds. Swaps are executed by decentralized protocols (Jupiter, LI.FI) and signed by the user; a 0.875%
-fee is shown before every swap.
 
 Website: https://ecrinprotocol.app  ·  Privacy: https://ecrinprotocol.app/privacy/  ·  Support: https://ecrinprotocol.app/support/
 ```
