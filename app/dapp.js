@@ -829,7 +829,7 @@ function renderView() {
       <p>Connect your wallet. Ecrin never holds your keys: your wallet signs, the ${C.name} ${C.contractWord} enforces the rules.</p>
       <div class="wallets">${lead}</div>
       ${alt ? `<div class="alt-wallets"><span class="label">Or use another wallet</span><div class="alt-row">${alt}</div></div>` : ""}
-      ${isPhone() && !ecrin ? `<p class="hint">Using Ecrin Wallet on your phone? Open it, go to Settings, then Connected apps, and scan the WalletConnect code.</p>` : ""}
+      ${isPhone() && !ecrin ? `<p class="hint">Using Ecrin Wallet on your phone? Open it, go to Settings, then Accounts & apps, then Connected apps, and scan the WalletConnect code.</p>` : ""}
       <div class="viewmode"><span class="label">Or just watch your Safe</span><div class="lookup"><input id="view-addr" class="input" placeholder="Your ${C.name} wallet address" spellcheck="false" autocomplete="off"/><button class="btn" data-act="view-start">View</button></div><p class="hint">View mode shows your Safe, countdowns and alerts. Signing opens your wallet app.</p></div>
       <ol class="steps"><li><b>1</b><span><span>Get <a href="${ECRIN_GET}" target="_blank" rel="noopener">Ecrin Wallet</a> for Chrome, or <a href="${ECRIN_PHONE}">on your phone</a>.</span></span></li><li><b>2</b><span><span>${S.net === "sol" ? `In the wallet, tap Get free test SOL. It arrives in seconds.` : `Get free test ${C.unit} at <a href="${C.faucet}" target="_blank" rel="noopener">${C.faucetName}</a>.`}</span></span></li><li><b>3</b><span><span>Create your Safe and try a withdrawal. Watch the clock, then cancel it.</span></span></li></ol>
       ${S.prot ? `<p class="protected">${S.prot}</p>` : ""}

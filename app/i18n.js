@@ -35,7 +35,7 @@ const EXACT = {
   "Install Ecrin Wallet for Chrome, then come back here and connect.": "Installez Ecrin Wallet pour Chrome, puis revenez ici pour vous connecter.",
   "View on the explorer": "Voir sur l'explorateur",
   "Connect Ecrin Wallet": "Connecter Ecrin Wallet", "Get Ecrin Wallet": "Obtenir Ecrin Wallet", "Open Ecrin Wallet": "Ouvrir Ecrin Wallet", "Or use another wallet": "Ou utilisez un autre portefeuille",
-  "Using Ecrin Wallet on your phone? Open it, go to Settings, then Connected apps, and scan the WalletConnect code.": "Ecrin Wallet sur votre téléphone ? Ouvrez-le, allez dans Réglages, puis Apps connectées, et scannez le code WalletConnect.",
+  "Using Ecrin Wallet on your phone? Open it, go to Settings, then Accounts & apps, then Connected apps, and scan the WalletConnect code.": "Ecrin Wallet sur votre téléphone ? Ouvrez-le, allez dans Réglages, puis Comptes et applis, puis Applis connectées, et scannez le code WalletConnect.",
   "In the wallet, tap Get free test SOL. It arrives in seconds.": "Dans le portefeuille, touchez Obtenir des SOL de test gratuits. Ils arrivent en quelques secondes.",
   "Create your Safe and try a withdrawal. Watch the clock, then cancel it.": "Créez votre Coffre et essayez un retrait. Regardez le compte à rebours, puis annulez-le.",
   "Portfolio": "Portefeuille", "Safe": "Coffre", "Activity": "Activité", "Guardian": "Gardien",
