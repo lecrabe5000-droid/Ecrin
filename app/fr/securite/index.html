@@ -2,6 +2,7 @@
 <html lang="fr" data-default-theme="dark" class="night">
 <head>
   <meta charset="utf-8" />
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Sécurité · Ecrin</title>
   <meta name="description" content="Comment Ecrin protège votre argent, ce qui est testé, ce qui manque encore, et comment signaler une faille." />
@@ -27,8 +28,8 @@
   <link rel="apple-touch-icon" href="/icon2-180.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
-  <link rel="stylesheet" href="/night.css?v=4" />
-  <script src="/site.js?v=2" defer></script>
+  <link rel="stylesheet" href="/night.css?v=5" />
+  <script src="/site.js?v=3" defer></script>
 </head>
 <body class="site sec-page">
   <header class="nav"><div class="progress" aria-hidden="true"><i></i></div>
@@ -42,7 +43,7 @@
     <section class="doc-hero">
       <span class="kicker">Sécurité</span>
       <h1>Comment Ecrin protège votre argent, et <em>ce qui manque encore.</em></h1>
-      <p>Ecrin est en bêta. Le Safe fonctionne sur des réseaux de test, et en accès anticipé sur quelques mainnets pour qui l'active. Cette page dit clairement ce qui vous protège aujourd'hui, ce qui a été testé, ce qui manque encore et comment signaler une faille.</p>
+      <p>Ecrin est en bêta. Le Safe fonctionne sur des réseaux de test, et en accès anticipé sur les réseaux principaux, où les nouveaux dépôts sont en pause pour l'instant. Cette page dit clairement ce qui vous protège aujourd'hui, ce qui a été testé, ce qui manque encore et comment signaler une faille.</p>
     </section>
 
     <section id="status" class="doc-sec">
@@ -53,6 +54,7 @@
         <div class="scell"><span class="sdot ok"></span><b>Code ouvert</b><p>Chaque ligne est publique sur <a href="https://github.com/lecrabe5000-droid/Ecrin" target="_blank" rel="noopener">GitHub</a>.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Testé à chaque changement</b><p>Tests des règles, tests sur un vrai validateur Solana, tests du contrat et tests dans le navigateur à chaque modification.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Aucune firme indépendante n'a encore révisé le code. Sur le mainnet, le Safe est en accès anticipé seulement, caché tant que vous ne l'activez pas, et seulement sur les réseaux de type Ethereum et Sui pour l'instant. Solana aura son Safe sur le mainnet après l'audit, une fois sa clé de mise à jour passée à un multisig 2 sur 3.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>Nouveaux dépôts en pause</b><p>Aucun nouvel argent ne peut entrer dans un Safe sur un réseau principal pendant le passage à des contrats mis à jour. Les Safes qui contiennent déjà de l'argent fonctionnent toujours : les retraits, les annulations et vos règles ne sont jamais en pause.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Une seule clé, pour l'instant</b><p>Le frein des dépôts (il peut seulement arrêter les nouveaux dépôts, jamais toucher l'argent) est tenu par une seule clé aujourd'hui. Il passe bientôt à une multisignature 2 sur 3. Le contrat de type Ethereum n'a aucune possibilité de mise à jour.</p></div>
       </div>
     </section>

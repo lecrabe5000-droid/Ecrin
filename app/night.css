@@ -117,7 +117,7 @@ td:first-child { color: var(--ink); }
 .sup-q summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; font-weight: 500; font-size: 17px; }
 .sup-q summary::-webkit-details-marker { display: none; }
 .sup-q summary::after { content: ""; flex: none; width: 14px; height: 14px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 1.5px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 1.5px 100% no-repeat; transition: transform .3s; }
-.sup-q[open] summary::after { transform: rotate(45deg); }
+.sup-q[open]:not(.closing) summary::after { transform: rotate(45deg); }
 .sup-q p { padding: 0 32px 20px 0; }
 .sup-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 26px; }
 .sup-ways:not(:has(.sup-way:not([hidden]))) { display: none; }
@@ -246,3 +246,8 @@ td:first-child { color: var(--ink); }
   .who tr.hl td { background: none; } .who tr.hl { background: rgba(91, 124, 255, .08); }
 }
 .sup-err { margin-top: 14px; color: var(--warn); font-size: 15px; line-height: 1.5; }
+.sup-q[open] p { animation: q-in .3s ease-out; } @keyframes q-in { from { opacity: 0; } }
+.sgrid .scell:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* One page fades into the next (each page's head turns it on, early enough for Chrome) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .24s; }
+@media (prefers-reduced-motion: reduce) { .sup-q[open] p { animation: none; } }

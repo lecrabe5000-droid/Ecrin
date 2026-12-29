@@ -2,6 +2,7 @@
 <html lang="en" data-default-theme="dark" class="night">
 <head>
   <meta charset="utf-8" />
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Security · Ecrin</title>
   <meta name="description" content="How Ecrin keeps your money safe, what is tested, what is still missing, and its bug bounty: how to report a flaw." />
@@ -29,8 +30,8 @@
   <link rel="apple-touch-icon" href="/icon2-180.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
-  <link rel="stylesheet" href="/night.css?v=4" />
-  <script src="/site.js?v=2" defer></script>
+  <link rel="stylesheet" href="/night.css?v=5" />
+  <script src="/site.js?v=3" defer></script>
 </head>
 <body class="site sec-page">
   <header class="nav"><div class="progress" aria-hidden="true"><i></i></div>
@@ -44,7 +45,7 @@
     <section class="doc-hero">
       <span class="kicker">Security</span>
       <h1>How Ecrin keeps your money safe, and <em>what's still missing.</em></h1>
-      <p>Ecrin is in beta. The Safe runs on test networks, and in early access on a few mainnets for people who turn it on. This page says plainly what protects you today, what has been tested, what is still missing, and how to report a flaw.</p>
+      <p>Ecrin is in beta. The Safe runs on test networks, and in early access on main networks, where new deposits are paused for now. This page says plainly what protects you today, what has been tested, what is still missing, and how to report a flaw.</p>
       <p><a href="/how-it-works/">How it works on-chain: who can do what →</a></p>
     </section>
 
@@ -56,6 +57,7 @@
         <div class="scell"><span class="sdot ok"></span><b>Open source</b><p>Every line is public on <a href="https://github.com/lecrabe5000-droid/Ecrin" target="_blank" rel="noopener">GitHub</a>.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Tested on every change</b><p>Rule tests, on-chain tests on a real Solana validator, contract tests and browser tests run on every push.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Not audited yet</b><p>No independent firm has reviewed the code. On mainnet the Safe is early access only, hidden unless you turn it on, and only on Ethereum-style networks and Sui for now. Solana gets its mainnet Safe after the audit, once its upgrade key has moved to a 2-of-3 multisig.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>New deposits paused</b><p>No new money can go into a Safe on any main network while we move to updated contracts. Safes that already hold money keep working: withdrawals, cancels and your rules are never paused.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>One key, for now</b><p>The deposit brake (it can only stop new deposits, never touch money) is held by one key today. It moves to a 2-of-3 multisig next. The Ethereum-style contract has no upgrade path at all.</p></div>
       </div>
     </section>

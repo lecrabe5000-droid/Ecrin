@@ -115,8 +115,8 @@ details:last-child{border-bottom:1px solid var(--hair)}
 summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:18px;font-size:clamp(18px,1.55vw,26px);font-weight:500;letter-spacing:-.025em;line-height:1.25;padding:24px 0;cursor:pointer}
 summary::-webkit-details-marker{display:none}
 summary .ic{transition:transform .26s}
-details[open] .ic{transform:rotate(45deg)}
-details p{padding-bottom:26px;animation:rise .35s var(--ease)}
+details[open]:not(.closing) .ic{transform:rotate(45deg)}
+details p{padding-bottom:26px;animation:fadeIn .3s var(--ease)}
 .research{border-radius:36px;display:grid;grid-template-columns:42% 50%;gap:8%;padding:7%;align-items:center;background:radial-gradient(ellipse at 12% 62%,#3057ee,#0c216f 39%,#071233 77%);overflow:hidden}
 .research h2{font-size:clamp(39px,3.8vw,72px)}
 .research p{font-size:clamp(16px,1.25vw,21px)}
@@ -222,7 +222,7 @@ footer>div:last-child{gap:13px}
 #wallet .link{margin-top:14px;color:#183cc9;border-color:#183cc94a}
 #wallet .phones{background:none;isolation:isolate;padding:12px 0 6px}
 .phones:before{content:"";position:absolute;inset:0 -6%;z-index:-1;background:radial-gradient(ellipse 47% 51% at 54% 47%,#799af2aa,#b9ceff61 68%,transparent 100%)}
-.phones:after{content:"";position:absolute;inset:auto 12% 7%;height:7%;background:radial-gradient(ellipse,#06164945,transparent 65%);filter:blur(10px);z-index:-1}
+.phones:after{content:"";position:absolute;inset:auto 8% 5%;height:11%;background:radial-gradient(ellipse closest-side,#06164938,#0616491a 55%,transparent);z-index:-1}
 .storeShot{user-select:none;pointer-events:none;width:min(88%,clamp(282px,34svh,376px));display:block;transition:transform .6s var(--ease);aspect-ratio:auto;box-sizing:content-box;padding:0;
  background:linear-gradient(90deg,#626777,#e4e6ec 1%,#777c89 2.4%,#343643 4%,#e5ebf5 12%,#8d919f 50%,#edf0f5 93%,#767b88 98%,#d3d9e3 99%,#626578);
  box-shadow:0 0 0 1px #3a4052,0 1px 0 1px #a2aab9,0 9px 16px -5px #07103028,0 30px 64px -20px #0d215d61}
@@ -312,7 +312,7 @@ footer>div:last-child{gap:13px}
   --yaw:0deg;--edge:0px;
   transform:perspective(2100px) rotateY(var(--yaw));
   box-shadow:0 0 0 1px #3a4052,var(--edge) 0 0 #aeb5c5,calc(var(--edge) * 1.5) 0 0 #50576a,0 9px 16px -5px #07103028,0 30px 64px -20px #0d215d61;
-  transition:transform 1.25s cubic-bezier(.42,0,.2,1),box-shadow 1.25s cubic-bezier(.42,0,.2,1)
+  transition:transform 1.25s cubic-bezier(.42,0,.2,1),box-shadow 0s .42s
  }
  #wallet #phone[data-pose="left"]{--yaw:-17deg;--edge:3px}
  #wallet #phone[data-pose="right"]{--yaw:17deg;--edge:-3px}
@@ -400,7 +400,7 @@ footer>div:last-child{gap:13px}
 .waitCard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:-1;transition:opacity .6s var(--ease)}
 .waitCard .brand{display:flex;align-items:center;gap:2.2cqi;font-size:3.9cqi;font-weight:500}
 .waitCard .brand svg{width:5.2cqi;height:5.2cqi;fill:white}
-.waitCard .edge{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);overflow:visible;fill:none;z-index:1;filter:drop-shadow(0 0 1.4cqi #ffcd78a6);transition:opacity .5s}
+.waitCard .edge{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);overflow:visible;fill:none;z-index:1;transition:opacity .5s}
 .waitCard .edge rect{width:100%;height:100%;rx:4.9cqi;stroke:#ffcf85;stroke-width:.7cqi;stroke-linecap:round;stroke-dasharray:var(--elapsed) 200;transition:stroke-dasharray 1s cubic-bezier(.35,0,.15,1)}
 .interval{display:flex;align-items:baseline;gap:2.6cqi;font:500 18.5cqi/1 Tight,sans-serif;letter-spacing:-.025em;margin-top:auto;white-space:nowrap}
 .interval span+span{font-size:6.2cqi;letter-spacing:-.01em;color:#c3cffa}
@@ -461,7 +461,7 @@ main>section:focus{outline:none}
 .tale .f1 b,.tale .f2 b,.tale .gold{color:#ffd58a}
 .tale[data-step="0"] .rest,.tale:not([data-step="0"]) .first{opacity:0;transform:translateY(.5em)}
 .tale[data-step="1"] .f1,.tale[data-step="2"] .f2,.tale[data-step="3"] .f3,.tale[data-step="0"] .f3{opacity:1}
-.tale .edge{position:absolute;inset:-.2em;width:calc(100% + .4em);height:calc(100% + .4em);overflow:visible;fill:none;filter:drop-shadow(0 0 .45em #ffcd78a6);opacity:0;transition:opacity .6s .25s}
+.tale .edge{position:absolute;inset:-.2em;width:calc(100% + .4em);height:calc(100% + .4em);overflow:visible;fill:none;opacity:0;transition:opacity .6s .25s}
 .tale .edge rect{width:100%;height:100%;rx:1.85em;stroke:#ffcf85;stroke-width:.2em;stroke-linecap:round;stroke-dasharray:var(--f) 200;transition:stroke-dasharray 1.3s cubic-bezier(.35,0,.15,1)}
 .tale[data-step="1"] .edge,.tale[data-step="2"] .edge{opacity:1;transition:opacity .2s}
 .tale .slip{position:absolute;left:6%;right:6%;top:calc(100% - 1.8em);height:calc(var(--rows)*2.7em + 2.9em);border-radius:0 0 1.4em 1.4em;overflow:hidden;background:linear-gradient(#152870,#11205c);box-shadow:inset 0 0 0 1px #aabeff29,0 1.6em 3.2em -1.2em #000316cc;transition:height .7s cubic-bezier(.22,1,.36,1)}
@@ -591,3 +591,16 @@ main>section:focus{outline:none}
 footer>div:last-child{row-gap:24px}.link::after{inset:-9px 0}.logo::after,footer .logo::after{inset:-7px 0}
 }
 .limit .scenario{text-wrap:balance}
+
+/* Lighter to scroll on phones: the countdown's glow is a wider soft line (no live filter), and shadows are shorter. */
+@keyframes fadeIn{from{opacity:0}}
+.edge .glow{stroke-opacity:.26}
+.tale .edge .glow{stroke-width:.72em}
+.waitCard .edge .glow{stroke-width:2.2cqi}
+@media(max-width:810px){
+ .paper{box-shadow:0 18px 30px -18px #13318138}
+ #wallet #phone{box-shadow:0 0 0 1px #3a4052,var(--edge,0) 0 0 #aeb5c5,calc(var(--edge,0px) * 1.5) 0 0 #50576a,0 18px 30px -16px #0d215d6b}
+ .waitCard,.tale-in{will-change:transform}
+}
+/* One page fades into the next (each page's head turns it on, early enough for Chrome) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}

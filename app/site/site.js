@@ -11,7 +11,7 @@ const ic=k=>platforms[k]||`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true
 const logo=()=>`<a href="#top" class="logo"><i>${mark}</i>Ecrin</a>`
 const notice=()=>T('Public beta · Code not audited','Bêta publique · Code non audité')
 const get=()=>T('Get Ecrin','Obtenir Ecrin')
-const shot=name=>window.previewMedia?.screens?.[(fr?'fr':'en')+name] || `/site/screens/${fr?'fr':'en'}/${name}.webp`
+const shot=name=>window.previewMedia?.screens?.[(fr?'fr':'en')+name] || `/site/screens/${fr?'fr':'en'}/${name}.webp?v=2`
 
 // Each capture includes the system bars. Only the hardware stays above the fade.
 const device=content=>`<span class="glass"><span class="displayMask">
@@ -47,7 +47,7 @@ function tale(){
  <div class="card"><img class="art" src="/site/card-mona.webp" alt="" decoding="async"><span class="brand">${mark}Safe</span>
  <div class="big first"><b>72 h</b><span>${T('to change your mind','pour changer d’avis')}</span></div>
  <div class="big rest"><b>${T('$1,500<small>.00</small>','1 500<small>,00 $</small>')}</b><div class="facts">${fact('',T('Delay','Délai'),'72 h')}<span class="swap">${fact('f1',T('Ready in','À libérer dans'),T('2 d 23 h','2 j 23 h'))}${fact('f2',T('Ready in','À libérer dans'),'21 h')}${fact('f3',T('Daily limit','Limite / jour'),T('None','Aucune'))}</span></div></div></div>
- <svg class="edge"><rect pathLength="100"/></svg>
+ <svg class="edge"><rect class="glow" pathLength="100"/><rect pathLength="100"/></svg>
  </div></div>`
 }
 function render(){
@@ -455,7 +455,7 @@ function showTime(){
   clock.innerHTML=`<div class="journal">
    <div class="dateline"><span>${T('Example','Exemple')}</span><span>${T('Monday · 9 am','Lundi · 9 h')}</span></div>
    <div class="waitCard"><img src="/site/card-orbit.webp" alt="" decoding="async">
-    <svg class="edge" aria-hidden="true"><rect pathLength="100"/></svg>
+    <svg class="edge" aria-hidden="true"><rect class="glow" pathLength="100"/><rect pathLength="100"/></svg>
     <span class="brand">${mark}Safe</span>
     <div class="interval"><span></span><span></span></div>
     <div class="windowLabel"></div>
@@ -582,5 +582,22 @@ const pinSize=new ResizeObserver(entries=>{
 })
 render()
 
+// Questions open and close smoothly. The browser's own <details> stays in charge, so it works without this too.
+document.addEventListener('click',e=>{
+ const summary=e.target.closest('details>summary')
+ if(!summary||e.defaultPrevented||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const box=summary.parentElement
+ e.preventDefault()
+ const from=box.offsetHeight,opening=!box.open||box.classList.contains('closing')
+ box._move?.cancel()
+ box.classList.toggle('closing',!opening)
+ box.open=true
+ const line=box.offsetHeight-box.clientHeight
+ const to=opening?box.offsetHeight:summary.offsetHeight+line
+ box.style.overflow='clip'
+ const move=box._move=box.animate([{height:from+'px'},{height:to+'px'}],{duration:opening?340:260,easing:'cubic-bezier(.22,1,.36,1)'})
+ const done=()=>{if(box._move!==move)return;box._move=null;box.style.overflow='';if(!opening)box.open=false;box.classList.remove('closing')}
+ move.onfinish=done
+})
 setInterval(tick,1000)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})

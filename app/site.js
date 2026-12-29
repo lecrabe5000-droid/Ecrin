@@ -372,3 +372,21 @@
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) show(e.target); }, { rootMargin: "-45% 0px -45% 0px" });
   steps.forEach((s) => io.observe(s)); show(steps[0]);
 })();
+
+// Questions open and close smoothly. The browser's own <details> stays in charge, so it works without this too.
+document.addEventListener('click',e=>{
+ const summary=e.target.closest('details>summary')
+ if(!summary||e.defaultPrevented||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const box=summary.parentElement
+ e.preventDefault()
+ const from=box.offsetHeight,opening=!box.open||box.classList.contains('closing')
+ box._move?.cancel()
+ box.classList.toggle('closing',!opening)
+ box.open=true
+ const line=box.offsetHeight-box.clientHeight
+ const to=opening?box.offsetHeight:summary.offsetHeight+line
+ box.style.overflow='clip'
+ const move=box._move=box.animate([{height:from+'px'},{height:to+'px'}],{duration:opening?340:260,easing:'cubic-bezier(.22,1,.36,1)'})
+ const done=()=>{if(box._move!==move)return;box._move=null;box.style.overflow='';if(!opening)box.open=false;box.classList.remove('closing')}
+ move.onfinish=done
+})
