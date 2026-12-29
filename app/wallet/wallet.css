@@ -2874,7 +2874,6 @@ html .coin.img.ld { background: linear-gradient(90deg, var(--s2), var(--s3), var
    fade is hidden while home is moved by a page (see settleHome): a moving parent unpins it and it covered the rows. */
 .home :is(.tab-body .arow, .add-tok, .tabs) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .home::after { transition: opacity .25s ease; }
-body:is(.stacked, .settling) .home::after { opacity: 0; transition: none; }
 /* 0.22.5: recovery-phrase boxes are one surface: the word field inside each box has no fill or edge of its own
    (the filled-input style was winning on specificity and drew a box inside every box) */
 html:root[data-theme] .words.words.words.words.words label input[data-w][data-w][data-w]:not([type="checkbox"]):not([type="radio"]) { height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; outline: none !important; }
@@ -5582,7 +5581,7 @@ html:root svg g.orb-on.orb-on.orb-on.orb-on { stroke: none !important; fill: non
 .btn, .srow, .sx-card, .preset, .chip { transition-duration: var(--m-quick); transition-timing-function: var(--m-ease); }
 /* While a page or sheet slides, its frosted glass is paused (iPhone recomputes the blur on every frame of the slide),
    and comes back the moment it stops. The glass stays tinted meanwhile, so nothing visibly jumps. */
-html.moving #panel .phead, html.moving #tb > *, html.moving #panel .sheet-bk { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.moving #panel .phead, html.moving #tb > nav, html.moving #tb > .tb-swap, html.moving #panel .sheet-bk { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.moving :is(.aura, .hero)::before, body.stacked :is(.aura, .hero)::before, html.moving .home .am-art, body.stacked .home .am-art { animation-play-state: paused !important; }
 /* Reduce Motion (iPhone settings): everything becomes a short fade, nothing travels or spins */
 @media (prefers-reduced-motion: reduce) {
@@ -7287,6 +7286,18 @@ html:root[data-theme] .pq:not(#z) { margin: 0; border-radius: 0; background: non
 .pq-tl { padding-left: 54px; } .pq-tl::before { left: 39px; } .pq-acts { padding: 6px 0 14px; } .act-live { gap: 0; }
 .hv-x { display: grid; gap: 3px; width: 100%; margin: 14px 0 6px; padding: 12px 0; border: 0; background: none; color: var(--ink); font: 500 16px/1.35 var(--font); text-align: left; cursor: pointer; } .hv-x small { color: var(--muted); font: 400 14.5px/1.4 var(--font); }
 .hv .nb { white-space: nowrap; } .set-sig small { text-wrap: balance; }
+
+/* ===== Coming back to Home (0.30.223): its glow and bottom fade stay put while it moves (popup.js, holdHome) ===== */
+@property --hy { syntax: "<length>"; inherits: false; initial-value: 0px; } @property --hh { syntax: "<length>"; inherits: false; initial-value: 800px; }
+#root > .home, #root > .home::after, #root > .home > .aura { --hy: inherit; --hh: inherit; } /* (handed only to the two layers that need them: the rest of Home isn't restyled) */
+html:root body.held #root { will-change: transform; }
+html:root:root[data-theme] body.held .home::after { top: calc(var(--hy) + var(--hh) - 84px - env(safe-area-inset-bottom, 0px)) !important; bottom: auto !important; }
+html:root:root[data-theme="dark"] body.held #root .aura:not(#z) { top: var(--hy) !important; bottom: auto !important; height: var(--hh) !important; }
+/* the page leaves with its shadow: past the edge by the shadow's own width */
+html:root:root[data-theme]:not([data-fp-dash="1"]) #panel:not(.in) .pane:not(.as-sheet):not(.grow) { transform: translate3d(calc(100% + 52px), 0, 0); }
+/* the bottom bar is part of Home: it goes and comes back with it */
+.tb.under { translate: calc(-1 * min(24vw, 116px)); transition: translate 400ms cubic-bezier(.32, .72, 0, 1); } .tb.with-home { animation: tb-home 340ms cubic-bezier(.32, .72, 0, 1) backwards; } @keyframes tb-home { from { translate: calc(-1 * min(24vw, 116px)); } }
+@media (prefers-reduced-motion: reduce) { .tb.under { translate: none; transition: none; } .tb.with-home { animation: none; } }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

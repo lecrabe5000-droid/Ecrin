@@ -16,6 +16,7 @@ import { SOL_USDC } from "../../app/config-tokens.js";
 import { AMOUNTS, setText, askText } from "../../app/alert-amount.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
+import { heldMap } from "./held.js";
 import { bioEnable, bioUnlock, bioName, bioPossible, bioForget, bioSettle } from "./bio.js";
 import { sealKeys, openKeys, parseKey, keysFor, COLORS, b58 } from "./accounts.js";
 import { translate, trText, LANGS } from "./i18n.js";
@@ -698,16 +699,29 @@ function bgDraw(which, draw) {
     requestAnimationFrame(() => { bgPending = false; const q = [...BG_Q]; BG_Q.clear(); for (const [w, d] of q) bgDrawNow(w, d); }); };
   if (wait > 16) setTimeout(run, wait); else run();
 }
+// …but it is brought up to date behind the page, once the page is at rest and nobody is touching the screen, without
+// rolling its numbers: when you come back, Home is already right, and nothing changes in front of you.
+let behindT = 0, typedT = -1e9; const fingerDown = () => performance.now() - touchT < 600 || performance.now() - typedT < 1500;
+document.addEventListener("input", () => { typedT = performance.now(); }, { capture: true, passive: true });
+function homeBehind(ms = 500) {
+  clearTimeout(behindT); behindT = setTimeout(() => (globalThis.requestIdleCallback || ((f) => f()))(() => {
+    if (!S.panel || S.screen !== "home" || S.fly || document.hidden) return;
+    if (S.pg || S.scrubbing || fingerDown() || S.panel.step === "sending") return homeBehind(700);
+    if (viewSig(homeView()) !== S.homeSig) quietHome();
+  }, { timeout: 1500 }), ms);
+}
+/** Home drawn as it is now, with no number rolling: for when it isn't what you're looking at. */
+function quietHome() { S.silent = true; try { render(); } finally { S.silent = false; } }
 function bgDrawNow(which, draw) {
   const box = document.getElementById(which), a = document.activeElement;
   if (!box) return draw();
   // Home fully covered by a page: no redraw nobody can see. Closing the page brings Home up to date (closePanel).
-  if (which === "root" && !FULL && S.screen === "home" && S.panel && !S.fly && document.querySelector("#panel.in > .pane:not(.as-sheet)")) return;
+  if (which === "root" && !FULL && S.screen === "home" && S.panel && !S.fly && document.querySelector("#panel.in > .pane:not(.as-sheet)")) return homeBehind();
   if (a && box.contains(a) && a.matches(TEXT_FIELD)) { BG_LATER.set(which, draw); return; }
   const vals = [...box.querySelectorAll(TEXT_FIELD)].filter((f) => "value" in f && f.value !== f.defaultValue)
     .map((f) => { const sel = fieldSel(f); return { sel, i: [...box.querySelectorAll(sel)].indexOf(f), v: f.value }; });
   const foc = a && a !== document.body && box.contains(a) ? (() => { const sel = fieldSel(a); return { sel, i: [...box.querySelectorAll(sel)].indexOf(a) }; })() : null;
-  draw();
+  S.quiet = which === "panel"; try { draw(); } finally { S.quiet = false; }
   for (const x of vals) { const f = box.querySelectorAll(x.sel)[x.i]; if (f && f.value !== x.v && f.value === f.defaultValue) f.value = x.v; }
   if (vals.length) needSync(); // the button that waits for that text comes back with it
   if (foc && (!document.activeElement || document.activeElement === document.body)) { const el = box.querySelectorAll(foc.sel)[foc.i]; if (el && !el.disabled) el.focus({ preventScroll: true }); }
@@ -1026,7 +1040,7 @@ function syncTabbar() {
   const P = S.panel, el = document.getElementById("panel"), cur = P ? P.p : "home";
   // hidden on pages, under a sheet, next to a page's own button, and while the phone's keyboard is up
   const show = S.screen === "home" && !S.typing && (!P || (atTab() && !el.querySelector(":scope > .sheet, :scope > .pane:not(.pg-g) .pfoot")));
-  if (show && tb.hidden && !tb.classList.contains("enter")) { tb.classList.add("back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in"), 420); }
+  if (show && tb.hidden && !tb.classList.contains("enter")) { tb.classList.add(S.barHome ? "with-home" : "back-in"); clearTimeout(tb._bi); tb._bi = setTimeout(() => tb.classList.remove("back-in", "with-home"), 420); }
   // a page opening covers the bar as it arrives; from a tab, the bar sinks away with that tab
   clearTimeout(tb._go); tb.classList.remove("under", "sink"); tb.inert = !show;
   if (!show && !tb.hidden && S.pg && S.screen === "home" && !S.typing) { tb.classList.add(S.pg.kind === "home" ? "under" : "sink"); tb._go = setTimeout(() => { tb.hidden = true; tb.classList.remove("under", "sink"); }, S.pg.kind === "home" ? PG.in : 170); return; }
@@ -1055,7 +1069,7 @@ function openTab(p) {
 function leaveTab() {
   keepTab(); const el = $("#panel"); S.panel = null; S.pstack = []; S.cardFrom = null; S.closeGen = (S.closeGen || 0) + 1; document.activeElement?.blur?.();
   el.classList.remove("in", "tabbed", "sheeted"); el.innerHTML = ""; document.body.classList.remove("stacked"); keepCard(null); guardScreen(); syncTabbar(); newScreen();
-  requestAnimationFrame(() => { if (!S.panel && S.screen === "home" && viewSig(homeView()) !== S.homeSig) render(); });
+  requestAnimationFrame(() => { if (!S.panel && S.screen === "home" && viewSig(homeView()) !== S.homeSig) quietHome(); });
 }
 /** Tapping the Safe on Home: its strip opens out into the full card, in one movement. Moves and clips only. */
 function growCard(el) {
@@ -1476,7 +1490,7 @@ function render() {
     S.pxTxt ||= {}; const num = (t) => Number(String(t).replace(/\D/g, ""));
     root.querySelectorAll("[data-pk]").forEach((el) => {
       const k = el.dataset.pk + curCode(), t = el.textContent, was = S.pxTxt[k]; S.pxTxt[k] = t;
-      if (!was || was === t || !/\d/.test(t) || num(was) === num(t)) return;
+      if (S.silent || !was || was === t || !/\d/.test(t) || num(was) === num(t)) return;
       el.classList.add(num(t) > num(was) ? "tk-up" : "tk-dn"); rollDigits(el, was);
     });
   }
@@ -1486,7 +1500,7 @@ function render() {
     for (const [key, sel] of Object.entries(ROLL_SEL)) {
       const el = root.querySelector(sel); if (!el) continue;
       const txt = el.textContent;
-      if (S.rollPrev[key] && S.rollPrev[key] !== txt && /\d/.test(txt) && !el.classList.contains("sk")) rollDigits(el, S.rollPrev[key]);
+      if (!S.silent && S.rollPrev[key] && S.rollPrev[key] !== txt && /\d/.test(txt) && !el.classList.contains("sk")) rollDigits(el, S.rollPrev[key]);
       S.rollPrev[key] = txt;
     }
   }
@@ -3294,7 +3308,7 @@ async function checkPending() {
   if (changed) { local.set({ pendingTx: S.pendingTx }); refresh(); loadActivity(); }
 }
 setInterval(() => { const P = S.panel; if (P?.step === "sending" && P.mo?.t0 && !P.moSlow && performance.now() - P.mo.t0 > 20500) { P.moSlow = true; patchPanel(); } }, 1000);
-setInterval(() => { if (!document.hidden && pendingNow().length) checkPending().then(() => { if (S.panel?.p === "hist") return document.activeElement?.matches?.("[data-actq]") ? 0 : renderPanel(); if (S.tab === "activity" && S.screen === "home" && !S.panel) bgDraw("root", () => S.screen === "home" && !S.panel && render()); }); }, 6000);
+setInterval(() => { if (!document.hidden && pendingNow().length) checkPending().then(() => { if (S.panel?.p === "hist") return document.activeElement?.matches?.("[data-actq]") ? 0 : bgDraw("panel", () => S.panel?.p === "hist" && renderPanel()); if (S.tab === "activity" && S.screen === "home" && !S.panel) bgDraw("root", () => S.screen === "home" && !S.panel && render()); }); }, 6000);
 function pendingRows() {
   const list = pendingNow(); if (!list.length) return "";
   const t = Date.now();
@@ -3423,18 +3437,30 @@ function goBack() {
 // Home's bottom fade is pinned to the screen, but while home slides (it moves with a transform) browsers pin it to the
 // page instead, so it jumps up over the first token rows: a blank or faded strip until the slide ends. body.stacked
 // and body.settling hide it while home is moved, and it fades back once home is still.
-function settleHome() { const b = document.body; clearTimeout(S.settleT); b.classList.add("settling"); S.settleT = setTimeout(() => b.classList.remove("settling"), 460); }
+// So while Home is moved (or could be), its glow and its fade are placed by hand exactly where the screen had them, and
+// handed back in one frame once Home is still: nothing jumps, nothing fades, nothing is redrawn when you come back.
+// (its scroll and height are noted as they change: reading them during a tap would hold the page's first frame)
+let homeY = 0, homeH = 0;
+const homePin = () => { const R = document.getElementById("root"); R.style.setProperty("--hy", `${homeY}px`); R.style.setProperty("--hh", `${homeH || R.clientHeight}px`); };
+new ResizeObserver((x) => { homeH = x[0].contentRect.height; if (document.body.classList.contains("held")) homePin(); }).observe(document.getElementById("root"));
+function holdHome() { clearTimeout(S.settleT); if (S.screen !== "home" || wide()) return; homePin(); document.body.classList.add("held"); }
+function freeHome() {
+  clearTimeout(S.settleT); const b = document.body; if (!b.classList.contains("held") || (S.panel && b.classList.contains("stacked"))) return;
+  const R = document.getElementById("root"); R.style.setProperty("transition", "none", "important"); b.classList.remove("held"); void R.offsetWidth; R.style.removeProperty("transition");
+}
+const settleHome = (ms = 380) => { clearTimeout(S.settleT); S.settleT = setTimeout(freeHome, ms); };
+document.addEventListener("scroll", (e) => { if (e.target?.id !== "root") return; homeY = Math.max(0, e.target.scrollTop); if (document.body.classList.contains("held")) homePin(); }, { passive: true, capture: true });
 function closePanel() { moving(); requestAnimationFrame(newScreen); pgEnd(); if (S.earnNet != null) earnLeave(); if (atTab()) return leaveTab(); $("#panel").classList.remove("tabbed"); if (S.panel?.mo && (S.panel.step === "sending" || S.panel.step === "done")) S.moLast = S.panel; S.pstack = []; if (S.panel?.step === "done" && (S.panel.p === "protect" || S.panel.p === "withdraw" || S.panel.p === "released")) S.fly = S.panel.p; const el = $("#panel"); el.classList.remove("in"); document.body.classList.remove("stacked"); settleHome(); S.panel = null; S.slideT = performance.now(); guardScreen();
   // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
-  const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
-  syncTabbar(); // the bottom bar rises back in under the page leaving, at once, not after Home's update
+  const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, S.pgSwiped ? 0 : 380);
+  S.barHome = pgOn(); syncTabbar(); S.barHome = false; // the bottom bar comes back with Home, under the page leaving, at once
   // Home is brought up to date only once the slide is under way: doing it in the same instant held the first frames,
   // and on a phone the slide then looked like a cut. (Once started, the slide runs on its own while home updates.)
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (S.panel || gen !== S.closeGen) return; // another page opened meanwhile: it renders itself
     // if nothing on home changed, keep it as it is instead of rebuilding it mid-slide (a rebuild re-decodes every logo)
     if (S.screen === "home" && !S.fly && S.homeSig && viewSig(homeView()) === S.homeSig) { syncTabbar(); return; }
-    render();
+    if (S.fly) render(); else quietHome();
   })); }
 // Layout that depends on what an element contains ("a row holding a switch", "a page with the keypad"). CSS :has()
 // did this, but with 80 such rules every change anywhere made the browser re-check them all. Instead these classes
@@ -3478,6 +3504,7 @@ const viewSig = (h) => String(h).replace(/-?\d+(\.\d+)?ms/g, "").replace(/ (intr
 // value, cursor and focus; elements that didn't change keep their animations and listeners.
 function morph(a, b) {
   if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b.cloneNode(true)); return; }
+  if (a.__bound && (a.dataset.act !== b.dataset.act || a.hasAttribute("data-hold") !== b.hasAttribute("data-hold"))) { a.replaceWith(b.cloneNode(true)); return; } // its gesture belongs to the old button
   if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
   const active = a === document.activeElement;
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(active && name === "value")) a.removeAttribute(name);
@@ -3496,7 +3523,7 @@ function patchPanel() {
   const views = { send: sendView, protect: moveView, withdraw: moveView, swap: swapView, bridge: bridgeView, payreq: payreqView, earn: earnView, acctEdit: acctEditView, receive: receiveView };
   const view = views[P.p]; if (!view) return renderPanel();
   const tmp = document.createElement("div"); tmp.innerHTML = view(); translate(tmp, S.lang);
-  const next = pane.cloneNode(false); next.append(...tmp.childNodes); morph(pane, next);
+  const next = pane.cloneNode(false); next.append(...tmp.childNodes); morph(pane, next); el._sig = null;
   stepIn(pane, P);
   const shNow = el.querySelector(".sheet"), shWant = sheetOf(P);
   if (!!shNow !== !!shWant) return renderPanel();
@@ -3561,9 +3588,11 @@ function patchTok() {
   const el = $("#panel"), pane = el.querySelector(".pane"), P = S.panel;
   if (!P || P.p !== "tok" || !pane || S.holdPanel || el.querySelector(".sheet")) return renderPanel();
   const tmp = document.createElement("div"); tmp.innerHTML = `${pane.querySelector(":scope > .pane-grab") ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : ""}${tokenView()}`; translate(tmp, S.lang);
-  const next = pane.cloneNode(false); next.append(...tmp.childNodes); morph(pane, next);
+  const next = pane.cloneNode(false); next.append(...tmp.childNodes); morph(pane, next); el._sig = null;
   bindTokChart(el); depth(el);
 }
+/** The open page with fresh data: nothing is touched if nothing you see changed. */
+function softPanel() { const q = S.quiet; S.quiet = true; try { renderPanel(); } finally { S.quiet = q; } }
 function renderPanel(enter = false) {
   globalThis.__pm?.("p0");
   if (S.holdPanel && !enter) { S.panelDirty = true; return; } // a moment is playing on this page: redraw right after it
@@ -3575,6 +3604,19 @@ function renderPanel(enter = false) {
   if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
+  // The same page at the same step (a switch, a tab in it, fresh numbers): only what changed is touched, so pictures don't
+  // reload, a switch glides and your place is kept. Fresh numbers that change nothing touch nothing. Pages with words or
+  // keys, moments that play (sealing) and a field being typed in are drawn whole, as before.
+  const sig = FULL ? null : viewSig(body), skey = `${P.p}:${P.step}:${P.whoDone ? 1 : 0}:${P.mode || ""}:${stepPhase(P)}`, live = el.querySelector(":scope > .pane:not(.pg-g)");
+  if (sig && live && !enter && !P.fresh && !S.pgDir && el._P === P && el._skey === skey && !P.sealing && !P.seal && !PG_SECRET.test(P.p) && !el.querySelector(":scope > .sheet, .seal-ghost") && !sheetOf(P) && (S.quiet || !live.contains(document.activeElement) || !document.activeElement.matches(TEXT_FIELD))) {
+    if (S.quiet && el._sig === sig) return;
+    const old = P.openedAt && performance.now() - P.openedAt > 2300; if (old) live.classList.remove("trace", "fresh");
+    const tmp = document.createElement("div"); tmp.innerHTML = (live.querySelector(":scope > .pane-grab") ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : "") + body; translate(tmp, S.lang);
+    const next = live.cloneNode(false), y = live.scrollTop, kf = keepFocus(el); next.append(...tmp.childNodes); morph(live, next); kf(); needSync(); el._sig = sig;
+    keepCard(el); bindHolds(el); depth(el); fieldFade(el, P); bindTokChart(el); if (P.p === "worth") bindChart(el); if (P.p === "vault") vtSync(live, y);
+    requestAnimationFrame(() => { if (live.isConnected) live.classList.toggle("fits", live.scrollHeight - live.clientHeight < 4); }); return;
+  }
+  el._sig = sig; el._P = P; el._skey = skey;
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
   // A coin's page grows out of the row you tapped (the home screen stays where it is); other pages slide in.
@@ -3592,7 +3634,7 @@ function renderPanel(enter = false) {
   if (enter) el.classList.toggle("tabbed", atTab(P));
   if (enter && atTab(P)) { el.classList.add("in"); document.body.classList.remove("stacked", "grow-open"); growCard(el); syncTabbar(); }
   else if (enter) S.slideT = performance.now();
-  if (enter && !atTab(P)) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
+  if (enter && !atTab(P)) requestAnimationFrame(() => { if (S.panel !== P) return; holdHome(); el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
   globalThis.__pm?.("p:pre");keepCard(el);bindHolds(el); depth(el); fieldFade(el, P); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el); globalThis.__pm?.("p:hooks");
   if (cross) sealCross(el, P, cross); else if (ghost) el.append(ghost); // a redraw in the middle of the fade: it carries on
   if (P.seal && P.step === "done") { if (!P.sealDone) markHas(); /* the page's final layout, before the diamond is placed on it */ if (P.sealDone) sealPose(420); else if (P.sealing) sealPose(P.sealMs || 0); else sealPlay(P); }
@@ -4568,7 +4610,7 @@ function wdFeeTxt(N) {
   if (!c || (Date.now() - c.at > 30_000 && !c.busy)) {
     S.wdFee[k] = { ...(c || {}), busy: true, at: c?.at || 0 };
     ENG.opFee().then((v) => { S.wdFee[k] = { v, at: Date.now() }; }, () => { S.wdFee[k] = { err: true, at: Date.now() }; })
-      .then(() => { if (S.panel?.p === "withdraw" && S.panel.step === "review") renderPanel(); });
+      .then(() => { if (S.panel?.p === "withdraw" && S.panel.step === "review") softPanel(); });
   }
   if (c?.err) return "Fee estimate unavailable";
   if (c?.v == null) return `<span class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>`;
@@ -4714,7 +4756,7 @@ function vaultView() {
   const prot = recent.find((e) => e.t === "protect" && e.n && Date.now() - e.at < 120_000);
   // …and gone on time while the screen stays open: one redraw when the first of them is due to leave
   const ends = [prot && prot.at + 120_000, ...done.map((e) => e.at + 600_000)].filter(Boolean);
-  clearTimeout(S.vtGone); if (ends.length) S.vtGone = setTimeout(() => { if (S.panel?.p === "vault") renderPanel(); }, Math.max(200, Math.min(...ends) - Date.now() + 200));
+  clearTimeout(S.vtGone); if (ends.length) S.vtGone = setTimeout(() => { if (S.panel?.p === "vault") softPanel(); }, Math.max(200, Math.min(...ends) - Date.now() + 200));
 
   // ---- assets, by coin
   const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.noPx = g.noPx !== false && i.usd == null; g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
@@ -5015,7 +5057,7 @@ const HELP_QA = [
   ["Someone offered help in my messages", "That isn't Ecrin. We never message you first, and never ask for your recovery phrase or private key."],
 ];
 function helpView() {
-  if (!S.links) loadLinks().then(() => S.panel?.p === "help" && renderPanel());
+  if (!S.links) loadLinks().then(() => S.panel?.p === "help" && softPanel());
   const L = S.links || {};
   return `${phead("Help & support")}
   <div class="help">
@@ -5319,7 +5361,7 @@ async function discoverMain(manual = false) {
   if (manual) toast("Looking for accounts with activity…");
   try {
     const have = new Set((S.accts || DEF_ACCTS).filter((a) => a.kind === "hd").map((a) => a.i));
-    const found = await usedIndexes(PHRASE, { web3, ethers, main: "both", onStep: (k) => { S.discoverAt = k; if (S.panel?.p === "accts") renderPanel(); } });
+    const found = await usedIndexes(PHRASE, { web3, ethers, main: "both", onStep: (k) => { S.discoverAt = k; if (S.panel?.p === "accts") softPanel(); } });
     const add = found.filter((k) => !have.has(k));
     if (add.length) {
       const n = (S.accts || DEF_ACCTS).length;
@@ -5330,7 +5372,7 @@ async function discoverMain(manual = false) {
     // after an import (automatic), no red error: Settings → Accounts shows a quiet note and the button to search again
     S.discIncomplete = !!found.incomplete;
   } catch (_) { if (manual) toast("Couldn't check right now. Try again in a minute.", "err"); }
-  S.discovering = false; S.discoverAt = 0; if (S.panel?.p === "accts") renderPanel(); else render();
+  S.discovering = false; S.discoverAt = 0; if (S.panel?.p === "accts") softPanel(); else render();
 }
 /** The swap ids of a coin from the coin list (one per network Ecrin swaps on), learning each token's details. */
 async function brIdsOf(c) {
@@ -5370,7 +5412,7 @@ const actions = {
   "tb-home": () => { if (S.panel) return closePanel(); $("#root").scrollTo({ top: 0, behavior: "smooth" }); },
   "bx-more": () => { const P = S.panel; if (!P) return; P.qOpen = !P.qOpen; renderPanel(); },
   "tb-go": (el) => openTab(el.dataset.p),
-  speed: async (el) => { const P = S.panel; P.speed = el.dataset.v; haptic("select"); patchPanel(); try { const e = await eng(); P.reserve = await e.reserve(P.asset, P.speed); renderPanel(); } catch (_) {} },
+  speed: async (el) => { const P = S.panel; P.speed = el.dataset.v; haptic("select"); patchPanel(); try { const e = await eng(); P.reserve = await e.reserve(P.asset, P.speed); softPanel(); } catch (_) {} },
   palert: async (el) => { S.palerts = { ...(S.palerts || {}), [el.dataset.cg]: Number(el.dataset.v) }; await local.set({ palerts: S.palerts }); paSyncMove(el.dataset.cg, Number(el.dataset.v)); renderPanel(); checkPriceAlerts(); },
   "palert-notify": async () => {
     try { await Notification.requestPermission(); } catch (_) {}
@@ -5897,7 +5939,7 @@ const actions = {
       if (!tokSafeOk(k, xt.mint)) return toast(`The Safe can't hold ${P.u} on ${NETS[k].name} yet.`, "info");
       await useNet(k); openPanel("protect", { a: `tok:${mint.toLowerCase()}` }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel();
     }
-    await useNet(k); openPanel(p, { a }); if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(a); renderPanel(); } },
+    await useNet(k); openPanel(p, { a }); if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(a); softPanel(); } },
   "tk-net": (el) => { const P = S.panel; if (!P || P.p !== "tok") return; P.sel = el.dataset.k; P.netPop = false; renderPanel(); },
   "tk-netpop": () => { const P = S.panel; if (!P || P.p !== "tok") return; P.netPop = !P.netPop; renderPanel(); },
   "mkt-all": () => { S.mktAll = !S.mktAll; render(); },
@@ -5911,7 +5953,7 @@ const actions = {
     const cur = S.panel, keep = cur?.keep || (cur?.p === "send" && cur.to ? { to: cur.to, whoDone: cur.whoDone } : null); await useNet(el.dataset.n);
     // Send keeps who you were sending to, if that address works on the coin's network.
     const k2 = keep && (await eng()).isAddress(keep.to.trim()) ? keep : {};
-    S.panel = null; openPanel(el.dataset.p, { a: el.dataset.a, ...k2 }); if (el.dataset.p !== "receive" && el.dataset.p !== "withdraw") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); } },
+    S.panel = null; openPanel(el.dataset.p, { a: el.dataset.a, ...k2 }); if (el.dataset.p !== "receive" && el.dataset.p !== "withdraw") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); softPanel(); } },
   grp: (el) => { S.open = { ...(S.open || {}), [el.dataset.u]: !S.open?.[el.dataset.u] }; render(); },
   wn: (el) => { S.wn = Number(el.dataset.n); render(); },
   "book-pick": (el) => { S.panel.to = el.dataset.a; renderPanel(); },
@@ -6111,7 +6153,7 @@ const actions = {
   "br-go": () => bridgeNow(),
   "br-again": () => { const P = S.panel; Object.assign(P, { step: "form", err: null, sig: null, mo: null, seal: false, sealDone: false, got: null, link: null, late: false, partial: false, refunded: false, quote: null }); renderPanel(); bridgeQuoteSoon(0); },
   "br-gas": () => brGasSheet(S.panel),
-  "swap-sol": async () => { await useNet(SWAP_NET); openPanel("swap", { jup: true }); const e = await eng(); S.panel.reserve = await e.reserve("native"); renderPanel(); },
+  "swap-sol": async () => { await useNet(SWAP_NET); openPanel("swap", { jup: true }); const e = await eng(); S.panel.reserve = await e.reserve("native"); softPanel(); },
   "ap-ok": async (el) => {
     const R = S.req; if (!R || R.busy || Date.now() < (R.armAt || Infinity)) return;
     if (S.updP) { R.busy = true; render(); await Promise.race([S.updP, new Promise((ok) => setTimeout(ok, 2500))]); R.busy = false; if (S.req !== R) return; }
@@ -6256,7 +6298,7 @@ const actions = {
     if (p === "swap" && S.panel) { if (S.panel.p === "bridge" && S.panel.step === "form") return; openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who }); } // (always the one Swap, from any page)
     else if (S.panel && p !== S.panel.p) { pushPanel(p); S.panel = { p, step: "form", asset: el.dataset.a || "native", amount: "", to: "", k: el.dataset.k, ...who }; renderPanel(); }
     else openPanel(p, { a: el.dataset.a, k: el.dataset.k, ...who });
-    if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); }
+    if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); softPanel(); }
     if (p === "all" || p === "vault" || p === "rules") loadAll();
     if (p === "sites" || p === "wc") loadDapps();
   },
@@ -6285,7 +6327,7 @@ const actions = {
   "pr-view": () => { const P = S.panel; S.panel = null; S.pstack = []; openPanel("vault"); void P; },
   "pr-activity": () => ntActivity(),
   "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; S.allWait = new Set(netKeys()); S.allSlow = new Set(); render(); refresh(); loadAll(); if (S.panel) renderPanel(); }, // (the Safe page shows it's loading again at once)
-  asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); renderPanel(); },
+  asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); softPanel(); },
   "fx-sw": () => {
     const P = S.panel, a = P.p === "earn" ? "native" : P.asset; if (!fiatOk(a)) return;
     P.fiat = !P.fiat; if (P.fiat) coinToFiat(P, a); else if (P.amount && !P.pct) P.amount = trimNum(Number(P.amount), A(a).dec); // back to the coin: its usual decimals
@@ -6329,7 +6371,7 @@ const actions = {
     await txRun(async () => { const r = await openSafeEverywhere(P.kind || "strong"); P.opened = r; }, null, { t: "vault" });
     if (P.opened?.done?.length > 1) toast(P.opened.skipped.length ? `Your Safe is open on ${P.opened.done.length} networks. ${P.opened.skipped.map((k) => NETS[k].name).join(", ")} opens with your first deposit there.` : "Your Safe is open on every network.", "win");
     // Opened from Protect: carry straight on to protecting, no detour through a done screen.
-    if (back === "protect" && S.panel === P && P.step === "done") { P.step = "form"; if (!(P.opened?.done?.length > 1)) toast("Your Safe is open", "win"); const e = await eng(); P.reserve = await e.reserve(P.asset); renderPanel(); }
+    if (back === "protect" && S.panel === P && P.step === "done") { P.step = "form"; if (!(P.opened?.done?.length > 1)) toast("Your Safe is open", "win"); const e = await eng(); P.reserve = await e.reserve(P.asset); softPanel(); }
   },
   "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return;
     if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); renderPanel(); return; } if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
@@ -6360,7 +6402,7 @@ const actions = {
       P.at = 9; if (S.panel === P) renderPanel(); haptic("success");
       S.vault = (await e.vault().catch(() => null)) || S.vault; await logActivity({ t: "vault" }); S.all = null; loadAll();
       toast(`Your ${coName(P.k)} Safe is open`, "win");
-      if (S.panel === P) { S.panel = null; openPanel("protect", { a: P.a || "native" }); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); }
+      if (S.panel === P) { S.panel = null; openPanel("protect", { a: P.a || "native" }); S.panel.reserve = await e.reserve(S.panel.asset); softPanel(); }
     } catch (x) { P.cs = "kind"; P.err = (await eng()).explain?.(x)?.message || x.message; if (S.panel === P) renderPanel(); }
   },
   "co-net": (el) => { const P = S.panel; P.k = el.dataset.n; P.err = P.msg = null; renderPanel(); },
@@ -6437,7 +6479,7 @@ const actions = {
   },
   "wd-pick": (el) => { const P = S.panel; P.to = el.dataset.a; renderPanel(); },
   "wd-back": () => { const P = S.panel; P.step = null; renderPanel(); },
-  "safe-go": async (el) => { el.disabled = true; await useNet(el.dataset.n); openPanel(el.dataset.p); if (el.dataset.p === "protect") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); } },
+  "safe-go": async (el) => { el.disabled = true; await useNet(el.dataset.n); openPanel(el.dataset.p); if (el.dataset.p === "protect") { const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); softPanel(); } },
   "buy-pick": async (el) => { const k = el.dataset.n; BUY.coin = el.dataset.a === "usdc" ? "usdc" : "native"; if (k !== S.net) await useNet(k); renderPanel(); },
   "buy-coin": (el) => { BUY.coin = el.dataset.v === "usdc" ? "usdc" : "native"; renderPanel(); },
   "buy-tab": (el) => { BUY.tab = el.dataset.v === "sell" ? "sell" : "buy"; renderPanel(); },
@@ -6463,7 +6505,7 @@ const actions = {
     if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; }
     await useNet(r.net);
     openPanel("send", { a: "native", to: r.deposit, amount: r.crypto != null ? String(r.crypto) : "", payLabel: "MoonPay sale", tag: r.depositTag || "" });
-    const e = await eng(); S.panel.reserve = await e.reserve("native"); renderPanel();
+    const e = await eng(); S.panel.reserve = await e.reserve("native"); softPanel();
   },
   "ramp-hide": async (el) => { const r = (S.ramp || []).find((x) => x.ext === el.dataset.ext); if (r) r.status = "hidden-completed"; await local.set({ ramp: S.ramp }); render(); },
   "earn-open": (el) => { earnKeep(); openPanel("earn", { k: el.dataset.n }); },
@@ -6535,7 +6577,7 @@ const actions = {
     await eng(); refresh(); loadAll(); loadActivity(); loadSeries();
   },
   net: async (el) => { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; S.drawChart = true; closePanel(); await eng(); loadActivity(); refresh(); loadSeries(); },
-  "row-send": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); loadActivity(); await refresh(); } openPanel("send", { a: el.dataset.a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); renderPanel(); },
+  "row-send": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); loadActivity(); await refresh(); } openPanel("send", { a: el.dataset.a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); softPanel(); },
   "act-tiny": () => { S.actTiny = !S.actTiny; paintActivity(); },
   tab: async (el) => { if (S.tab !== el.dataset.t) { S.tabT0 = performance.now(); S.tabSynced = false; } S.tab = el.dataset.t; render(); if (S.tab === "activity") loadActivity(); },
   "range-next": async () => { const o = ["1", "7", "30", "365"]; S.range = o[(o.indexOf(S.range) + 1) % o.length]; await local.set({ range: S.range }); render(); loadSeries(); },
@@ -6783,12 +6825,13 @@ document.addEventListener("input", (e) => {
   const under = (G) => {
     if (G.inner || !pgOn()) return; pgEnd(); const el = document.getElementById("panel"), prev = S.pstack?.at(-1), k = prev?.snap;
     if (prev) { if (!k || k.hid !== S.hide) return; G.dim = document.createElement("i"); G.dim.className = "pg-d"; G.pane.classList.add("pg-top"); pgGhost(el, k.el, k.y); el.append(G.dim); G.un = k.el; }
-    else if (S.screen === "home") { G.un = document.getElementById("root"); G.home = true; }
+    else if (S.screen === "home") { G.un = document.getElementById("root"); G.home = true; holdHome(); const tb = document.getElementById("tb"); if (tb?.hidden) { clearTimeout(tb._go); tb.hidden = false; tb.classList.add("under"); G.tb = tb; } }
   };
   const follow = (G, f, tr = "none") => { if (!G.un) return; f = Math.min(1, Math.max(0, f));
     G.un.style.setProperty("transition", tr, "important"); G.un.style.setProperty("transform", `translate3d(${(-PG.back * (1 - f)).toFixed(2)}%, 0, 0)`, "important");
+    if (G.tb) { G.tb.style.transition = tr.replace("transform", "translate"); G.tb.style.translate = `${(-Math.min(innerWidth * PG.back / 100, 116) * (1 - f)).toFixed(1)}px`; }
     const o = (PG.dim * (1 - f)).toFixed(3); if (G.dim) { G.dim.style.transition = tr.replace("transform", "opacity"); G.dim.style.opacity = o; } else { const p = document.getElementById("panel"); p.style.setProperty("--pg-t", tr === "none" ? "none" : tr.replace("transform", "opacity")); p.style.setProperty("--pg-d", o); } };
-  const clear = (G) => { if (!G.un) return; G.un.style.removeProperty("transition"); G.un.style.removeProperty("transform"); if (G.dim) { G.dim.remove(); G.un.remove(); G.pane.classList.remove("pg-top"); } else { const p = document.getElementById("panel"); p.style.removeProperty("--pg-t"); p.style.removeProperty("--pg-d"); } };
+  const clear = (G) => { if (!G.un) return; if (G.tb) { G.tb.style.transition = G.tb.style.translate = ""; if (S.panel) { G.tb.hidden = true; G.tb.classList.remove("under"); } } G.un.style.removeProperty("transition"); G.un.style.removeProperty("transform"); if (G.dim) { G.dim.remove(); G.un.remove(); G.pane.classList.remove("pg-top"); } else { const p = document.getElementById("panel"); p.style.removeProperty("--pg-t"); p.style.removeProperty("--pg-d"); } };
   const reset = (pane) => { if (!pane) return; pane.style.transition = ""; pane.style.transform = ""; pane.style.boxShadow = ""; };
   document.addEventListener("touchstart", (e) => {
     g = null; if (e.touches.length !== 1) return; const t = e.touches[0], panel = document.getElementById("panel");
@@ -6826,10 +6869,10 @@ document.addEventListener("input", (e) => {
     if (G.kind === "back" && G.pane) {
       const w = G.pane.clientWidth, vx = vel(G, 1), dx = Math.max(0, G.dx);
       const go = (dx > w * 0.4 && vx > -0.1) || (vx > 0.35 && dx > 30); // past ~40 % (not being pulled back), or flicked
-      const left = go ? w - dx : dx, v0 = left > 1 ? ((go ? vx : -vx) * 1000) / left : 0, d = go ? 0.3 : 0.36;
-      G.pane.style.transition = `transform ${d}s ${springEase(v0, d)}, box-shadow ${d}s`; G.pane.style.transform = go ? `translate3d(${w}px, 0, 0)` : "translate3d(0, 0, 0)";
+      const left = go ? w + 52 - dx : dx, v0 = left > 1 ? ((go ? vx : -vx) * 1000) / left : 0, d = go ? 0.3 : 0.36;
+      G.pane.style.transition = `transform ${d}s ${springEase(v0, d)}, box-shadow ${d}s`; G.pane.style.transform = go ? `translate3d(${w + 52}px, 0, 0)` : "translate3d(0, 0, 0)";
       follow(G, go ? 1 : 0, `transform ${d}s ${springEase(v0, d)}`); if (go) haptic("light");
-      setTimeout(() => { if (go) { S.pgSwiped = true; try { goBack(); } finally { S.pgSwiped = false; } } requestAnimationFrame(() => { clear(G); reset(G.pane); }); }, go ? 280 : 360);
+      setTimeout(() => { if (go) { S.pgSwiped = true; try { goBack(); } finally { S.pgSwiped = false; } } requestAnimationFrame(() => { if (G.home && !S.panel) G.un.style.setProperty("transition", "none", "important"); clear(G); reset(G.pane); if (G.home && !S.panel) freeHome(); }); }, go ? 300 : 360);
     }
     if (G.kind === "tabs" && Math.abs(G.dx) > 60 && Math.abs(v) > 0.15) {
       const tabs = [...document.querySelectorAll('.home .hx-tabs [data-act="tab"]')], cur = tabs.findIndex((b) => b.getAttribute("aria-selected") === "true"), nx = tabs[cur + (G.dx < 0 ? 1 : -1)];
@@ -7146,7 +7189,7 @@ async function openPay(pay) {
   if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; }
   await useNet(pay.k);
   openPanel("send", { a: pay.a, to: pay.to, amount: pay.amount || "", payLabel: pay.label });
-  const e = await eng(); S.panel.reserve = await e.reserve(pay.a); renderPanel();
+  const e = await eng(); S.panel.reserve = await e.reserve(pay.a); softPanel();
 }
 /** The link for a request: Solana Pay on Solana, EIP-681 on EVM networks, a plain address on Tron. */
 function payLink(k, a, amount, label) {
@@ -7417,7 +7460,7 @@ async function rampPoll() {
     else if (/failed/i.test(d.status)) toast(`Your MoonPay ${r.kind === "sell" ? "sale" : "purchase"} didn't go through${d.failure ? `: ${d.failure}` : ""}. MoonPay will email you.`, "err");
     else if (r.kind === "sell" && r.deposit && was !== d.status && /waitingForDeposit/i.test(d.status)) toast(`To finish your sale, send ${amt} to MoonPay`, "info");
   }
-  if (changed) { await local.set({ ramp: S.ramp }); render(); if (S.panel?.p === "buy") renderPanel(); }
+  if (changed) { await local.set({ ramp: S.ramp }); render(); if (S.panel?.p === "buy") softPanel(); }
 }
 /** A purchase or sale in words, for the home card. */
 function rampText(r) {
@@ -8137,11 +8180,15 @@ const brAssets = () => {
 const brSym = (id) => (brC(id) === "usdc" ? "USDC" : brC(id) === "usdt" ? "USDT" : brIsTok(id) ? brT(id)?.sym || "Token" : NETS[brK(id)].unit);
 const brDec = (id) => { if (brIsTok(id)) return Number.isInteger(brT(id)?.dec) ? brT(id).dec : 18; if (brC(id) !== "native") return 6; const f = NETS[brK(id)].fam; return f === "sol" || f === "sui" ? 9 : f === "tron" ? 6 : f === "btc" ? 8 : 18; };
 /** What you hold of it, in coins (Wallet side only: the Safe's coins stay in the Safe). */
+// What the wallet holds of each network's own coin and USDC: counted once for the whole list, not once per coin in it.
+// Matched by its exact name: with no ETH on Arbitrum, the next thing there (ARB) must never pass for ETH.
+let heldNow = null;
+const ownHeld = () => { if (!heldNow) { heldNow = heldMap(worth().items); queueMicrotask(() => { heldNow = null; }); } return heldNow; };
 const brHeld = (id) => {
   const k = brK(id), c = brC(id);
   if (c === "usdt") { const t = (S.extra || []).find((x) => x.k === k && x.symbol === "USDT"); return t ? tokAmt(t) : 0; }
   if (brIsTok(id)) { const t = (S.extra || []).find((x) => x.k === k && sameAddr(x.mint, c)); return t ? tokAmt(t) : 0; }
-  const it = worth().items.find((i) => i.k === k && (c === "usdc" ? i.a === "usdc" : i.a !== "usdc")); return it ? it.chq || 0 : 0;
+  return ownHeld().get(`${k}:${c === "usdc" ? "usdc" : "native"}`) || 0;
 };
 const brPx = (id) => (brC(id) === "native" ? S.prices[NETS[brK(id)].cg]?.usd : brIsTok(id) ? S.tokPx?.[id] ?? brT(id)?.px ?? null : 1);
 // Typing the swap amount in your currency: one coin in it (null with no price), offered unless the coin already is that money.
@@ -8908,7 +8955,7 @@ async function openTokPage(t) {
     if (j.image && safeImg(j.image)) { S.tokLogos = { ...(S.tokLogos || {}), [`${t.k}:${String(t.mint).toLowerCase()}`]: safeImg(j.image) }; local.set({ tokLogos: S.tokLogos }); }
     S.prices[j.id] = { ...(S.prices[j.id] || {}), ...(j.usd != null ? { usd: j.usd } : {}), usd_24h_change: j.usd_24h_change, usd_market_cap: j.usd_market_cap, usd_24h_vol: j.usd_24h_vol };
     renderPanel();
-    if ((await loadSeriesFor(j.id)) && S.panel === P) renderPanel();
+    if ((await loadSeriesFor(j.id)) && S.panel === P) softPanel();
   } catch (_) {}
 }
 function tokenView() {
@@ -9196,7 +9243,7 @@ function loadPeople(force) {
   (async () => {
     const list = [];
     for (const k of rescueNets()) { try { const e = await v2Eng(k); for (const x of await e.v2.findMine(ACCT.evm.address)) list.push({ k, owner: String(x.owner), as: x.as }); } catch (_) { /* skipped for now */ } }
-    S.people = { at: Date.now(), list }; S.peopleBusy = false; if (S.panel?.p === "vault") renderPanel(); else if (!S.panel) render();
+    S.people = { at: Date.now(), list }; S.peopleBusy = false; if (S.panel?.p === "vault") softPanel(); else if (!S.panel) render();
   })();
 }
 /** Your own Safe v2, when something needs you: a rescue moving it, an heir's claim, or the "Still here?" reminder. */
