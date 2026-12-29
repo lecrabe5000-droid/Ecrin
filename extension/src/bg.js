@@ -131,7 +131,7 @@ async function evmRpc(net, method, params) {
 
 async function handleEvm(origin, method, params) {
   const sites = await getSites(), site = sites[origin], p = await pub();
-  // Only the networks of the chosen mode (Settings → Networks): a site never reaches mainnet while you're on Testnet.
+  // Only the networks of the chosen mode (Settings → Mainnet or Testnet): a site never reaches mainnet while you're on Testnet.
   const mode = await getMode(), EVMS = evmOfMode(mode), byChain = (id) => EVMS.find((n) => n.chainId === Number(id));
   const net = byChain(site?.chainId) || EVMS[0];
   const connected = okSite(site, "evm", mode, p?.evm);
@@ -204,7 +204,7 @@ async function handleSol(origin, method, params) {
       if (!connected) throw err(4100, "Connect Ecrin Wallet to this site first.");
       if (method === "signTransactions") {
         const chain = String(params?.chain || solChainFor(mode));
-        if (solIsMain(chain) !== (mode === "main")) throw err(4100, mode === "main" ? "Ecrin Wallet is on Mainnet. Switch Settings → Networks to Testnet for test networks." : "Ecrin Wallet is on Testnet. Switch Settings → Networks to Mainnet for Solana mainnet.");
+        if (solIsMain(chain) !== (mode === "main")) throw err(4100, mode === "main" ? "Ecrin Wallet is on Mainnet. Switch to Testnet in Settings for test networks." : "Ecrin Wallet is on Testnet. Switch to Mainnet in Settings for Solana mainnet.");
         if (!Array.isArray(params?.txs) || !params.txs.length) throw err(-32602, "No transaction to sign.");
         if (params.txs.length > 8 || params.txs.some((t) => !Array.isArray(t) || t.length > 1232 || t.some((x) => !Number.isInteger(x) || x < 0 || x > 255))) throw err(-32602, "That transaction is malformed or too large.");
         return approve({ fam: "sol", kind: "soltx", origin, site: await siteInfo(origin), txs: params.txs, send: !!params.send, chain });
@@ -283,7 +283,7 @@ chrome.alarms.onAlarm.addListener(async (a) => {
 // to it in that mode. Otherwise it sees no wallet, and has to ask.
 const tell = (origin, s, mode, pub) => { if (s.evm) broadcast(origin, "evm", "accountsChanged", okSite(s, "evm", mode, pub?.evm) ? [pub.evm] : []); if (s.sol) broadcast(origin, "sol", "accounts", okSite(s, "sol", mode, pub?.sol) ? [pub.sol] : []); };
 chrome.storage.onChanged.addListener(async (ch, area) => {
-  // Settings → Networks changed: connected sites move to that mode's first network.
+  // Settings → Mainnet or Testnet changed: connected sites move to that mode's first network.
   if (area === "local" && ch.netMode) {
     const sites = await getSites(), mode = await getMode(), first = evmOfMode(mode)[0], p = await pub();
     for (const [origin, s] of Object.entries(sites)) if (s.evm) { s.chainId = first.chainId; broadcast(origin, "evm", "chainChanged", hex(first.chainId)); }

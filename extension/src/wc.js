@@ -1,7 +1,7 @@
 // WalletConnect for Ecrin Wallet on phones: connect to any website or app that shows a WalletConnect QR code.
 // Loaded only when used. Every request a site makes goes through the same approval screen as the browser extension
 // (the exact preview of what leaves your wallet, phishing checks), and is answered back through WalletConnect.
-// The networks offered follow Settings → Networks: mainnet, or Solana Devnet and the EVM test networks.
+// The networks offered follow Settings → Mainnet or Testnet: mainnet, or Solana Devnet and the EVM test networks.
 import { Core } from "@walletconnect/core";
 import { WalletKit } from "@reown/walletkit";
 import { buildApprovedNamespaces, getSdkError } from "@walletconnect/utils";
@@ -44,7 +44,7 @@ export function toResult(method, out) {
 export async function startWC({ solAddr, evmAddr, onProposal, onRequest, onChange, getMode = () => "test" }) {
   const core = new Core({ projectId: WC_PROJECT });
   const kit = await WalletKit.init({ core, metadata: { name: "Ecrin Wallet", description: "A wallet with a Safe nobody can rush.", url: "https://ecrinprotocol.app", icons: ["https://ecrinprotocol.app/icon2-192.png"] } });
-  // Worked out for each new connection, so it follows Settings → Networks at that moment.
+  // Worked out for each new connection, so it follows Settings → Mainnet or Testnet at that moment.
   const supportedNow = () => { const mode = getMode(), evmChains = evmOfMode(mode).map((n) => `eip155:${n.chainId}`), sol = mode === "main" ? SOL_MAIN_CAIP : SOL_DEV_CAIP; return {
     ...(solAddr ? { solana: { chains: [sol], methods: SOL_METHODS, events: [], accounts: [`${sol}:${solAddr}`] } } : {}),
     ...(evmAddr ? { eip155: { chains: evmChains, methods: EVM_METHODS, events: ["accountsChanged", "chainChanged"], accounts: evmChains.map((c) => `${c}:${evmAddr}`) } } : {}),

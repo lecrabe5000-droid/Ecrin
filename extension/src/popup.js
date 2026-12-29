@@ -350,7 +350,7 @@ const DEF_ACCTS = [{ id: "hd0", kind: "hd", i: 0, name: "Account 1", c: 0 }];
 const SUI_OF = new WeakMap(); // (worked out once per account: it's asked for on every redraw)
 const suiOf = (A) => { if (!A?.sui) return null; let a = SUI_OF.get(A.sui); if (!a) SUI_OF.set(A.sui, a = suiAddress(ed25519.getPublicKey(A.sui))); return a; };
 const suiKeyHex = (k) => bech32.encode("suiprivkey", bech32.toWords(Uint8Array.of(0, ...k)));
-// Networks, like any major wallet: Mainnet (real money) or Testnet, chosen in Settings → Networks. Testnet stays the
+// Networks, like any major wallet: Mainnet (real money) or Testnet, chosen in Settings → Mainnet or Testnet. Testnet stays the
 // default until mainnet launches; DEFAULT_MODE flips it.
 // The iPhone App Store build (native/build-www.mjs with ECRIN_STORE=1) is mainnet only, with no test features and no
 // exchange features (Swap, Bridge, Buy) until their licensing is settled. TestFlight builds keep everything.
@@ -648,8 +648,15 @@ function fieldSel(el) {
 // A redraw keeps keyboard focus on the button you were on (a chart range, a switch, a tab), if it's still there.
 function keepFocus(box) {
   const a = document.activeElement;
-  if (!a || a === document.body || !box.contains(a) || a.matches(TEXT_FIELD)) return () => {};
+  if (!a || a === document.body || !box.contains(a)) return () => {};
   const sel = fieldSel(a), i = [...box.querySelectorAll(sel)].indexOf(a);
+  // The extension has a real keyboard: a field you're typing in keeps it when a price or a fee arrives, at the same spot
+  // in the text. (On a phone it isn't given back: that would bring the keyboard up again.)
+  if (a.matches(TEXT_FIELD)) {
+    if (!IS_EXT && !FULL) return () => {};
+    const P = S.panel, k = `${P?.p}:${P?.step || ""}`, at = a.selectionStart, end = a.selectionEnd, v = a.value;
+    return () => { const Q = S.panel; if (`${Q?.p}:${Q?.step || ""}` !== k || (document.activeElement && document.activeElement !== document.body && box.contains(document.activeElement))) return; const b = box.querySelectorAll(sel)[i]; if (!b || b.disabled || b.readOnly) return; b.focus({ preventScroll: true }); try { if (b.value === v) b.setSelectionRange(at, end); else b.setSelectionRange(b.value.length, b.value.length); } catch (_) {} };
+  }
   return () => { if (document.activeElement && document.activeElement !== document.body && box.contains(document.activeElement)) return; const b = box.querySelectorAll(sel)[i] || box.querySelector(sel); if (b && !b.disabled) b.focus({ preventScroll: true }); };
 }
 // Updates that arrive in the background (balances, prices, tokens, Safe readings) are drawn together, at most once a
@@ -1166,7 +1173,7 @@ const I_DICE = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16
 async function betCheck(host) {
   const { betWait = {} } = await local.get("betWait"), left = (betWait[host] || 0) - Date.now();
   const text = `<div class="care-host">${esc(host)}</div>` + careP(left > 0 ? `You chose to wait before connecting. ${Math.ceil(left / 60000)} min left.` : "You asked Ecrin to warn you about betting sites. Take 10 minutes before connecting? If you still want to, it'll be one tap.");
-  const c = await choose({ icon: I_DICE, title: left > 0 ? "Still waiting on this one" : "This looks like a betting site", text, safe: left > 0 ? "Keep waiting" : "Wait 10 minutes", go: "Connect anyway", fine: "Betting-site warnings are on. Change it in Settings → Safety." });
+  const c = await choose({ icon: I_DICE, title: left > 0 ? "Still waiting on this one" : "This looks like a betting site", text, safe: left > 0 ? "Keep waiting" : "Wait 10 minutes", go: "Connect anyway", fine: "Betting-site warnings are on. Change it in Settings → Safety and limits." });
   if (c === "go") return true;
   if (left <= 0) { betWait[host] = Date.now() + 600_000; await local.set({ betWait }); }
   return false;
@@ -1319,7 +1326,7 @@ function rollDigits(el, prev) {
  *  the keypad, an account); "light" for opening and ordinary buttons; "medium" when you commit (Confirm, Cancel a
  *  withdrawal); "heavy" when a hold-to-confirm completes; and the system's own success / warning / error patterns for
  *  outcomes. In the app they're the phone's real haptics; on Android's browser, short tuned vibrations; on an iPhone
- *  home-screen app (no vibration in Safari), the tick of a system switch. Settings → Haptics turns them off. */
+ *  home-screen app (no vibration in Safari), the tick of a system switch. Settings → Preferences → Haptics turns them off. */
 const HAPTIC = {
   select: { sel: 1, imp: "LIGHT", web: 6 }, light: { imp: "LIGHT", web: 9 }, edge: { imp: "LIGHT", web: 5 },
   medium: { imp: "MEDIUM", web: 16 }, heavy: { imp: "HEAVY", web: 26 },
@@ -1994,12 +2001,12 @@ function leaveBanner() {
 
 // ------------------------------------------------------------------ the full-screen wallet (Chrome extension, wide tab)
 // Home is one open page: the total, its line running across the whole window, your coins, and your Safe on the right.
-// Places (Safe, Explore, Activity, Settings) fill the page next to the slim menu; anything you do (send, swap, protect,
-// a coin's page) opens in a panel on the right, with the page dimmed behind it.
+// Places (Safe, Explore, Activity, Settings, a coin) fill the page next to the slim menu; anything you do (send, swap,
+// protect) opens in a window in the middle, sized to what's in it, with the page blurred behind it.
 const EXPAND = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
 const SIDE_IC = '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/></svg>';
-const deskPlace = (P) => !!P && /^(vault|search|hist|settings|set[A-Z]\w*)$/.test(P.p);
-/** The menu, the dimmed layer and the page kept behind a side panel: made once, outside what gets redrawn. */
+const deskPlace = (P) => !!P && /^(vault|search|hist|tok|settings|set[A-Z]\w*)$/.test(P.p);
+/** The menu, the dimmed layer and the page kept behind a window: made once, outside what gets redrawn. */
 function deskParts(box) {
   if (document.getElementById("rail")) return;
   const b = (tab, label, ic, at, cls = "") => `<button class="rl-b${cls}" ${tab ? `data-tab="${tab}"` : ""} ${at} aria-label="${label}"><span class="rl-i">${ic}</span><span class="rl-t" aria-hidden="true">${label}</span></button>`;
@@ -2008,26 +2015,39 @@ function deskParts(box) {
     <i></i>${sideOk() ? b("", "Side panel", SIDE_IC, 'data-act="open-side"') : ""}${b("settings", "Settings", I.gear, 'data-act="set-nav" data-p="setSec"')}</nav><div id="under" inert aria-hidden="true"></div><div id="dwdim" data-act="dw-out" aria-hidden="true"></div>`);
   translate(document.getElementById("rail"), S.lang);
 }
-/** Which menu entry is lit, and whether the page is dimmed behind a side panel. */
+/** Which menu entry is lit, and whether the page is dimmed behind a window. */
 function syncDesk() {
   if (!FULL) return; const H = document.documentElement, P = S.panel, side = wide() && P && !deskPlace(P);
   if (H.dataset.dwdim !== (side ? "1" : "")) H.dataset.dwdim = side ? "1" : "";
   const rail = document.getElementById("rail"); if (!rail) return;
-  const at = !P ? "home" : deskPlace(P) ? P.p : (S.pstack || []).findLast((x) => deskPlace(x))?.p || "home", cur = /^set/.test(at) ? "settings" : at;
+  const menu = (x) => deskPlace(x) && x.p !== "tok", at = !P ? "home" : menu(P) ? P.p : (S.pstack || []).findLast(menu)?.p || "home", cur = /^set/.test(at) ? "settings" : at;
   rail.classList.toggle("leaving", safePend().length > 0);
   rail.querySelectorAll("[data-tab]").forEach((x) => { const on = x.dataset.tab === cur; x.classList.toggle("on", on); if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
   if (!side) document.getElementById("under").replaceChildren();
 }
-/** Before a page is drawn: where it goes on a wide window (the whole page, a side panel, or a small menu). */
+/** Before a page is drawn: where it goes on a wide screen (the whole page, a window in the middle, or a small menu). */
 function deskMode(el, P, enter) {
   const H = document.documentElement, was = el.classList.contains("in") ? H.dataset.dwp || "" : "", m = !wide() ? "" : deskPlace(P) ? "place" : P.p === "accts" ? "menu" : "side";
   if (H.dataset.dwp !== m) H.dataset.dwp = m;
   if (was === "place" && m && m !== "place") {
     const pane = el.querySelector(".pane"), un = document.getElementById("under"), y = pane?.scrollTop || 0;
     if (pane && un) { const c = pane.cloneNode(true); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); un.className = el.className; un.replaceChildren(c); c.scrollTop = y; }
-    if (!enter && !pressReduced.matches) el.animate([{ opacity: 0, transform: "translateX(36px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    if (!enter && !pressReduced.matches) el.animate([{ opacity: 0, transform: "translateY(14px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2, .8, .2, 1)" });
   }
 }
+/** How wide the window is: Swap has its two sides next to each other, Send fits a whole address on one line. */
+const deskW = (P) => (P.p === "bridge" && (P.step || "form") === "form" ? 860 : P.p === "send" && (P.step || "form") === "form" ? 560 : P.p === "receive" || P.p === "payreq" ? 480 : 500);
+/** After a page is drawn in the window: it stands in the middle at the height of what's in it, and keeps its top while
+ *  something appears in it (a price, a warning), so nothing you're reading moves. A new page or step glides to its size. */
+function deskWin(el, P, from) {
+  if (document.documentElement.dataset.dwp !== "side") { el.style.removeProperty("--wt"); el._wk = null; return; }
+  const k = `${P.p}:${P.step || ""}:${stepPhase(P)}:${P.mode || ""}`, sheet = !!el.querySelector(":scope > .sheet"); el.classList.toggle("dw-sh", sheet); el.style.setProperty("--ww", `${deskW(P)}px`);
+  const set = () => { const h = el.offsetHeight, H = innerHeight; el.style.setProperty("--wt", `${Math.max(24, Math.min(el._wk === k && el._wt ? el._wt : Math.round((H - h) / 2), H - 24 - h))}px`); el._wt = parseFloat(el.style.getPropertyValue("--wt")); };
+  if (el._wk !== k) el._wt = 0; set(); el._wk = k;
+  if (!el._wo) { el._wo = new ResizeObserver(() => { if (document.documentElement.dataset.dwp === "side" && el._ws) el._ws(); }); el._wo.observe(el); } el._ws = set;
+  if (from && !pressReduced.matches) { const to = { width: el.offsetWidth, height: el.offsetHeight, top: el._wt }; if (Math.abs(from.height - to.height) + Math.abs(from.width - to.width) > 3) { const px = (o) => ({ width: `${o.width}px`, height: `${o.height}px`, top: `${o.top}px` }); el._wa?.cancel(); el._ws = null; el._wa = el.animate([px(from), px(to)], { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" }); el._wa.onfinish = el._wa.oncancel = () => { el._ws = set; }; } }
+}
+if (FULL) addEventListener("resize", () => { const el = $("#panel"); if (el?._ws && S.panel) { el._wt = 0; el._ws(); } });
 /** Every action worth its own page, on Home's right side. */
 function deskShortcuts() {
   const sc = [...(stakeNets().length ? [["Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["Buy", I.card, 'data-act="panel" data-p="buy"']]), ["Request", I.recv, 'data-act="home-req"'], ["Contacts", I.users, 'data-act="panel" data-p="contacts"'],
@@ -2107,13 +2127,13 @@ function deskFit(root) {
   S.dkSvg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none"><defs><linearGradient id="dwa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="dwa0"/><stop offset=".55" class="dwa1"/><stop offset="1" class="dwa2"/></linearGradient><linearGradient id="dwl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0" class="dwl">${fade}</linearGradient></defs><path class="dw-area" d="${d}L${W},${H}L0,${H}Z" fill="url(#dwa)"/><path class="dw-ln" d="${d}" stroke="url(#dwl)"/><line class="ch-x" x1="0" x2="0" y1="${yTop - 20}" y2="${H}"/></svg><i class="ch-pin"></i><span class="ch-tip"></span>`;
   box.innerHTML = S.dkSvg; bindChart(root);
 }
-/** Everything that happened, as its own place. */
-const histView = () => `${phead("Activity")}<div class="dw-hist">${activityList()}</div>`;
+/** Everything that happened, as its own place. On a wide screen: each day in its box, the search and the monthly report on the side. */
+const histView = () => `${phead("Activity")}<div class="dw-hist${wide() && S.activity?.length ? " two" : ""}">${activityList(wide())}</div>`;
 /** Settings on a wide window: the sections stay on the left, the one you're reading is on the right. */
 const SET_NAV = () => [["setSec", I.shield, "Security"], ["setAcc", I.users, "Accounts & apps"], ...(STORE ? [] : [["setNet", I.nodes, "Mainnet or Testnet"]]), ["setPref", I.sort, "Preferences"], ["setLook", I.spark, "Appearance"], ["setHelp", I.help, "Help & about"]];
 function deskSettings(body, p) {
   const st = (S.pstack || []).filter((x) => /^set/.test(x.p)), nav = SET_NAV(), keys = nav.map(([k]) => k), cur = keys.includes(p) ? p : [...st].reverse().find((x) => keys.includes(x.p))?.p || "setSec", root = keys.includes(p) && !st.some((x) => x.p !== "settings");
-  return `<div class="dw-set"><nav class="dw-set-l" aria-label="Settings"><h1>Settings</h1>${nav.map(([k, ic, l]) => `<button class="${k === cur ? "on" : ""}" data-act="set-nav" data-p="${k}" ${k === cur ? 'aria-current="page"' : ""}><span>${ic}</span>${l}</button>`).join("")}<small class="dw-ver">Version ${VERSION} · beta · not audited</small></nav><section class="dw-set-r${root ? " root" : ""}">${body}</section></div>`;
+  return `<div class="dw-set"><nav class="dw-set-l" aria-label="Settings"><h1>Settings</h1>${nav.map(([k, ic, l]) => `<button class="${k === cur ? "on" : ""}" data-act="set-nav" data-p="${k}" ${k === cur ? 'aria-current="page"' : ""}><span>${ic}</span>${l}</button>`).join("")}<small class="dw-ver">Version ${VERSION} · smart contracts not audited</small></nav><section class="dw-set-r${root ? " root" : ""}">${body}</section></div>`;
 }
 
 /** Each account's total, as last seen on its home screen (per Mainnet / Testnet), for the "All wallets" line. */
@@ -2607,7 +2627,9 @@ function searchRows(raw) {
   // "send" or "backup" means the button, "sol" means the coin: whichever starts with what you typed goes first
   const says = (l) => l.some((x) => [x[0], trText(x[0], "fr")].some((n) => { const t = plainTxt(n); return t === q || (t.startsWith(q) && !(best?.sc >= 80 && !small)); }) || (small && pt >= 1) || (say && srHit(typed, x) >= 1));
   const parts = netUp ? [netH, coinsH, manH, doH, setH] : vb || extra.length || says(acts) ? [doH, coinsH, manH, netH, setH] : says(sets) ? [setH, coinsH, doH, manH, netH] : people.length && people[0].k >= 3 && (small || !(best?.sc >= 80)) ? [manH, coinsH, doH, netH, setH] : [coinsH, manH, doH, netH, setH];
-  const body = pendSec + adH + parts.join("");
+  const all = adH + parts.join("");
+  // on a wide screen each group sits in its own box, like every other list there
+  const body = pendSec + (wide() ? all.replace(/(<h2 class="hx-h sr-h">[\s\S]*?<\/h2>)([\s\S]*?)(?=<h2 class="hx-h sr-h">|$)/g, '$1<div class="sr-bx">$2</div>') : all);
   return body || (waiting ? `<div class="ex-wait">${[1, 2, 3].map(() => `<div class="cl"><span class="coin sk"></span><span class="cl-t"><b class="sk">&nbsp;</b><small class="sk">&nbsp;</small></span></div>`).join("")}</div>` : `<div class="empty art">${emptyArt("search")}<b>No matches</b><span>Try another name or network.</span><button class="btn sm ghost" data-act="srch-clear">Clear search</button></div>`);
 }
 
@@ -3183,16 +3205,17 @@ function actRows(only) {
     tiny = rows.filter(speck).length; if (tiny && !S.actTiny) rows = rows.filter((r) => !speck(r));
   }
   const fold = tiny ? `<button class="hv-x" data-act="act-tiny"><span>${S.actTiny ? "Hide tiny deposits" : `${tiny} tiny ${tiny === 1 ? "deposit" : "deposits"} hidden`}</span><small>Often sent by scammers. Never copy an address from them.</small></button>` : "";
+  const boxed = !only && wide() && S.panel?.p === "hist";
   if (!rows.length) return q ? `<div class="empty art">${emptyArt("search")}<b>Nothing matches “${esc(q)}”</b><span>Try a name, an address or a site.</span></div>` : only ? "" : live + fold;
   let day = ""; S.actShown ||= {};
   return live + rows.slice(0, 120).map((row) => { const { e, title, ic, cls } = row, ix = `${e.at || 0}:${e.t}:${e.sig || e.n || ""}`.replace(/"/g, ""); S.actShown[ix] = row;
-    const d = dayLabel(e.at), head = d !== day && !only ? `<h2 class="hv-d">${d[0].toUpperCase() + d.slice(1)}</h2>` : ""; day = d;
+    const d = dayLabel(e.at), head = d !== day && !only ? `${boxed && day ? "</div>" : ""}<h2 class="hv-d">${d[0].toUpperCase() + d.slice(1)}</h2>${boxed ? `<div class="hv-bx">` : ""}` : ""; day = d;
     const N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit), val = valOf(e), usd = val != null ? actUsd(e) : null;
     const sign = cls === "out" ? "−" : cls === "in" ? "+" : "", cu = e.a === "usdc" ? "USDC" : unit;
     const right = e.t === "bridge" && e.amt ? `<b class="pos">${e.got != null ? `+${mask(shortN(e.got, e.toSym || e.sym))} ${esc(e.toSym || e.sym || "")}` : esc(e.toSym || e.sym || "")}</b><small>−${mask(shortN(String(e.amt).replace(/,/g, ""), e.sym))} ${esc(e.sym || "")}</small>`
       : val != null && e.t !== "bridge" ? `<b class="${cls === "in" ? "pos" : ""}">${val < 1e-6 ? "" : sign}${mask(shortN(val, unit))} ${esc(unit)}</b>${usd != null ? `<small>${mask(money(usd))}</small>` : ""}` : "";
     return `${head}<button class="hv ${cls}" data-act="txd" data-i="${ix}" style="--cc:${COIN_COL[cu] || "#9aa0b4"}">${actIco(e, cu, ic, cls)}<span class="hv-t"><b>${title.replace(/…(?=\S)/, "\u2060…\u2060")}</b><small>${when(e.at)}${e.k ? ` · ${esc(nname(N))}` : ""}</small></span>${right ? `<span class="hv-a" data-notr>${right}</span>` : ""}</button>`;
-  }).join("") + fold;
+  }).join("") + (boxed ? "</div>" : "") + fold;
 }
 // ------------------------------------------------------------------ monthly report
 const monthKey = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 7);
@@ -3331,12 +3354,13 @@ function pendingRows() {
     return `<div class="arow pend-r" data-act="ptx" data-h="${r.hash}" role="button" tabindex="0"><span class="pend-sp"><i class="spin"></i></span><span class="ar-t"><b>${esc(what)}</b><small>Pending · ${esc(N.name || "")} · ${mins ? `${mins} min` : "just now"}${r.mode === "speed" ? " · sped up" : ""}</small></span>
       ${r.mode === "cancel" ? "" : `<span class="pend-b"><button class="btn sm" data-act="tx-speed" data-h="${r.hash}">Speed up</button><button class="btn sm" data-act="tx-cancel" data-h="${r.hash}">Cancel</button></span>`}</div>`; }).join("")}</section>`;
 }
-function activityList() {
+function activityList(two = false) {
   // not loaded yet: shimmering rows, never "Nothing here yet" for someone who has history
   if (S.activity == null) return `${pendingRows()}<div class="sk-list">${[0, 1, 2, 3].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
   const list = S.activity || [];
   if (!list.length) return `${pendingRows()}${actLive() ? `<section class="hv-l">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
-  return `${pendingRows()}<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${(() => { const m = new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" }); return S.lang === "fr" ? `${m[0].toUpperCase()}${m.slice(1)} en cours` : `${m} so far`; })()}</small></span>${I.arrow}</button><label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label><section class="hv-l" id="actl">${actRows()}</section>`;
+  const rep = `<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${(() => { const m = new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" }); return S.lang === "fr" ? `${m[0].toUpperCase()}${m.slice(1)} en cours` : `${m} so far`; })()}</small></span>${I.arrow}</button>`, find = `<label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label>`, rows = `<section class="hv-l" id="actl">${actRows()}</section>`;
+  return two ? `<div class="dh-l">${pendingRows()}${rows}</div><aside class="dh-r">${find}${rep}</aside>` : `${pendingRows()}${rep}${find}${rows}`;
 }
 function paintActivity() {
   const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); return; }
@@ -3614,6 +3638,7 @@ function renderPanel(enter = false) {
   const el = $("#panel"), P = S.panel; guardScreen(); queueMicrotask(guardScreen); if (enter || P?.sheetFresh || S.pgDir) moving(); newScreen();
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
+  const win0 = FULL && !enter && el._wk && el.classList.contains("in") && document.documentElement.dataset.dwp === "side" ? { width: el.offsetWidth, height: el.offsetHeight, top: el._wt } : null;
   let body = ({ search: searchView, hist: histView, worth: worthView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
@@ -3657,6 +3682,7 @@ function renderPanel(enter = false) {
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), S.pg ? PG.in + 20 : 200); // (the keyboard comes up once the page is there)
   // a screen whose content fits never scrolls (no drift, no rubber band); re-checked on every redraw, so one that grows can
   // (checked just after the first frame is shown, so the measuring doesn't hold it)
+  if (FULL && wide()) deskWin(el, P, win0);
   if (FULL) { const H = document.documentElement, menu = pane && /^menu/.test(H.dataset.dwp || ""); if (menu) { el.style.setProperty("--mh", "60px"); el.style.setProperty("--mh", `${Math.ceil(pane.scrollHeight)}px`); } }
   if (pane) requestAnimationFrame(() => setTimeout(() => { if (!pane.isConnected) return; const fits = pane.scrollHeight - pane.clientHeight < 4; pane.classList.toggle("fits", fits); if (fits && pane.scrollTop) { pane.scrollTop = 0; pane.classList.remove("scrolled"); } }, 0));
   // A new step (form → review → sending → done) starts at the top, like a new screen: never half-scrolled, and the
@@ -3870,7 +3896,7 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 async function limitCheck(usd) {
   const G = S.guard; if (!G.daily || usd == null) return null;
   const { spent = {} } = await local.get("spent"), used = spent[todayKey()] || 0;
-  if (used + usd > G.daily) { bump("limit"); return `That's over your daily spending limit (${money(G.daily)}, ${money(Math.max(0, G.daily - used))} left today). Change it in Settings → Safety.`; }
+  if (used + usd > G.daily) { bump("limit"); return `That's over your daily spending limit (${money(G.daily)}, ${money(Math.max(0, G.daily - used))} left today). Change it in Settings → Safety and limits.`; }
   return null;
 }
 async function countSpend(usd) { if (usd == null) return; const { spent = {} } = await local.get("spent"), k = todayKey(); await local.set({ spent: { [k]: (spent[k] || 0) + usd } }); }
@@ -3906,7 +3932,7 @@ function safety() {
   const w = worth(), G = S.guard, vaults = (S.all || []).filter((r) => r.v).length;
   const share = w.total ? w.sav / w.total : 0, perms = (S.delegs || []).length;
   const items = [
-    { ok: !S.backup || S.backup.done, pts: 25, t: "Recovery phrase checked", tip: "Check your 12 words are written down", act: "panel", p: "backup" },
+    { ok: phraseChecked(), pts: 25, t: "Recovery phrase checked", tip: "Check your 12 words are written down", act: "panel", p: "backup" },
     { ok: vaults > 0, pts: 20, t: "Safe set up", tip: "Set up your Safe", act: "panel", p: "vault" },
     { ok: share >= 0.5, pts: 15, t: "Most of your money is in the Safe", tip: `Move more into your Safe (${Math.round(share * 100)}% now)`, act: "panel", p: "protect" },
     { ok: S.alertsOn, pts: 10, t: "Safe alerts on", tip: "Turn on Telegram or email alerts", act: "panel", p: "rules" },
@@ -3928,7 +3954,7 @@ function safetyCard() {
 function safetyView() {
   const { score, items } = safety(), G = S.guard;
   const lim = [0, 100, 250, 500, 1000, 5000], cool = [[0, "Off"], [60, "1 min"], [300, "5 min"], [900, "15 min"]], auto = [0, 10, 25, 50];
-  return `${phead("Safety")}
+  return `${phead("Safety and limits")}
     <div class="ss-hero"><span class="ss-ring lg" style="--v:${score}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"/><circle class="ss-p" cx="18" cy="18" r="15.5"/></svg><b>${score}</b></span>
       <span><b>${score >= 85 ? "Well protected" : score >= 55 ? "Getting there" : "At risk"}</b><small>Each step makes a drainer's job harder.</small></span></div>
     <section class="list">${items.map((i) => `<${i.ok ? "div" : `button data-act="${i.act}"${i.p ? ` data-p="${i.p}"` : ""}`} class="arow ss-i ${i.ok ? "ok" : ""}"><span class="ss-c">${i.ok ? I.check : ""}</span><span class="ar-t"><b>${esc(i.ok ? i.t : i.tip)}</b></span><span class="ss-pts">+${i.pts}</span></${i.ok ? "div" : "button"}>`).join("")}</section>
@@ -5048,7 +5074,7 @@ const setLookView = () => `${phead("Appearance")}<div class="set2"><div class="s
 function setPrefView() {
   const al = Object.values(S.palerts || {}).filter(Boolean).length;
   return `${phead("Preferences")}<div class="set2">${setGrp(`${setTo("currency", "", "Currency", S.cur || "USD")}${setTo("numbers", "", "Numbers", NUM_FACES.find(([k]) => k === S.nums.face)[1])}${setTo("setLang", "", "Language", S.lang === "fr" ? "Français" : "English")}${setTo("setLook", "", "Appearance", LOOKS.find(([t]) => t === S.theme)?.[1] || "")}`)}
-    ${setGrp(`${setTo("alerts", "", "Price alerts", al ? `${al} on` : "Off")}${setTo("notifs", "", "Notifications", notifOn() ? "On" : "Off")}${setSw("tog", "", "Sounds", S.sounds, 'data-k="sounds"')}${setSw("tog", "", "Haptics", S.haptics !== false, 'data-k="haptics"')}`)}
+    ${setGrp(`${setTo("alerts", "", "Price alerts", al ? `${al} on` : "Off")}${setTo("notifs", "", "Notifications", notifOn() ? "On" : "Off")}${setSw("tog", "", "Sounds", S.sounds, 'data-k="sounds"')}${IS_EXT ? "" : setSw("tog", "", "Haptics", S.haptics !== false, 'data-k="haptics"')}`)}
     ${setGrp(`${setSw("tog", "", "Show collectibles (NFTs)", S.showNfts, 'data-k="showNfts"')}${setSw("tog", "", "Hide balances of $1 or less", S.hideSmall, 'data-k="hideSmall"')}${setRow("tog", "", "Order coins by", S.order === "name" ? "Name" : "Value", 'data-k="order"')}`)}
 ${IS_EXT ? setGrp(`${setTo("setOpen", "", "Open Ecrin in", OPEN_T.find(([k]) => k === openIn(S.openIn))[1])}${!FULL ? setRow("open-full", "", "Full screen now", I.ext) : sideOk() ? setRow("open-side", "", "Side panel now", I.ext) : ""}`, "Chrome") : ""}</div>`;
 }
@@ -5115,8 +5141,8 @@ function bugView() {
 // What's new: shown once after an update (never on a fresh install), and any time from Settings → About.
 // Each item carries the version it arrived in: after an update, the card shows only what's newer than what you had.
 const NEWS = forStore([
-  ["Search everything", "Tap the compass in the bar at the bottom: coins, people, networks, actions and settings, found as you type.", "0.30.32"],
-  ["Feel every tap", "One set of haptics across the wallet: a tick when you pick something, a firmer tap when you confirm. Settings → Haptics turns them off.", "0.30.31"],
+  ["Search everything", "Tap the compass in the menu: coins, people, networks, actions and settings, found as you type.", "0.30.32"],
+  ...(IS_EXT ? [] : [["Feel every tap", "One set of haptics across the wallet: a tick when you pick something, a firmer tap when you confirm. Settings → Preferences → Haptics turns them off.", "0.30.31"]]), // (a computer has nothing to vibrate)
   ["Your net worth, in full", "Tap your balance: its line over a day, a week, a month or a year, your Wallet and Safe, and each coin's share.", "0.30.30"],
   ["Swipe between accounts", "Swipe your balance sideways to change account. The Accounts sheet now shows every account's balance.", "0.30.30"],
   ["Faster sending", "The people you send to most are one tap away, and Send tells you when the money will arrive.", "0.30.29"],
@@ -5136,16 +5162,16 @@ const NEWS = forStore([
   ["Type amounts in your currency", "Tap the ⇅ button under an amount to type it in dollars, euros or your own currency instead of the coin. The coin amount shows right under it, so you always know what moves."],
   ["Bitcoin and XRP", "Your recovery phrase now gives you a Bitcoin and an XRP address too: send and receive them next to your other coins."],
   ["Bridge any coin", "Move coins between networks and change them on the way: USDC on Base into SOL on Solana, or into Bitcoin."],
-  ["Import another wallet", "Settings → Accounts → Import a wallet: add another wallet's recovery phrase and get its account on every network, next to your own."],
+  ["Import another wallet", "Settings → Accounts & apps → Switch account → Import a wallet: add another wallet's recovery phrase and get its account on every network, next to your own."],
   ["Earn on your Safe", "Stake from your Safe: SOL with a Solana validator, ETH through Lido (on Hoodi for now). It stays inside your Safe the whole time, and when you unstake it can only come back there."],
   ["Buy with a card", "Buy SOL, ETH and USDC through MoonPay, straight into your Wallet. Test mode on Testnet; real purchases open with mainnet."],
   ["Cancel from the home screen", "Anything leaving your Safe now shows at the top of the home screen, with its countdown and a Cancel button. If it wasn't you, one tap stops it."],
   ["Your Safe on Sui", "The Safe now runs on Sui Testnet too: open it, protect SUI, and every withdrawal waits like on Solana and Ethereum."],
   ["Look-alike addresses caught", "If an address starts and ends like one you've used but differs in the middle, a common scam, Ecrin warns you in red before you send."],
-  ["Help & support", "Settings → Help & support: quick answers, and a way to reach a person on the Ecrin team."],
+  ["Help & support", "Settings → Help & about → Help & support: quick answers, and a way to reach a person on the Ecrin team."],
   ["Withdraw anywhere, after a last look", "Choose your Wallet or any address, then review the amount, the destination and when it can leave before the countdown starts."],
-  ["Report a problem", "Settings → Report a problem or an idea: it goes straight to the Ecrin team. Thank you to every tester."],
-  ["Safe alerts on your phone", "Settings → Notifications: a notification the moment a withdrawal starts, so you can cancel it in time."],
+  ["Report a problem", "Settings → Help & about → Report a problem or an idea: it goes straight to the Ecrin team. Thank you to every tester."],
+  ["Safe alerts on your phone", "Settings → Preferences → Notifications: a notification the moment a withdrawal starts, so you can cancel it in time."],
   ["Follow your money", "Every send, protect, withdrawal and swap now shows its journey live, then a receipt with the details."],
   ["Your Safe at a glance", "Anything leaving your Safe gets its own countdown ring and a big Cancel button, and the Safe keeps its history."],
   ["Every network in one place", "Tap the globe at the top of the home screen to see every network and what you hold on each."],
@@ -5155,8 +5181,8 @@ const NEWS = forStore([
   ["Steadier on busy networks", "When a network's main server is busy, Ecrin quietly switches to a backup, and tells you plainly if something needs a retry."],
   ["A calmer look", "Quieter Settings icons, the Ecrin mark on the welcome screen, and cleaner badges for tokens without a logo."],
   ["Late-night pause", "Between midnight and 6 AM, starting a withdrawal from your Safe first offers to sleep on it. You can always continue."],
-  ["Betting-site warning", "Turn it on in Settings → Safety: when a casino or betting site asks to connect, Ecrin suggests waiting 10 minutes first."],
-  ["Ecrin mode", "A third look in Settings → Appearance: deep Ecrin blue, white and ivory, with your coins in beige, white, grey and black."],
+  ["Betting-site warning", "Turn it on in Settings → Safety and limits: when a casino or betting site asks to connect, Ecrin suggests waiting 10 minutes first."],
+  ["Ecrin mode", "A third look in Settings → Preferences → Appearance: deep Ecrin blue, white and ivory, with your coins in beige, white, grey and black."],
   ["Calm price moves", "When a price updates, its digits roll and the figure warms gently toward green or red, then settles."],
   ["A living chart", "On a coin's page the line draws itself, and a slow pulse marks the latest price."],
   ["A cooldown you can watch", "The ring on a pending withdrawal drains continuously, and pull-to-refresh turns the Ecrin mark."],
@@ -5391,7 +5417,7 @@ async function discoverMain(manual = false) {
     if (add.length) {
       const n = (S.accts || DEF_ACCTS).length;
       S.accts = [...(S.accts || DEF_ACCTS), ...add.map((k, j) => ({ id: "hd" + k, kind: "hd", i: k, name: `Account ${k + 1}`, c: (n + j) % COLORS.length }))];
-      await saveAccts(); toast(`Found ${add.length} more account${add.length > 1 ? "s" : ""} with activity${found.incomplete ? ". Some networks didn't answer: you can search again in Settings → Accounts." : ""}`, "win");
+      await saveAccts(); toast(`Found ${add.length} more account${add.length > 1 ? "s" : ""} with activity${found.incomplete ? ". Some networks didn't answer: you can search again in Settings → Accounts & apps." : ""}`, "win");
     } else if (found.incomplete && manual) toast("Couldn't check every network. Try again in a minute.", "err");
     else if (manual) toast("No other accounts with activity on this phrase.");
     // after an import (automatic), no red error: Settings → Accounts shows a quiet note and the button to search again
@@ -5994,7 +6020,7 @@ const actions = {
     }
     const safeNets = netKeys().filter(canSafe);
     if (!safeNets.length) {
-      const why = ACCT?.only ? `This account only has ${ACCT.only === "sol" ? "a Solana" : ACCT.only === "evm" ? "an Ethereum" : "one network's"} address, and the Safe on mainnet needs an Ethereum address. Add an account from your recovery phrase in Settings → Accounts.` : `Base isn't among this account's networks (${netKeys().length} found, mode ${S.mode || DEFAULT_MODE}).`;
+      const why = ACCT?.only ? `This account only has ${ACCT.only === "sol" ? "a Solana" : ACCT.only === "evm" ? "an Ethereum" : "one network's"} address, and the Safe on mainnet needs an Ethereum address. Add an account from your recovery phrase in Settings → Accounts & apps.` : `Base isn't among this account's networks (${netKeys().length} found, mode ${S.mode || DEFAULT_MODE}).`;
       return toast(why, "err");
     }
     const w = worth(), best = w.items.filter((i) => canSafe(i.k) && i.chq > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0], nk = best?.k || safeNets[0];
@@ -6477,7 +6503,7 @@ const actions = {
   },
   "do-withdraw": async () => { const P = S.panel;
     if (S.guard.late && isLate() && !P.lateOk) {
-      const c = await choose({ icon: I.moon, title: "It's late.", text: careP("Your Safe will hold this until you're sure. If you still want it in the morning, it'll be here."), safe: "Sleep on it", go: "Start anyway", fine: "Shown between midnight and 6 AM. Change it in Settings → Safety." });
+      const c = await choose({ icon: I.moon, title: "It's late.", text: careP("Your Safe will hold this until you're sure. If you still want it in the morning, it'll be here."), safe: "Sleep on it", go: "Start anyway", fine: "Shown between midnight and 6 AM. Change it in Settings → Safety and limits." });
       if (c !== "go") { closePanel(); toast("Your Safe has it. Sleep well.", "win"); return; }
       P.lateOk = true;
     }
@@ -6527,7 +6553,7 @@ const actions = {
   // A sale: MoonPay gave the address to send to; Send opens filled in, and nothing leaves until you confirm
   "ramp-send": async (el) => {
     const r = (S.ramp || []).find((x) => x.ext === el.dataset.ext); if (!r?.deposit) return;
-    if (!netKeys().includes(r.net)) return toast("Switch to the network of this sale first (Settings → Networks).", "err");
+    if (!netKeys().includes(r.net)) return toast("Switch to the network of this sale first.", "err");
     if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; }
     await useNet(r.net);
     openPanel("send", { a: "native", to: r.deposit, amount: r.crypto != null ? String(r.crypto) : "", payLabel: "MoonPay sale", tag: r.depositTag || "" });
@@ -6586,7 +6612,7 @@ const actions = {
       refresh().then(() => { loadActivity(); loadAll(); });
     } catch (e) { txEvents.sent = null; txNote(P, "off"); if (S.panel === P) closePanel(); toast(errText(e), "err"); }
   },
-  // Settings → Networks: Mainnet or Testnet. The same network family stays selected where it can (Solana ↔ Solana).
+  // Settings → Mainnet or Testnet: Mainnet or Testnet. The same network family stays selected where it can (Solana ↔ Solana).
   "pw-eye": (el) => { const i = el.parentElement.querySelector("input"); const show = i.type === "password"; i.type = show ? "text" : "password"; el.innerHTML = show ? I.eyeOff : I.eye; el.setAttribute("aria-label", show ? "Hide password" : "Show password"); i.focus(); },
   "net-mode": async (el) => {
     const m = el.dataset.v; if (m === (S.mode || DEFAULT_MODE)) return;
@@ -7211,7 +7237,7 @@ function netByChain(id) { const e = Object.values(NETS).find((x) => x.fam === "e
 async function openPay(pay) {
   if (pay.fam === "evm" && !pay.k) return toast(`That payment is for a network Ecrin doesn't support yet (chain ${pay.chain}).`, "err");
   if (pay.a === "token") return toast("That payment asks for a token Ecrin can't send from a link yet. Send it from the coin's page.", "err");
-  if (!netKeys().includes(pay.k)) { const N = NETS[pay.k]; return toast(N.test ? `That payment asks for test coins on ${N.name} ${N.net}. Switch to Testnet in Settings → Networks to pay it.` : `That payment is on ${N.name} Mainnet, with real money. Switch to Mainnet in Settings → Networks to pay it.`, "err"); }
+  if (!netKeys().includes(pay.k)) { const N = NETS[pay.k]; return toast(N.test ? `That payment asks for test coins on ${N.name} ${N.net}. Switch to Testnet in Settings to pay it.` : `That payment is on ${N.name} Mainnet, with real money. Switch to Mainnet in Settings to pay it.`, "err"); }
   if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; }
   await useNet(pay.k);
   openPanel("send", { a: pay.a, to: pay.to, amount: pay.amount || "", payLabel: pay.label });
@@ -7274,7 +7300,7 @@ async function wcPair(uri) {
 async function wcProposal(p) {
   if (S.screen === "approve" && S.req && !S.req.done) { try { (await wcClient()).reject(p); } catch (_) {} return; }
   const site = await wcSite(p.meta, p.verify);
-  S.req = { wc: "proposal", p, kind: "connect", fam: p.ns?.solana ? "sol" : "evm", site, origin: p.meta?.url, err: p.ns ? null : (isMain() ? "This app asks for networks Ecrin doesn't have on Mainnet." : "This app asks for networks Ecrin doesn't have on Testnet (Solana Devnet and the EVM test networks). Switch Settings → Networks to Mainnet for real networks.") };
+  S.req = { wc: "proposal", p, kind: "connect", fam: p.ns?.solana ? "sol" : "evm", site, origin: p.meta?.url, err: p.ns ? null : (isMain() ? "This app asks for networks Ecrin doesn't have on Mainnet." : "This app asks for networks Ecrin doesn't have on Testnet (Solana Devnet and the EVM test networks). Switch to Mainnet in Settings for real networks.") };
   S.reqBack = S.screen === "approve" ? "home" : S.screen; S.screen = "approve"; render();
 }
 async function wcRequest(r) {
@@ -7286,7 +7312,7 @@ async function wcRequest(r) {
   // Only the networks of the chosen mode, as for websites: an app connected on Mainnet asks for nothing while you're on Testnet.
   if (req.fam === "sol" ? req.chain && solIsMain(req.chain) !== isMain() : !evmOfMode(S.mode || DEFAULT_MODE).some((n) => n.chainId === req.chainId)) {
     toast(isMain() ? "A connected app asked for a test network. Ecrin is on Mainnet, so it refused." : "A connected app asked for a real-money network. Ecrin is on Testnet, so it refused.", "bad");
-    return c.refuse(r, `Ecrin Wallet is on ${isMain() ? "Mainnet" : "Testnet"}. Switch Settings → Networks to use that network.`);
+    return c.refuse(r, `Ecrin Wallet is on ${isMain() ? "Mainnet" : "Testnet"}. Change it in Settings → Mainnet or Testnet to use that network.`);
   }
   const R = { ...req, wc: "request", r, site: await wcSite(r.meta, r.verify), origin: r.meta?.url };
   S.req = R; S.reqBack = S.screen === "approve" ? "home" : S.screen; S.screen = "approve"; render();
@@ -7619,7 +7645,7 @@ async function swapNow() {
 function swapView() {
   // Jupiter has markets on mainnet only.
   if (!isMain()) return `${phead("Swap")}<div class="cv sw-cv"><div class="sw-demo" aria-hidden="true"><span>${coin("solm")}<b>SOL</b></span><i>${I.arrow}</i><span>${coin("usdc")}<b>USDC</b></span></div><h2>Swaps run on Mainnet</h2><p class="sub">Swaps go through Jupiter on Solana mainnet, which has no test version.</p></div>
-    <div class="pfoot two"><button class="btn xl ghost" data-act="close">Stay on Testnet</button><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button></div><div class="pfoot sw-f"><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Networks.</p></div>`;
+    <div class="pfoot two"><button class="btn xl ghost" data-act="close">Stay on Testnet</button><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button></div><div class="pfoot sw-f"><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Mainnet or Testnet.</p></div>`;
   const P = S.panel, N = NETS[SWAP_NET], coins = swapCoins();
   swapStatus();
   P.from ||= coins[0]; P.to ||= coins[1];
@@ -7709,7 +7735,7 @@ async function swapSearch(q) {
 /* ------------------------------------------------------------------ Earn: staking from the Safe */
 // The money stays the Safe's the whole time: on Solana in a stake account only the Safe controls, on Ethereum as
 // Lido's wstETH held by the Safe contract. Unstaked money can only come back into the Safe.
-// Real money stakes only with early access on (Settings → Networks), like the Safe itself on mainnet.
+// Real money stakes only with early access on (Settings → Mainnet or Testnet), like the Safe itself on mainnet.
 const stakeable = (k) => (!!NETS[k]?.staking && (!NETS[k].real || !!S.earlySafe)) || (!!globalThis.ECRIN_DEMO && (k === "sol" || k === "hoodi"));
 /** How each network stakes: its name, how long unstaking takes, and Ecrin's share of the rewards (from the contract). */
 const STAKE_KIND = { evm: ["Staked with Lido", "1–5 days"], sol: ["Native Solana staking", "2–3 days"], sui: ["Native Sui staking", "right away"] };
@@ -8375,7 +8401,7 @@ function fieldFade(el, P) {
 const brSecs = (s) => (!s ? "" : s < 90 ? `about ${Math.max(5, Math.round(s / 5) * 5)} seconds` : `about ${Math.round(s / 60)} minutes`);
 function bridgeView() {
   if (!isMain()) return `${phead("Swap")}<div class="cv sw-cv"><div class="sw-demo" aria-hidden="true"><span>${coin("solm")}<b>SOL</b></span><i>${I.arrow}</i><span>${coin("usdc")}<b>USDC</b></span></div><h2>Swaps run on Mainnet</h2><p class="sub">Swap any coin you hold, even across networks, in one step. Swaps move real coins, so they only run on Mainnet.</p></div>
-    <div class="pfoot two"><button class="btn xl ghost" data-act="close">Stay on Testnet</button><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button></div><div class="pfoot sw-f"><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Networks.</p></div>`;
+    <div class="pfoot two"><button class="btn xl ghost" data-act="close">Stay on Testnet</button><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button></div><div class="pfoot sw-f"><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Mainnet or Testnet.</p></div>`;
   const P = S.panel; bridgeStatus();
   const all = brAssets(), usdOf = (id) => brHeld(id) * (brPx(id) || 0);
   if (!all.includes(P.fa)) P.fa = [...all].sort((a, b) => usdOf(b) - usdOf(a) || all.indexOf(a) - all.indexOf(b))[0];
@@ -8994,7 +9020,7 @@ function tokenView() {
   const tot = list.reduce((a, i) => ({ amt: a.amt + i.chq + i.sav, chq: a.chq + i.chq, sav: a.sav + i.sav, stk: a.stk + (i.stk || 0), usd: a.usd + (i.usd || 0) }), { amt: 0, chq: 0, sav: 0, stk: 0, usd: 0 }), dec = f?.dec ?? 4;
   const n = (v, d) => v.toLocaleString(numLoc(), { maximumFractionDigits: d }), big = (v) => (v >= 1e6 ? money(v, { notation: "compact", maximumFractionDigits: v >= 1e9 ? 2 : 1 }) : money(v));
   // Price history for the range: the change shown is over that range, like the home chart.
-  const h = P.cg ? S.series[`${P.cg}:${S.range}`] : null, W = 328, H = 110;
+  const h = P.cg ? S.series[`${P.cg}:${S.range}`] : null, W = wide() ? 720 : 328, H = wide() ? 300 : 110;
   const v = P.u === "USDC" ? Array(40).fill(1) : h ? h.pts.filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 72)) === 0).map((x) => x[1]) : null;
   const tl = P.u === "USDC" ? null : h ? h.pts.filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 72)) === 0).map((x) => x[0]) : null;
   let chart = `<div class="tk-chart"><div class="ch-sk"></div></div>`, dd = 0, pc = 0;
@@ -9033,13 +9059,13 @@ function tokenView() {
   const acts = (S.activity || []).filter((e) => (!P.n || e.k === P.n || e.toK === P.n) && (e.t === "bridge" ? e.sym === P.u || e.toSym === P.u : (e.n || e.t === "swap") && unitOf(e) === P.u)).slice(0, 8);
   const when = (ms) => new Date(ms).toLocaleString(numLoc(), { month: "short", day: "numeric" });
   const savPct = tot.amt ? Math.round((tot.sav / tot.amt) * 100) : 0;
-  return `<div class="tk-page" style="--cc:${cc}">${phead(`<span class="tk-ht">${icon}${esc(name)}</span>`)}
+  const head = `${phead(`<span class="tk-ht">${icon}${esc(name)}</span>`)}
     <div class="tk-top">${icon}<span><b>${esc(name)}</b>${onNets.length > 1 ? `<small class="tk-sub2">${esc(P.u)} · ${netBtn}</small>` : `<small>${esc(P.u)}${nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small>`}</span>${netPick}</div>
     <div class="tk-px" data-tkpx>${px != null ? fig(P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
-    <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${rl}</span>` : "&nbsp;"}</div>
-    ${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}
-    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
-    <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
+    <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${rl}</span>` : "&nbsp;"}</div>`,
+    line = `${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}`,
+    does = `<nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>`,
+    info = `<div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
       ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}
     ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${list.map((i) => `<div class="arow">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b><small>${i.sav ? `<span class="tk-sv">${I.lock}${mask(n(i.sav, i.dec))} in Safe${i.stk ? ` · ${mask(n(i.stk, i.dec))} staked` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
@@ -9052,10 +9078,17 @@ function tokenView() {
       <div><span>You hold</span><b>${mask(money(tot.usd))}</b></div>
       <div><span>In your Safe</span><b>${tot.amt ? pctTxt(savPct, 0) : "—"}</b></div>
     </div>
-    </div>
-    ${acts.length ? `<div class="list-h"><b>Activity</b><span></span></div><div class="tab-body"><section class="hv-l">${actRows(acts)}</section></div>` : ""}
-    <div class="list-h"><b>About ${esc(name)}</b><span></span></div>
-    <p class="tk-about">${P.x ? esc(P.about || `${name} (${P.u}) on ${NETS[P.x.k].name}. Contract ${short(P.x.mint)}.`) : ABOUT[P.u] || ""}</p></div>`;
+    </div>`,
+    did = `${acts.length ? `<div class="list-h"><b>Activity</b><span></span></div><div class="tab-body"><section class="hv-l">${actRows(acts)}</section></div>` : ""}`,
+    about = `<div class="list-h"><b>About ${esc(name)}</b><span></span></div>
+    <p class="tk-about">${P.x ? esc(P.about || `${name} (${P.u}) on ${NETS[P.x.k].name}. Contract ${short(P.x.mint)}.`) : ABOUT[P.u] || ""}</p>`;
+  // On a wide screen the coin has its whole page: price, actions and line on the left, what you hold and the market on the right.
+  return `<div class="tk-page" style="--cc:${cc}">${wide() ? `<div class="tk-main">${head}${does}${line}${did}</div><aside class="tk-side">${info}${about}</aside>` : `${head}
+    ${line}
+    ${does}
+    ${info}
+    ${did}
+    ${about}`}</div>`;
 }
 
 /** Scrubbing the token chart: price and date follow the finger. */

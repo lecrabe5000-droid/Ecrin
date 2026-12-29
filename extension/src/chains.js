@@ -99,7 +99,7 @@ export function evmProvider(ethers, E, rpcOverride) {
 }
 
 // Every network, test and main, like the network list in any major wallet. `test: true` networks show in Testnet
-// mode (Settings → Networks), the others in Mainnet mode; `real: true` marks real money. The Safe runs where a network
+// mode (Settings → Mainnet or Testnet), the others in Mainnet mode; `real: true` marks real money. The Safe runs where a network
 // has a contract: the test networks for now, mainnet after the audit.
 const evmNet = (E, test) => [E.key, { key: E.key, fam: "evm", name: E.name, net: E.net, test, real: !test, unit: E.unit, cg: E.cg, explorer: (k, id) => (E.explorer ? `${E.explorer}/${k}/${id}` : null), usdc: E.usdc, contract: E.address, rpc: E.rpc, faucet: E.faucet, E, tokens: E.v >= 2, staking: !!(E.address && E.staking) }];
 export const NETS = {

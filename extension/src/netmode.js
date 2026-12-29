@@ -1,4 +1,4 @@
-// Mainnet or Testnet (Settings → Networks), for every part of the wallet: the popup, the background worker that
+// Mainnet or Testnet (Settings → Mainnet or Testnet), for every part of the wallet: the popup, the background worker that
 // answers websites, the approval screen and WalletConnect. Small on purpose: no blockchain libraries.
 import { EVM_NETS, EVM_MAIN } from "../../app/config-evm.js";
 
