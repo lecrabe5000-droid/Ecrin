@@ -235,7 +235,7 @@ test("alerts speak French to French subscribers", () => {
     ok(/Withdrawals wait 1 day/.test(say(decodeV2Log(log("ChangeQueued", [O, 3, 0, 86400, ethers.ZeroAddress, 1_900_000_000])), "en")));
   });
   test("every rule the contract knows has plain words, never a code name", () => {
-    const zero = ethers.ZeroAddress, src = readFileSync(new URL("../evm/contracts/EcrinSafe.sol", import.meta.url), "utf8"), kinds = src.match(/enum Kind \{([^}]+)\}/)[1].split(",").map((x) => x.trim());
+    const zero = ethers.ZeroAddress, src = readFileSync(new URL("../evm/contracts/SafeRules.sol", import.meta.url), "utf8"), kinds = src.match(/enum Kind \{([^}]+)\}/)[1].split(",").map((x) => x.trim());
     eq(kinds.length, 13);
     kinds.forEach((k, i) => { const d = decodeV2Log(log("ChangeQueued", [O, 3, i, k === "SetHeir" ? (180n * 86400n) | ((90n * 86400n) << 64n) : 86400, ["SetGuardian", "AddTrusted", "RemoveTrusted", "SetWatcher", "SetHeir"].includes(k) ? X : zero, 1_900_000_000]));
       eq(d.event.kind, k); for (const role of ["owner", "watcher"]) for (const lang of ["en", "fr"]) { const m = messageV2(d.event, { net: "eth", owner: O, role, now: 1_899_000_000, lang }).text; ok(!/\bSet[A-Z]|TrustedW|undefined|AddTrusted|RemoveTrusted/.test(m), `${k} ${role} ${lang}: ${m}`); } });
