@@ -8,7 +8,7 @@
   <meta name="description" content="Comment Ecrin protège votre argent, ce qui est testé, ce qui manque encore, et comment signaler une faille." />
   <meta name="theme-color" content="#05070f" />
   <meta property="og:title" content="Sécurité · Ecrin" />
-  <meta property="og:description" content="A wallet with an on-chain Safe, on every major network. Anything leaving your Safe waits, and you can cancel any time." />
+  <meta property="og:description" content="Un portefeuille avec un Safe sur la blockchain. Les retraits de votre Safe attendent, et vous pouvez les annuler jusqu'à leur libération." />
   <link rel="canonical" href="https://ecrinprotocol.app/fr/securite/" />
   <link rel="alternate" hreflang="en" href="https://ecrinprotocol.app/security/" />
   <link rel="alternate" hreflang="fr" href="https://ecrinprotocol.app/fr/securite/" />
@@ -20,7 +20,7 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Sécurité · Ecrin" />
-  <meta name="twitter:description" content="A wallet with an on-chain Safe, on every major network. Anything leaving your Safe waits, and you can cancel any time." />
+  <meta name="twitter:description" content="Un portefeuille avec un Safe sur la blockchain. Les retraits de votre Safe attendent, et vous pouvez les annuler jusqu'à leur libération." />
   <meta name="twitter:image" content="https://ecrinprotocol.app/og.png?v=2" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7.5' fill='%232F5BFF'/%3E%3Cpolygon points='16,6.91 23.7,16 16,25.09 8.3,16' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpolygon points='16,12.19 19.23,16 16,19.81 12.77,16' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="preload" href="/fonts/inter-tight-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -29,7 +29,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
   <link rel="stylesheet" href="/night.css?v=5" />
-  <script src="/site.js?v=3" defer></script>
+  <script src="/site.js?v=4" defer></script>
 </head>
 <body class="site sec-page">
   <header class="nav"><div class="progress" aria-hidden="true"><i></i></div>
@@ -49,12 +49,13 @@
     <section id="status" class="doc-sec">
       <h2>État</h2>
       <div class="sgrid">
+        <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Aucune firme indépendante n'a encore révisé le code. Sur le mainnet, le Safe est en accès anticipé seulement, caché tant que vous ne l'activez pas, et seulement sur les réseaux de type Ethereum et Sui pour l'instant. Solana aura son Safe sur le mainnet après l'audit, une fois sa clé de mise à jour passée à un multisig 2 sur 3.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>Nouveaux dépôts en pause</b><p>Sur tous les réseaux principaux qui ont un Safe&nbsp;: Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, HyperEVM et Sui. On passe à des contrats mis à jour. Vérifié le 30 décembre 2026.</p></div>
+        <div class="scell"><span class="sdot ok"></span><b>Vous avez déjà un Safe&nbsp;?</b><p>Il fonctionne toujours. Vous pouvez demander un retrait, l'annuler, le libérer après le délai et changer vos règles. Rien de tout ça n'est jamais en pause.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Non custodial</b><p>Ecrin ne détient jamais vos clés ni vos fonds. Seul votre portefeuille peut demander un retrait.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Règles sur la blockchain</b><p>Les délais, le verrou, le gardien et les limites sont appliqués par le programme Solana et le contrat Ethereum, pas par ce site.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Code ouvert</b><p>Chaque ligne est publique sur <a href="https://github.com/lecrabe5000-droid/Ecrin" target="_blank" rel="noopener">GitHub</a>.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Testé à chaque changement</b><p>Tests des règles, tests sur un vrai validateur Solana, tests du contrat et tests dans le navigateur à chaque modification.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Aucune firme indépendante n'a encore révisé le code. Sur le mainnet, le Safe est en accès anticipé seulement, caché tant que vous ne l'activez pas, et seulement sur les réseaux de type Ethereum et Sui pour l'instant. Solana aura son Safe sur le mainnet après l'audit, une fois sa clé de mise à jour passée à un multisig 2 sur 3.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Nouveaux dépôts en pause</b><p>Aucun nouvel argent ne peut entrer dans un Safe sur un réseau principal pendant le passage à des contrats mis à jour. Les Safes qui contiennent déjà de l'argent fonctionnent toujours : les retraits, les annulations et vos règles ne sont jamais en pause.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Une seule clé, pour l'instant</b><p>Le frein des dépôts (il peut seulement arrêter les nouveaux dépôts, jamais toucher l'argent) est tenu par une seule clé aujourd'hui. Il passe bientôt à une multisignature 2 sur 3. Le contrat de type Ethereum n'a aucune possibilité de mise à jour.</p></div>
       </div>
     </section>

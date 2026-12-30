@@ -9,9 +9,9 @@ Every field below fits its store's limit (checked when this file was written). C
 | Name | Ecrin Wallet | 12/30 |
 | Subtitle | Autonomie, avec une ceinture | 28/30 |
 | Keywords | `crypto,portefeuille,bitcoin,ethereum,solana,autonomie,coffre,arnaque,usdc,sui,base,xrp,avalanche` | 96/100 |
-| Promotional text | Un portefeuille crypto avec un Safe : chaque retrait attend le délai que vous choisissez, et vous pouvez l'annuler tout du long. Arnaques et clés volées frappent un mur. | 169/170 |
+| Promotional text | Un portefeuille crypto avec un Safe : ses retraits attendent le délai que vous choisissez, et vous pouvez les annuler jusqu'à leur libération. | 142/170 |
 
-**Description** (2209/4000):
+**Description** (2304/4000):
 
 ```
 Ecrin est un portefeuille crypto autonome avec ce qui manque à la plupart des autres : le temps de changer d'idée.
@@ -19,10 +19,10 @@ Ecrin est un portefeuille crypto autonome avec ce qui manque à la plupart des a
 DEUX ENDROITS POUR VOTRE ARGENT
 Votre Wallet dépense instantanément, comme n'importe quel portefeuille. Votre Safe garde le reste, et rien n'en sort dans la précipitation.
 
-CHAQUE SORTIE ATTEND
-L'argent qui quitte votre Safe attend le délai que vous avez choisi, de 24 heures à 31 jours, avec un compte à rebours que vous pouvez annuler à tout moment. Un drainer, une signature d'hameçonnage, une clé volée ou une décision de 3 h du matin frappent le même mur : le temps. Les règles vivent sur la blockchain elle-même, pas dans l'app : elles tiennent même si votre clé est importée ailleurs.
+LE TEMPS D'ANNULER UN RETRAIT DU SAFE
+Un retrait de votre Safe attend le délai que vous avez choisi, de 24 heures à 31 jours. Vous pouvez l'annuler jusqu'à sa libération. Les adresses que vous avez approuvées d'avance peuvent être payées tout de suite. Les envois de votre Wallet sont immédiats. Une signature d'hameçonnage, une clé volée ou une décision de 3 h du matin frappent le même mur : le temps. Les règles vivent sur la blockchain elle-même, pas dans l'app : elles tiennent même si votre clé est importée ailleurs.
 
-LES ARNAQUES BLOQUÉES AVANT QUE VOUS SIGNIEZ
+DES AVERTISSEMENTS AVANT DE SIGNER
 Ecrin bloque les sites d'arnaque connus, vous avertit des adresses qui se ressemblent et de votre premier envoi vers une nouvelle adresse, et explique chaque demande en mots simples : exactement ce qui sortirait de votre portefeuille, et vers où.
 
 TOUTES VOS CRYPTOS, UN SEUL ENDROIT
@@ -48,9 +48,9 @@ Sécurité et prime aux bogues : https://ecrinprotocol.app/fr/securite/
 | Field | Text | Limit |
 |---|---|---|
 | App name | Ecrin : portefeuille crypto | 27/30 |
-| Short description | Portefeuille crypto autonome avec un Safe : chaque retrait attend, annulable. | 77/80 |
+| Short description | Portefeuille crypto autonome avec un Safe : ses retraits attendent, annulables. | 79/80 |
 
-**Full description**: the same as the App Store description above (2209/4000).
+**Full description**: the same as the App Store description above (2304/4000).
 
 ## Screenshots and graphics
 

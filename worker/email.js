@@ -42,10 +42,10 @@ export function emailFrom(alert) {
 
 /** One email. kind: which colour the first button gets ("confirm" blue, "cancel" white, "quiet"). help: a small line under
  *  the buttons. unsub: the unsubscribe link (alerts only). */
-export function emailPage({ title, context, body, icon = "mail", button: b, second, kind = "quiet", help, unsub, lang }) {
+export function emailPage({ title, context, body, icon = "mail", button: b, second, secondNote, kind = "quiet", help, unsub, lang }) {
   const fr = lang === "fr";
   const foot = `${fr ? "Ecrin · Accès anticipé · Pas audité." : "Ecrin · Early access · Not audited."}${unsub ? `<br><a href="${unsub}" style="color:#A5B6DB;text-decoration:underline;line-height:28px">${fr ? "Se désabonner" : "Unsubscribe"}</a>` : ""}`;
-  return shell({ title, context, body, icon, lang, extra: (b ? row("24px 0 0", button(b, kind)) : "") + (second ? row("10px 0 0", button(second, "quiet")) : "")
+  return shell({ title, context, body, icon, lang, extra: (b ? row("24px 0 0", button(b, kind)) : "") + (second ? (secondNote ? row("22px 0 0", secondNote, "font-size:14px;line-height:21px;color:#A5B6DB") : "") + row("10px 0 0", button(second, "quiet")) : "")
     + (help ? row("18px 0 0", help, "font-size:14px;line-height:21px;color:#A5B6DB") : "")
     + row("25px 0 0", table(row("17px 0 0", foot, "border-top:1px solid #29395E;font-size:13px;line-height:20px;color:#A5B6DB"))) });
 }

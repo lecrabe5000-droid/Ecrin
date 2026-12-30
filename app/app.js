@@ -60,7 +60,7 @@ function renderIntro() {
     <section class="intro">
       ${logo(44)}
       <h1 style="margin-top:18px">Where your crypto <span>is kept.</span></h1>
-      <p>Ecrin is a wallet with a Safe built in. Anything leaving the Safe waits a delay you choose. Every way out takes time, so no impulse, scam or bad night can empty it, and you can cancel any time.</p>
+      <p>Ecrin is a wallet with a Safe built in. A withdrawal from the Safe waits a delay you choose, and you can cancel it until it's released.</p>
     </section>
     <div class="presets" role="radiogroup" aria-label="Protection level">
       ${presets.map(([k, n, d]) => `<button type="button" class="preset" data-act="pick" data-k="${k}" aria-pressed="${pick === k}"><i class="dot"></i><b>${n}</b><span>${d}</span></button>`).join("")}

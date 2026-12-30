@@ -48,7 +48,7 @@ import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushE
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
-import { alertLinks, lookLink, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, decodeRoleTimes, GET_ROLES, GET_VAULT, GET_TOKEN_VAULT, heldNow, stillHereDue, reminder } from "./alerts.js";
+import { alertLinks, lookLink, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, whenFull, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, decodeRoleTimes, GET_ROLES, GET_VAULT, GET_TOKEN_VAULT, heldNow, stillHereDue, reminder } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
 // The Bitcoin and XRP Safes (kept by the co-signer, ./cosafe): alerts follow each Safe's own address on its own network.
@@ -204,20 +204,21 @@ export class AlertHub extends DurableObject {
   }
   async cosafeAlert(s, kind, d) {
     const coin = s.net.startsWith("btc") ? "BTC" : "XRP", div = coin === "BTC" ? 1e8 : 1e6, amt = (a) => `${Number(BigInt(a)) / div} ${coin}`;
-    const when = (t) => { const h = Math.max(0, Math.round((t - Date.now() / 1000) / 3600)); return h >= 48 ? `${Math.round(h / 24)} d` : `${h} h`; };
-    const text = (fr) => {
+    const when = (t) => { const h = Math.max(0, Math.round((t - Date.now() / 1000) / 3600)); return h >= 48 ? `${Math.round(h / 24)} d` : `${h} h`; }, day = (t, fr) => `<b>${whenFull(t, fr)}</b>`; // the countdown for the phone, the date itself for an inbox
+    const text = (fr, push) => {
+      const by = (t) => (push ? `${fr ? "dans" : "in"} ${when(t)}` : `${fr ? "le" : ""} ${day(t, fr)}`.trim());
       const head = `<b>Safe ${esc(short(s.address))}</b> · ${NET_NAME[s.net]}\n`;
-      if (kind === "request") return head + (fr ? `Retrait demandé : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>. Il pourra partir dans ${when(d.readyAt)}.\nCe n'est pas vous ? Annulez-le dans Ecrin.` : `Withdrawal requested: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>. It can leave in ${when(d.readyAt)}.\nNot you? Cancel it in Ecrin.`);
+      if (kind === "request") return head + (fr ? `Retrait demandé : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>. Il pourra partir ${by(d.readyAt)}.\nCe n'est pas vous ? Annulez-le dans Ecrin.` : `Withdrawal requested: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>. It can leave ${by(d.readyAt)}.\nNot you? Cancel it in Ecrin.`);
       if (kind === "cancel") return head + (fr ? "Un retrait a été annulé. L'argent reste dans le Safe." : "A withdrawal was cancelled. The money stays in the Safe.");
       if (kind === "change") return head + (fr ? "Un changement de règle a été demandé. Il attend avant de s'appliquer.\nCe n'est pas vous ? Annulez-le dans Ecrin." : "A rule change was requested. It waits before it applies.\nNot you? Cancel it in Ecrin.");
       if (kind === "sent") return head + (fr ? `Retrait libéré : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code> sort du Safe.` : `Withdrawal released: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code> is leaving the Safe.`);
       if (kind === "trusted") return head + (fr ? `Envoyé à une adresse de confiance : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>.` : `Sent to a trusted address: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>.`);
-      if (kind === "rescue") return head + (fr ? `Votre clé de récupération a demandé de tout déplacer vers <code>${esc(short(d.to))}</code>. Ça partira dans ${when(d.readyAt)}.\nCe n'est pas vous ? Arrêtez-le dans Ecrin.` : `Your recovery key asked to move everything to <code>${esc(short(d.to))}</code>. It can leave in ${when(d.readyAt)}.\nNot you? Stop it in Ecrin.`);
+      if (kind === "rescue") return head + (fr ? `Votre clé de récupération a demandé de tout déplacer vers <code>${esc(short(d.to))}</code>. Ça partira ${by(d.readyAt)}.\nCe n'est pas vous ? Arrêtez-le dans Ecrin.` : `Your recovery key asked to move everything to <code>${esc(short(d.to))}</code>. It can leave ${by(d.readyAt)}.\nNot you? Stop it in Ecrin.`);
       if (kind === "rescueStopped") return head + (fr ? "Le déplacement a été arrêté. L'argent reste dans le Safe." : "The move was stopped. The money stays in the Safe.");
       if (kind === "rescueDone") return head + (fr ? "Votre clé de récupération déplace tout vers un nouveau Safe." : "Your recovery key is moving everything to a new Safe.");
       return null;
     };
-    await this.notify(s.net, { col: "owner", val: s.address }, (lang) => { const t = text(lang === "fr"); return t ? { text: t, links: [] } : null; }).catch((e) => console.error(e));
+    await this.notify(s.net, { col: "owner", val: s.address }, (lang) => { const t = text(lang === "fr"); return t ? { text: t, push: text(lang === "fr", true), links: [] } : null; }).catch((e) => console.error(e));
   }
 
   get(k) { return this.sql.exec("SELECT v FROM kv WHERE k = ?", k).toArray()[0]?.v ?? null; }
@@ -230,7 +231,7 @@ export class AlertHub extends DurableObject {
   }
   async say(chat, text, net, links, lang) {
     const body = { chat_id: chat, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
-    if (net) { const ls = links?.length ? links : [{ label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/app?net=${net}&tab=vault` }]; body.reply_markup = { inline_keyboard: [ls.map((l) => ({ text: l.label, url: l.url }))] }; }
+    if (net) { const ls = links?.length ? links : [{ label: lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/app?net=${net}&tab=vault` }]; body.reply_markup = { inline_keyboard: ls.map((l) => [{ text: l.label, url: l.url }]) }; }
     const r = await this.tg("sendMessage", body);
     // The person blocked the bot or deleted the chat: stop sending there.
     if (!r.ok && r.error_code === 403) this.sql.exec("DELETE FROM subs WHERE chat = ?", String(chat));
@@ -254,7 +255,7 @@ export class AlertHub extends DurableObject {
   async emailAlert(row, m, net) {
     const { text, links } = m, { subject, ...parts } = emailFrom(text), unsub = `${SITE}/api/alerts/unsub?t=${row.token}`;
     const [l, l2] = links?.length ? links : [{ label: row.lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/app?net=${net}&tab=vault` }];
-    return this.mail(row.email, subject, emailPage({ ...parts, icon: m.icon || (m.urgent ? "time" : "mail"), button: [l.label, l.url], kind: m.urgent ? "cancel" : "quiet", second: l2 && [l2.label, l2.url], unsub, lang: row.lang }), unsub);
+    return this.mail(row.email, subject, emailPage({ ...parts, icon: m.icon || (m.urgent ? "time" : "mail"), button: [l.label, l.url], kind: m.urgent ? "cancel" : "quiet", second: l2 && [l2.label, l2.url], secondNote: l2?.note, unsub, lang: row.lang }), unsub);
   }
 
   /** Sends one alert to every Telegram chat and confirmed email watching this vault, each in its own language.
@@ -270,7 +271,7 @@ export class AlertHub extends DurableObject {
       const send = async (p) => {
         const m = get(p.lang);
         if (!m) return;
-        const status = await sendPush(p, AlertHub.pushPayload(m.text, m.links, net), keys).catch(() => 0);
+        const status = await sendPush(p, AlertHub.pushPayload(m.push || m.text, m.links, net), keys).catch(() => 0);
         this.noteSend(p.endpoint.startsWith("fcm:") ? "app" : "web", status);
         // The browser unsubscribed or the subscription expired: forget it.
         if (status === 404 || status === 410) this.forgetDevice(p.endpoint);

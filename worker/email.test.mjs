@@ -6,13 +6,13 @@ let passed = 0, failed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { failed++; console.log("FAIL", name, "\n ", e.message); } };
 const ok = (c, m) => { if (!c) throw new Error(m || "expected true"); };
 const O = "0x" + "4".repeat(40), now = 1_999_000_000, usdc = { unit: "USDC", decimals: 6 };
-const send = (m, links, lang) => { const { subject, ...p } = emailFrom(m.text); return { subject, html: emailPage({ ...p, icon: m.icon || (m.urgent ? "time" : "mail"), kind: m.urgent ? "cancel" : "quiet", button: [links[0].label, links[0].url], second: links[1] && [links[1].label, links[1].url], unsub: "https://x/u", lang }) }; };
+const send = (m, links, lang) => { const { subject, ...p } = emailFrom(m.text); return { subject, html: emailPage({ ...p, icon: m.icon || (m.urgent ? "time" : "mail"), kind: m.urgent ? "cancel" : "quiet", button: [links[0].label, links[0].url], second: links[1] && [links[1].label, links[1].url], secondNote: links[1]?.note, unsub: "https://x/u", lang }) }; };
 const w = { type: "requested", id: 1, amount: "300000000", asset: usdc, dest: O, readyAt: now + 86400 };
 
 test("an urgent alert: title, line, white Cancel, then Freeze, unsubscribe, not audited", () => {
   const { subject, html } = send(message(w, { net: "arbm", owner: O, now }), alertLinks(w, "arbm", undefined, O));
   ok(subject === "Ecrin · Withdrawal of 300 USDC started", subject); ok(html.includes("300&nbsp;USDC") && html.includes("time.png"));
-  ok(/bgcolor="#F7F9FF"[^]*Cancel[^]*bgcolor="#203565"[^]*Freeze Safe/.test(html)); ok(html.includes("Unsubscribe") && html.includes("Not audited."));
+  ok(/bgcolor="#F7F9FF"[^]*Review withdrawal in Ecrin[^]*blocks the whole Safe[^]*bgcolor="#203565"[^]*Freeze Safe/.test(html)); ok(html.includes("Unsubscribe") && html.includes("Not audited."));
 });
 test("calm alerts carry the right symbol", () => {
   for (const [e, i] of [[{ type: "cancelled", amount: "1", asset: usdc }, "check"], [{ type: "sent", amount: "1", asset: usdc, dest: O }, "transfer"], [{ type: "changed", kind: "SetDailyLimit", value: null }, "mail"]])

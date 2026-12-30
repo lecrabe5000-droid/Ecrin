@@ -129,6 +129,8 @@ export function coin(units, decimals) {
 }
 const words = (s, fr) => { s = Number(s); if (s % 86400 === 0) { const d = s / 86400; return fr ? `${d} jour${d === 1 ? "" : "s"}` : `${d} day${d === 1 ? "" : "s"}`; } return `${Math.round(s / 3600)} h`; };
 export const when = (t, fr) => new Date(Number(t) * 1000).toLocaleString(fr ? "fr-CA" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+/** The same with its year: a date that has to stay right in an inbox. */
+export const whenFull = (t, fr) => new Date(Number(t) * 1000).toLocaleString(fr ? "fr-CA" : "en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + "\u00a0UTC";
 /** "6 months" from seconds (an heir's inactivity period). */
 const months = (sec, fr) => { const m = Math.round(Number(sec) / (30 * 86400)); return m >= 12 && m % 12 === 0 ? (fr ? `${m / 12} an${m > 12 ? "s" : ""}` : `${m / 12} year${m > 12 ? "s" : ""}`) : fr ? `${m} mois` : `${m} month${m === 1 ? "" : "s"}`; };
 const inTime = (t, now, fr) => {
@@ -411,7 +413,7 @@ export function messageV2(event, { net, owner, role = "owner", now = Math.floor(
     const what = e.type === "requested" ? `${T("<b>A withdrawal was requested</b>", "<b>Un retrait a été demandé</b>")}\n${esc(fmt(e.amount))} ${own ? T("to their own wallet", "vers son propre portefeuille") : `${T("to", "vers")} <code>${esc(short(e.dest))}</code>`}`
       : `${T("<b>A rule change was requested</b>", "<b>Un changement de règle a été demandé</b>")}\n${esc(changeWords(e.kind, e.value, fmt, fr))}`;
     const up = e.type === "requested" ? headsUp(e.up, esc(fmt.unit || a.unit || n.unit), { them: true, fr }) : "";
-    return { urgent: true, text: head + `${what}\n${T(`It can happen ${at(e.readyAt)}.`, `Il peut avoir lieu ${at(e.readyAt)}.`)}${up ? ` ${up}` : ""}\n\n<b>${T("Not them?", "Pas eux?")}</b> ${T("Open Ecrin to stop it.", "Ouvrez Ecrin pour l'arrêter.")}` };
+    return { urgent: true, text: head + `${what}\n${e.id != null ? `${T("Request", "Demande")} #${esc(e.id)}. ` : ""}${T(`It can happen ${at(e.readyAt)}.`, `Il peut avoir lieu ${at(e.readyAt)}.`)}${up ? ` ${up}` : ""}\n\n<b>${T("Not them?", "Pas eux?")}</b> ${T("Open Ecrin to stop it.", "Ouvrez Ecrin pour l'arrêter.")}` };
   }
   return message(e, { net, owner, now, lang });
 }
@@ -450,11 +452,11 @@ function changeWords(kind, value, fmt, fr) {
  */
 /** Where an alert's button should take the person: straight to the item to cancel when there is one. */
 export function alertLink(event, net, site = "https://ecrinprotocol.app", owner = "", lang = "en") {
-  const fr = lang === "fr", open = fr ? "Ouvrir Ecrin" : "Open Ecrin", cancel = fr ? "Annuler" : "Cancel it";
+  const fr = lang === "fr", open = fr ? "Ouvrir Ecrin" : "Open Ecrin";
   const base = WALLET_NETS.has(net) ? `${site}/wallet/?net=${net}&go=vault` : `${site}/app?net=${net}&tab=vault`, who = owner ? `&owner=${encodeURIComponent(owner)}` : "", asset = event.asset ? (event.asset.unit === "USDC" ? "usdc" : event.asset.token ? `tok:${String(event.asset.token).toLowerCase()}` : null) : "native";
   if (event.id == null || !asset) return { label: open, url: base };
-  if (event.type === "requested") return { label: cancel, url: `${base}&act=cancel-w&id=${event.id}&asset=${asset}${who}` };
-  if (event.type === "changeQueued") return { label: cancel, url: `${base}&act=cancel-c&id=${event.id}&asset=${asset}${who}` };
+  if (event.type === "requested") return { label: fr ? "Vérifier le retrait dans Ecrin" : "Review withdrawal in Ecrin", url: `${base}&act=cancel-w&id=${event.id}&asset=${asset}${who}` };
+  if (event.type === "changeQueued") return { label: fr ? "Vérifier la modification dans Ecrin" : "Review rule change in Ecrin", url: `${base}&act=cancel-c&id=${event.id}&asset=${asset}${who}` };
   return { label: open, url: base };
 }
 
@@ -470,7 +472,8 @@ export function alertLinks(event, net, site = "https://ecrinprotocol.app", owner
   if (event.type !== "requested" && event.type !== "changeQueued") return [first];
   if (WALLET_NETS.has(net)) return [first]; // freezing is a Safe v2 action on Ethereum-style networks
   const who = owner ? `&owner=${encodeURIComponent(owner)}` : "";
-  return [first, { label: lang === "fr" ? "Geler le Safe" : "Freeze Safe", url: `${site}/app?net=${net}&tab=vault&act=freeze${who}` }];
+  return [first, { label: lang === "fr" ? "Geler le Safe" : "Freeze Safe", url: `${site}/app?net=${net}&tab=vault&act=freeze${who}`,
+    note: lang === "fr" ? "Geler bloque tout le Safe, pas seulement cette demande : rien ne peut en sortir avant la date que vous choisissez, et un gel ne peut pas être raccourci." : "Freezing blocks the whole Safe, not just this request: nothing can leave until the date you pick, and a freeze can't be ended early." }];
 }
 
 export function message(event, { net, owner, now = Math.floor(Date.now() / 1000), lang = "en" }) {
@@ -483,18 +486,24 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
   const mine = (d) => d && String(d).toLowerCase() === String(owner).toLowerCase();
   const to = (d) => (!d || mine(d) ? T("To your Wallet", "Vers votre Wallet") : `${T("To", "Vers")} <code>${esc(short(d))}</code>`);
   const notYou = WALLET_NETS.has(net) ? T("Not you? Cancel it.", "Pas vous? Annulez-le.") : T("Not you? Cancel it, or freeze your Safe.", "Pas vous? Annulez-le, ou gelez votre Safe.");
+  // An email or a chat message is read hours later: it carries the date itself, which request it is and where to stop it.
+  // A phone notification is read as it lands: `push` keeps the short countdown.
+  const due = (word) => `${word} <b>${whenFull(e.readyAt, fr)}</b>`, ref = e.id != null ? ` · ${T("Request", "Demande")} #${esc(e.id)}` : "", at = ` · ${whenFull(now, fr)}`;
+  const stop = T("Not you? Open Ecrin and cancel it before that date.", "Pas vous? Ouvrez Ecrin et annulez avant cette date.");
+  const own = T("To your Wallet", "Vers votre Wallet") + (owner ? ` <code>${esc(short(owner))}</code>` : ""), toWho = (d) => (!d || mine(d) ? own : to(d));
   // the email's symbol: waiting, confirmed good news, money moved, or plain news
   const icon = { requested: "time", changeQueued: "time", cancelled: "check", deposit: "check", changeCancelled: "check", created: "check", sent: "transfer", sentAny: "transfer", sentTrusted: "transfer" }[e.type] || "mail";
-  const L = (title, body, urgent) => ({ ...(urgent ? { urgent: true } : {}), icon, text: `<b>${title}</b>\n${body}` });
+  const L = (title, body, urgent, push) => ({ ...(urgent ? { urgent: true } : {}), icon, text: `<b>${title}</b>\n${body}`, ...(push ? { push: `<b>${title}</b>\n${push}` } : {}) });
   switch (e.type) {
     case "requested": return L(e.amount ? T(`Withdrawal of ${fmt(e.amount)} started`, `Retrait de ${fmt(e.amount)} lancé`) : T("Withdrawal started", "Retrait lancé"),
-      `${mine(e.dest) || !e.dest ? "" : `${to(e.dest)} · `}${T("Ready", "Prêt")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${notYou}`, true);
+      `${toWho(e.dest)} · ${net_}${ref}\n${due(T("Can be released", "Libérable le"))}\n${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${stop}`, true,
+      `${mine(e.dest) || !e.dest ? "" : `${to(e.dest)} · `}${T("Ready", "Prêt")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${notYou}`);
     case "cancelled": return L(e.amount ? T(`${fmt(e.amount)} kept in your Safe`, `${fmt(e.amount)} reste dans votre Safe`) : T("Withdrawal cancelled", "Retrait annulé"),
       `${e.amount ? T("Withdrawal cancelled", "Retrait annulé") : T("The money stays in your Safe", "L'argent reste dans votre Safe")} · ${net_}`);
-    case "sent": case "sentAny": return L(T(`${fmt(e.amount)} left your Safe`, `${fmt(e.amount)} est sorti de votre Safe`), `${to(e.dest)} · ${net_}`);
-    case "sentTrusted": return L(T(`${fmt(e.amount)} sent to a trusted address`, `${fmt(e.amount)} envoyé à une adresse de confiance`), net_);
+    case "sent": case "sentAny": return L(T(`${fmt(e.amount)} left your Safe`, `${fmt(e.amount)} est sorti de votre Safe`), `${toWho(e.dest)} · ${net_}${at}`, false, `${to(e.dest)} · ${net_}`);
+    case "sentTrusted": return L(T(`${fmt(e.amount)} sent to a trusted address`, `${fmt(e.amount)} envoyé à une adresse de confiance`), `${e.dest ? `${to(e.dest)} · ` : ""}${net_}${at}`, false, net_);
     case "deposit": return L(T(`${fmt(e.amount)} protected`, `${fmt(e.amount)} protégé`), `${T("Added to your Safe", "Ajouté à votre Safe")} · ${net_}`);
-    case "changeQueued": return L(T("Safe rule change started", "Changement de règle lancé"), `${cw()} · ${T("applies", "s'applique")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`, true);
+    case "changeQueued": return L(T("Safe rule change started", "Changement de règle lancé"), `${cw()} · ${net_}${ref}\n${due(T("Applies", "S'applique le"))}\n${stop}`, true, `${cw()} · ${T("applies", "s'applique")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`);
     case "changed": return L(T("Safe rule changed", "Règle du Safe modifiée"), `${cw()} · ${net_}`);
     case "changeCancelled": return L(T("Rule change cancelled", "Changement de règle annulé"), `${e.kind ? `${cw()}${T(" won't happen", " n'aura pas lieu")} · ` : ""}${net_}`);
     case "created": return L(T("Safe opened", "Safe ouvert"), `${T("Ecrin watches it from now on", "Ecrin le surveille dès maintenant")} · ${net_}`);

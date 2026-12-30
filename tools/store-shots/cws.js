@@ -19,8 +19,8 @@ ul{list-style:none;padding:0}li{position:relative;padding-left:22px;color:rgba(1
 </style>`;
 const shot=(name,file)=>({name,src:S+file});
 const SH=[
- {f:'screenshot-1-home.png',img:'ext2/home.png',k:'The wallet with an undo button',h:'Crypto has no undo button. <em>Ecrin adds one.</em>',s:'Spend from your Wallet. Keep the rest in your Safe, where every withdrawal waits and you can cancel it.',b:['Anything leaving your Safe shows first, with a Cancel button','13 networks with one recovery phrase','Keys encrypted on your computer, never sent anywhere']},
- {f:'screenshot-2-safe.png',img:'ext3/safe.png',k:'Your Safe',h:'Every withdrawal <em>waits.</em>',s:'You choose the delay: 24 hours, 3 days or more. A stolen key, a drainer or a bad night all hit the same wall: time.',b:['A live countdown for every withdrawal','Cancel at any moment before it ends','Daily limits, time locks and a guardian']},
+ {f:'screenshot-1-home.png',img:'ext2/home.png',k:'The wallet with an undo button',h:'Crypto has no undo button. <em>Ecrin adds one.</em>',s:'Spend from your Wallet. Keep the rest in your Safe, where withdrawals wait and you can cancel them.',b:['Anything leaving your Safe shows first, with a Cancel button','13 networks with one recovery phrase','Keys encrypted on your computer, never sent anywhere']},
+ {f:'screenshot-2-safe.png',img:'ext3/safe.png',k:'Your Safe',h:'Cancel Safe withdrawals <em>before release.</em>',s:'You choose the delay: 24 hours, 3 days or more. A stolen key, a drainer or a bad night all hit the same wall: time.',b:['A live countdown for every withdrawal','Cancel at any moment before it ends','Daily limits, time locks and a guardian']},
  {f:'screenshot-3-cancel.png',img:'ext2/cancel2.png',k:'Changed your mind?',h:'Cancel it. <em>The money stays.</em>',s:'One tap stops a withdrawal before it leaves. Nothing moves until the delay you chose is over.',b:['Cancel from the home screen or your Safe','Loosening a rule waits too, so a thief can\'t switch it off','Enforced by a smart contract, not by us']},
  {f:'screenshot-4-lookalike.png',img:'ext2/look4.png',k:'Safer sending',h:'Look-alike addresses, <em>caught.</em>',s:'Scammers copy the start and end of an address you use. Ecrin checks every character and warns you before you send.',b:['Known scam sites blocked before they can ask for anything','A clear review of exactly what leaves','See and revoke what sites can spend']},
  {f:'screenshot-5-alerts.png',img:'ext2/alerts.png',k:'Alerts',h:'Know the moment <em>anything moves.</em>',s:'A Telegram or email alert the moment a withdrawal is requested from your Safe, and a notification when coins arrive.',b:['Safe alerts by Telegram or email','Coins received and sent','Price alerts for the coins you choose']},
@@ -41,7 +41,7 @@ const small=`${base}<div class="c" style="width:440px;height:280px;background:ra
 const marquee=`${base}<div class="c" style="width:1400px;height:560px;background:radial-gradient(ellipse 50% 90% at 78% 60%,rgba(47,91,255,.2),rgba(47,91,255,0) 70%),#eef0f5">
 <div class="brand" style="left:80px;top:60px;font-size:22px"><span style="width:32px;height:32px;display:block">${LOGO}</span>Ecrin Wallet</div>
 <div style="position:absolute;left:80px;top:160px;width:620px"><h1 style="font-size:64px">Crypto has no undo button. <em>Ecrin adds one.</em></h1>
-<p class="sub" style="font-size:20px;margin-top:22px">A self-custody wallet with a Safe: every withdrawal waits the delay you chose, and you can cancel it.</p></div>
+<p class="sub" style="font-size:20px;margin-top:22px">A self-custody wallet with a Safe: withdrawals wait the delay you chose, and you can cancel them until they\'re released.</p></div>
 <img class="ph" src="file://${S}ext2/home.png" style="height:620px;left:820px;top:70px">
 <img class="ph" src="file://${S}ext3/safe.png" style="height:660px;left:1060px;top:40px"></div>`;
 (async()=>{const b=await chromium.launch({args:['--allow-file-access-from-files']});

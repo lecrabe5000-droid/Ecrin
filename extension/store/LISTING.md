@@ -19,19 +19,19 @@ The wallet with an undo button: withdrawals from your Safe wait, and you can can
 
 Crypto has no undo button. Ecrin adds one.
 
-Ecrin Wallet gives you two places for your money: a Wallet for everyday spending, and a Safe for everything else. Anything leaving your Safe waits a delay you choose, and you can cancel it the whole time.
+Ecrin Wallet gives you two places for your money: a Wallet for everyday spending, and a Safe for everything else. A withdrawal from your Safe waits a delay you choose, and you can cancel it until it's released. Sends from your Wallet are immediate.
 
 A stolen recovery phrase, a wallet drainer, a phishing signature or your own 3 a.m. impulse: they all hit the same wall, which is time.
 
 HOW THE SAFE WORKS
 • Protect: move money from your Wallet into your Safe in one tap.
-• Withdraw: every withdrawal waits the delay you chose (24 hours, 3 days or longer), with a live countdown.
+• Withdraw: a withdrawal waits the delay you chose (24 hours, 3 days or longer), with a live countdown. Addresses you trusted beforehand can be paid at once.
 • Cancel: not you, or changed your mind? Cancel it from the home screen. The money stays in your Safe.
 • Alerts: get a Telegram or email alert the moment a withdrawal is requested, and a notification when coins arrive in your Wallet.
 • Rules: a daily limit, a time lock, trusted addresses and an optional guardian. Changes that loosen your protection wait too, so a thief can't switch them off.
 • The Safe is a smart contract on the blockchain, not a company account. Nobody, including Ecrin, can move your money or skip the delay.
 
-PROTECTION BEFORE YOU SIGN
+WARNINGS BEFORE YOU SIGN
 • Look-alike addresses caught: scammers copy the start and end of an address you use. Ecrin checks every character and warns you.
 • Known scam sites blocked before they can ask for anything.
 • A clear review of exactly what leaves before you approve a website's request, with risky requests flagged in red.
@@ -64,9 +64,9 @@ Help: https://ecrinprotocol.app/support/
 
 **Screenshots (1280×800, in this order):**
 1. `screenshot-1-home.png`: Self-custody, with a seatbelt. (the full-screen wallet, with the Safe card and a withdrawal waiting)
-2. `screenshot-2-safe.png`: Every withdrawal waits. Cancel any time. (the Safe)
+2. `screenshot-2-safe.png`: Cancel Safe withdrawals before release. (the Safe)
 3. `screenshot-3-card.png`: Your Safe, your card. (choosing the Safe's card)
-4. `screenshot-4-shield.png`: Scams stopped before you sign. (a blocked scam site)
+4. `screenshot-4-shield.png`: Spot known scam signs. (a blocked scam site)
 5. `screenshot-5-review.png`: Fee and arrival time, before you send. (the send review)
    Made with tools/store-shots (cap-store.js, cap-full.js, then compose-wide.js).
 

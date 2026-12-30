@@ -67,7 +67,7 @@ if (FULL) {
   const FI = { shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>', clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
     swap: '<svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>', scan: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>' };
   // One tile per welcome slide: the tile for the slide on screen lights up, and a tile jumps to its slide.
-  const tiles = [["shield", "Two places for your money", "Spend from your Wallet. Keep the rest in a Safe."], ["clock", "Every withdrawal waits", "A delay you set, on-chain. Cancel it any time."],
+  const tiles = [["shield", "Two places for your money", "Spend from your Wallet. Keep the rest in a Safe."], ["clock", "Safe withdrawals wait", "A delay you set, on-chain. Cancel until it's released."],
     ["swap", "Swap anything, anywhere", "Any coin you hold, even across networks, in one step."], ["scan", "Scams caught before you sign", "Scam sites blocked, look-alike addresses flagged."]];
   document.body.insertAdjacentHTML("afterbegin", `<aside class="fp-side"><p class="fp-eyebrow"><span class="fp-live"></span>Now on the Chrome Web Store</p><h2>A wallet with a Safe nobody can rush.</h2>
     <p class="fp-lead">Spend from your Wallet like any other. Keep the rest in your Safe, where every withdrawal waits for a delay you choose, and you can stop it.</p>
@@ -360,6 +360,10 @@ const STORE = !!globalThis.ECRIN_STORE;
 const DEFAULT_MODE = STORE ? "main" : "test";
 const isMain = () => S.mode === "main";
 /** A network's name, with its test network added when two shown networks share a name (Ethereum Sepolia, Ethereum Hoodi). */
+/** A network's whole name, for what you're about to confirm and what's waiting: a test network always says which one. */
+const nfull = (N) => (!N ? "" : N.real || !N.net ? N.name : `${N.name} ${N.net}`);
+/** A moment you may have to act before: the day and time, the year when it isn't this one, and your time zone. */
+const whenZ = (d) => new Date(d).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", ...(new Date(d).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), hour: "numeric", minute: "2-digit", timeZoneName: "short" }).replace(/\d+(?::| h )\d+.*$/, (t) => t.replace(/ /g, "\u00a0")); // the time never breaks apart
 const nname = (N) => (netKeys().some((k) => k !== N.key && NETS[k].name === N.name) ? `${N.name} ${N.net}` : N.name);
 const netKeys = () => modeNets(S.mode || DEFAULT_MODE).filter((k) => !ACCT?.only || NETS[k].fam === ACCT.only);
 /** "Account 2" in the wallet's language; a name you chose stays as you wrote it. */
@@ -1694,8 +1698,8 @@ function depth(scope) {
 
 const TOUR = [
   { h: "Your money, <em>in its case.</em>", p: "A Wallet for spending. A Safe for everything else.", art: "case", hue: "a" },
-  { h: "Every way out <em>waits.</em>", p: "A delay you choose, and a cancel button the whole time.", art: "wait", hue: "b" },
-  { h: "Scams stopped <em>before you sign.</em>", p: "Known scam sites are blocked, and every request is explained in plain words.", art: "shield", hue: "c" },
+  { h: "Safe withdrawals <em>wait.</em>", p: "You choose the delay, and you can cancel until it's released.", art: "wait", hue: "b" },
+  { h: "Warnings <em>before you sign.</em>", p: "Known scam sites are blocked, and every request is explained in plain words.", art: "shield", hue: "c" },
   { h: "Every coin. <em>One place.</em>", p: "Bitcoin, Ethereum, Solana and ten more networks, with one recovery phrase.", art: "every", hue: "d" },
 ];
 // The Ecrin mark, drawn large: the case (an outlined diamond) and the gem inside it. Every welcome picture is built on it.
@@ -1706,8 +1710,8 @@ const t3Mark = (extra = "") => `<svg class="t3-mark" viewBox="0 0 200 200" aria-
 function tourArt(k) {
   if (k === "case") return `<div class="t3-art t3-case-art">${t3Mark()}<span class="t3-chip l">${I.card}<b>Wallet</b><small>spend now</small></span><span class="t3-chip r">${I.lock}<b>Safe</b><small>protected</small></span></div>`;
   if (k === "wait") return `<div class="t3-art t3-wait">${t3Mark(`<polygon class="t3-left" points="${T3K(62)}" pathLength="100"/>`)}
-    <div class="t3-clock"><b data-tv-t>71:59:48</b><small>until it leaves</small></div>
-    <div class="t3-kept">${I.check}<b>Cancelled</b><small>The money stays.</small></div>
+    <div class="t3-clock"><b data-tv-t>71:59:48</b><small>until it can be released</small></div>
+    <div class="t3-kept">${I.check}<b>Cancelled</b><small>It stays in your Safe.</small></div>
     <span class="t3-cancel">Cancel</span></div>`;
   if (k === "shield") return `<div class="t3-art t3-shield">${t3Mark()}<span class="t3-site"><i>!</i><b>claim-airdrop.app</b></span><span class="t3-stop">${I.shield}<b>Blocked</b><small>known scam site</small></span></div>`;
   const nets = ["btcm", "ethm", "solm", "basem", "suim", "xrpm", "tronm", "bnbm", "avaxm", "arbm"].filter((x) => NETS[x]);
@@ -2062,8 +2066,9 @@ const deskRow = ({ at, ic, name, sub, cg, val, ch, pk = "", cls = "" }) => `<but
 function deskSafe(w, loading, conn) {
   const t = now() + (S.clockOff || 0), rows = openRows(), pend = safePend(), frozen = rows.filter((r) => r.v.main.lockedUntil > t), mine = netKeys().some(safeOpen), soon = !mine && noSafeHere(), none = !loading && !conn && !mine;
   const ready = pend.filter((x) => x.readyAt <= t && !isCo(x.r.k)), tone = frozen.length ? "ice" : ready.length ? "go" : pend.length ? "wait" : "", txt = money(w.sav || 0), len = String(txt).length, cls = S.hide ? " hid" : len > 15 ? " xxs" : len > 12 ? " xs" : len > 9 ? " sm" : "";
-  const sum = conn === "none" ? "—" : loading ? "&nbsp;" : soon ? "Coming soon" : none ? "Not open yet" : S.hide ? mask("") : fig(txt);
-  const inner = `<b class="vt-sum${soon || none ? " wd" : cls}${loading && conn !== "none" ? " sk" : ""}" data-notr>${soon || none ? trText(sum, S.lang) : sum}</b>${soon ? `<span class="vt-status"><span>On Mainnet after its security audit</span></span>` : none ? `<span class="vt-status"><span>It takes a minute</span></span>` : vtFacts(rows, frozen.length ? vtFact("Frozen", frozen.length > 1 ? `${frozen.length} networks` : esc(NETS[frozen[0].k].name), "st") : "")}<button class="crd-pen" data-act="panel" data-p="card" aria-label="Change the design">${I.pen}</button>`;
+  const safeReal = isMain() && Object.values(NETS).some((N) => N.real && N.contract);
+  const sum = conn === "none" ? "—" : loading ? "&nbsp;" : soon ? (safeReal ? "Early access" : "Not on this network") : none ? "Not open yet" : S.hide ? mask("") : fig(txt);
+  const inner = `<b class="vt-sum${soon || none ? " wd" : cls}${loading && conn !== "none" ? " sk" : ""}" data-notr>${soon || none ? trText(sum, S.lang) : sum}</b>${soon ? `<span class="vt-status"><span>${safeReal ? (earlyList() ? "Not audited yet" : "New deposits paused · Not audited") : "&nbsp;"}</span></span>` : none ? `<span class="vt-status"><span>It takes a minute</span></span>` : vtFacts(rows, frozen.length ? vtFact("Frozen", frozen.length > 1 ? `${frozen.length} networks` : esc(NETS[frozen[0].k].name), "st") : "")}<button class="crd-pen" data-act="panel" data-p="card" aria-label="Change the design">${I.pen}</button>`;
   const card = vtCard(inner, { tone, ring: frozen.length ? "" : ringSVG(pend.map((x) => ({ ...x, wd: x.r?.v?.main?.withdrawDelay })), t), cls: `${tone ? ` ${tone}` : ""}${len > 9 && !S.hide ? " long" : ""}`, tag: "div", act: 'data-act="panel" data-p="vault" role="button" tabindex="0" aria-label="Open your Safe"' });
   const acts = soon ? `<button class="dw-b" data-act="panel" data-p="vault">About the Safe</button>` : none && allDepOff() ? `<button class="dw-b" data-act="panel" data-p="vault">About the Safe</button>` : none ? `<button class="dw-b pri" data-act="safe-go" data-n="${S.net}" data-p="protect">${I.protect}Open my Safe</button>`
     : !netKeys().some(canSafe) ? `<button class="dw-b pri" data-act="panel" data-p="vault">Open my Safe</button><button class="dw-b" data-act="safe-pick" data-p="withdraw">Withdraw</button>`
@@ -2581,7 +2586,7 @@ function searchRows(raw) {
   const nNets = (u, nm) => { const n = coinNets(u, nm).length; return n > 1 ? ` · ${n} networks` : ""; };
   const coinRow = (c) => row(coin(c.logo), c.name, c.usd ? `${c.unit} · you have ${mask(money(c.usd))}` : `${c.unit}${nNets(c.unit, c.name)}${S.prices[c.cg]?.usd != null ? ` · ${money(S.prices[c.cg].usd)}` : ""}`, `data-act="srch-go" data-x="tok" data-u="${c.unit}"`);
   const pend = safePend(), pendHit = pend.filter((x) => !q || words.every((w2) => `withdrawal ${unitOfA(x.a, x.r.k)} ${NETS[x.r.k]?.name} ${amtOn(x.amount, x.a, x.r.k)}`.toLowerCase().includes(w2)));
-  const pendSec = pendHit.length ? `<h2 class="hv-d">Leaving your Safe</h2><div class="sr-pend">${pendHit.map(pendRecord).join("")}</div>` : "";
+  const pendSec = pendHit.length ? `<h2 class="hv-d">Withdrawals from your Safe</h2><div class="sr-pend">${pendHit.map(pendRecord).join("")}</div>` : "";
   const hd = (t, x = "") => `<h2 class="hx-h sr-h"><b>${t}</b>${x}</h2>`;
   const ln = (ic, title, sub, attrs) => `<button class="cl sr-a" ${attrs}>${ic}<span class="cl-t"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${I.arrow}</button>`;
   if (!q && !wide() && S.typing) { // the field is open and empty: where you were, and the way to the usual things
@@ -2927,10 +2932,10 @@ async function loadPerms() {
     const id = `${e.k}:${e.permit.token}:${e.permit.spender}`.toLowerCase(); if (seen.has(id)) continue; seen.add(id);
     evm.push({ ...e.permit, k: e.k, origin: e.origin });
   }
-  const live = await Promise.all(evm.filter((x) => NETS[x.k]).map(async (x) => {
-    try { const e = engine({ web3, ethers, acct: ACCT, net: x.k, dev: dev || {} }); const left = await Promise.race([e.allowance(x.token, x.spender), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000))]); /* a slow network never blocks the page */ if (!(left > 0n)) return null; const ti = await Promise.race([e.tokenInfo(x.token), new Promise((r) => setTimeout(() => r(null), 5000))]).catch(() => null); return { ...x, left: String(left), sym: ti?.symbol || null, dec: ti?.dec ?? null }; } catch (_) { return null; }
+  let missed = 0; const live = await Promise.all(evm.filter((x) => NETS[x.k]).map(async (x) => {
+    try { const e = engine({ web3, ethers, acct: ACCT, net: x.k, dev: dev || {} }); const left = await Promise.race([e.allowance(x.token, x.spender), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000))]); /* a slow network never blocks the page */ if (!(left > 0n)) return null; const ti = await Promise.race([e.tokenInfo(x.token), new Promise((r) => setTimeout(() => r(null), 5000))]).catch(() => null); return { ...x, left: String(left), sym: ti?.symbol || null, dec: ti?.dec ?? null }; } catch (_) { missed++; return null; }
   }));
-  P.evm = live.filter(Boolean); P.sol = S.delegs || []; P.ready = true;
+  P.evm = live.filter(Boolean); P.sol = S.delegs || []; P.missed = missed; P.ready = true;
   P.permits = apLog.filter((e) => e.kind === "typed" && e.permit && e.from === mineE).length;
   renderPanel();
 }
@@ -2948,7 +2953,8 @@ function permsView() {
   const all = [...sol, ...evm];
   return `${phead("Permissions")}
     <p class="p-intro">Sites you used may still be allowed to move your tokens without asking again. Drainers rely on old permissions you forgot about. Revoke any you don't need.</p>
-    <section class="list">${all.length ? all.join("") : `<div class="empty art">${emptyArt("safe")}<b>No open permissions</b><span>Nobody can move your tokens without asking you first.</span></div>`}</section>
+    <section class="list">${all.length ? all.join("") : `<div class="empty art">${emptyArt("safe")}<b>${P.missed ? "Some networks didn't answer" : "No active token approvals found"}</b><span>${P.missed ? "Close this page and open it again to check them." : `Checked for ${esc(acNm(curAcct().name))} on ${esc(andList([...new Set(netKeys().filter((k) => NETS[k].fam === "evm" || NETS[k].fam === "sol").map((k) => NETS[k].name))]))}.`}</span></div>`}</section>
+    <p class="fine pad">Ecrin checks the approvals you gave with this wallet on this device. Ones given from another app may not show here.</p>
     ${P.permits ? `<p class="fine pad">You also signed ${P.permits} permit${P.permits > 1 ? "s" : ""} (off-chain signatures). They expire on their own and can't be listed here.</p>` : ""}`;
 }
 
@@ -2957,7 +2963,7 @@ function addTokView() {
   const pv = P.info;
   if (P.res === undefined && !P.addr) setTimeout(searchTok, 0); // suggestions for this network as soon as the screen opens
   return `${phead("Add a token")}<div class="pad">
-    <p class="p-intro">Search a token by name, or paste its contract address. Several tokens can share a name: the price tells you which one is real.</p>
+    <p class="p-intro">Search a token by name, or paste its contract address. Several tokens can share a name: check the network and contract address against the issuer's official source.</p>
     <div class="fld"><span>Network</span>
       <button type="button" class="dd" data-act="dd" aria-expanded="${!!P.dd}">${coin(k)}<b>${N.name}</b><small>${N.net}</small>${I.chev}</button>
       ${P.dd ? `<div class="dd-menu" role="listbox">${evm.map((n) => `<button type="button" role="option" class="dd-o${n === k ? " on" : ""}" data-act="dd-pick" data-n="${n}">${coin(n)}<b>${NETS[n].name}</b><small>${NETS[n].net}</small>${n === k ? I.check : ""}</button>`).join("")}</div>` : ""}
@@ -2977,7 +2983,7 @@ function tokPrevHTML(P) {
   if (P.looking) return `<span class="coin sk"></span><span><b class="sk-t">Looking up the token…</b><small>Reading it from ${esc(NETS[addTokNet(P)].name)}</small></span>`;
   if (pv?.err) return `<span class="err">${esc(pv.err)}</span>`;
   if (pv?.symbol) { const pk = P.picked?.address?.toLowerCase() === pv.mint.toLowerCase() ? P.picked : null;
-    return `${pk ? tokFace(pk) : `<span class="coin letter" style="--h:${[...pv.mint].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}">${esc(pv.symbol.charAt(0))}</span>`}<span><b>${esc(pv.name)}</b><small>${esc(pv.symbol)} · ${pv.dec} decimals · ${short(pv.mint)}</small></span>${pk?.price != null ? `<span class="tk-p"><b>${tokPx(pk.price)}</b><small>${pk.test ? "Test token" : `Liquidity $${tokBig(pk.liq)}`}</small></span>` : ""}`; }
+    return `${pk ? tokFace(pk) : `<span class="coin letter" style="--h:${[...pv.mint].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}">${esc(pv.symbol.charAt(0))}</span>`}<span><b>${esc(pv.name)}</b><small>${esc(pv.symbol)} · ${pv.dec} decimals · ${esc(nfull(NETS[addTokNet(P)]))}</small><small class="mono tk-full" data-notr>${addrGroups(String(pv.mint))}</small></span>${pk?.price != null ? `<span class="tk-p"><b>${tokPx(pk.price)}</b><small>${pk.test ? "Test token" : `Liquidity $${tokBig(pk.liq)}`}</small></span>` : ""}`; }
   if (P.searching && !P.res?.length) return `<div class="tk-res">${[1, 2, 3].map(() => `<div class="tk-r sk-r"><span class="coin sk"></span><span class="tk-n"><b class="sk-t">&nbsp;</b></span></div>`).join("")}</div>`;
   if (P.res) {
     if (!P.res.length) return `<span class="tk-none">${P.resErr ? esc(P.resErr) : P.q ? `No token called “${esc(P.q)}” on ${esc(NETS[addTokNet(P)].name)} ${esc(NETS[addTokNet(P)].net)}. Paste its contract address instead.` : ""}</span>`;
@@ -3173,21 +3179,21 @@ function pendRecord(x) {
   const co = isCo(x.r.k), off = x.r.stale ? " disabled" : "", dl = x.r.v?.main?.withdrawDelay;
   const isMine = isOwnAddress; // as on the Safe screen
   const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
-  const fr = S.lang === "fr", to = own ? (fr ? "votre Wallet" : "your Wallet") : nm ? esc(nm) : esc(short(String(x.dest ?? x.ds ?? "")));
+  const fr = S.lang === "fr", to = own ? (fr ? "votre Wallet" : "your Wallet") : nm ? esc(nm) : x.dest == null ? esc(String(x.ds ?? "")) : shortAmong(String(x.dest), [...safePend().map((y) => y.dest).filter((d) => d != null), ...usedAddrs()]);
   const when = new Date(x.readyAt * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   // Ready isn't done: until it's released the money is still in the Safe (only a confirmed outcome gets a check)
   const st = ready ? (co ? "Ready to leave" : "Ready to release") : `${co ? "Leaves" : "Ready"} <span data-notr>${esc(relWhen(x.readyAt)).replace(/(\S+ (?:h \d+|h|[AP]M))$/, '<span class="nb">$1</span>')}</span>`;
   return `<article class="pq${open ? " open" : ""}${ready ? " ready" : ""}"><button class="hv" data-act="pend-open" data-k="${esc(key)}" aria-expanded="${open}"><span class="act-ico act-coin">${assetCoinOn(x)}<span class="act-badge t-withdraw">${ready ? I.check : I.clock}</span></span>
-      <span class="hv-t"><b data-notr>${mask(shortN(numOn(x.amount, x.a, x.r.k), unit))} ${unit}</b><small>${st}</small></span><span class="hv-a">${ready ? "<b>Ready</b>" : `<b class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</b>`}<small>${esc(nname(N))}</small></span><span class="pq-chev">${I.chev}</span></button>
+      <span class="hv-t"><b data-notr>${mask(shortN(numOn(x.amount, x.a, x.r.k), unit))} ${unit}</b><small>${st}</small></span><span class="hv-a">${ready ? "<b>Ready</b>" : `<b class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</b>`}<small>${esc(nfull(N))}</small></span><span class="pq-chev">${I.chev}</span></button>
     ${open ? `${upLine(upOf(x))}<ol class="pq-tl">${dl ? `<li><b>Withdrawal delay</b><small>${esc(delay(dl))}</small></li>` : ""}
-      <li><b>${ready ? (co ? "Ready to leave" : "Ready to release") : co ? "Leaves" : "Ready to release"}</b><small data-notr>${esc(when)} · ${fr ? "vers" : "to"} ${to}</small>${co ? "" : `<small>Until you release it, it stays in your Safe.</small>`}</li></ol>
+      <li><b>${ready ? (co ? "Ready to leave" : "Ready to release") : co ? "Leaves" : "Ready to release"}</b><small data-notr>${esc(when)} · ${fr ? "vers" : "to"} ${to}</small>${co ? "" : `<small data-notr>${fr ? "Demande" : "Request"} #${x.id} · ${esc(nfull(N))}</small>`}${co ? "" : `<small>It stays in your Safe until it's released. You can cancel until then.</small>`}</li></ol>
       <div class="pq-acts${ready && !co ? " two" : ""}"><button class="btn ghost" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>${ready && !co ? `<button class="btn primary" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : ""}</div>` : ""}</article>`;
 }
 function actLive() {
   const run = S.inflight, pend = safePend();
   if (!run && !pend.length) return "";
   const spin = `<svg class="al-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`;
-  return `<h2 class="hv-d">Leaving your Safe</h2><div class="act-live">
+  return `<h2 class="hv-d">Withdrawals from your Safe</h2><div class="act-live">
     ${run ? `<button class="arow al-row" data-act="mo-last" style="--cc:${COIN_COL[run.unit] || "#5b84ff"}"><span class="act-ico al-ic">${spin}</span><span class="ar-t"><b>${esc(run.title)}</b><small>${esc(run.sub || "")} · confirming</small></span></button>` : ""}
     ${pend.map(pendRecord).join("")}</div>`;
 }
@@ -3817,6 +3823,9 @@ function personAv(addr, name) {
   const ch = (name || "").trim().charAt(0).toUpperCase();
   return ch ? `<span class="p-av" style="--ph:${h};--ps:${sat}%">${esc(ch)}</span>` : `<span class="p-av gem">${logoSVG("facets", `${addr}:0`)}</span>`;
 }
+/** The person you're about to send to, once: both ends of the address stand out and all of it is there to check. */
+const toCard = (to, typed = "") => { const n = bookName(to); return `<div class="rcp-card"><div class="rcp-h"><span class="rcp-k">To</span>${typed ? "" : `<button class="rcp-x" data-act="to-clear">Change</button>`}</div>
+      <div class="rcp-r">${personAv(to, n || typed)}<span class="ar-t"><b>${n || typed ? esc(n || typed) : (usedAddrs().some((x) => addrEq(x, to)) ? "Used before" : "New address")}</b><small data-notr>${esc(nfull(NETS[S.net]))}</small></span></div><p class="mono rcp-a" data-notr>${addrGroups(to)}</p></div>`; };
 function sendView() {
   const P = S.panel, e = ENG, a = P.asset, units = parseAmt(P.amount, a);
   if (P.whoDone === undefined) P.whoDone = !!P.to; // opened with a recipient (contact, payment link): straight to the amount
@@ -3839,6 +3848,7 @@ function sendView() {
   if (P.step === "review") {
     const self = P.to.trim() === e.address;
     const u = usdOf(units, a), fee = sendFee(a), evm = NETS[S.net].fam === "evm", feeUsd = fee?.usd != null ? (fee.usd < 0.01 ? "< " + money(0.01) : money(fee.usd)) : "", sp = P.speed || "normal", cool = P.coolUntil > Date.now();
+    const fe = S.feeEst?.[`${S.net}:${a}:${sp}`], feeKnown = !!fee, feeGone = evm && !fee && !!fe?.at && !fe.busy; // an estimate that didn't come is said, never guessed
     return `${phead("Review")}
       <div class="rv">
         <div class="rv-top">${coinOn(a)}<b>${esc(amt(units, a))} <i>${esc(A(a).unit)}</i></b><small>${u != null ? money(u) : ""}</small></div>
@@ -3847,12 +3857,12 @@ function sendView() {
           <div><dt>From</dt><dd>${esc(acNm(curAcct().name))}<small class="mono">${short(e.address)}</small></dd></div>
           <div><dt>To</dt><dd>${P.toName ? `<b>${esc(P.toName)}</b>` : ""}<span class="mono rv-to">${addrGroups(P.to.trim())}</span></dd></div>
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
-          <div><dt>Network</dt><dd>${esc(NETS[S.net].name)}${NETS[S.net].real ? "" : ` ${esc(NETS[S.net].net)}`}${evm ? "" : `<small>Arrives ${arrives()}</small>`}</dd></div>
-          ${evm ? "" : `<div><dt>Network fee</dt><dd>${esc(frNum(e.feeText()))}</dd></div>`}
-          ${u != null ? `<div><dt>Total</dt><dd>${money(u + (fee?.usd || 0))}<small>${amt(units, a)} ${esc(A(a).unit)} + ${feeUsd ? `${feeUsd} ` : ""}network fee</small></dd></div>` : ""}
+          <div><dt>Network</dt><dd>${esc(nfull(NETS[S.net]))}${evm ? "" : `<small>Arrives ${arrives()}</small>`}</dd></div>
+          ${evm ? `<div><dt>Network fee</dt><dd>${feeKnown ? (feeUsd ? `≈ ${feeUsd}` : esc(fee.coin)) : feeGone ? "Not available" : `<span class="rv-wait">Estimating…</span>`}</dd></div>` : `<div><dt>Network fee</dt><dd>${esc(frNum(e.feeText()))}</dd></div>`}
+          ${u != null ? `<div><dt>Total</dt><dd>${fee?.usd != null ? money(u + fee.usd) : `<span class="rv-wait">${feeGone ? "The amount, plus the network fee" : "Once the fee is known"}</span>`}</dd></div>` : ""}
         </dl>
         ${evm ? `<div class="rv-sp" role="radiogroup" aria-label="Network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = sp === k;
-          return `<button class="${on ? "on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}"><b>${l}</b><small>${speedEta(S.net, k)}</small><small>${f ? (f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : f.coin.replace("≈ ", "")) : `<i class="sk"></i>`}</small></button>`; }).join("")}</div>` : ""}
+          return `<button class="${on ? "on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}"><b>${l}</b><small>${speedEta(S.net, k)}</small><small>${f ? (f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : f.coin.replace("≈ ", "")) : feeGone ? "—" : `<i class="sk"></i>`}</small></button>`; }).join("")}</div>` : ""}
       </div>
       ${coolNote(P)}
       <div class="pfoot snd-foot rv-foot">${cool ? `<button class="btn primary xl" disabled>${I.clock}Wait for the pause</button>` : `${hold("Hold to send")}<button class="sr-only" data-act="send-confirm">Confirm</button>`}</div>`;
@@ -3868,16 +3878,17 @@ function sendView() {
     const book = bookList(), own = ownAccts(), person = (addr, name, sub, ic = "") => `<button class="arow who-r" data-act="send-to" data-a="${esc(addr)}">${ic || personAv(addr, name)}<span class="ar-t"><b>${name ? esc(name) : `<span class="mono">${esc(short(addr))}</span>`}</b><small>${sub}</small></span>${I.arrow}</button>`;
     return `${phead("Send")}
       ${fromRow()}${P.switched ? `<p class="sw-note">${I.check || ""}<span>That's ${esc(P.switched)} address, so Ecrin switched to ${esc(NETS[S.net].name)}. Tap the coin above to send another one.</span></p>` : ""}
-      <label class="fld to who-in"><span>To</span><div class="in-btn"><input data-to placeholder="${addrHint(NETS[S.net])}" value="${esc(P.to)}" spellcheck="false" autocomplete="off" autofocus/><button type="button" class="in-paste" data-act="paste">Paste</button></div></label>
+      ${ok && !nm ? toCard(to) : `<label class="fld to who-in"><span>To</span><div class="in-btn"><input data-to placeholder="${addrHint(NETS[S.net])}" value="${esc(P.to)}" spellcheck="false" autocomplete="off" autofocus/><button type="button" class="in-paste" data-act="paste">Paste</button></div></label>`}
       ${P.pasteErr ? `<p class="paste-err"><i></i>Couldn't read the clipboard. Paste straight into the field.</p>` : ""}
       ${nm ? (nm.addr && !nmOk ? `<p class="err">${esc(nm.name)} is ${nm.fam === "sol" ? "a Solana" : "an Ethereum"} address. Switch to that network to send to it.</p>` : namedLine()) : P.to && !ok ? `<p class="err">${otherAddr(P.to.trim()) || `That isn't ${NETS[S.net].fam === "sol" ? "a Solana" : NETS[S.net].fam === "evm" ? "an Ethereum-style" : `a ${NETS[S.net].name}`} address.`}</p>` : ""}
-      ${ok ? `<section class="list">${person(to, bookName(to) || (nmOk ? nm.name : ""), `${short(to)} · ${NETS[S.net].name}`)}</section>` : ""}
+      ${ok && nm ? toCard(to, nm.name) : ""}
       ${!ok ? `${globalThis.ECRIN_WEB ? `<div class="who-pills"><button class="btn" data-act="scan">${I.qr}Scan</button></div>` : ""}
         ${NETS[S.net].fam === "evm" || NETS[S.net].fam === "sol" ? `<p class="who-help">A name works too, like ${NETS[S.net].fam === "sol" ? "alice.sol" : "alice.eth"}.</p>` : ""}
         ${quickRow}
         ${book.length ? `<p class="who-h">Contacts</p><section class="list">${book.slice(0, 6).map(([ad, n]) => person(ad, n, `<span class="mono">${esc(short(ad))}</span>`)).join("")}</section>` : ""}
         ${own.length ? `<p class="who-h">My accounts</p><section class="list">${own.slice(0, 4).map((o) => person(o.addr, acNm(o.a.name), `<span class="mono">${esc(short(o.addr))}</span>`, acctIc(o.a))).join("")}</section>` : ""}
-        ${book.length > 6 || own.length > 4 ? `<button class="who-all" data-act="who-pick">${I.search}Search all contacts</button>` : ""}` : ""}`;
+        ${book.length > 6 || own.length > 4 ? `<button class="who-all" data-act="who-pick">${I.search}Search all contacts</button>` : ""}` : ""}
+      ${ok ? `<div class="pfoot"><button class="btn primary xl" data-act="send-to" data-a="${esc(to)}">Continue</button></div>` : ""}`;
   }
   // 2. How much: the recipient stays on top (tap to change), the amount is the screen.
   const valid = units > 0 && (a === "native" ? units <= sendMax() : sendRaw(P, a) > 0n && sendRaw(P, a) <= tokWalletRaw()) && e.isAddress(P.to.trim());
@@ -4230,7 +4241,7 @@ function sealView(P, o) {
     <path class="pr-trace" d="${SEAL_D}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${done && P.sealDone ? 0 : 1}"/>
     <g class="pr-icon">${o.icon === "swap" ? `<path class="pr-bow" d="M105 113h30M128 106l7 7-7 7"/><path class="pr-body" d="M135 127h-30M112 120l-7 7 7 7"/><path class="pr-key" d="M120 120"/>` : o.icon === "send" ? `<path class="pr-bow" d="M123 109l11 11-11 11"/><path class="pr-body" d="M104 120h29"/><path class="pr-key" d="M120 120"/>` : `<path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/>`}<path class="pr-tick" d="${sealTick(done && P.sealDone && !o.keep ? 1 : 0)}"${arrows && !(done && P.sealDone) ? ` opacity="0"` : ""}/></g></svg>`;
   const N = NETS[o.k] || NETS[P.k] || NETS[S.net], link = done && !o.noLink && P.sig && !/^demo/.test(P.sig) ? N.explorer("tx", P.sig) : null;
-  const rows = done ? [...(o.rows || []), ["Network", o.net || esc(nname(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-what="Transaction ID copied" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
+  const rows = done ? [...(o.rows || []), ["Network", o.net || esc(nfull(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-what="Transaction ID copied" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
   return `${phead(o.head || "Safe")}
   <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}${arrows ? " pr-send" : ""}">
     <div class="pr-art">${sealArt}</div>
@@ -4503,14 +4514,14 @@ function receiveView() {
     <div class="rcx">
       <div class="sc-pair"><button class="sc-tok" data-act="pick-coin" aria-label="Coin to receive: ${esc(unit)}">${coin(m)}<b>${esc(unit)}</b>${I.chev}</button>${evm ? `<button class="sc-net" data-act="rc-nsel"><b>${evm.length} networks</b>${I.chev}</button>` : items.length > 1 ? `<button class="sc-net" data-act="rc-nsel" aria-label="Network: ${esc(nname(N))}, ${items.length} networks">${net}${I.chev}</button>` : `<span class="sc-net one">${net}</span>`}</div>
       <div class="rcx-m">
+        <span class="rcx-who">${acctIc(curAcct(), "sm")}<b data-notr>${esc(acNm(curAcct().name))}</b><i data-notr>${evm ? (S.lang === "fr" ? `${evm.length} réseaux` : `${evm.length} networks`) : esc(nfull(N))}</i></span>
         <div class="qr rcx-qr">${qrFor(ad)}<span class="qr-c">${coin(m)}${mini ? `<span class="qr-b">${coin(S.net)}</span>` : ""}</span></div>
-        ${(S.accts || []).length > 1 ? `<span class="rcx-who">${acctIc(curAcct(), "sm")}<b>${esc(acNm(curAcct().name))}</b></span>` : ""}
         <button class="rc-addr mono" data-act="copy-addr-tap" data-v="${esc(ad)}" data-notr aria-label="Copy address">${addrHTML}</button>
         <p class="rcx-w">${evm ? rcNoteEvm(evm) : rcNote(N, unit, items)}${N.fam === "xrp" ? ` <span>The first 1 XRP stays in the account as its reserve.</span>` : N.fam === "tron" && a === "native" ? ` <span>USDT on Tron works here too.</span>` : ""}</p>
       </div>
     </div>
     <div class="pfoot sc-foot rcx-f">
-      <div class="rcx-ac"><button class="btn primary xl rc-copy" data-act="copy-addr" data-v="${esc(ad)}">${I.copy}<span data-cl>Copy</span></button>${navigator.share ? `<button class="btn xl" data-act="share-addr" data-v="${esc(ad)}"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 7.5 12 3.5l4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg><span>Share</span></button>` : ""}</div>
+      <div class="rcx-ac"><button class="btn primary xl rc-copy" data-act="copy-addr" data-v="${esc(ad)}">${I.copy}<span data-cl>Copy address</span></button>${navigator.share ? `<button class="btn xl" data-act="share-addr" data-v="${esc(ad)}"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 7.5 12 3.5l4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg><span>Share</span></button>` : ""}</div>
       ${isTokA(a) ? "" : `<div class="rcx-l"><button data-act="payreq">Request an amount</button>${faucetBtn(N, "rcx-fa", "Get test coins")}</div>`}
     </div>`;
 }
@@ -4531,7 +4542,7 @@ function safeSoonView(title) {
   if (STORE) return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
     <p class="sub">${earlyList() ? `Your Safe works on ${earlyList()}. Switch to one of them to protect coins.` : "New deposits are paused for now."} This network gets the Safe after Ecrin's independent security audit.</p>
     <div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The code has not had an independent security audit.</span></div></div>`;
-  return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>${early ? "The Safe is in early access" : "The Safe comes to mainnet after its audit"}</h2>
+  return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>${early ? "The Safe is in early access" : "The Safe isn't on this network yet"}</h2>
     <p class="sub">${early && !earlyList() ? "New deposits are paused for now." : early ? `Your Safe already works on ${earlyList()}, with USDC and each network's own coin.` : "Your Wallet works on mainnet today: send, receive and swap. The Safe, which makes every withdrawal wait, opens on mainnet once an independent security audit is done."}</p>
     ${early ? `<div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The other networks get the Safe after Ecrin's independent security audit.</span></div>` : `<div class="note">${I.shield}<span>Want to try it now? It runs on Testnet with free test coins, exactly as it will on mainnet.</span></div>`}</div>
     <div class="pfoot">${early ? `<button class="btn primary xl" data-act="early-on">Use the Safe</button><button class="btn ghost" data-act="net-mode" data-v="test">Try it on Testnet instead</button>` : `<button class="btn xl" data-act="net-mode" data-v="test">Try the Safe on Testnet</button>`}</div>`;
@@ -4574,12 +4585,12 @@ function moveView() {
   if (P.step === "done" || P.step === "sending") {
     const n = P.sent || units, usd = usdOf(n, a), d = delay(main.withdrawDelay);
     if (isIn) return protectView(P, n, a, d);
-    const when = new Date(Date.now() + main.withdrawDelay * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), to = P.dest ? short(P.dest) : null;
+    const when = whenZ(Math.max(Date.now() + main.withdrawDelay * 1000, (main.lockedUntil || 0) * 1000)), to = P.dest ? short(P.dest) : null;
     // Withdrawals don't arrive by themselves: after the wait you release them (the shared-key Safe sends them itself).
     return sealView(P, { keep: true, title: ["Starting your withdrawal", "Withdrawal started"], what: `${mask(amt(n, a))} ${A(a).unit}${usd != null ? `  ·  ${mask(money(usd))}` : ""}`,
       cap: isCo(S.net) ? "Arrives" : "Ready to release", sum: esc(when),
-      note: isCo(S.net) ? `It ${to ? `can leave for ${esc(to)}` : "reaches your Wallet"} in ${d}. Until then you can cancel it from your Safe.` : `Until you release it, it stays in your Safe. You can cancel it until then.`,
-      rows: [["To", to ? `<span class="mono">${esc(to)}</span>` : "Your Wallet"]] });
+      note: isCo(S.net) ? `It ${to ? `can leave for ${esc(to)}` : "reaches your Wallet"} in ${d}. Until then you can cancel it from your Safe.` : `It stays in your Safe until it's released. You can cancel until then.`,
+      rows: [["To", to ? `<span class="mono">${esc(to)}</span>` : `<span>Your Wallet</span> <span class="mono" data-notr>${esc(short(String(e?.address || "")))}</span>`]] });
   }
   const lim = a === "native" ? main.dailyLimit : safeSide(a, vv)?.dailyLimit, tok = a !== "native", xr = tok ? sendRaw(P, a) : 0n;
   const overLim = !isIn && lim && (tok ? xr > rawOf(safeSide(a, vv), "dailyLimit") : units > lim);
@@ -4602,12 +4613,12 @@ function moveView() {
       ${side("to", isIn ? "Safe" : "Wallet", other, other + (valid ? units : 0), isIn ? I.lock : I.card)}
     </div>
     <div class="mv-src">${fromRow()}</div>
-    ${isIn ? "" : `<button class="mv-to" data-act="wd-to"><span>To</span><b>${P.dest ? esc(short(P.dest)) : "Your Wallet"}</b><i>${P.dest ? "Change" : "Another address"}</i></button>`}
+    ${isIn ? "" : `<div class="mv-dst" role="radiogroup" aria-label="Withdraw to"><button role="radio" aria-checked="${!P.dest}" class="${P.dest ? "" : "on"}" data-act="wd-mine">${P.dest ? "" : I.check}<span>Your Wallet</span></button><button role="radio" aria-checked="${!!P.dest}" class="${P.dest ? "on" : ""}" data-act="wd-to">${P.dest ? I.check : ""}<span>Another address</span></button><p data-notr>${P.dest ? "" : `${esc(acNm(curAcct().name))} · `}<span class="mono">${esc(short(P.dest || String(e?.address || "")))}</span> · ${esc(nfull(NETS[S.net]))}</p></div>`}
     <div class="mv-amt${overMax || overLim ? " over" : ""}">${pad ? `<b>${esc(numShow(amtShown(P, a) || "0"))}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(numShow(amtShown(P, a)))}" autocomplete="off" autofocus style="width:${Math.max(1, (amtShown(P, a) || "0").length) + 0.6}ch"/>`}<span>${amtUnit(P, a)}</span></div>
     <div class="mv-sub">${overMax ? `<span class="bad">More than ${isIn ? "your Wallet has" : "can leave right now"}</span>` : overLim ? `<span class="bad">Over your daily limit of ${amt(lim, a)} ${u}</span>` : units && (usd != null || inFiat(P, a)) ? amtOther(P, a, units) : `${mask(amt(max, a))} ${u} available${usdOf(max, a) != null && !A(a).stable && max ? ` · ≈ ${mask(money(usdOf(max, a)))}` : ""}`}</div>
     ${fiatSw(P, a)}${feeNote(a)}${isIn ? issuerNote(a) : ""}${isIn && !v ? `<p class="mv-note first">${I.shield}<span>First time on ${NETS[S.net].name}: your Safe opens here as part of this deposit, with the same rules.</span></p>` : ""}
     ${pad ? "" : `<div class="mv-pcts">${pctBtns(P)}</div>`}
-    <p class="mv-note">${isIn ? `${I.lock}<span>Anything leaving waits <b>${delay(main.withdrawDelay)}</b>, and you can cancel it.</span>` : (main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? `${I.lock}<span>Your Safe is frozen until <b>${new Date(main.lockedUntil * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>, so this ${isCo(S.net) ? "arrives" : "is ready to release"} <b>${when}</b><small class="mv-sub">You can cancel any time before</small></span>` : isCo(S.net) ? `${I.clock}<span>Arrives <b>${when}</b>. You can cancel any time before.</span>` : `${I.clock}<span>Ready to release <b>${when}</b>. Until you release it, it stays in your Safe and you can cancel.</span>`)}</p>${isIn && valid ? suggestNote(usd) : ""}
+    <p class="mv-note">${isIn ? `${I.lock}<span>Withdrawals wait <b>${delay(main.withdrawDelay)}</b>, and you can cancel them.</span>` : (main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? `${I.lock}<span>Your Safe is frozen until <b>${new Date(main.lockedUntil * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>, so this ${isCo(S.net) ? "arrives" : "can be released"} <b>${when}</b><small class="mv-sub">${isCo(S.net) ? "You can cancel any time before" : "You can cancel until it's released"}</small></span>` : isCo(S.net) ? `${I.clock}<span>Arrives <b>${when}</b>. You can cancel any time before.</span>` : `${I.clock}<span>Can be released <b>${when}</b>. You can cancel until it's released.</span>`)}</p>${isIn && valid ? suggestNote(usd) : ""}
     <div class="pfoot mv-foot${pad && P.step !== "sending" ? " kp-foot" : ""}">${pad && P.step !== "sending" ? `<div class="pcts kp-pcts">${pctBtns(P)}</div>${kpHTML()}` : ""}${P.step === "sending" ? hold(isIn ? "Protecting…" : "Starting…", true) : (isIn ? `<div class="slide${valid ? "" : " off"}" data-slide="do-protect"><span class="sl-t">Slide to lock in your Safe</span><i class="sl-k">${I.lock}</i></div>
       <button class="sr-only" data-act="do-protect" ${valid ? "" : "disabled"}>Move to Safe</button>` : `<button class="btn primary xl" data-act="do-withdraw" ${valid ? "" : "disabled"}>Review</button>`)}</div>
   </div>`;
@@ -4652,10 +4663,10 @@ function wdToView(P) {
   const N = NETS[S.net], book = Object.entries(S.book?.[N.fam] || {}).map(([addr, name]) => ({ addr, name })).slice(0, 6);
   return `<header class="phead"><button class="ib" data-act="wd-back" aria-label="Back">${I.back}</button><b>Withdraw to</b><span></span></header>
   <div class="wd-to">
-    <button class="wd-opt ${P.dest ? "" : "on"}" data-act="wd-mine"><span class="wd-ic">${I.card}</span><span><b>Your Wallet</b><small>${esc(short(String(ENG.address)))} · the usual choice</small></span></button>
-    <label class="fld to"><span>Or another ${N.name} address</span><div class="in-btn"><input data-wdto placeholder="${addrHint(N)}" value="${esc(P.to || "")}" spellcheck="false" autocomplete="off"/><button type="button" class="ib sm" data-act="paste" aria-label="Paste">${I.paste}</button></div></label>
+    <button class="wd-opt ${P.dest ? "" : "on"}" data-act="wd-mine"><span class="wd-ic">${I.card}</span><span><b>Your Wallet</b><small>${esc(short(String(ENG.address)))} · the usual choice</small></span>${P.dest ? "" : I.check}</button>
+    <label class="fld to"><span>Or another ${nfull(N)} address</span><div class="in-btn"><input data-wdto placeholder="${addrHint(N)}" value="${esc(P.to || "")}" spellcheck="false" autocomplete="off"/><button type="button" class="ib sm" data-act="paste" aria-label="Paste">${I.paste}</button></div></label>
     ${book.length ? `<div class="wd-book">${book.map((c) => `<button class="chip" data-act="wd-pick" data-a="${esc(c.addr)}">${esc(c.name)}</button>`).join("")}</div>` : ""}
-    <p class="mv-note">${I.clock}<span>It still waits <b>${delay(S.vault?.main?.withdrawDelay || 0)}</b> in your Safe, and you can cancel it the whole time.</span></p>
+    <p class="mv-note">${I.clock}<span>It still waits <b>${delay(S.vault?.main?.withdrawDelay || 0)}</b> in your Safe, and you can cancel until it's released.</span></p>
   </div>
   <div class="pfoot"><button class="btn primary xl" data-act="wd-to-ok">Use this address</button></div>`;
 }
@@ -4677,23 +4688,24 @@ function wdFeeTxt(N) {
 function wdReviewView(P, { units, main, a }) {
   const N = NETS[S.net], u = A(a).unit, usd = usdOf(units, a), dest = P.dest || String(ENG.address);
   const arrive = new Date(Math.max(Date.now() + main.withdrawDelay * 1000, (main.lockedUntil || 0) * 1000));
-  const when = arrive.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const when = whenZ(arrive);
   const trusted = (main.trusted || []).some((t) => String(t).toLowerCase() === dest.toLowerCase());
   const row = (k, v) => `<div class="rv-r"><span>${k}</span><b>${v}</b></div>`;
   return `<header class="phead"><button class="ib" data-act="wd-back" aria-label="Back">${I.back}</button><b>Review withdrawal</b><span></span></header>
   <div class="rv">
     <div class="rv-amt"><b>${amt(units, a)} ${u}</b>${usd != null ? `<small>${money(usd)}</small>` : ""}</div>
     <div class="rv-card">
-      ${row("From", `Your Safe · ${N.name}`)}
+      ${row("From", "Your Safe")}
+      ${row("Network", `<span data-notr>${esc(nfull(N))}</span>`)}
       ${row("To", P.dest ? `<span class="rv-addr">${esc(dest)}</span>` : `Your Wallet <small>${esc(short(dest))}</small>`)}
       ${row(isCo(S.net) ? "Can leave" : "Ready to release", `${esc(when)} <small>in ${delay(Math.max(0, Math.round((arrive - Date.now()) / 1000)))}</small>`)}
       ${row("Network fee", frNum(wdFeeTxt(N)))}
     </div>
-    ${P.dest && !trusted ? `<div class="note warn">${I.shield}<span>Check this address carefully: once it leaves your Safe it can't come back. Until then, you can cancel.</span></div>`
-      : `<p class="mv-note">${I.clock}<span>The countdown starts when you confirm. You can cancel it any time before it ends.</span></p>`}
+    ${P.dest && !trusted ? `<div class="note warn">${I.shield}<span>Check this address carefully: once it's released it can't come back. You can cancel until then.</span></div>`
+      : `<p class="mv-note">${I.clock}<span>${isCo(S.net) ? "The countdown starts when you confirm. You can cancel until it ends." : "The countdown starts when you confirm. You can cancel until it's released."}</span></p>`}
   </div>
-  <div class="pfoot mv-foot"><div class="slide" data-slide="do-withdraw"><span class="sl-t">Slide to start the countdown</span><i class="sl-k">${I.out}</i></div>
-    <button class="sr-only" data-act="do-withdraw">Start the countdown</button></div>`;
+  <div class="pfoot mv-foot"><div class="slide" data-slide="do-withdraw"><span class="sl-t">Slide to request ${amt(units, a)} ${esc(u)}</span><i class="sl-k">${I.out}</i></div>
+    <button class="sr-only" data-act="do-withdraw">Request this withdrawal</button></div>`;
 }
 function safeKind() { const r = S.vault ? { v: S.vault } : openRows()[0]; return r?.v ? (r.v.main.withdrawDelay >= 72 * 3600 ? "strong" : "gentle") : null; }
 const feeFloor = (k) => (NETS[k].fam === "sol" ? 3_000_000 : 1);
@@ -4804,7 +4816,7 @@ function vaultView() {
   const tokSav = w.items.filter((i) => i.tok && i.sav > 0 && i.usd != null && i.chq + i.sav > 0).reduce((x, i) => x + (i.usd * i.sav) / (i.chq + i.sav), 0);
   const total = safes.reduce((x, r) => x + usdOf(r), 0) + tokSav;
   const pend = safes.flatMap((r) => pendIn(r.v, r)).filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt);
-  const netOf = (k) => esc(NETS[k]?.name || "");
+  const netOf = (k) => esc(nfull(NETS[k]));
   const uniq = (l) => [...new Set(l)];
 
   // ---- what just happened (this device's record of a confirmed transaction), kept in view for ten minutes
@@ -4860,28 +4872,33 @@ function vaultView() {
   const numOf = (x) => Number(x.amount) / (x.a === "usdc" ? USDC_BASE : isTokA(x.a) ? 10 ** tokMeta(x.r.k, tokAddrOf(x.a)).dec : BASE);
   // short in the list (never rounded up), in full inside
   const amtShort = (x) => { const n = numOf(x), d = n >= 1000 ? 2 : 4; return n && n < 10 ** -d ? amtOn(x.amount, x.a, x.r.k) : (Math.floor(n * 10 ** d + 1e-6) / 10 ** d).toLocaleString(numLoc(), { maximumFractionDigits: d }); };
+  // every address on this page, and the ones you use: two that shorten the same way show where they differ
+  const near = [...new Set([...pend.map((x) => x.dest).filter((d) => d != null).map(String), ...usedAddrs()])];
   const wdRow = (x, part) => {
     const left = x.readyAt - t, ready = left <= 0, co = isCo(x.r.k), asked = vtAsked(x), off = !!x.r.stale, unit = unitOfA(x.a, x.r.k), usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
-    const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null, who = esc(nm || (x.dest === undefined ? x.ds || "" : short(String(x.dest))));
+    const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null, who = nm ? esc(nm) : x.dest === undefined ? esc(x.ds || "") : shortAmong(String(x.dest), near);
+    const twinOn = own || x.dest == null ? null : near.find((o) => o.length === String(x.dest).length && !addrEq(o, String(x.dest)) && short(o).toLowerCase() === short(String(x.dest)).toLowerCase());
     const at = `data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"`;
     const cancel = vtBtn("Cancel", `data-act="cancel-w" ${at}`, { off }), rel = ready && !co;
     const when = ready ? `<span>${co ? "Ready to leave" : "Ready to release"}</span>` : `<span>${co ? "Leaves in" : "Ready in"}</span> <span data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`;
     const up = upOf(x); // worth a second look: said on the row itself; otherwise with the details
     return record({ key: pendKey(x), up: up?.look ? upLine(up) : "", ic: `<button class="vq-ic" data-act="tok" data-u="${esc(unit)}" data-n="${x.r.k}" aria-label="${esc(unit)}">${ringOf(x, left)}${assetCoinOn(x)}</button>`,
-      title: `<span data-notr>${mask(amtShort(x))} ${esc(unit)}</span>${part ? " <span>leaving</span>" : ""}`, tone: ready ? "go" : "wait", val: usd && (!part || rel) ? mask(money(usd)) : "", // part of a coin: its own row says what it is worth
+      title: `<span data-notr>${mask(amtShort(x))} ${esc(unit)}</span>${co ? (part ? " <span>leaving</span>" : "") : " <span>requested</span>"}`, tone: ready ? "go" : "wait", val: usd && (!part || rel) ? mask(money(usd)) : "", // part of a coin: its own row says what it is worth
       // anywhere but your own Wallet, where it goes is said first
-      sub: `${own || !who ? "" : `<span class="vq-to" data-notr>${S.lang === "fr" ? "Vers" : "To"} ${who}</span>`}${when}`,
-      lines: `${up && !up.look ? upLine(up) : ""}${line("Amount", `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unit)}`)}${usd ? line("Value", mask(money(usd))) : ""}${own || who ? line("Going to", own ? trText("Your Wallet", S.lang) : who) : ""}${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}${co ? "" : `<p>Funds stay in your Safe until you release them.</p>`}`,
+      sub: `${own && apart ? `<span class="vq-to">To your Wallet</span>` : own || !who ? "" : `<span class="vq-to" data-notr>${S.lang === "fr" ? "Vers" : "To"} ${who}</span>`}${when}`,
+      lines: `${up && !up.look ? upLine(up) : ""}${line("Amount", `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unit)}`)}${usd ? line("Value", mask(money(usd))) : ""}${own || who ? line("Going to", own ? trText("Your Wallet", S.lang) : `${nm ? `${who} ` : ""}${x.dest === undefined ? "" : `<span class="mono vq-ad">${twinOn ? addrDiff(String(x.dest), twinOn) : addrGroups(String(x.dest))}</span>`}` || who) : ""}${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}${co ? "" : `${line("Request number", `#${x.id}`)}<p>The funds stay in your Safe until this is released. You can cancel until then.</p>`}`,
       side: rel ? "" : cancel, btns: rel ? vtActs(cancel + vtBtn("Release", `data-act="execute" ${at} data-d="${esc(String(x.dest))}"`, { pri: true, off })) : "" });
   };
-  const inSafe = safeListRows(coins, pend, (x) => unitOfA(x.a, x.r.k), numOf).map((o) => (o.c ? coinRow(o.c) : wdRow(o.w, o.part))).join("");
+  const rowsIn = safeListRows(coins, pend, (x) => unitOfA(x.a, x.r.k), numOf), apart = wide() && pend.length > 0;
+  const inSafe = rowsIn.filter((o) => o.c || !apart).map((o) => (o.c ? coinRow(o.c) : wdRow(o.w, o.part))).join("");
+  const asked = apart ? `<section class="vt-al" aria-label="Requested withdrawals"><div class="vqp">${rowsIn.filter((o) => o.w).map((o) => wdRow(o.w, o.part)).join("")}</div></section>` : "";
   const recsDone = done.map((e) => {
     const c = e.t === "cancel", a = e.a || "native", own = isMine(e.w.dest);
     return record({ key: `done:${e.k}:${a}:${e.w.id}`, ic: `<span class="vq-ic ok">${vtI("check", 18)}</span>`, title: `<span data-notr>${mask(amtE({ ...e, n: e.n ?? e.w.n }))} ${esc(e.sym || unitOfA(a, e.k))}</span> <span>${c ? "kept in your Safe" : "released"}</span>`, tone: "ok",
       sub: `<span>${c ? "Cancelled" : own ? "Now in your Wallet" : "Released"}</span> · <span>${netOf(e.k)}</span>`,
       lines: `${!c && !own ? line("To", esc(short(String(e.w.dest || "")))) : ""}${e.w.at ? line(c ? "Original ready time" : "Eligible for release", vtAt(e.w.at * 1000)) : ""}${line(c ? "Cancelled" : "Released", vtAt(e.at))}` });
   }).join(""), doneSec = recsDone ? `<div class="vqp vq-done">${recsDone}</div>` : "";
-  const protNote = prot ? vtNote("Funds protected", `<span data-notr>${mask(amtE(prot))} ${esc(prot.sym || (prot.a === "usdc" ? "USDC" : NETS[prot.k]?.unit || ""))}</span> <span>added to your Safe on ${netOf(prot.k)}.</span>`, "", vtI("check", 18), "ok") : "";
+  const protNote = prot && !pend.length ? vtNote("Funds protected", `<span data-notr>${mask(amtE(prot))} ${esc(prot.sym || (prot.a === "usdc" ? "USDC" : NETS[prot.k]?.unit || ""))}</span> <span>added to your Safe on ${netOf(prot.k)}.</span>`, "", vtI("check", 18), "ok") : "";
 
   // ---- the rules in force, as tiles. One value when every network has the same; otherwise "Varies", with each network
   // in the explanation that opens below.
@@ -4890,7 +4907,7 @@ function vaultView() {
     if (on) tip = `<div class="vqp vq-tip"><p>${info}</p>${u.length > 1 ? vals.map(([k, v]) => `<div class="vt-ln"><span>${netOf(k)}</span><b>${v}</b></div>`).join("") : ""}<button class="vt-lk" data-act="panel" data-p="rules">Change in Rules</button></div>`;
     return `<button class="vq-t${on ? " on" : ""}" data-act="vt-tile" data-k="${id}" aria-expanded="${on}"><b>${u.length > 1 ? "Varies" : u[0]}</b><small>${title}</small></button>`; };
   const v2s = safes.filter((r) => r.v.v2 && r.v.roles), known = safes.filter((r) => r.v.main.withdrawDelay != null), each = (l, f) => l.map((r) => [r.k, f(r)]);
-  const rules = known.length ? `<div class="vq-ts">${rule("delay", "Delay", each(known, (r) => vtDelay(r.v.main.withdrawDelay)), "Every withdrawal waits this long before you can release it. You can cancel until then.")}${rule("limit", S.lang === "fr" ? "<span data-notr>Limite / jour</span>" : "Daily limit", each(known, (r) => (r.v.main.dailyLimit ? `${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}` : "None")), "The most that can leave your Safe in one day.")}${rule("trust", "Trusted", each(known, (r) => String(r.v.main.trusted?.length ?? r.v.main.tn ?? 0)), "Addresses you approved in your Safe rules.")}${v2s.length ? rule("rescue", "Rescue key", each(v2s, (r) => (r.v.roles.rescueKey ? "On" : "Not set")), "12 words on paper that can move your Safe to a new wallet. Never share them.") + rule("watch", "Watcher", each(v2s, (r) => (r.v.roles.watcher ? "On" : "Not set")), "Your watcher can stop withdrawals. They can never move your funds.") : ""}</div>${tip}` : "";
+  const rules = known.length ? `<div class="vq-ts">${rule("delay", "Delay", each(known, (r) => vtDelay(r.v.main.withdrawDelay)), "A withdrawal waits this long before it can be released. You can cancel until then.")}${rule("limit", S.lang === "fr" ? "<span data-notr>Limite / jour</span>" : "Daily limit", each(known, (r) => (r.v.main.dailyLimit ? `${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}` : "None")), "The most that can leave your Safe in one day.")}${rule("trust", "Trusted", each(known, (r) => String(r.v.main.trusted?.length ?? r.v.main.tn ?? 0)), "Addresses you approved in your Safe rules.")}${v2s.length ? rule("rescue", "Rescue key", each(v2s, (r) => (r.v.roles.rescueKey ? "On" : "Not set")), "12 words on paper that can move your Safe to a new wallet. Never share them.") + rule("watch", "Watcher", each(v2s, (r) => (r.v.roles.watcher ? "On" : "Not set")), "Your watcher can stop withdrawals. They can never move your funds.") : ""}</div>${tip}` : "";
   const rescue = rescueNets().length ? vtRow("key", "Rescue a Safe", "Move a Safe here with your rescue key", `data-act="panel" data-p="rescue"`) : "";
   const rescueP = rescue ? `<div class="vqp vq-one">${rescue}</div>` : "", protection = rules ? vtSec("Protection", `<button class="vt-lk" data-act="panel" data-p="rules">Rules</button>`, rules + rescueP) : rescueP;
 
@@ -4911,9 +4928,9 @@ function vaultView() {
     ${hero}
     ${urgent}${protection}${people}${foot}</div>`;
   }
-  const assetSec = vtSec("In your Safe", pend.length ? `<span class="vt-dim">${pend.length} leaving</span>` : "", `${inSafe ? `<div class="vqp">${inSafe}</div>` : `<div class="vqp"><p class="vt-hint">No assets yet</p></div>`}${doneSec}`);
+  const assetSec = vtSec("In your Safe", pend.length ? `<span class="vt-dim">${pend.length} requested</span>` : "", `${inSafe ? `<div class="vqp">${inSafe}</div>` : `<div class="vqp"><p class="vt-hint">${apart ? "Everything in it is in the requests above." : "No assets yet"}</p></div>`}${doneSec}`);
   const histSec = hist ? vtFold("hist", "clock", "History", `<span>${lastE.t === "release" && lastE.w?.dest && !isMine(lastE.w.dest) ? "Released" : K[lastE.t][0]}</span>${lastE.at ? ` · <span data-notr>${dayLabel(lastE.at)}</span>` : ""}`, hist + kept, "hist") : "";
-  if (wide()) return `<div class="vt vt-w">${vtHead("")}<div class="vt-L">${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}${acts}${urgent}${protNote}${foot}</div><div class="vt-R">${assetSec}${protection}<div class="vq-s">${upgradeCard("offer")}${histSec}</div>${people}</div></div>`;
+  if (wide()) return `<div class="vt vt-w">${vtHead("")}${asked}<div class="vt-L">${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}${acts}${urgent}${protNote}${foot}</div><div class="vt-R">${assetSec}${protection}<div class="vq-s">${upgradeCard("offer")}${histSec}</div>${people}</div></div>`;
   return `<div class="vt">${vtHead(mask(totTxt))}
     ${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}
     ${urgent ? `${urgent}<div class="vt-late">${acts}</div>` : acts}
@@ -5054,7 +5071,9 @@ function settingsView() {
     <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · smart contracts not audited</small></div></div>`;
 }
 function setSecView() {
-  return `${phead("Security")}<div class="set2">${setGrp(`${setPhraseRow(0)}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("scam", I.search, "Scam check")}`)}
+  const ok = phraseChecked();
+  return `${phead("Security")}<div class="set2">${ok ? "" : setGrp(setPhraseRow(1))}
+    ${setGrp(`${ok ? setPhraseRow(0) : ""}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("scam", I.search, "Scam check")}`)}
     ${setGrp(setTo("pkey", I.key, "Export private key"), "Private access")}
     <button class="set-rm" data-act="forget">${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : "Remove wallet from this browser"}</button></div>`;
 }
@@ -5067,8 +5086,9 @@ function setAccView() {
 function setNetView() {
   const main = isMain(), early = main && Object.values(NETS).some((N) => N.real && N.contract);
   return `${phead("Mainnet or Testnet")}<div class="set2">${setPick("net-mode", [["main", "Mainnet", "Real money"], ["test", "Testnet", "Free test coins"]], S.mode || DEFAULT_MODE)}
+    ${early ? `<div class="set-st"><b>Safe on Mainnet</b><span>Real funds</span><span>Not audited</span>${earlyList() ? "" : `<span class="w">New deposits paused</span>`}</div>` : ""}
     ${early ? setGrp(setSw("tog", I.lock, "Safe on mainnet · early access", S.earlySafe, 'data-k="earlySafe"')) : ""}
-    <p class="set-note">${main ? (S.earlySafe && !earlyList() ? "New deposits are paused for now. The Safe has not been audited yet." : S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p></div>`;
+    <p class="set-note">${main ? (!earlyList() ? "New deposits are paused for now. A Safe that already holds money still works: withdrawals and cancels." : S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe is off on Mainnet. Turn on early access to use it: real money, and the code is not audited yet.") : "Test coins with no value: try everything, the Safe included, for free."}</p></div>`;
 }
 const setPick = (act, opts, cur) => `<div class="sets s2" role="radiogroup">${opts.map(([v, l, sub]) => `<button class="srow set-o" role="radio" aria-checked="${String(v) === String(cur)}" data-act="${act}" data-v="${v}"><span>${sub ? `<span class="set-2"><b>${l}</b><small>${sub}</small></span>` : l}</span><span class="sv">${String(v) === String(cur) ? I.check : ""}</span></button>`).join("")}</div>`;
 const setLockView = () => `${phead("Auto-lock")}<div class="set2"><p class="set-note">Ecrin locks itself after this long without being used.</p>${setPick("autolock", LOCK_T, S.autolock)}</div>`;
@@ -5112,7 +5132,7 @@ async function loadLinks() { if (S.links) return S.links; try { S.links = await 
 const NOT_STORE = /swap|bridge|buy |buying|moonpay|test ?net|test coin|test SOL|early access/i;
 const forStore = (list) => (STORE ? list.filter((x) => !NOT_STORE.test(`${x[0]} ${x[1]}`)) : list);
 const HELP_QA = forStore([
-  ["My withdrawal hasn't arrived", "Every withdrawal waits the delay you chose, longer if your Safe is locked. Your Safe shows the countdown; when it ends, open the Safe to finish it. Until then you can cancel it."],
+  ["My withdrawal hasn't arrived", "Every withdrawal waits the delay you chose, longer if your Safe is locked. Your Safe shows the countdown; when it ends, open the Safe and tap Release. You can cancel until it's released."],
   ["I can't get test coins", "On Testnet, tap Get free test SOL (once a day). If Ecrin's faucet is empty or busy, Solana's own faucet opens with your address copied."],
   ["Can Ecrin reverse a transaction?", "No. Ecrin never holds your keys or your money. You can cancel your own withdrawal while it waits; money that has left can't be brought back by anyone."],
   ["Someone offered help in my messages", "That isn't Ecrin. We never message you first, and never ask for your recovery phrase or private key."],
@@ -5153,9 +5173,9 @@ function bugView() {
 // moment they're recognised. It never says "safe": only that nothing known was found.
 const scamTools = () => { const mine = usedAddrs(); return { words: WORDS, site: async (h) => (await import("./sitecheck.js")).check(h), knows: (a) => (isOwnAddress(a) || ownAll().some((o) => addrEq(a, o.addr)) ? "own" : mine.some((k) => addrEq(a, k)) ? "used" : null), twin: (a) => twinOf(a, [...mine, ...Object.keys(NETS).flatMap((k) => { try { return addrOn(k) || []; } catch (_) { return []; } })]) }; };
 const SCAM_SAY = { // what it says, and what to do about it
-  scam: ["Likely a scam", "It matches what scammers do.", ["Don't reply, don't open the link and don't send anything.", "Block whoever sent it.", "Already typed your recovery words somewhere? Create a new wallet and move your money to it now."]],
-  look: ["Look closely", "Something here is common in scams.", ["Don't use the link or the number in the message. Open the app or site yourself instead.", "If someone is rushing you, stop and wait. Anyone honest will too."]],
-  none: ["Nothing known found", "That doesn't mean it's safe: new scams appear every day.", ["Never give your recovery words to anyone, whatever the reason.", "Only send money you had already decided to send."]],
+  scam: ["Likely a scam", "Don't open the link. Don't send anything.", ["Don't reply, and block whoever sent it.", "Already typed your recovery words somewhere? Create a new wallet and move your money to it now."]],
+  look: ["Look closely", "Don't use the link or number in it. Open the app or site yourself instead.", [ "If someone is rushing you, stop and wait. Anyone honest will too."]],
+  none: ["No known match", "This could still be a scam: new ones appear every day.", ["Never give your recovery words to anyone, whatever the reason.", "Only send money you had already decided to send."]],
 };
 function scamView() {
   const P = S.panel, fr = S.lang === "fr", head = phead("Scam check");
@@ -5168,6 +5188,7 @@ function scamView() {
       <div class="scm-b"><h3>What to do</h3><ul>${todo.map((t) => `<li>${t}</li>`).join("")}</ul></div></div>
     <div class="pfoot"><button class="btn primary xl" data-act="scam-again">Check something else</button></div>`; }
   return `${head}<div class="scm-in"><h2>Not sure about it?</h2><p class="sub">Paste a message, a link or an address before you answer, tap or send.</p>
+      <p class="scm-no">${I.key}<span>Never paste recovery words or private keys, here or anywhere else.</span></p>
       <label class="scm-box"><textarea data-scam rows="7" maxlength="5000" aria-label="Message, link or address" placeholder="Paste it here" spellcheck="false" autocomplete="off" autocapitalize="off">${esc(P.text || "")}</textarea><button type="button" class="scm-paste" data-act="scam-paste">${I.copy}Paste</button></label>
       <p class="scm-priv">${I.lock}<span>Checked on this device. What you paste isn't sent anywhere.</span></p></div>
     <div class="pfoot"><button class="btn primary xl" data-act="scam-go" ${P.busy || !(P.text || "").trim() ? "disabled" : ""}>${P.busy ? "Checking…" : "Check"}</button></div>`;
@@ -5437,7 +5458,17 @@ async function lookalikeOf(to) {
   for (const k of known) { const n = norm(k); if (n && n !== t && n.length === t.length && n.slice(0, 4) === t.slice(0, 4) && n.slice(-4) === t.slice(-4)) return k; }
   return null;
 }
-const lookalikeNote = (P) => P.lookalike ? `<div class="note bad-n">${I.shield}<span><b>Careful: this is not the address you used before.</b> It starts and ends like ${esc(short(P.lookalike))}, but the middle is different. Scammers create look-alike addresses to trick you. Check every character, or pick the address from your contacts.</span></div>` : "";
+/** An address shortened so it can't be mistaken for another one on screen: when two shorten the same way, the first part
+ *  where they differ is shown too, marked. others: the addresses next to it. */
+function shortAmong(a, others) {
+  const x = String(a), ci = /^0x/i.test(x), n = (v) => (ci ? String(v).toLowerCase() : String(v)), twins = others.map(String).filter((o) => o.length === x.length && n(o) !== n(x) && n(short(o)) === n(short(x)));
+  if (!twins.length) return esc(short(x));
+  const i = Math.min(...twins.map((o) => { let j = 0; while (n(x[j]) === n(o[j])) j++; return j; })), at = Math.min(Math.max(4, i), x.length - 8);
+  return `${esc(x.slice(0, 4))}${at > 4 ? "…" : ""}<mark class="ad-d">${esc(x.slice(at, at + 4))}</mark>…${esc(x.slice(-4))}`;
+}
+/** A whole address with the parts that differ from another one marked. */
+const addrDiff = (a, b) => { const x = String(a), y = String(b), ci = /^0x/i.test(x); let out = "", on = false; for (let i = 0; i < x.length; i++) { const d = ci ? x[i].toLowerCase() !== (y[i] || "").toLowerCase() : x[i] !== y[i]; if (d !== on) { out += d ? `<mark class="ad-d">` : "</mark>"; on = d; } out += esc(x[i]); } return out + (on ? "</mark>" : ""); };
+const lookalikeNote = (P) => P.lookalike ? `<div class="note bad-n">${I.shield}<span><b>Careful: this is not the address you used before.</b> It starts and ends the same, but the middle is different. Scammers create look-alike addresses to trick you.</span></div><div class="ad-two"><p><small>You're sending to</small><span class="mono" data-notr>${addrDiff(P.to.trim(), P.lookalike)}</span></p><p><small>You used before</small><span class="mono" data-notr>${addrDiff(P.lookalike, P.to.trim())}</span></p></div>` : "";
 async function rememberDest(to) { const { sent = {} } = await local.get("sent"); sent[`${S.net}:${to}`] = Date.now(); await local.set({ sent }); S.sentTo = sent; }
 const loadSentTo = () => local.get("sent").then(({ sent }) => { S.sentTo = sent || {}; }).catch(() => {});
 /** Every address you've used, on every network of one family (or all of them): past sends, contacts, your own accounts. */
@@ -5866,7 +5897,7 @@ const actions = {
     S.all = null; await loadAll(); renderPanel();
   },
   "rs-stop": async () => {
-    const P = S.panel, words = document.querySelector("[data-rs-w]")?.value || "", me = ACCT.evm.address, Z = ethers.ZeroAddress;
+    const P = S.panel, words = rsWords(), me = ACCT.evm.address, Z = ethers.ZeroAddress;
     try { RK().root(words); } catch (e) { P.err = e.message; return renderPanel(); }
     P.busy = true; P.err = null; renderPanel(); let n = 0; const fails = [];
     for (const r of openVaults().filter((x) => x.v?.v2 && x.v.roles?.rescueReadyAt)) {
@@ -5880,7 +5911,7 @@ const actions = {
     toast("Stopped. Your Safe stays with this wallet.", "win"); S.all = null; closePanel(); await loadAll(); render();
   },
   "rs-find": async () => {
-    const P = S.panel, words = document.querySelector("[data-rs-w]")?.value || "";
+    const P = S.panel, words = rsWords();
     try { RK().root(words); } catch (e) { P.err = e.message; return renderPanel(); }
     P.busy = true; P.err = null; renderPanel();
     const found = [];
@@ -5952,7 +5983,7 @@ const actions = {
   "rk-off": async () => { if (!yesNo("Remove your rescue key?\n\nWithout it, nothing can move your Safe away from a stolen wallet.")) return; await applyEverywhere([["v2", { kind: "SetRescueKey", value: null }]]); },
   "heir-m": (el) => { S.panel.hMo = Number(el.dataset.heirm); document.querySelectorAll("[data-heirm]").forEach((b) => { b.classList.toggle("on", b === el); b.setAttribute("aria-pressed", String(b === el)); }); },
   "demo-skip": async (el) => { if (!globalThis.ECRIN_DEMO) return; el.disabled = true; S.clockOff = globalThis.__demoSkip(); await refresh(); await loadAll(); if (S.panel?.p === "watch") S.panel.data = null; render(); if (S.panel) renderPanel(); },
-  "demo-words": () => { if (!globalThis.ECRIN_DEMO) return; const f = document.querySelector("#panel [data-rs-w]"); if (f) f.value = RK().newWords(); },
+  "demo-words": () => { if (!globalThis.ECRIN_DEMO) return; const f = document.querySelector("#panel [data-rs-i]"); if (f) { f.value = RK().newWords(); rsType(f); } },
   "demo-addr": (el) => { if (!globalThis.ECRIN_DEMO) return; const f = document.querySelector("#panel [data-heir]"); if (f) { f.value = ethers.Wallet.createRandom().address; f.dispatchEvent(new Event("input", { bubbles: true })); } },
   "demo-friend": () => { if (!globalThis.ECRIN_DEMO) return; openPanel("invite", { inv: readInvite(S.panel.sent), fw: ethers.Wallet.createRandom() }); },
   "demo-reply": () => { if (globalThis.ECRIN_DEMO) openInvite(readInvite(S.panel.reply)); },
@@ -6565,6 +6596,7 @@ const actions = {
     const units = parseAmt(P.amount, P.asset), dest = P.dest || ENG.address; P.sent = units; P.step = null;
     const amount = engAmt(P, P.asset, units);
     txRun(async () => (await eng()).request(P.asset, dest, amount), null, { t: "withdraw", a: P.asset, n: isTokA(P.asset) ? Number(sendRaw(P, P.asset)) : units, ...tokLog(P.asset) }); },
+  "to-clear": () => { const P = S.panel; P.to = ""; P.named = null; P.switched = null; renderPanel(); setTimeout(() => $("#panel [data-to]")?.focus(), 60); },
   "wd-to": () => { const P = S.panel; P.to = P.dest || ""; P.step = "to"; renderPanel(); setTimeout(() => $("#panel [data-wdto]")?.focus(), 60); },
   "wd-to-ok": () => { const P = S.panel, v = String(P.to || "").trim();
     if (!v) { P.dest = null; P.step = null; renderPanel(); return; }
@@ -6925,6 +6957,7 @@ document.addEventListener("input", (e) => {
   else if (t.matches("[data-bugtext]")) S.panel.text = t.value;
   else if (t.matches("[data-scam]")) scamText(S.panel, t.value);
   else if (t.matches("[data-bugwho]")) S.panel.who = t.value;
+  else if (t.matches("[data-rs-i]")) rsType(t);
   else if (t.matches("[data-wdto]")) { S.panel.to = t.value; const ok = !t.value.trim() || !!ENG?.isAddress(t.value.trim()); t.closest(".fld")?.classList.toggle("bad-in", !ok); }
   else if (t.matches("[data-npwrote]")) { S.panel.wrote = t.checked; const b = $("#panel [data-act='acct-import-phrase']"); if (b) b.disabled = !(S.panel.shown && S.panel.wrote); }
   else if (t.matches("[data-bkwrote]")) { S.panel.wrote = t.checked; renderPanel(); }
@@ -8380,7 +8413,7 @@ function bridgeQuoteSoon(ms = 450, quiet = false) {
         await new Promise((r) => setTimeout(r, 700));
         const out = (Number(P.amount) * (brPx(P.fa) || 1) / (brPx(P.ta) || 1)) * (1 - BRIDGE.fee - 0.0012), dec = brDec(P.ta);
         const outRaw = toRaw(out.toFixed(Math.min(dec, 8)), dec) || 0n;
-        d = { toAmount: String(outRaw), toAmountMin: String((outRaw * 995n) / 1000n), seconds: brK(P.fa) === brK(P.ta) ? 15 : 40, feesUSD: 0.03, gasUSD: 0.01, tool: "Across", bridge: "demo" };
+        d = { toAmount: String(outRaw), toAmountMin: String((outRaw * 995n) / 1000n), seconds: brK(P.fa) === brK(P.ta) ? 15 : 40, feesUSD: Number(P.amount || 0) * (brPx(P.fa) || 0) * (BRIDGE.fee + 0.0025), gasUSD: 0.01, tool: "Across", bridge: "demo" };
       } else {
         const r = await fetch(`${BRIDGE.api}/quote?` + new URLSearchParams({ from: brK(P.fa), to: brK(P.ta), fromCoin: brC(P.fa), toCoin: brC(P.ta), amount: String(raw), fromAddress: brAddr(brK(P.fa)), toAddress: brAddr(brK(P.ta)) }), { cache: "no-store" });
         d = await r.json().catch(() => ({})); if (!r.ok || !d.toAmount) { const er = new Error(d.code === "BALANCE" || GAS_RE.test(d.error || "") ? gasText(brK(P.fa)) : d.error || "No route right now. Try another amount or coin."); er.gas = d.code === "BALANCE" || GAS_RE.test(d.error || ""); throw er; }
@@ -8487,6 +8520,8 @@ function bridgeView() {
   const px = brPx(fa), inUsd = px ? Number(P.amount || 0) * px : null, tpx = brPx(ta), outUsd = shown && tpx ? outN * tpx : null;
   const rate = q && Number(P.amount) > 0 ? outN / Number(P.amount) : 0, rateTxt = rate ? `1 ${sym} ≈ ${rate.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { maximumSignificantDigits: 5 })} ${tsym}` : "";
   const fees = q ? q.feesUSD + q.gasUSD : 0;
+  // LI.FI's fee total already has Ecrin's in it, and both are already taken out of what you get: each is shown once.
+  const cost = (v) => (v < 0.01 ? `< ${money(0.01)}` : `≈ ${money(v)}`), ourUsd = inUsd != null ? inUsd * BRIDGE.fee : null, routeUsd = q ? Math.max(0, q.feesUSD - (ourUsd || 0)) : 0;
   const netTag = (id) => `<small class="bx-net">${coin(brK(id))}${esc(NETS[brK(id)].name)}</small>`;
 
   // ---- after confirming: the same screens as every send (Astra), then a receipt
@@ -8508,16 +8543,16 @@ function bridgeView() {
       <div class="bx-pair">
         <div class="bx-side"><span class="bx-k">You pay</span><div class="bx-amt">${brIcon(fa)}<b>${esc(numShow(P.amount))} <em>${sym}</em></b></div><small class="bx-usd">${inUsd != null ? money(inUsd) : ""}</small>${netTag(fa)}</div>
         <i class="bx-arrow bx-gem" aria-hidden="true"><svg viewBox="0 0 32 32"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="currentColor"/></svg></i>
-        <div class="bx-side"><span class="bx-k">You get</span><div class="bx-amt">${brIcon(ta)}<b>≈ ${nf(outN, ta)} <em>${tsym}</em></b></div><small class="bx-usd">${outUsd != null ? money(outUsd) : ""}</small>${netTag(ta)}</div>
+        <div class="bx-side"><span class="bx-k">You get</span><div class="bx-amt">${brIcon(ta)}<b>≈ ${nf(outN, ta)} <em>${tsym}</em></b></div><small class="bx-usd">${outUsd != null ? money(outUsd) : ""}</small>${netTag(ta)}${minN ? `<p class="bx-min"><span>Minimum received</span><b data-notr>${nf(minN, ta)} ${tsym}</b></p>` : ""}</div>
       </div>
       <div class="sx-kv bx-kv">
         <div><span>Rate</span><b>${rateTxt}</b></div>
-        ${minN ? `<div><span>At least</span><b>${nf(minN, ta)} ${tsym}</b></div>` : ""}
         <div><span>${cross ? "Arrives in" : "Takes"}</span><b>${brSecs(q.seconds) || "a few minutes"}</b></div>
-        <div><span>Network fees</span><b>${fees > 0 ? `≈ ${money(fees)}` : "included"}</b></div>
-        <div><span>Ecrin fee</span><b>${feePct(BRIDGE.fee)} (included)</b></div>
+        <div><span>Network fee</span><b>${q.gasUSD > 0 ? cost(q.gasUSD) : "included"}</b></div>
+        ${routeUsd > 0.004 ? `<div><span>${cross ? "Bridge fee" : "Route fee"}</span><b>${cost(routeUsd)}</b></div>` : ""}
+        <div><span>Ecrin fee (${feePct(BRIDGE.fee)})</span><b>${ourUsd != null ? cost(ourUsd) : "included"}</b></div>
       </div>
-      <p class="br-note">${I.shield}<span>${cross ? `It arrives at your own address on ${esc(NETS[to].name)}. ` : ""}Ecrin checks the transaction before you sign: only the ${esc(numShow(P.amount))} ${sym} you chose can leave.</span></p>
+      <p class="br-note">${I.shield}<span>${cross ? `It arrives at your own address on ${esc(NETS[to].name)}. ` : ""}Ecrin checks the transaction before you sign: only the ${esc(numShow(P.amount))} ${sym} you chose and the network fee, paid in ${esc(NETS[from].unit)}, can leave.</span></p>
     </div>
     <div class="pfoot">${brGasShort(fa, P.amount) ? `<button class="btn primary xl" disabled>Not enough ${esc(NETS[from].unit)} for the network fee</button>` : `${hold(`Hold to ${cross ? "swap across" : "swap"}`)}<button class="sr-only" data-act="br-go">Confirm swap</button>`}</div>`;
 
@@ -8539,19 +8574,18 @@ function bridgeView() {
   const getAmt = pad ? `<button class="sc-n get${P.kf === "out" ? " on" : ""}${outV ? "" : " zero"}${ldg}" style="--n:${getTxt.length}" data-act="br-kf" data-v="out" aria-label="Amount you get">${esc(getTxt)}</button>`
     : `<input class="sc-n get${ldg}" style="--n:${Math.max(1, getTxt.length)}" data-brout inputmode="decimal" placeholder="0" aria-label="Amount you get" value="${outV ? esc(getTxt) : ""}" autocomplete="off"/>`;
   const held = brHeld(fa), usdTxt = over ? `<b class="bad">More than you have</b>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : inUsd != null ? money(inUsd) : "";
-  const sub = `${brFiatOk(fa) && !over ? `<button class="sc-fx" data-act="br-fx" aria-label="${fiat ? `Type in ${esc(sym)}` : `Type in ${curCode()}`}">${usdTxt}<svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>` : usdTxt ? `<span>${usdTxt}</span>` : ""}<span class="sc-of">of ${nf(held, fa)} ${esc(sym)}</span>`;
+  const sub = `${brFiatOk(fa) && !over ? `<button class="sc-fx" data-act="br-fx" aria-label="${fiat ? `Type in ${esc(sym)}` : `Type in ${curCode()}`}">${usdTxt}<svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>` : usdTxt ? `<span>${usdTxt}</span>` : ""}<span class="sc-of" data-notr>${S.lang === "fr" ? `${nf(held, fa)} ${esc(sym)} disponible${held >= 2 ? "s" : ""} sur ${esc(NETS[from].name)}` : `${nf(held, fa)} ${esc(sym)} available on ${esc(NETS[from].name)}`}</span>`;
   const pcts = `<div class="sc-pct">${[25, 50, 100].map((n) => `<button data-act="br-pct" data-v="${n}" class="${P.pct === n && raw ? "on" : ""}"${held > 0 ? "" : " disabled"}>${n === 100 ? "Max" : pctTxt(n, 0)}</button>`).join("")}</div>`;
   const feeS = fees > 0 ? (fees < 0.01 ? "< " + money(0.01) : money(fees)) : "";
   const line = gas ? `<button class="sc-line warn" data-act="br-gas"><span>Not enough ${esc(gas.unit)} on ${esc(gas.net)} for the fee</span>${I.chev}</button>`
-    : raw && !over ? (q ? `<button class="sc-line${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}" aria-label="Rate and fees"><b>${rateTxt}</b>${feeS ? `<i></i><span>fees ${feeS}</span>` : ""}${I.chev}</button>`
+    : raw && !over ? (q ? `<button class="sc-line${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}" aria-label="Rate and fees"><b>${rateTxt}</b>${feeS ? `<i></i><span>total fees ${feeS}</span>` : ""}${I.chev}</button>`
     : P.qErr ? `<p class="sc-line warn"><span>${P.qGas ? `Not enough ${esc(NETS[from].unit)} on ${esc(NETS[from].name)} for the fee` : esc(P.qErr)}</span></p>` : `<p class="sc-line"><span class="bx-dots">Getting the best price<i></i><i></i><i></i></span></p>`)
     : cross ? `<p class="sc-line bare"><span>Swapped and moved to ${esc(NETS[to].name)} in one step</span></p>` : `<p class="sc-line bare"></p>`;
   const det = q && raw && !over && !gas && P.qOpen ? `<div class="sc-det" style="--sc-c:${tones(tintOf(ta))[4]}" role="group" aria-label="Rate and fees">
           <div><span>Rate</span><b>${rateTxt}</b></div>
-          ${minN ? `<div><span>You get at least</span><b>${nf(minN, ta)} ${tsym}</b></div>` : ""}
           <div><span>Network fee</span><b>${q.gasUSD > 0 ? `≈ ${q.gasUSD < 0.01 ? "< " + money(0.01) : money(q.gasUSD)}` : "included"}</b></div>
-          ${q.feesUSD > 0.004 ? `<div><span>${cross ? "Bridge fee" : "Route fee"}</span><b>≈ ${money(q.feesUSD)}</b></div>` : ""}
-          <div><span>Ecrin fee</span><b>${feePct(BRIDGE.fee)} (included)</b></div>
+          ${routeUsd > 0.004 ? `<div><span>${cross ? "Bridge fee" : "Route fee"}</span><b>${cost(routeUsd)}</b></div>` : ""}
+          <div><span>Ecrin fee (${feePct(BRIDGE.fee)})</span><b>${ourUsd != null ? cost(ourUsd) : "included"}</b></div>
           <div><span>${cross ? "Arrives in" : "Takes"}</span><b>${brSecs(q.seconds) || "a few minutes"}</b></div>
           <p>${I.clock}<span>New quote in <b data-qtimer>${Math.max(0, 25 - Math.floor((Date.now() - (q.at || Date.now())) / 1000))}</b> s</span></p>
         </div>` : "";
@@ -8560,7 +8594,7 @@ function bridgeView() {
     <div class="sx br bx sxc${pad ? " padded" : ""}">
       <div class="sc-side pay">${tokBtn("from", fa)}${payAmt}<div class="sc-sub">${sub}</div>${pcts}</div>
       <button class="sc-flip" data-act="br-flip" aria-label="Switch"><svg viewBox="0 0 24 24"><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4"/></svg></button>
-      <div class="sc-side get">${tokBtn("to", ta)}${getAmt}<div class="sc-sub"><span>${outV && outUsd != null ? money(outUsd) : "&nbsp;"}</span></div>
+      <div class="sc-side get">${tokBtn("to", ta)}${getAmt}<div class="sc-sub"><span>${outV && outUsd != null ? money(outUsd) : "&nbsp;"}</span>${outV && minN ? `<span class="sc-of">at least ${nf(minN, ta)} ${esc(tsym)}</span>` : ""}</div>
         <div class="sc-lw">${line}${det}</div>${note ? `<p class="sc-note">${note}</p>` : ""}</div>
     </div>
     <div class="pfoot sc-foot${pad ? " kp-foot" : ""}">${pad ? kpHTML("br-key") : ""}<button class="btn primary xl" data-act="br-review" ${BRIDGE.on && raw && !over && !gas && q ? "" : "disabled"}>${btn}</button></div>`;
@@ -8585,7 +8619,7 @@ function swapStatusView(P) {
   if (P.step === "receipt") {
     const link = P.sig && !/^demo/.test(P.sig) && A0.explorer ? A0.explorer("tx", P.sig) : null, row = (k, v) => `<div class="rv-r"><span>${k}</span><b>${v}</b></div>`;
     return `${phead("Receipt")}<div class="pr pr-rc"><div class="rc-amt">${brIcon(ta)}<b>${P.partial ? paid : gotT}</b><small class="ok-dot">Confirmed</small></div>
-      <div class="rv-card">${row("You paid", paid)}${P.partial ? "" : row("You got", gotT)}${P.rateTxt ? row("Rate", P.rateTxt) : ""}${row("Network", nets)}${P.feesUSD ? row("Network fees", `≈ ${P.feesUSD < 0.01 ? "< " + money(0.01) : money(P.feesUSD)}`) : ""}${row("Ecrin fee", `${feePct(BRIDGE.fee)} (included)`)}</div></div>
+      <div class="rv-card">${row("You paid", paid)}${P.partial ? "" : row("You got", gotT)}${P.rateTxt ? row("Rate", P.rateTxt) : ""}${row("Network", nets)}${P.feesUSD ? row("Total fees", `≈ ${P.feesUSD < 0.01 ? "< " + money(0.01) : money(P.feesUSD)}`) : ""}${row("Ecrin fee", `${feePct(BRIDGE.fee)} (included)`)}</div></div>
       <div class="pfoot ${link && P.link ? "two " : ""}snd-foot pr-acts">${link ? `<a class="btn xl ghost" href="${esc(link)}" target="_blank" rel="noopener">View transaction</a>` : ""}${P.link ? `<a class="btn xl ghost" href="${esc(P.link)}" target="_blank" rel="noopener">Follow on LI.FI</a>` : ""}${link || P.link ? "" : `<button class="btn xl ghost" data-act="close">Done</button>`}</div>`;
   }
   if (P.step === "sending" || P.step === "done") {
@@ -8818,7 +8852,7 @@ function bxList(P, all) {
   const check = (on) => (on ? `<span class="acc-ok">${I.check}</span>` : "");
   const row = (r) => { const on = r.id === cur, px = brPx(r.id);
     const n = r.ids.length;
-    return `<button class="arow${on ? " on" : ""}" data-act="br-id" data-v="${esc(r.id)}"><span class="cstack">${bxLogo(r.id)}${n > 1 ? "" : brMini(r.id)}</span><span class="ar-t"><b>${esc(brSym(r.id))}</b><small>${n > 1 ? `${n} networks` : esc(NETS[brK(r.id)].name)}</small></span><span class="ar-r">${r.held > 0 ? `<b>${bxNum(r.held, r.id)}</b>${r.usd ? `<small>${money(r.usd)}</small>` : ""}` : px ? `<b>${tokPx(px)}</b>` : ""}</span>${check(on)}</button>`; };
+    return `<button class="arow${on ? " on" : ""}" data-act="br-id" data-v="${esc(r.id)}"><span class="cstack">${bxLogo(r.id)}${n > 1 ? "" : brMini(r.id)}</span><span class="ar-t"><b>${esc(brSym(r.id))}</b><small>${n > 1 ? (r.held > 0 ? `Across ${n} networks` : `${n} networks`) : esc(NETS[brK(r.id)].name)}</small></span><span class="ar-r">${r.held > 0 ? `<b>${bxNum(r.held, r.id)}</b>${r.usd ? `<small>${money(r.usd)}</small>` : ""}` : px ? `<b>${tokPx(px)}</b>` : ""}</span>${check(on)}</button>`; };
   // Every other coin (to get): the list on the device (its address on each network) and the live search (one network each).
   const seen = new Set(all.map((id) => id.toLowerCase())), ok = (k, a) => BR_TOKNETS.includes(k) && brNetOk(k) && onNet(k) && !seen.has(brTokId(k, a).toLowerCase());
   const split = (c) => Object.entries(c.on).filter(([k, [a]]) => ok(k, a)).sort(([x], [y]) => BR_ORDER.indexOf(x) - BR_ORDER.indexOf(y)).map(([k]) => ({ c, k }));
@@ -9132,11 +9166,11 @@ function tokenView() {
     <div class="tk-px" data-tkpx>${px != null ? fig(P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
     <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${rl}</span>` : "&nbsp;"}</div>`,
     line = `${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}`,
-    does = `<nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>`,
-    info = `<div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
+    does = `<nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>${list.length > 1 && P.sel ? (() => { const free = list.filter((i) => i.k === P.sel).reduce((x, i) => x + i.chq, 0), q = `${mask(n(free, dec))} ${esc(P.u)}`, on = esc(nfull(NETS[P.sel])); return `<p class="tk-av" data-notr>${S.lang === "fr" ? `${q} dans votre Wallet sur ${on}` : `${q} in your Wallet on ${on}`}</p>`; })() : ""}`,
+    info = `<div class="tk-bal"><span class="lbl">${list.length > 1 ? "Your balance on all networks" : "Your balance"}</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
       ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}
-    ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${list.map((i) => `<div class="arow">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b><small>${i.sav ? `<span class="tk-sv">${I.lock}${mask(n(i.sav, i.dec))} in Safe${i.stk ? ` · ${mask(n(i.stk, i.dec))} staked` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
+    ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${list.map((i) => `<div class="arow">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b><small data-notr>${i.sav ? `<span class="tk-sv">Wallet ${mask(n(i.chq, i.dec))} · ${I.lock}Safe ${mask(n(i.sav, i.dec))}${i.stk ? ` · ${mask(n(i.stk, i.dec))} ${S.lang === "fr" ? "en staking" : "staked"}` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
     <div class="tk-mkt"${P.x && px == null ? " hidden" : ""}>
     <div class="list-h"><b>Market</b><span></span></div>
     <div class="tk-stats">
@@ -9545,11 +9579,24 @@ function watchView() {
   return `${phead(title)}<div class="pad-x">${head}${body}</div>`;
 }
 
+/** Twelve numbered boxes for the Safe rescue key. What's typed stays in the boxes on the page, nowhere else. */
+function rsBoxes() {
+  const was = [...document.querySelectorAll("#panel [data-rs-i]")].map((x) => x.value);
+  return `<div class="rs-k"><b>Safe rescue key</b><p class="rs-no">${I.warn}<span>Do not enter your wallet recovery phrase.</span></p>
+    <div class="rs-g">${Array.from({ length: 12 }, (_, i) => `<label><span>${i + 1}</span><input data-rs-i="${i}" value="${esc(was[i] || "")}" aria-label="${S.lang === "fr" ? "Mot" : "Word"} ${i + 1}" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="${i < 11 ? "next" : "done"}"/></label>`).join("")}</div></div>`;
+}
+const rsWords = () => [...document.querySelectorAll("#panel [data-rs-i]")].map((x) => x.value.trim().toLowerCase()).filter(Boolean).join(" ");
+/** A pasted key fills every box; a space moves to the next one. */
+function rsType(el) {
+  const all = [...document.querySelectorAll("#panel [data-rs-i]")], i = Number(el.dataset.rsI), w = el.value.trim().split(/\s+/).filter(Boolean), sp = /\s$/.test(el.value);
+  if (w.length > 1) { const at = w.length >= 12 ? 0 : i; w.slice(0, 12 - at).forEach((x, j) => { all[at + j].value = x; }); all[Math.min(11, at + w.length - 1)].focus(); }
+  else if (sp) { el.value = w[0] || ""; if (w[0]) all[Math.min(11, i + 1)].focus(); }
+}
 function rescueView() {
   const P = S.panel, err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "";
   if (P.k === "stop") return `${phead("Stop the move")}<div class="co pad-x">
     <p class="sub co-c">Type your rescue key's 12 words to stop the move. Your Safe stays with this wallet. Then set new rescue words: whoever started this has your paper.</p>
-    <label class="fld"><span>12 words, in order</span><textarea data-rs-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>${err}</div>
+    ${rsBoxes()}${err}</div>
     <div class="pfoot"><button class="btn primary xl" data-act="rs-stop" ${P.busy ? "disabled" : ""}>${P.busy ? "Stopping…" : "Stop the move"}</button></div>`;
   if (P.st === "found") {
     const me = ACCT.evm.address;
@@ -9567,8 +9614,8 @@ function rescueView() {
       <div class="pfoot"><button class="btn primary xl" data-act="close">Done</button></div>`;
   return `${phead("Rescue a Safe")}<div class="co pad-x">
     <p class="sub co-c">Type the 12 words of your rescue key. Ecrin finds the Safe they protect and moves it to this wallet. The words stay on this device and are forgotten after.</p>
-    <label class="fld"><span>12 words, in order</span><textarea data-rs-w rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>${demoBtn("demo-words", "Fill in 12 words")}${err}
-    <p class="fine co-fine">${rescueNets().length ? `On ${andList([...new Set(rescueNets().map((k) => NETS[k].name))])}. ` : ""}Not audited.</p></div>
+    <p class="fine co-fine rs-f">${rescueNets().length ? `On ${andList([...new Set(rescueNets().map((k) => nfull(NETS[k])))])}. ` : ""}Not audited.</p>
+    ${rsBoxes()}${demoBtn("demo-words", "Fill in 12 words")}${err}</div>
     <div class="pfoot"><button class="btn primary xl" data-act="rs-find" ${P.busy ? "disabled" : ""}>${P.busy ? "Looking for your Safe…" : "Find my Safe"}</button></div>`;
 }
 /** "6 months" from seconds (the heir's inactivity period). */

@@ -85,7 +85,9 @@ test("owner topic padding", () => eq(ownerTopic(OWNER), "0x000000000000000000000
 
 test("messages read well and flag what needs action", () => {
   const m = message({ type: "requested", amount: "500000000", dest: base58(key(4)), readyAt: "1900003600" }, { net: "sol", owner: base58(key(1)), now: 1_900_000_000 });
-  ok(m.urgent); ok(m.text.includes("0.5 SOL") && m.text.includes("in 1h") && m.text.includes("Not you?"), m.text);
+  ok(m.urgent); ok(m.text.includes("0.5 SOL") && m.text.includes("Can be released") && m.text.includes("2030") && m.text.includes("UTC") && m.text.includes("Not you?") && !/in 1h/.test(m.text), m.text);
+  ok(m.push.includes("in 1h") && !/2030/.test(m.push), "the phone keeps the short countdown");
+  ok(/7/.test(message({ type: "requested", id: 7, amount: "1", dest: base58(key(4)), readyAt: "1900003600" }, { net: "sol", owner: "o", now: 1_900_000_000 }).text.match(/Request #\d+/)?.[0] || ""), "which request it is");
   const e = message({ type: "changed", kind: "SetDailyLimit", value: "1000000000000000000" }, { net: "eth", owner: OWNER });
   ok(e.text.includes("Daily limit 1 ETH") && !e.urgent, e.text);
   ok(!message({ type: "cancelled", amount: "1" }, { net: "sol", owner: "x<b>" }).text.includes("x<b>"), "escapes");
@@ -157,22 +159,22 @@ test("decodes every token event, named USDC when it is the network's USDC", () =
 test("alert buttons go straight to the item to cancel", () => {
   eq(alertLink({ type: "requested", id: 7 }, "sol").url, "https://ecrinprotocol.app/app?net=sol&tab=vault&act=cancel-w&id=7&asset=native");
   eq(alertLink({ type: "requested", id: 9, asset: USDC }, "base").url, "https://ecrinprotocol.app/app?net=base&tab=vault&act=cancel-w&id=9&asset=usdc");
-  eq(alertLink({ type: "changeQueued", id: 3 }, "eth").label, "Cancel it");
+  eq(alertLink({ type: "changeQueued", id: 3 }, "eth").label, "Review rule change in Ecrin");
   ok(alertLink({ type: "requested", id: 1 }, "eth", undefined, OWNER).url.endsWith("&owner=" + OWNER));
   const both = alertLinks({ type: "requested", id: 1 }, "sol", undefined, "abc");
-  eq(both.map((l) => l.label), ["Cancel it", "Freeze Safe"]); eq(both[1].url, "https://ecrinprotocol.app/app?net=sol&tab=vault&act=freeze&owner=abc");
+  eq(both.map((l) => l.label), ["Review withdrawal in Ecrin", "Freeze Safe"]); eq(both[1].url, "https://ecrinprotocol.app/app?net=sol&tab=vault&act=freeze&owner=abc");
   eq(alertLinks({ type: "deposit", amount: "1" }, "sol").length, 1);
   eq(alertLink({ type: "deposit", amount: "1" }, "sol"), { label: "Open Ecrin", url: "https://ecrinprotocol.app/app?net=sol&tab=vault" });
   eq(alertLink({ type: "requested", id: 4, asset: { unit: "tokens (0x33…3333)", decimals: 18 } }, "eth").label, "Open Ecrin");
 });
 test("countdowns never read 60 minutes", () => {
-  ok(message({ type: "requested", amount: "1", dest: base58(key(4)), readyAt: "1900086399" }, { net: "sol", owner: "o", now: 1_900_000_000 }).text.includes("in 1d 0h"));
-  ok(message({ type: "requested", amount: "1", dest: base58(key(4)), readyAt: "1900003599" }, { net: "sol", owner: "o", now: 1_900_000_000 }).text.includes("in 1h 0m"));
+  ok(message({ type: "requested", amount: "1", dest: base58(key(4)), readyAt: "1900086399" }, { net: "sol", owner: "o", now: 1_900_000_000 }).push.includes("in 1d 0h"));
+  ok(message({ type: "requested", amount: "1", dest: base58(key(4)), readyAt: "1900003599" }, { net: "sol", owner: "o", now: 1_900_000_000 }).push.includes("in 1h 0m"));
 });
 test("alerts speak French to French subscribers", () => {
   const m = message({ type: "requested", id: 3, amount: "25500000", dest: base58(key(4)), readyAt: "1900003600", asset: USDC }, { net: "sol", owner: base58(key(1)), now: 1_900_000_000, lang: "fr" });
-  ok(m.text.includes("Retrait de 25,5 USDC lancé") && m.text.includes("25,5 USDC") && m.text.includes("dans 1 h") && m.text.includes("Pas vous?"), m.text);
-  eq(alertLinks({ type: "requested", id: 3 }, "sol", undefined, "o", "fr").map((l) => l.label), ["Annuler", "Geler le Safe"]);
+  ok(m.text.includes("Retrait de 25,5 USDC lancé") && m.text.includes("25,5 USDC") && m.text.includes("Libérable le") && m.text.includes("Demande #3") && m.push.includes("dans 1 h") && m.text.includes("Pas vous?"), m.text);
+  eq(alertLinks({ type: "requested", id: 3 }, "sol", undefined, "o", "fr").map((l) => l.label), ["Vérifier le retrait dans Ecrin", "Geler le Safe"]);
   ok(message({ type: "changed", kind: "SetWithdrawDelay", value: "259200" }, { net: "eth", owner: OWNER, lang: "fr" }).text.includes("Les retraits attendent 3 jours"));
 });
 
@@ -299,21 +301,23 @@ test("a Sui Safe's state turns into the alerts a person needs", () => {
 test("Tron and Sui alerts never mention a Freeze button they don't have", () => {
   for (const net of ["tron", "suim"]) for (const lang of ["en", "fr"]) {
     const m = message({ type: "requested", id: 1, amount: "300000", dest: "TTVBBr3iQQmrRkej93rTaPx1gWFWXnB24G", readyAt: 2_000_000_000 }, { net, owner: "TTVB", now: 1_999_000_000, lang });
-    ok(!/Freeze|Geler/.test(m.text), m.text);
+    ok(!/Freeze|Geler|gelez/i.test(m.text + m.push), m.text);
   }
   ok(/0\.3 TRX/.test(message({ type: "deposit", amount: "300000" }, { net: "tron", owner: "T" }).text));
-  ok(/freeze your Safe/.test(message({ type: "requested", id: 1, amount: "1", dest: "0x" + "1".repeat(40), readyAt: 2_000_000_000 }, { net: "eth", owner: "0x1", now: 1_999_000_000 }).text));
+  ok(/freeze your Safe/.test(message({ type: "requested", id: 1, amount: "1", dest: "0x" + "1".repeat(40), readyAt: 2_000_000_000 }, { net: "eth", owner: "0x1", now: 1_999_000_000 }).push));
 });
 test("alerts are a title and one short line (the owner's own Safe)", () => {
   const O = "0x" + "4".repeat(40), now = 1_999_000_000, net = "arbm";
-  const m = (e, lang) => message(e, { net, owner: O, now, lang }).text.replace(/<[^>]+>/g, "");
+  const M = (e, lang) => message(e, { net, owner: O, now, lang }), m = (e, lang) => (M(e, lang).push || M(e, lang).text).replace(/<[^>]+>/g, ""), full = (e, lang) => M(e, lang).text.replace(/<[^>]+>/g, "");
+  eq(full({ type: "requested", id: 1, amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O, readyAt: now + 3 * 86400 }), "Withdrawal of 300 USDC started\nTo your Wallet 0x44…4444 · Arbitrum · Request #1\nCan be released Mon, 9 May 2033, 13:46\u00a0UTC\nNot you? Open Ecrin and cancel it before that date.");
+  eq(full({ type: "sent", amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: "0x" + "1".repeat(40) }), "300 USDC left your Safe\nTo 0x11…1111 · Arbitrum · Fri, 6 May 2033, 13:46\u00a0UTC");
   eq(m({ type: "requested", id: 1, amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O, readyAt: now + 3 * 86400 }), "Withdrawal of 300 USDC started\nReady in 3d 0h · Arbitrum. Not you? Cancel it, or freeze your Safe.");
   eq(m({ type: "cancelled", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }), "300 USDC kept in your Safe\nWithdrawal cancelled · Arbitrum");
   eq(m({ type: "sent", amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O }), "300 USDC left your Safe\nTo your Wallet · Arbitrum");
   eq(m({ type: "deposit", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }), "300 USDC protected\nAdded to your Safe · Arbitrum");
   ok(/^Withdrawal of 1 ETH started\nTo 0x11…1111 · Ready in 1h 0m/.test(m({ type: "requested", id: 1, amount: "1000000000000000000", dest: "0x" + "1".repeat(40), readyAt: now + 3600 })), "another address is named");
   eq(m({ type: "cancelled", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }, "fr"), "300 USDC reste dans votre Safe\nRetrait annulé · Arbitrum");
-  const s = message({ type: "requested", id: 2, amount: "300000000000", readyAt: now + 86400, dest: "0xffb3" }, { net: "suim", owner: "0xffb3", now }).text.replace(/<[^>]+>/g, "");
+  const s = message({ type: "requested", id: 2, amount: "300000000000", readyAt: now + 86400, dest: "0xffb3" }, { net: "suim", owner: "0xffb3", now }).push.replace(/<[^>]+>/g, "");
   eq(s, "Withdrawal of 300 SUI started\nReady in 1d 0h · Sui. Not you? Cancel it.");
 });
 console.log(`${passed} passed, ${failed} failed`);

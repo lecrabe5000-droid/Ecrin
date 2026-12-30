@@ -9,9 +9,9 @@ Every field below fits its store's limit (checked when this file was written). C
 | Name | Ecrin Wallet | 12/30 |
 | Subtitle | Self-custody with a seatbelt | 28/30 |
 | Keywords | `crypto,wallet,bitcoin,ethereum,solana,self-custody,safe,vault,usdc,sui,base,xrp,avalanche` | 89/100 |
-| Promotional text | A crypto wallet with a Safe: every withdrawal waits for the delay you choose, and you can cancel it the whole time. Scams, stolen keys and bad nights hit a wall. | 161/170 |
+| Promotional text | A crypto wallet with a Safe: withdrawals from it wait for the delay you choose, and you can cancel them until they're released. | 127/170 |
 
-**Description** (1864/4000):
+**Description** (1946/4000):
 
 ```
 Ecrin is a self-custody crypto wallet with one thing most wallets are missing: time to change your mind.
@@ -19,10 +19,10 @@ Ecrin is a self-custody crypto wallet with one thing most wallets are missing: t
 TWO PLACES FOR YOUR MONEY
 Your Wallet spends instantly, like any wallet. Your Safe keeps the rest, and nothing leaves it in a hurry.
 
-EVERY WAY OUT WAITS
-Money leaving your Safe waits for the delay you chose, from 24 hours to 31 days, with a countdown you can cancel at any moment. A drainer, a phishing signature, a stolen key or a 3 a.m. decision all hit the same wall: time. The rules live on the blockchain itself, not in the app, so they hold even if your key is imported somewhere else.
+TIME TO CANCEL A SAFE WITHDRAWAL
+A withdrawal from your Safe waits for the delay you chose, from 24 hours to 31 days. You can cancel it until it's released. Addresses you trusted beforehand can be paid at once. Sends from your Wallet are immediate. A phishing signature, a stolen key or a 3 a.m. decision meet the same wall: time. The rules live on the blockchain itself, not in the app, so they hold even if your key is imported somewhere else.
 
-SCAMS STOPPED BEFORE YOU SIGN
+WARNINGS BEFORE YOU SIGN
 Ecrin blocks known scam sites, warns you about look-alike addresses and the first time you send somewhere new, and explains every request in plain words: exactly what would leave your wallet, and where to.
 
 EVERY COIN, ONE PLACE
@@ -50,7 +50,7 @@ Security and bug bounty: https://ecrinprotocol.app/security/
 | App name | Ecrin: Crypto Wallet & Safe | 27/30 |
 | Short description | Self-custody crypto wallet with a Safe: withdrawals wait, and you can cancel. | 77/80 |
 
-**Full description**: the same as the App Store description above (1864/4000).
+**Full description**: the same as the App Store description above (1946/4000).
 
 ## Screenshots and graphics
 

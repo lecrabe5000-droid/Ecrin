@@ -1480,3 +1480,37 @@ Object.assign(FR, { "This swap would bring you less than the amount shown. Ecrin
 Object.assign(FR, { "EVM networks": "Réseaux EVM" });
 Object.assign(FR, { "Leaving your Safe": "En sortie du Safe", "Hide tiny deposits": "Masquer les tout petits dépôts", "Often sent by scammers. Never copy an address from them.": "Souvent envoyés par des arnaqueurs. N'y copiez jamais une adresse." });
 Object.assign(FR, { "Mainnet or Testnet": "Mainnet ou Testnet" });
+Object.assign(FR, { // Astra's must-fixes (0.30.228)
+  "Safe withdrawals wait": "Les retraits du Safe attendent", "A delay you set, on-chain. Cancel until it's released.": "Un délai que vous fixez, sur la chaîne. Annulable jusqu'à la libération.",
+  "Safe withdrawals": "Les retraits du Safe", "wait.": "attendent.", "You choose the delay, and you can cancel until it's released.": "Vous choisissez le délai, et vous pouvez annuler jusqu'à la libération.",
+  "Warnings": "Des avertissements", "until it can be released": "avant qu'il puisse être libéré", "It stays in your Safe.": "Il reste dans votre Safe.",
+  "Estimating…": "Estimation…", "Not available": "Non disponible", "The amount, plus the network fee": "Le montant, plus les frais de réseau", "Once the fee is known": "Dès que les frais sont connus",
+  "It starts and ends the same, but the middle is different. Scammers create look-alike addresses to trick you.": "Elle commence et finit pareil, mais le milieu est différent. Les arnaqueurs créent des adresses sosies pour vous tromper.",
+  "You're sending to": "Vous envoyez à", "You used before": "Déjà utilisée", "Copy address": "Copier l'adresse",
+  "Minimum received": "Minimum reçu", "Route fee": "Frais de route", "Total fees": "Total des frais",
+  "Withdrawals wait": "Les retraits attendent", ", and you can cancel them.": ", et vous pouvez les annuler.", "You can cancel until it's released": "Annulable jusqu'à la libération",
+  "Can be released": "Libérable", ". You can cancel until it's released.": ". Vous pouvez annuler jusqu'à la libération.", "in your Safe, and you can cancel until it's released.": "dans votre Safe, et vous pouvez annuler jusqu'à la libération.",
+  "It stays in your Safe until it's released. You can cancel until then.": "Il reste dans votre Safe jusqu'à sa libération. Vous pouvez annuler d'ici là.",
+  "Check this address carefully: once it's released it can't come back. You can cancel until then.": "Vérifiez bien cette adresse : une fois libéré, le retrait ne peut pas revenir. Vous pouvez annuler d'ici là.",
+  "The countdown starts when you confirm. You can cancel until it's released.": "Le compte à rebours commence à votre confirmation. Vous pouvez annuler jusqu'à la libération.", "The countdown starts when you confirm. You can cancel until it ends.": "Le compte à rebours commence à votre confirmation. Vous pouvez annuler jusqu'à la fin.",
+  "Request this withdrawal": "Demander ce retrait", "Your Safe": "Votre Safe", "requested": "demandé", "Request number": "Numéro de demande",
+  "The funds stay in your Safe until this is released. You can cancel until then.": "Les fonds restent dans votre Safe jusqu'à la libération. Vous pouvez annuler d'ici là.",
+  "A withdrawal waits this long before it can be released. You can cancel until then.": "Un retrait attend ce délai avant de pouvoir être libéré. Vous pouvez l'annuler d'ici là.",
+  "Every withdrawal waits the delay you chose, longer if your Safe is locked. Your Safe shows the countdown; when it ends, open the Safe and tap Release. You can cancel until it's released.": "Chaque retrait attend le délai que vous avez choisi, plus longtemps si votre Safe est verrouillé. Votre Safe affiche le compte à rebours ; à la fin, ouvrez le Safe et touchez Libérer. Vous pouvez annuler jusqu'à la libération.",
+  "Search a token by name, or paste its contract address. Several tokens can share a name: check the network and contract address against the issuer's official source.": "Cherchez un jeton par son nom, ou collez son adresse de contrat. Plusieurs jetons peuvent porter le même nom : comparez le réseau et l'adresse du contrat à la source officielle de l'émetteur.",
+  "No active token approvals found": "Aucune autorisation de jeton active trouvée", "Some networks didn't answer": "Certains réseaux n'ont pas répondu", "Close this page and open it again to check them.": "Fermez cette page et rouvrez-la pour les vérifier.",
+  "Ecrin checks the approvals you gave with this wallet on this device. Ones given from another app may not show here.": "Ecrin vérifie les autorisations données avec ce portefeuille sur cet appareil. Celles données depuis une autre appli peuvent ne pas s'afficher ici.",
+  "The Safe is off on Mainnet. Turn on early access to use it: real money, and the code is not audited yet.": "Le Safe est désactivé sur le Mainnet. Activez l'accès anticipé pour l'utiliser : argent réel, et le code n'est pas encore audité.",
+  "New deposits are paused for now. A Safe that already holds money still works: withdrawals and cancels.": "Les nouveaux dépôts sont en pause pour l'instant. Un Safe qui contient déjà de l'argent fonctionne toujours : retraits et annulations.",
+  "Safe on Mainnet": "Safe sur le Mainnet", "Real funds": "Argent réel", "Not audited": "Non audité", "New deposits paused": "Nouveaux dépôts en pause", "Early access": "Accès anticipé", "Not on this network": "Pas sur ce réseau", "Not audited yet": "Pas encore audité", "New deposits paused · Not audited": "Nouveaux dépôts en pause · Non audité",
+  "The Safe isn't on this network yet": "Le Safe n'est pas encore sur ce réseau",
+  "Don't open the link. Don't send anything.": "N'ouvrez pas le lien. N'envoyez rien.", "Don't reply, and block whoever sent it.": "Ne répondez pas, et bloquez l'expéditeur.",
+  "Don't use the link or number in it. Open the app or site yourself instead.": "N'utilisez ni le lien ni le numéro qu'il contient. Ouvrez plutôt l'appli ou le site vous-même.",
+  "No known match": "Aucune correspondance connue", "This could still be a scam: new ones appear every day.": "Une arnaque reste possible : il en apparaît chaque jour.",
+  "Never paste recovery words or private keys, here or anywhere else.": "Ne collez jamais de mots de récupération ni de clés privées, ici ou ailleurs.",
+  "Your balance on all networks": "Votre solde sur tous les réseaux", "Safe rescue key": "Clé de secours du Safe", "Do not enter your wallet recovery phrase.": "N'entrez pas la phrase de récupération de votre portefeuille.",
+  "Requested withdrawals": "Retraits demandés", "Everything in it is in the requests above.": "Tout son contenu est dans les demandes ci-dessus." });
+FR_RE.unshift([/^total fees (.+)$/, "frais totaux $1"], [/^at least (.+)$/, "au moins $1"], [/^Ecrin fee \((.+)\)$/, "Frais Ecrin ($1)"], [/^Slide to request (.+)$/, "Glissez pour demander $1"], [/^Across (\d+) networks$/, "Sur $1 réseaux"], [/^(\d+) requested$/, (_, n) => `${n} demandé${n > 1 ? "s" : ""}`],
+  [/^Checked for (.+) on (.+)\.$/, "Vérifié pour $1 sur $2."], [/^(.*)Ecrin checks the transaction before you sign: only the (.+) you chose and the network fee, paid in (\S+), can leave\.$/, (_, a, b, c) => `${a ? trText(a.trim(), "fr") + " " : ""}Ecrin vérifie la transaction avant votre signature\u00a0: seuls les ${b} choisis et les frais de réseau, payés en ${c}, peuvent partir.`]);
+Object.assign(FR, { "Withdrawals from your Safe": "Retraits de votre Safe" });
+Object.assign(FR, { "New address": "Nouvelle adresse", "Used before": "Déjà utilisée" });

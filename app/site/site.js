@@ -63,7 +63,7 @@ function render(){
  <div class="intro">
  <div class="over"><i></i>${T('Wallet + Safe','Portefeuille + Safe')}</div>
  <h1>${T('Crypto has no<br>undo button.<br><em>Ecrin adds one.</em>','La crypto n’a pas<br>de bouton Annuler.<br><em>Ecrin en ajoute un.</em>')}</h1>
- <p>${T('A Wallet for everyday use. A Safe that gives you time to cancel a withdrawal.','Un portefeuille pour le quotidien. Un Safe qui vous laisse le temps d’annuler un retrait.')}</p>
+ <p>${T('It covers withdrawals from your Safe: you get time to cancel them. Sends from your Wallet are immediate.','Il couvre les retraits de votre Safe : vous avez le temps de les annuler. Les envois de votre portefeuille sont immédiats.')}</p>
  <div class="buttons"><button class="pill blue" data-get>${get()}${mark}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
  <small>${notice()}</small></div>
  <div class="sculpture" aria-hidden="true"><div class="storeShot">${device(`<img class="capture" alt="" fetchpriority="high" src="${shot('safe')}">`)}</div></div>
@@ -87,7 +87,7 @@ function render(){
  <div id="receipt"></div></div></section>
  <section id="time" class="night sequence"><div class="wrap block duo pin">
  <div class="copy"><div class="over">02<span class="divider">/</span>${T('A moment to pause','Un temps de réflexion')}</div><h2>${T('An urge can pass.<br><em>Give it time.</em>','Une envie peut passer.<br><em>Donnez-vous du temps.</em>')}</h2>
- <p>${T('You request a withdrawal at 3 am. At 9 am, you change your mind. How long do you have to cancel?','Retrait demandé à 3 h. À 9 h, vous changez d’avis. Combien de temps reste-t-il pour annuler?')}</p>
+ <p>${T('You request a withdrawal at 3 am. At 9 am, you change your mind. It hasn’t left: a withdrawal stays in your Safe until it’s released, and you can cancel until then.','Retrait demandé à 3 h. À 9 h, vous changez d’avis. Il n’est pas parti : un retrait reste dans votre Safe jusqu’à sa libération, et vous pouvez l’annuler d’ici là.')}</p>
  <div class="switch">${[24,72,168].map((v,i)=>`<button data-hours="${v}">${[T('24 hours','24 heures'),T('3 days','3 jours'),T('7 days','7 jours')][i]}</button>`).join('')}</div></div>
  <div id="clock" aria-live="polite"></div></div></section>
  <section id="protection"><div class="wrap duo block">
@@ -475,7 +475,7 @@ function showTime(){
   journal.classList.toggle('stopped',stopped)
   number.textContent=stopped?T('Cancelled','Annulé'):hours-6
   unit.textContent=stopped?'':T('hours','heures')
-  label.textContent=stopped?T('The money stays in your Safe.','Les fonds restent dans votre Safe.'):T('left to cancel','pour annuler le retrait')
+  label.textContent=stopped?T('The money stays in your Safe.','Les fonds restent dans votre Safe.'):T('until it can be released','avant qu’il puisse être libéré')
   finishLabel.textContent=stopped?T('Cancelled','Annulé'):T('Earliest release','Retrait possible dès')
   finish.textContent=stopped?T('Monday · 9 am','Lundi · 9 h'):release
   button.textContent=stopped?T('Replay','Rejouer'):T('Cancel','Annuler')

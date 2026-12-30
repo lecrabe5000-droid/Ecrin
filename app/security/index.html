@@ -8,7 +8,7 @@
   <meta name="description" content="How Ecrin keeps your money safe, what is tested, what is still missing, and its bug bounty: how to report a flaw." />
   <meta name="theme-color" content="#05070f" />
   <meta property="og:title" content="Security · Ecrin" />
-  <meta property="og:description" content="A wallet with an on-chain Safe, on every major network. Anything leaving your Safe waits, and you can cancel any time." />
+  <meta property="og:description" content="A wallet with an on-chain Safe. Withdrawals from your Safe wait, and you can cancel until they're released." />
   <link rel="canonical" href="https://ecrinprotocol.app/security/" />
   <link rel="alternate" hreflang="en" href="https://ecrinprotocol.app/security/" />
   <link rel="alternate" hreflang="fr" href="https://ecrinprotocol.app/fr/securite/" />
@@ -20,7 +20,7 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Security · Ecrin" />
-  <meta name="twitter:description" content="A wallet with an on-chain Safe, on every major network. Anything leaving your Safe waits, and you can cancel any time." />
+  <meta name="twitter:description" content="A wallet with an on-chain Safe. Withdrawals from your Safe wait, and you can cancel until they're released." />
   <meta name="twitter:image" content="https://ecrinprotocol.app/og.png?v=2" />
   <link rel="icon" href="/favicon.ico?v=3" sizes="48x48" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon2-192.png?v=3" />
@@ -31,7 +31,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
   <link rel="stylesheet" href="/night.css?v=5" />
-  <script src="/site.js?v=3" defer></script>
+  <script src="/site.js?v=4" defer></script>
 </head>
 <body class="site sec-page">
   <header class="nav"><div class="progress" aria-hidden="true"><i></i></div>
@@ -52,12 +52,13 @@
     <section id="status" class="doc-sec">
       <h2>Status</h2>
       <div class="sgrid">
+        <div class="scell"><span class="sdot warn"></span><b>Not audited yet</b><p>No independent firm has reviewed the code. On mainnet the Safe is early access only, hidden unless you turn it on, and only on Ethereum-style networks and Sui for now. Solana gets its mainnet Safe after the audit, once its upgrade key has moved to a 2-of-3 multisig.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>New deposits paused</b><p>On every main network with a Safe: Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, HyperEVM and Sui. We're moving to updated contracts. Last checked December 30, 2026.</p></div>
+        <div class="scell"><span class="sdot ok"></span><b>Already have a Safe?</b><p>It still works. You can request a withdrawal, cancel it, release it after the wait and change your rules. None of that is ever paused.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Non-custodial</b><p>Ecrin never holds your keys or your funds. Only your wallet can ask for a withdrawal.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Rules on the chain</b><p>Delays, the lock, the guardian and limits are enforced by the Solana program and the Ethereum contract, not by this website.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Open source</b><p>Every line is public on <a href="https://github.com/lecrabe5000-droid/Ecrin" target="_blank" rel="noopener">GitHub</a>.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Tested on every change</b><p>Rule tests, on-chain tests on a real Solana validator, contract tests and browser tests run on every push.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Not audited yet</b><p>No independent firm has reviewed the code. On mainnet the Safe is early access only, hidden unless you turn it on, and only on Ethereum-style networks and Sui for now. Solana gets its mainnet Safe after the audit, once its upgrade key has moved to a 2-of-3 multisig.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>New deposits paused</b><p>No new money can go into a Safe on any main network while we move to updated contracts. Safes that already hold money keep working: withdrawals, cancels and your rules are never paused.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>One key, for now</b><p>The deposit brake (it can only stop new deposits, never touch money) is held by one key today. It moves to a 2-of-3 multisig next. The Ethereum-style contract has no upgrade path at all.</p></div>
       </div>
     </section>

@@ -265,7 +265,10 @@
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
-  if (calm) return;
+  if (calm) { // no animation, but the header still needs its background once text passes under it
+    const nav = document.querySelector(".nav"), solid = () => nav?.classList.toggle("solid", scrollY > 8);
+    addEventListener("scroll", solid, { passive: true }); solid(); return;
+  }
 
   const fine = matchMedia("(pointer: fine)").matches;
   const phone = matchMedia("(max-width: 560px)").matches;
