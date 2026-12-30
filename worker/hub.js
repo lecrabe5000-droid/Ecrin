@@ -42,7 +42,7 @@ import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from
 import { handlePrices } from "./prices.js";
 import { readAmount, usdOfEvent, staysQuiet } from "./alertmin.js";
 import { priceAlertInput, priceAlertDue, priceAlertText, priceAlertPrivate } from "./pricealert.js";
-import { emailFrom, emailPage, webPage } from "./email.js";
+import { emailFrom, emailPage, webPage, maskMail } from "./email.js";
 import { RECV, goodAddr, readBalances, step as recvStep, receivedText, receivedPrivate, assetKey } from "./received.js";
 import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushErr, fcmReady, realDevice } from "./push.js";
 import { CoSafe } from "./cosafe/core.js";
@@ -63,6 +63,7 @@ const famWhere = (net) => (isCoSafe(net) || OWN_NETS.has(net) ? `net = '${net}'`
 const SUI_ADDR = /^0x[0-9a-fA-F]{64}$/, SUI_GQL = { sui: "https://graphql.testnet.sui.io/graphql", suim: "https://graphql.mainnet.sui.io/graphql" };
 const SOL_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/, ETH_ADDR = /^0x[0-9a-fA-F]{40}$/, EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 /** What one subscription covers, in words: an Ethereum-style owner is watched on every Ethereum network. */
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const scopeName = (net, fr) => (isCoSafe(net) || net in SUI_GQL || !isEvm(net) ? NET_NAME[net] || net : fr ? "tous les réseaux Ethereum" : "every Ethereum network");
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const token = (n = 24) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
@@ -112,7 +113,7 @@ async function rpc(url, method, params) {
 }
 
 /** A page an email's link opens (worker/email.js has the design). */
-const page = (title, body, icon = "check", lang = "en", form = "") => new Response(webPage({ title, body, icon, lang, form }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+const page = (title, body, icon = "check", lang = "en", form = "", more = {}) => new Response(webPage({ title, body, icon, lang, form, ...more }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 const wantsFr = (request) => /^\s*fr\b/i.test(request?.headers?.get("accept-language") || "");
 
 // ------------------------------------------------------------------ the hub
@@ -254,9 +255,9 @@ export class AlertHub extends DurableObject {
     return r.ok;
   }
   async emailAlert(row, m, net) {
-    const { text, links } = m, { subject, ...parts } = emailFrom(text), unsub = `${SITE}/api/alerts/unsub?t=${row.token}`;
+    const { text, links } = m, { subject, ...parts } = emailFrom(text), M = m.mail, unsub = `${SITE}/api/alerts/unsub?t=${row.token}`;
     const [l, l2] = links?.length ? links : [{ label: row.lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", url: `${SITE}/app?net=${net}&tab=vault` }];
-    return this.mail(row.email, subject, emailPage({ ...parts, icon: m.icon || (m.urgent ? "time" : "mail"), button: [l.label, l.url], kind: m.urgent ? "cancel" : "quiet", second: l2 && [l2.label, l2.url], secondNote: l2?.note, unsub, lang: row.lang }), unsub);
+    return this.mail(row.email, M ? `Ecrin · ${M.title}${M.lead ? (row.lang === "fr" ? ` : ${M.lead}` : `: ${M.lead}`) : ""}` : subject, emailPage({ ...(M || parts), icon: m.icon || (m.urgent ? "time" : "mail"), button: [l.label, l.url], kind: m.urgent ? "cancel" : "quiet", second: l2 && [l2.label, l2.url], secondNote: l2?.note, unsub, lang: row.lang }), unsub);
   }
 
   /** Sends one alert to every Telegram chat and confirmed email watching this vault, each in its own language.
@@ -499,11 +500,11 @@ export class AlertHub extends DurableObject {
     // Every wallet in this request shares one moment, so one click confirms them all.
     const now = Date.now(), t = token();
     todo.forEach((x, i) => this.sql.exec("INSERT OR REPLACE INTO emails (email, net, owner, vault, token, confirmed, created, lang) VALUES (?, ?, ?, ?, ?, 0, ?, ?)", email, x.net, x.owner, x.vault || "", i ? token() : t, now, lang));
-    const fr = lang === "fr", what = todo.map((x) => `<b>${esc(short(x.owner))}</b> (${scopeName(x.net, fr)})`).join(fr ? " et " : " and ");
+    const fr = lang === "fr";
     const ok = await this.mail(email, fr ? "Confirmez vos alertes Ecrin" : "Confirm your Ecrin alerts", emailPage({
       title: fr ? "Confirmez vos alertes" : "Confirm your alerts", kind: "confirm", help: fr ? "Vous n'avez rien demandé? Ignorez ce courriel." : "Didn't ask for this? Ignore this email.",
-      body: fr ? `Recevoir un courriel à chaque retrait, dépôt ou changement de règle sur ${todo.length > 1 ? "vos Safes" : "votre Safe"} ${what}.`
-        : `Get an email for every withdrawal, deposit or rule change on your ${todo.length > 1 ? "Safes" : "Safe"} ${what}.`,
+      rows: [...todo.map((x) => [`Safe <code>${esc(short(x.owner))}</code>`, cap(scopeName(x.net, fr))]), [fr ? "Envoyé à" : "Sent to", esc(maskMail(email))]],
+      body: fr ? "Vous recevrez un courriel pour chaque retrait, dépôt ou changement de règle." : "You'll get an email for every withdrawal, deposit or rule change.",
       button: [fr ? "Confirmer les alertes" : "Confirm alerts", `${SITE}/api/alerts/confirm?t=${t}`], lang,
     }));
     return ok ? json({ ok: true, sent: true }) : json({ error: "We couldn't send the email. Try again in a minute." }, 502);
@@ -514,15 +515,15 @@ export class AlertHub extends DurableObject {
     const rv = !row && this.sql.exec("SELECT email, lang, created FROM recv_emails WHERE token = ?", t).toArray()[0];
     if (rv) {
       this.sql.exec("UPDATE recv_emails SET confirmed = 1, tries = 0 WHERE email = ? AND created = ?", rv.email, rv.created);
-      return rv.lang === "fr" ? page("Alertes par courriel activées", `<b>${esc(rv.email)}</b> recevra un courriel quand de l'argent arrive dans votre Wallet. Chaque courriel a un lien pour se désabonner.`, "check", "fr")
-        : page("Email alerts are on", `<b>${esc(rv.email)}</b> gets an email when money arrives in your Wallet. Every email has an unsubscribe link.`);
+      return rv.lang === "fr" ? page("Alertes par courriel activées", "Un courriel quand de l'argent arrive dans votre Wallet. Chaque courriel a un lien pour les désactiver.", "check", "fr", "", { rows: [["Envoyé à", esc(maskMail(rv.email))]], link: ["Ouvrir Ecrin", `${SITE}/wallet/`] })
+        : page("Email alerts are on", "An email when money arrives in your Wallet. Every email has a link to turn them off.", "check", "en", "", { rows: [["Sent to", esc(maskMail(rv.email))]], link: ["Open Ecrin", `${SITE}/wallet/`] });
     }
-    if (!row) return wantsFr(request) ? page("Lien expiré", "Ce lien n'est plus valide. Réactivez les alertes par courriel depuis votre Safe dans Ecrin.", "end", "fr") : page("Link expired", "This link isn't valid anymore. Turn on email alerts again from your Safe in Ecrin.", "end");
+    if (!row) return wantsFr(request) ? page("Lien expiré", "Pour en recevoir un nouveau : Réglages → Notifications → Alertes du Safe → Courriel, puis entrez votre adresse.", "end", "fr", "", { link: ["Ouvrir Ecrin", `${SITE}/wallet/`] }) : page("Link expired", "To get a new one: Settings → Notifications → Safe alerts → Email, then enter your address.", "end", "en", "", { link: ["Open Ecrin", `${SITE}/wallet/`] });
     this.sql.exec("UPDATE emails SET confirmed = 1 WHERE email = ? AND created = ?", row.email, row.created);
     const all = this.sql.exec("SELECT net, owner FROM emails WHERE email = ? AND created = ?", row.email, row.created).toArray(), fr = row.lang === "fr";
-    const list = all.map((x) => `<b>${esc(short(x.owner))}</b> (${scopeName(x.net, fr)})`).join(fr ? " et " : " and ");
-    if (fr) return page("Alertes par courriel activées", `<b>${esc(row.email)}</b> recevra un courriel en moins d'une minute à chaque retrait, dépôt ou changement de règle sur ${list}. Chaque courriel a un lien pour se désabonner.`, "check", "fr");
-    return page("Email alerts are on", `<b>${esc(row.email)}</b> gets an email within a minute of any withdrawal, deposit or rule change on ${list}. Every email has an unsubscribe link.`);
+    const more = { rows: [...all.map((x) => [`Safe <code>${esc(short(x.owner))}</code>`, cap(scopeName(x.net, fr))]), [fr ? "Envoyé à" : "Sent to", esc(maskMail(row.email))]], link: [fr ? "Ouvrir Ecrin" : "Open Ecrin", `${SITE}/wallet/`] };
+    if (fr) return page("Alertes par courriel activées", "Un courriel pour chaque retrait, dépôt ou changement de règle, habituellement en moins d'une minute. Chaque courriel a un lien pour les désactiver.", "check", "fr", "", more);
+    return page("Email alerts are on", "An email for every withdrawal, deposit or rule change, usually within a minute. Every email has a link to turn them off.", "check", "en", "", more);
   }
 
   /** Opening the link only asks; nothing stops until the person presses the button (a POST). Mail scanners open
@@ -531,16 +532,17 @@ export class AlertHub extends DurableObject {
   async unsubscribe(t, request) {
     const who = this.sql.exec("SELECT email, lang FROM emails WHERE token = ? UNION ALL SELECT email, lang FROM recv_emails WHERE token = ?", t, t).toArray()[0];
     const fr = who ? who.lang === "fr" : wantsFr(request), lang = fr ? "fr" : "en";
-    const already = () => page(fr ? "Déjà désabonné" : "Already unsubscribed", fr ? "Ecrin n'écrit plus à cette adresse." : "Ecrin doesn't email this address anymore.", "off", lang);
+    const already = () => page(fr ? "Alertes par courriel déjà désactivées" : "Email alerts are already off", fr ? "Ecrin n'écrit plus à cette adresse." : "Ecrin doesn't email this address anymore.", "off", lang);
     if (request.method !== "POST") {
       if (!who) return already();
-      return page(fr ? "Arrêter les alertes?" : "Stop email alerts?", fr ? `Ecrin n'écrira plus à <b>${esc(who.email)}</b>. Ni les retraits qui se préparent dans votre Safe, ni l'argent reçu ne vous seront plus signalés par courriel.` : `Ecrin will stop emailing <b>${esc(who.email)}</b>. Withdrawals getting ready in your Safe and money received won't reach you by email anymore.`, "off", lang, fr ? "Me désabonner" : "Unsubscribe");
+      return page(fr ? "Désactiver les alertes par courriel?" : "Turn off email alerts?", fr ? "Un retrait lancé dans votre Safe ne vous sera plus signalé par courriel. Les notifications de votre téléphone et Telegram ne changent pas." : "A withdrawal started in your Safe won't reach you by email anymore. Phone notifications and Telegram don't change.", "off", lang, fr ? "Désactiver les alertes" : "Turn off email alerts",
+        { rows: [[fr ? "Adresse" : "Address", esc(maskMail(who.email))], [fr ? "Ce qui s'arrête" : "What stops", fr ? "Alertes du Safe et cryptos reçues" : "Safe alerts and coins received"]], link: [fr ? "Garder les alertes" : "Keep alerts", `${SITE}/wallet/`] });
     }
     // One link stops every alert to that address: emails cover a wallet on all its networks, so stop them all.
     const gone = who ? ["emails", "recv_emails"].reduce((n, tb) => n + this.sql.exec(`DELETE FROM ${tb} WHERE email = ? RETURNING email`, who.email).toArray().length, 0) : 0;
     if (!(request.headers.get("content-type") || "").includes("form") || (await request.clone().text()).includes("List-Unsubscribe")) return json({ ok: true });
     if (!gone) return already();
-    return page(fr ? "Vous êtes désabonné" : "You're unsubscribed", fr ? "Ecrin ne vous écrira plus. Vous pouvez réactiver les alertes depuis votre Safe en tout temps." : "Ecrin won't email you anymore. You can turn alerts back on from your Safe any time.", "off", lang);
+    return page(fr ? "Alertes par courriel désactivées" : "Email alerts are off", fr ? "Pour les réactiver : Réglages → Notifications → Alertes du Safe → Courriel." : "To turn them back on: Settings → Notifications → Safe alerts → Email.", "off", lang, "", { rows: [[fr ? "Adresse" : "Address", esc(maskMail(who.email))], [fr ? "Arrêté" : "Stopped", fr ? "Alertes du Safe et cryptos reçues" : "Safe alerts and coins received"]] });
   }
 
   // --- phone and browser notifications (Web Push). The signing keys are made here on first use and never leave.
@@ -620,10 +622,11 @@ export class AlertHub extends DurableObject {
     this.sql.exec("DELETE FROM recv_emails WHERE email = ? AND confirmed = 0", email);
     const t = token();
     todo.forEach((x, i) => this.sql.exec("INSERT INTO recv_emails (email, fam, addr, token, confirmed, created, lang, quiet, tries, day, n) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, 0, 0)", email, x.fam, x.addr, i ? token() : t, now, lang, quiet ? 1 : 0, i ? 0 : tries + 1));
-    const what = todo.map((x) => `<b>${esc(short(x.addr))}</b>`).join(", ");
+    
     const ok = await this.mail(email, fr ? "Confirmez vos alertes Ecrin" : "Confirm your Ecrin alerts", emailPage({
       title: fr ? "Confirmez vos alertes" : "Confirm your alerts", kind: "confirm", help: fr ? "Vous n'avez rien demandé? Ignorez ce courriel." : "Didn't ask for this? Ignore this email.",
-      body: fr ? `Recevoir un courriel quand de l'argent arrive dans votre Wallet : ${what}.` : `Get an email when money arrives in your Wallet: ${what}.`,
+      rows: [...todo.map((x) => ["Wallet", `<code>${esc(short(x.addr))}</code>`]), [fr ? "Envoyé à" : "Sent to", esc(maskMail(email))]],
+      body: fr ? "Vous recevrez un courriel quand de l'argent arrive dans votre Wallet." : "You'll get an email when money arrives in your Wallet.",
       button: [fr ? "Confirmer les alertes" : "Confirm alerts", `${SITE}/api/alerts/confirm?t=${t}`], lang,
     }));
     return ok ? json({ ok: true, sent: true }) : json({ error: "We couldn't send the email. Try again in a minute." }, 502);

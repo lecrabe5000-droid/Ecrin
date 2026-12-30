@@ -28,7 +28,7 @@
   <link rel="apple-touch-icon" href="/icon2-180.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
-  <link rel="stylesheet" href="/night.css?v=5" />
+  <link rel="stylesheet" href="/night.css?v=6" />
   <script src="/site.js?v=4" defer></script>
 </head>
 <body class="site sec-page">
@@ -44,32 +44,38 @@
       <span class="kicker">Fonctionnement on-chain</span>
       <h1>Aucune entreprise au milieu. <em>Seulement des règles dans le code.</em></h1>
       <p>Votre Safe est un programme sur Solana et un contrat sur les réseaux de type Ethereum. Cette page dit exactement ce que ce code permet, qui peut faire quoi, et ce qui peut encore changer.</p>
+      <p class="state"><i class="dot"></i>Accès anticipé · Pas audité. <a href="#change">Ce qui peut encore changer</a></p>
     </section>
 
     <section id="withdrawal" class="doc-sec">
-      <h2>Un retrait, étape par étape</h2>
+      <h2>Quand un délai s’applique</h2>
+      <dl class="kv">
+        <div><dt>Vers une nouvelle adresse</dt><dd>Attend votre délai. Vous pouvez l’annuler jusqu’à sa libération.</dd></div>
+        <div><dt>Vers une adresse de confiance</dt><dd>Part tout de suite. Compte dans votre limite quotidienne, et un gel le bloque quand même.</dd></div>
+        <div><dt>Approuvé par votre gardien</dt><dd>Peut partir plus tôt, seulement si <i>vous</i> l’avez demandé. Le gardien ne peut ni en lancer un, ni le changer, ni vous arrêter.</dd></div>
+      </dl>
+      <h3 class="sub">Vers une nouvelle adresse, étape par étape</h3>
       <ol class="steps">
         <li><b>Vous le demandez.</b> Votre Safe enregistre le montant, la destination et le moment où il pourra partir : après votre délai (24 heures en Souple, 72 en Fort), et jamais avant la fin d'un gel.</li>
-        <li><b>Vous êtes prévenu.</b> Le wallet l'affiche, et les alertes Telegram ou e-mail vous préviennent même quand vous êtes absent.</li>
+        <li><b>Vous êtes prévenu.</b> Le Wallet l'affiche, et les alertes par notification, Telegram ou courriel vous préviennent même quand vous êtes absent.</li>
         <li><b>Vous pouvez annuler pendant tout ce temps.</b> Un geste, et l'argent reste simplement dans votre Safe. Vous ne perdez qu'un minuscule frais de réseau.</li>
         <li><b>À l'heure prévue, vous le libérez.</b> Il ne part pas tout seul : vous le libérez dans Ecrin. Quelqu'un d'autre pourrait déclencher cette dernière étape, mais l'argent ne peut aller qu'à l'adresse que vous avez choisie.</li>
       </ol>
-      <p class="note-s"><b>Deux exceptions, choisies par vous.</b> Les envois vers une adresse de confiance sont immédiats, mais comptent dans votre limite quotidienne et restent bloqués pendant un gel. Et votre gardien peut libérer plus tôt, en urgence, un retrait que <i>vous</i> avez déjà demandé. Un gardien ne peut ni lancer un retrait, ni changer son montant, ni sa destination. Un gardien ne peut jamais vous bloquer : il ne peut ni arrêter, ni geler, ni annuler ce que vous faites.</p>
     </section>
 
     <section id="who" class="doc-sec">
       <h2>Qui peut faire quoi</h2>
       <div class="who-wrap"><table class="who">
-        <thead><tr><th></th><th>Vous</th><th>Votre gardien</th><th>Quelqu'un d'autre</th><th>Ecrin</th></tr></thead>
+        <thead><tr><th></th><th class="sum"></th><th>Vous</th><th>Votre gardien</th><th>Quelqu'un d'autre</th><th>Ecrin</th></tr></thead>
         <tbody>
-          <tr><td>Déposer de l'argent</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
-          <tr><td>Demander un retrait</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
-          <tr><td>Annuler un retrait</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
-          <tr><td>Exécuter un retrait arrivé à l'heure</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="yes">Oui</span></td><td data-label="Quelqu'un d'autre"><span class="yes">Oui</span> <small>seulement vers votre adresse</small></td><td data-label="Ecrin"><span class="yes">Oui</span> <small>comme tout le monde</small></td></tr>
-          <tr><td>Durcir les règles (délai plus long, limite plus basse, gel)</td><td data-label="Vous"><span class="yes">Oui</span> <small>immédiatement</small></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
-          <tr><td>Assouplir les règles (délai plus court, limite plus haute, nouvelle adresse de confiance)</td><td data-label="Vous"><span class="yes">Oui</span> <small>après le délai des règles</small></td><td data-label="Votre gardien"><small>peut approuver plus tôt une nouvelle adresse de confiance</small></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
-          <tr><td>Libérer plus tôt un retrait d'urgence</td><td data-label="Vous"><span class="no">Non</span></td><td data-label="Votre gardien"><span class="yes">Oui</span> <small>seulement un retrait que vous avez demandé</small></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
-          <tr class="hl"><td>Prendre, geler ou détourner votre argent</td><td data-label="Vous"><span class="no">Non</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
+          <tr><td>Déposer de l'argent</td><td class="sum">Vous seulement</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
+          <tr><td>Demander un retrait</td><td class="sum">Vous seulement</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
+          <tr><td>Annuler un retrait</td><td class="sum">Vous seulement</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
+          <tr><td>Exécuter un retrait arrivé à l'heure</td><td class="sum">N’importe qui, seulement vers l’adresse que vous avez choisie</td><td data-label="Vous"><span class="yes">Oui</span></td><td data-label="Votre gardien"><span class="yes">Oui</span></td><td data-label="Quelqu'un d'autre"><span class="yes">Oui</span> <small>seulement vers votre adresse</small></td><td data-label="Ecrin"><span class="yes">Oui</span> <small>comme tout le monde</small></td></tr>
+          <tr><td>Durcir les règles (délai plus long, limite plus basse, gel)</td><td class="sum">Vous seulement, tout de suite</td><td data-label="Vous"><span class="yes">Oui</span> <small>immédiatement</small></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
+          <tr><td>Assouplir les règles (délai plus court, limite plus haute, nouvelle adresse de confiance)</td><td class="sum">Vous seulement, après le délai des règles. Votre gardien peut approuver plus tôt une nouvelle adresse de confiance</td><td data-label="Vous"><span class="yes late">Après le délai</span></td><td data-label="Votre gardien"><small>peut approuver plus tôt une nouvelle adresse de confiance</small></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
+          <tr><td>Libérer plus tôt un retrait d'urgence</td><td class="sum">Votre gardien, seulement un retrait que vous avez demandé</td><td data-label="Vous"><span class="no">Non</span></td><td data-label="Votre gardien"><span class="yes">Oui</span> <small>seulement un retrait que vous avez demandé</small></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
+          <tr class="hl"><td>Prendre, geler ou détourner votre argent</td><td class="sum">Personne</td><td data-label="Vous"><span class="no">Non</span></td><td data-label="Votre gardien"><span class="no">Non</span></td><td data-label="Quelqu'un d'autre"><span class="no">Non</span></td><td data-label="Ecrin"><span class="no">Non</span></td></tr>
         </tbody>
       </table></div>
     </section>
@@ -81,7 +87,7 @@
     </section>
 
     <section id="ecrin" class="doc-sec">
-      <h2>Ce qu'Ecrin elle-même ne peut pas faire</h2>
+      <h2>Pour de bon : ce qu'Ecrin ne pourra jamais faire</h2>
       <div class="sgrid">
         <div class="scell"><span class="sdot ok"></span><b>Aucun contrôle sur vos cryptos</b><p>Personne chez Ecrin ne peut déplacer, prendre ou geler ce qui est dans votre Safe. Aucun rôle dans le code ne le peut. (Les émetteurs de stablecoins peuvent geler leurs propres jetons partout : voir <a href="/fr/securite/">Sécurité</a>.)</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Un frein aux dépôts, rien de plus</b><p>En cas d'urgence, un frein peut bloquer les <i>nouveaux</i> dépôts. Retraits, annulations et vos règles continuent de fonctionner : il ne peut jamais bloquer votre argent. Vous seul pouvez geler votre Safe.</p></div>
@@ -91,12 +97,12 @@
     </section>
 
     <section id="change" class="doc-sec">
-      <h2>Ce qui peut encore changer</h2>
+      <h2>Pas encore définitif : ce qui peut changer</h2>
       <div class="sgrid">
         <div class="scell"><span class="sdot ok"></span><b>Contrat Ethereum : définitif</b><p>Il n'a aucun mécanisme de mise à jour. Le code déployé est celui qui tourne, pour de bon.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Programme Solana : modifiable pendant les tests</b><p>Un programme Solana peut être mis à jour par la clé qui l'a déployé. Avant le mainnet, après l'audit, cette clé passe à une clé à plusieurs personnes, puis le programme devient définitif.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Un audit indépendant, avec le rapport publié ici, est prévu. D'ici là, ne gardez dans votre Safe que ce que vous pourriez vous permettre de perdre.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Prime aux bugs au mainnet</b><p>D'ici là, signalez les failles en privé depuis la <a href="/fr/securite/#report">page sécurité</a>.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>Prime aux bogues au mainnet</b><p>D'ici là, signalez les failles en privé depuis la <a href="/fr/securite/#report">page sécurité</a>.</p></div>
       </div>
     </section>
 

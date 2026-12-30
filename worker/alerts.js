@@ -130,7 +130,7 @@ export function coin(units, decimals) {
 const words = (s, fr) => { s = Number(s); if (s % 86400 === 0) { const d = s / 86400; return fr ? `${d} jour${d === 1 ? "" : "s"}` : `${d} day${d === 1 ? "" : "s"}`; } return `${Math.round(s / 3600)} h`; };
 export const when = (t, fr) => new Date(Number(t) * 1000).toLocaleString(fr ? "fr-CA" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 /** The same with its year: a date that has to stay right in an inbox. */
-export const whenFull = (t, fr) => new Date(Number(t) * 1000).toLocaleString(fr ? "fr-CA" : "en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + "\u00a0UTC";
+export const whenFull = (t, fr) => new Date(Number(t) * 1000).toLocaleString(fr ? "fr-CA" : "en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).replace(/ h (?=\d)/, "\u00a0h\u00a0") + "\u00a0UTC";
 /** "6 months" from seconds (an heir's inactivity period). */
 const months = (sec, fr) => { const m = Math.round(Number(sec) / (30 * 86400)); return m >= 12 && m % 12 === 0 ? (fr ? `${m / 12} an${m > 12 ? "s" : ""}` : `${m / 12} year${m > 12 ? "s" : ""}`) : fr ? `${m} mois` : `${m} month${m === 1 ? "" : "s"}`; };
 const inTime = (t, now, fr) => {
@@ -492,22 +492,27 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
   const stop = T("Not you? Open Ecrin and cancel it before that date.", "Pas vous? Ouvrez Ecrin et annulez avant cette date.");
   const own = T("To your Wallet", "Vers votre Wallet") + (owner ? ` <code>${esc(short(owner))}</code>` : ""), toWho = (d) => (!d || mine(d) ? own : to(d));
   // the email's symbol: waiting, confirmed good news, money moved, or plain news
-  const icon = { requested: "time", changeQueued: "time", cancelled: "check", deposit: "check", changeCancelled: "check", created: "check", sent: "transfer", sentAny: "transfer", sentTrusted: "transfer" }[e.type] || "mail";
+  const icon = { requested: "time", changeQueued: "time", cancelled: "back", deposit: "check", changeCancelled: "check", created: "check", sent: "transfer", sentAny: "transfer", sentTrusted: "transfer" }[e.type] || "mail";
   const L = (title, body, urgent, push, pushTitle = title) => ({ ...(urgent ? { urgent: true } : {}), icon, text: `<b>${title}</b>\n${body}`, ...(push ? { push: `<b>${pushTitle}</b>\n${push}` } : {}) });
+  // an email has room: the event first, then the amount, then one thing per line (never a sentence to pick apart)
+  const amt = e.amount ? fmt(e.amount) : "", where = (d) => (!d || mine(d) ? `${T("Your Wallet", "Votre Wallet")}${owner ? ` <code>${esc(short(owner))}</code>` : ""}` : `<code>${esc(short(d))}</code>`);
+  const R = { net: [T("Network", "Réseau"), net_], to: [T("To", "Vers"), where(e.dest)], date: ["Date", whenFull(now, fr)], due: (k) => [k, whenFull(e.readyAt, fr)], ref: e.id != null && [T("Request", "Demande"), `#${esc(e.id)}`], still: [T("Money", "Fonds"), T("Still in your Safe", "Toujours dans votre Safe")] };
+  const M = (m, title, lead, rows, body = "") => m && { ...m, mail: { title, lead, rows: rows.filter(Boolean), body } };
   switch (e.type) {
-    case "requested": return L(e.amount ? T(`Withdrawal of ${fmt(e.amount)} started`, `Retrait de ${fmt(e.amount)} lancé`) : T("Withdrawal started", "Retrait lancé"),
+    case "requested": return M(L(e.amount ? T(`Withdrawal of ${fmt(e.amount)} started`, `Retrait de ${fmt(e.amount)} lancé`) : T("Withdrawal started", "Retrait lancé"),
       `${toWho(e.dest)} · ${net_}${ref}\n${due(T("Can be released", "Libérable le"))}\n${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${stop}`, true,
       // on the phone: how long is left first, then what to do, then what's leaving and where to
       `${notYou} ${e.amount ? `${fmt(e.amount)} ` : ""}${mine(e.dest) || !e.dest ? (e.amount ? T("to your Wallet", "vers votre Wallet") : T("To your Wallet", "Vers votre Wallet")) : `${e.amount ? T("to", "vers") : T("To", "Vers")} <code>${esc(short(e.dest))}</code>`} · ${net_}.${e.up ? ` ${headsUp(e.up, esc(a.unit), { fr })}` : ""}`,
-      `${T("Withdrawal ready", "Retrait prêt")} ${inTime(e.readyAt, now, fr)}`);
-    case "cancelled": return L(e.amount ? T(`${fmt(e.amount)} kept in your Safe`, `${fmt(e.amount)} reste dans votre Safe`) : T("Withdrawal cancelled", "Retrait annulé"),
-      `${e.amount ? T("Withdrawal cancelled", "Retrait annulé") : T("The money stays in your Safe", "L'argent reste dans votre Safe")} · ${net_}`);
-    case "sent": case "sentAny": return L(T(`${fmt(e.amount)} left your Safe`, `${fmt(e.amount)} est sorti de votre Safe`), `${toWho(e.dest)} · ${net_}${at}`, false, `${to(e.dest)} · ${net_}`);
-    case "sentTrusted": return L(T(`${fmt(e.amount)} sent to a trusted address`, `${fmt(e.amount)} envoyé à une adresse de confiance`), `${e.dest ? `${to(e.dest)} · ` : ""}${net_}${at}`, false, net_);
-    case "deposit": return L(T(`${fmt(e.amount)} protected`, `${fmt(e.amount)} protégé`), `${T("Added to your Safe", "Ajouté à votre Safe")} · ${net_}`);
-    case "changeQueued": return L(T("Safe rule change started", "Changement de règle lancé"), `${cw()} · ${net_}${ref}\n${due(T("Applies", "S'applique le"))}\n${stop}`, true, `${cw()} · ${T("applies", "s'applique")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`);
-    case "changed": return L(T("Safe rule changed", "Règle du Safe modifiée"), `${cw()} · ${net_}`);
-    case "changeCancelled": return L(T("Rule change cancelled", "Changement de règle annulé"), `${e.kind ? `${cw()}${T(" won't happen", " n'aura pas lieu")} · ` : ""}${net_}`);
+      `${T("Withdrawal ready", "Retrait prêt")} ${inTime(e.readyAt, now, fr)}`),
+      T("Withdrawal requested", "Retrait demandé"), amt, [R.to, R.net, R.due(T("Can be released", "Libérable le")), R.ref], `${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${stop}`);
+    case "cancelled": return M(L(e.amount ? T(`${fmt(e.amount)} kept in your Safe`, `${fmt(e.amount)} reste dans votre Safe`) : T("Withdrawal cancelled", "Retrait annulé"),
+      `${e.amount ? T("Withdrawal cancelled", "Retrait annulé") : T("The money stays in your Safe", "L'argent reste dans votre Safe")} · ${net_}`), T("Withdrawal cancelled", "Retrait annulé"), amt, [R.still, R.net, R.date]);
+    case "sent": case "sentAny": return M(L(T(`${fmt(e.amount)} left your Safe`, `${fmt(e.amount)} est sorti de votre Safe`), `${toWho(e.dest)} · ${net_}${at}`, false, `${to(e.dest)} · ${net_}`), T("Withdrawal completed", "Retrait effectué"), amt, [R.to, R.net, R.date]);
+    case "sentTrusted": return M(L(T(`${fmt(e.amount)} sent to a trusted address`, `${fmt(e.amount)} envoyé à une adresse de confiance`), `${e.dest ? `${to(e.dest)} · ` : ""}${net_}${at}`, false, net_), T("Sent to a trusted address", "Envoyé à une adresse de confiance"), amt, [e.dest && R.to, R.net, R.date]);
+    case "deposit": return M(L(T(`${fmt(e.amount)} protected`, `${fmt(e.amount)} protégé`), `${T("Added to your Safe", "Ajouté à votre Safe")} · ${net_}`), T("Added to your Safe", "Dépôt dans le Safe"), amt, [R.net, R.date]);
+    case "changeQueued": return M(L(T("Safe rule change started", "Changement de règle lancé"), `${cw()} · ${net_}${ref}\n${due(T("Applies", "S'applique le"))}\n${stop}`, true, `${cw()} · ${T("applies", "s'applique")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`), T("Safe rule change requested", "Changement de règle demandé"), "", [[T("Change", "Changement"), cw()], R.net, R.due(T("Applies", "S'applique le")), R.ref], stop);
+    case "changed": return M(L(T("Safe rule changed", "Règle du Safe modifiée"), `${cw()} · ${net_}`), T("Safe rule changed", "Règle du Safe modifiée"), "", [[T("New rule", "Nouvelle règle"), cw()], R.net, R.date]);
+    case "changeCancelled": return M(L(T("Rule change cancelled", "Changement de règle annulé"), `${e.kind ? `${cw()}${T(" won't happen", " n'aura pas lieu")} · ` : ""}${net_}`), T("Rule change cancelled", "Changement de règle annulé"), "", [e.kind && [T("Won't happen", "N'aura pas lieu"), cw()], R.net, R.date]);
     case "created": return L(T("Safe opened", "Safe ouvert"), `${T("Ecrin watches it from now on", "Ecrin le surveille dès maintenant")} · ${net_}`);
   }
   return null;

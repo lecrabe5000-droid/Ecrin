@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon" href="/icon2-180.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
-  <link rel="stylesheet" href="/night.css?v=5" />
+  <link rel="stylesheet" href="/night.css?v=6" />
   <script src="/site.js?v=4" defer></script>
 </head>
 <body class="site sec-page">
@@ -46,32 +46,38 @@
       <span class="kicker">How it works on-chain</span>
       <h1>No company in the middle. <em>Just rules in code.</em></h1>
       <p>Your Safe is a program on Solana and a contract on Ethereum-style networks. This page says exactly what that code allows, who can do what, and what can still change.</p>
+      <p class="state"><i class="dot"></i>Early access · Not audited. <a href="#change">What can still change</a></p>
     </section>
 
     <section id="withdrawal" class="doc-sec">
-      <h2>A withdrawal, step by step</h2>
+      <h2>When a delay applies</h2>
+      <dl class="kv">
+        <div><dt>To a new address</dt><dd>Waits your delay. You can cancel it until it’s released.</dd></div>
+        <div><dt>To an address you trust</dt><dd>Leaves right away. It still counts in your daily limit, and a freeze still blocks it.</dd></div>
+        <div><dt>Approved by your guardian</dt><dd>Can leave early, only if <i>you</i> asked for it. They can’t start one, change it, or stop you.</dd></div>
+      </dl>
+      <h3 class="sub">To a new address, step by step</h3>
       <ol class="steps">
         <li><b>You ask.</b> Your Safe records the amount, where it goes, and when it may leave: after your delay (24 hours on Gentle, 72 on Strong), and never before a freeze ends.</li>
-        <li><b>You're warned.</b> The wallet shows it, and Telegram or email alerts tell you even when you're away.</li>
+        <li><b>You're warned.</b> The Wallet shows it, and phone, Telegram or email alerts tell you even when you're away.</li>
         <li><b>You can cancel the whole time.</b> One tap, and the money simply stays in your Safe. Nothing is lost but a tiny network fee.</li>
         <li><b>When the time comes, you release it.</b> It isn't sent by itself: you release it in Ecrin. Someone else could trigger that last step, but the money can only go to the address you chose.</li>
       </ol>
-      <p class="note-s"><b>Two exceptions, both chosen by you.</b> Sends to an address you trusted earlier are instant, but still count toward your daily limit and are still blocked during a freeze. And your guardian can release early a withdrawal <i>you</i> already asked for, in an emergency. A guardian can't start a withdrawal, change its amount or change where it goes. A guardian can never block you: they can't stop, freeze or undo anything you do.</p>
     </section>
 
     <section id="who" class="doc-sec">
       <h2>Who can do what</h2>
       <div class="who-wrap"><table class="who">
-        <thead><tr><th></th><th>You</th><th>Your guardian</th><th>Anyone else</th><th>Ecrin</th></tr></thead>
+        <thead><tr><th></th><th class="sum"></th><th>You</th><th>Your guardian</th><th>Anyone else</th><th>Ecrin</th></tr></thead>
         <tbody>
-          <tr><td>Put money in</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
-          <tr><td>Ask to withdraw</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
-          <tr><td>Cancel a withdrawal</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
-          <tr><td>Run a withdrawal once its time comes</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="yes">Yes</span></td><td data-label="Anyone else"><span class="yes">Yes</span> <small>to your chosen address only</small></td><td data-label="Ecrin"><span class="yes">Yes</span> <small>same as anyone</small></td></tr>
-          <tr><td>Make rules stricter (longer delay, lower limit, freeze)</td><td data-label="You"><span class="yes">Yes</span> <small>instantly</small></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
-          <tr><td>Loosen rules (shorter delay, higher limit, new trusted address)</td><td data-label="You"><span class="yes">Yes</span> <small>after the rule delay</small></td><td data-label="Your guardian"><small>can approve a new trusted address early</small></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
-          <tr><td>Release an emergency withdrawal early</td><td data-label="You"><span class="no">No</span></td><td data-label="Your guardian"><span class="yes">Yes</span> <small>only one you asked for</small></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
-          <tr class="hl"><td>Take, freeze or redirect your money</td><td data-label="You"><span class="no">No</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
+          <tr><td>Put money in</td><td class="sum">Only you</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
+          <tr><td>Ask to withdraw</td><td class="sum">Only you</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
+          <tr><td>Cancel a withdrawal</td><td class="sum">Only you</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
+          <tr><td>Run a withdrawal once its time comes</td><td class="sum">Anyone, only to the address you chose</td><td data-label="You"><span class="yes">Yes</span></td><td data-label="Your guardian"><span class="yes">Yes</span></td><td data-label="Anyone else"><span class="yes">Yes</span> <small>to your chosen address only</small></td><td data-label="Ecrin"><span class="yes">Yes</span> <small>same as anyone</small></td></tr>
+          <tr><td>Make rules stricter (longer delay, lower limit, freeze)</td><td class="sum">Only you, right away</td><td data-label="You"><span class="yes">Yes</span> <small>instantly</small></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
+          <tr><td>Loosen rules (shorter delay, higher limit, new trusted address)</td><td class="sum">Only you, after the rule delay. Your guardian can approve a new trusted address early</td><td data-label="You"><span class="yes late">Only after delay</span></td><td data-label="Your guardian"><small>can approve a new trusted address early</small></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
+          <tr><td>Release an emergency withdrawal early</td><td class="sum">Your guardian, only one you asked for</td><td data-label="You"><span class="no">No</span></td><td data-label="Your guardian"><span class="yes">Yes</span> <small>only one you asked for</small></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
+          <tr class="hl"><td>Take, freeze or redirect your money</td><td class="sum">No one</td><td data-label="You"><span class="no">No</span></td><td data-label="Your guardian"><span class="no">No</span></td><td data-label="Anyone else"><span class="no">No</span></td><td data-label="Ecrin"><span class="no">No</span></td></tr>
         </tbody>
       </table></div>
     </section>
@@ -83,7 +89,7 @@
     </section>
 
     <section id="ecrin" class="doc-sec">
-      <h2>What Ecrin itself can't do</h2>
+      <h2>For good: what Ecrin can never do</h2>
       <div class="sgrid">
         <div class="scell"><span class="sdot ok"></span><b>No control over your coins</b><p>No one at Ecrin can move, take or freeze what's in your Safe. No role in the code can. (Stablecoin issuers can freeze their own coins anywhere: see <a href="/security/">Security</a>.)</p></div>
         <div class="scell"><span class="sdot ok"></span><b>A deposit brake, nothing more</b><p>In an emergency, a brake can stop <i>new</i> deposits. Withdrawals, cancels and your rules keep working, so it can never trap your money. Only you can freeze your own Safe.</p></div>
@@ -93,7 +99,7 @@
     </section>
 
     <section id="change" class="doc-sec">
-      <h2>What can still change</h2>
+      <h2>Not final yet: what can still change</h2>
       <div class="sgrid">
         <div class="scell"><span class="sdot ok"></span><b>Ethereum contract: fixed</b><p>It has no upgrade mechanism. The code deployed is the code that runs, for good.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Solana program: upgradeable while testing</b><p>Solana programs can be upgraded by the key that deployed them. Before mainnet, after the audit, that key moves to a multi-person key, and later the program is made permanent.</p></div>

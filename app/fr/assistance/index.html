@@ -28,15 +28,15 @@
   <link rel="apple-touch-icon" href="/icon2-180.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ecrin" />
-  <link rel="stylesheet" href="/night.css?v=5" />
+  <link rel="stylesheet" href="/night.css?v=6" />
   <script src="/site.js?v=4" defer></script>
-  <script src="/support.js?v=2" defer></script>
+  <script src="/support.js?v=3" defer></script>
 </head>
 <body class="site sec-page">
   <header class="nav"><div class="progress" aria-hidden="true"><i></i></div>
     <div class="nav-in">
       <a class="logo" href="/fr/" aria-label="Ecrin"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7.5" fill="#2F5BFF"/><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="#fff"/></svg>Ecrin</a>
-      <nav class="nav-pill" aria-label="Sections"><a href="#answers">Réponses</a><a href="#contact">Nous écrire</a><a href="#safety">Sécurité</a></nav>
+      <nav class="nav-pill" aria-label="Sections"><a href="#urgent">Urgent</a><a href="#answers">Réponses</a><a href="#contact">Nous écrire</a><a href="#safety">Sécurité</a></nav>
       <div class="nav-cta"><a class="lang" href="/support/" hreflang="en" lang="en">EN</a><button class="theme" data-theme-toggle aria-label="Switch theme"><svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button><a class="btn blue" href="/app">Ouvrir l&#39;app</a></div>
     </div>
   </header>
@@ -47,33 +47,49 @@
       <p>D'abord les réponses rapides. Si la vôtre n'y est pas, écrivez-nous : une personne de l'équipe Ecrin lit chaque message.</p>
     </section>
 
+    <section id="urgent" class="doc-sec">
+      <h2>Besoin d'aide tout de suite ?</h2>
+      <div class="faq-list">
+        <details class="sup-q"><summary>Quelqu'un a peut-être mes mots de récupération</summary><p>Déplacez tout de suite ce qui est dans votre Wallet vers un tout nouveau portefeuille, avec de nouveaux mots : quiconque a vos mots peut l'envoyer. Pour votre Safe, ouvrez Ecrin et annulez tout retrait que vous n'avez pas lancé, puis gelez le Safe si possible. N'entrez vos mots nulle part, même pas sur une page qui offre de l'aide.</p></details>
+        <details class="sup-q"><summary>Un retrait que je n'ai pas lancé est en attente</summary><p>Ouvrez Ecrin, allez dans votre Safe et touchez Annuler. Ça fonctionne jusqu'à la libération du retrait, et l'argent reste dans votre Safe. Considérez ensuite vos mots de récupération comme volés : voyez la réponse ci-dessus.</p></details>
+        <details class="sup-q"><summary>J'ai perdu ma phrase de récupération</summary><p>Ecrin n'en garde aucune copie : personne ne peut la retrouver pour vous. Si votre portefeuille est encore ouvert sur un appareil, notez-la maintenant dans Réglages → Phrase de récupération, et déplacez vos fonds vers un nouveau portefeuille si quelqu'un d'autre a pu la voir.</p></details>
+        <details class="sup-q"><summary>Quelqu'un du « soutien Ecrin » m'a écrit</summary><p>C'est une arnaque. Nous n'écrivons jamais en premier, et ne demandons jamais vos mots de récupération, votre clé privée ou un paiement. Ne répondez pas et ne cliquez pas. Vous pouvez vérifier n'importe quel message dans l'app : Réglages → Détecter une arnaque.</p></details>
+      </div>
+    </section>
+
     <section id="answers" class="doc-sec">
       <h2>Réponses rapides</h2>
       <div class="faq-list">
-        <details class="sup-q"><summary>Je n'obtiens pas de cryptos de test</summary><p>Ouvrez Ecrin Wallet en Testnet et touchez <b>Obtenir des SOL de test</b> : 0,25 SOL de test une fois par jour. Si le robinet d'Ecrin est vide ou occupé, le portefeuille ouvre celui de Solana avec votre adresse copiée. Pour les autres réseaux, l'écran Recevoir donne le lien de chaque robinet.</p></details>
         <details class="sup-q"><summary>Mon retrait n'est pas arrivé</summary><p>C'est le Safe qui fonctionne : chaque retrait attend le délai choisi (24 h, 72 h…), et plus longtemps si le Safe est verrouillé. L'écran du Safe affiche le compte à rebours. À la fin, ouvrez le coffre pour le terminer. D'ici là, vous pouvez l'annuler.</p></details>
         <details class="sup-q"><summary>Ecrin peut-il annuler une transaction pour moi ?</summary><p>Non. Ecrin est non dépositaire : seul votre portefeuille agit sur votre Safe. Vous pouvez annuler votre propre retrait pendant qu'il attend. L'argent déjà parti ne peut être ramené par personne.</p></details>
-        <details class="sup-q"><summary>J'ai perdu ma phrase de récupération</summary><p>Ecrin n'en garde aucune copie : personne ne peut la retrouver pour vous. Si votre portefeuille est encore ouvert sur un appareil, notez-la maintenant dans Réglages → Phrase de récupération, et déplacez vos fonds vers un nouveau portefeuille si quelqu'un d'autre a pu la voir.</p></details>
         <details class="sup-q"><summary>Y a-t-il un jeton Ecrin ?</summary><p>Non. Il n'y a ni jeton, ni adresse de contrat, ni prévente, ni airdrop. Tout ce qui prétend le contraire est une arnaque.</p></details>
         <details class="sup-q"><summary>Ecrin est-il sur le réseau principal ?</summary><p>Le portefeuille, oui : vous pouvez envoyer, recevoir et échanger de l'argent réel. Le Safe est en accès anticipé, et les nouveaux dépôts sont en pause sur tous les réseaux principaux pendant le passage à des contrats mis à jour. L'argent déjà dans un Safe y reste, sous vos règles, et vous pouvez toujours le retirer. Vous pouvez essayer le Safe en tout temps avec des cryptos de test gratuites. Il n'est pas encore audité : n'y gardez que ce que vous pourriez vous permettre de perdre.</p></details>
+        <details class="sup-q"><summary>Je n'obtiens pas de cryptos de test</summary><p>Ouvrez Ecrin Wallet en Testnet et touchez <b>Obtenir des SOL de test</b> : 0,25 SOL de test une fois par jour. Si le robinet d'Ecrin est vide ou occupé, le portefeuille ouvre celui de Solana avec votre adresse copiée. Pour les autres réseaux, l'écran Recevoir donne le lien de chaque robinet.</p></details>
       </div>
     </section>
 
     <section id="contact" class="doc-sec">
       <h2>Nous écrire</h2>
+      <div class="sup-two">
+        <form class="sup-form" data-sup-form>
+          <p class="sup-warn"><b>N'incluez jamais vos mots de récupération ni une clé privée.</b> Nous ne les demanderons jamais.</p>
+          <label><span>Votre message <em>obligatoire</em></span><textarea name="text" rows="6" maxlength="2000" required placeholder="Que s'est-il passé, et sur quel appareil et réseau ?"></textarea></label>
+          <label><span>Comment vous répondre ? <em>facultatif</em></span><input name="contact" maxlength="80" placeholder="Courriel ou @telegram" autocomplete="email" /></label>
+          <button class="btn primary" type="submit">Envoyer le message</button>
+          <p class="sup-done" data-sup-done hidden>Merci, c'est envoyé. Si vous avez laissé un moyen de vous joindre, nous vous répondrons.</p>
+        </form>
+        <aside class="sup-side">
+          <h3>Vous avez trouvé une faille ?</h3>
+          <p>N’utilisez pas ce formulaire. Signalez-la en privé, pour qu’elle soit corrigée d’abord.</p>
+          <a class="more" href="/fr/securite/#report">Signaler en privé →</a>
+        </aside>
+      </div>
       <div class="sup-ways" data-sup-ways>
         <a class="sup-way" data-sup="email" hidden><b>Courriel</b><span></span></a>
         <a class="sup-way" data-sup="telegram" target="_blank" rel="noopener" hidden><b>Communauté Telegram</b><span>Questions aux testeurs et à l'équipe</span></a>
         <a class="sup-way" data-sup="telegramChannel" target="_blank" rel="noopener" hidden><b>Annonces Ecrin</b><span>Nouvelles et mises à jour, sur Telegram</span></a>
         <a class="sup-way" data-sup="x" target="_blank" rel="noopener" hidden><b>X</b><span>Nouvelles et mises à jour</span></a>
       </div>
-      <form class="sup-form" data-sup-form>
-        <label><span>Votre message</span><textarea name="text" rows="6" maxlength="2000" required placeholder="Que s'est-il passé, et sur quel appareil et réseau ?"></textarea></label>
-        <label><span>Comment vous répondre ?</span><input name="contact" maxlength="80" placeholder="Courriel ou @telegram" autocomplete="email" /></label>
-        <p class="muted-s">N'incluez jamais votre phrase de récupération ni votre clé privée. Nous ne les demanderons jamais.</p>
-        <button class="btn primary" type="submit">Envoyer</button>
-        <p class="sup-done" data-sup-done hidden>Merci, c'est envoyé. Si vous avez laissé un moyen de vous joindre, nous vous répondrons.</p>
-      </form>
     </section>
 
     <section id="safety" class="doc-sec">

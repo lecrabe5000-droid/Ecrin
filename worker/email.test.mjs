@@ -15,7 +15,7 @@ test("an urgent alert: title, line, white Cancel, then Freeze, unsubscribe, not 
   ok(/bgcolor="#F7F9FF"[^]*Review withdrawal in Ecrin[^]*blocks the whole Safe[^]*bgcolor="#203565"[^]*Freeze Safe/.test(html)); ok(html.includes("Unsubscribe") && html.includes("Not audited."));
 });
 test("calm alerts carry the right symbol", () => {
-  for (const [e, i] of [[{ type: "cancelled", amount: "1", asset: usdc }, "check"], [{ type: "sent", amount: "1", asset: usdc, dest: O }, "transfer"], [{ type: "changed", kind: "SetDailyLimit", value: null }, "mail"]])
+  for (const [e, i] of [[{ type: "cancelled", amount: "1", asset: usdc }, "back"], [{ type: "sent", amount: "1", asset: usdc, dest: O }, "transfer"], [{ type: "changed", kind: "SetDailyLimit", value: null }, "mail"]])
     ok(send(message(e, { net: "arbm", owner: O, now }), [{ label: "Open Ecrin", url: "https://x" }]).html.includes(`/${i}.png`), e.type);
 });
 test("someone else's Safe keeps the line saying whose", () => {
@@ -23,7 +23,7 @@ test("someone else's Safe keeps the line saying whose", () => {
   ok(subject === "Ecrin · A withdrawal was requested", subject); ok(/not yours/.test(context) && !/Ecrin/.test(title));
 });
 test("every image it uses exists on the site, and nothing Gmail strips", () => {
-  const all = ["ecrin", "time", "check", "transfer", "mail", "off", "end"]; for (const f of all) ok(fs.existsSync(new URL(`../app/email/${f}.png`, import.meta.url)), f);
+  const all = ["ecrin", "time", "check", "back", "transfer", "mail", "off", "end"]; for (const f of all) ok(fs.existsSync(new URL(`../app/email/${f}.png`, import.meta.url)), f);
   const { html } = send(message(w, { net: "arbm", owner: O, now }), alertLinks(w, "arbm", undefined, O)); ok(!/<svg|<style|<link|flex|grid/.test(html)); ok(html.length < 100_000, "Gmail clips past 102 KB");
 });
 test("unsubscribe asks with a form that posts back", () => ok(/<form method="post"[^]*<button[^]*Unsubscribe/.test(webPage({ title: "Stop email alerts?", body: "x", icon: "off", form: "Unsubscribe", lang: "en" }))));

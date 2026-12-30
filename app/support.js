@@ -16,10 +16,10 @@
     try {
       const r = await fetch("/api/report", { signal: AbortSignal.timeout?.(20000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "support", text, contact: f.contact.value.trim(), info: { platform: "website", lang: fr ? "fr" : "en", size: innerWidth + "x" + innerHeight, agent: navigator.userAgent } }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error("report"), { server: j.error });
-      f.querySelectorAll("label, button, .muted-s").forEach((x) => { x.hidden = true; x.style.display = "none"; }); // styles can override [hidden]
+      f.querySelectorAll("label, button, .sup-warn").forEach((x) => { x.hidden = true; x.style.display = "none"; }); // styles can override [hidden]
       f.querySelector("[data-sup-done]").hidden = false;
     } catch (err) {
-      b.disabled = false; b.textContent = fr ? "Envoyer" : "Send";
+      b.disabled = false; b.textContent = fr ? "Envoyer le message" : "Send message";
       // Said on the page, in the reader's language. Only our own server's reason is shown as is (English page only: it answers in English).
       let e = f.querySelector(".sup-err"); if (!e) { e = document.createElement("p"); e.className = "sup-err"; e.setAttribute("role", "alert"); b.after(e); }
       e.textContent = (!fr && err.server) || (fr ? "Envoi impossible. Votre message est toujours là : réessayez dans une minute." : "Couldn't send it. Your message is still here: try again in a minute.");

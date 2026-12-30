@@ -604,3 +604,42 @@ footer>div:last-child{row-gap:24px}.link::after{inset:-9px 0}.logo::after,footer
 }
 /* One page fades into the next (each page's head turns it on, early enough for Chrome) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}
+
+/* ---- Astra's review, part 3 ---- */
+.pill.small{min-height:44px}
+#lang,#lang2,.switch button,.below a,.link{min-height:44px}
+#lang{min-width:44px;margin-inline:-8px}
+.switch button{padding-block:0}
+.pairs{border:1px solid #e3b45a66;background:#fff8ea;border-radius:16px;padding:12px 16px;margin:14px 0 6px;display:grid;gap:6px}
+.pairs>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:15px}
+.pairs>div>span:first-child{color:var(--quiet)}
+.pairs .address{font-size:15px;color:var(--quiet)}
+.pairs .address b{color:#9a5a00;font-weight:700}
+.pairs p{margin:2px 0 0!important;font-size:14px!important;line-height:1.4;font-weight:500;color:#9a5a00}
+.interval{font-variant-numeric:tabular-nums}
+.interval small{display:inline;font:inherit;font-size:.42em;letter-spacing:0;color:#c3cffa;margin-left:.12em}
+.stopped .interval small{color:inherit}
+.link.in{display:inline-flex;font-size:inherit;margin:0;white-space:nowrap}
+.tf{border-top:1px solid var(--hair)}
+.tf summary{display:flex;align-items:center;gap:12px;padding:17px 0;font-size:16px;font-weight:500;cursor:pointer;list-style:none}
+.tf summary::-webkit-details-marker{display:none}
+.tf summary svg:last-child{margin-left:auto;width:16px;transition:transform .25s var(--ease)}
+.tf[open] summary svg:last-child{transform:rotate(45deg)}
+.tf>div{padding:0 0 20px}
+.tf p,.tf li{font-size:15px;line-height:1.5;color:var(--quiet);margin:0}
+.tf ol{margin:10px 0 16px;padding-left:20px}
+.tf li::marker{color:var(--blue);font-weight:600}
+.tf span{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tf .pill{border:0;padding:0 10px;font-size:15px;min-height:46px;justify-content:center;display:flex}
+.tf .pill.ghost{border:1px solid var(--hair)}
+.tf .pill.blue,.tf .pill.blue:hover{color:#fff}
+/* a shorter middle: one clear stop per step, then on */
+@media(max-width:900px){
+ #story{height:270svh}
+ .sequence:after,#wallet:after{height:100svh}
+}
+@media(max-width:600px){
+ .options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .options button:last-child:nth-child(odd){grid-column:1/-1}
+ #protection .options button,#protection .topics button{min-height:44px;font-size:14px}
+}
