@@ -7658,3 +7658,20 @@ html:root[data-theme]:not([data-fp-dash="1"]) :is(#panel, #under) .pane > .scm-f
 @media (prefers-reduced-motion: reduce) { #ntf .nt .nt-d.d-ok, #ntf .nt .nt-d.d-ok :is(.nt-ck, .nt-w) { animation: none; } }
 /* 0.30.234: Stake on a coin's page */
 :is(#panel, #under) .tk-wd.tk-st { margin-top: 0; } :is(#panel, #under) .tk-wd + .tk-wd.tk-st { margin-top: 0; } .tk-st em { flex: none; font: 500 15px/20px var(--font); font-style: normal; color: var(--mx-soft, var(--muted)); }
+/* 0.30.234: Protect, Withdraw and Stake fit above the keypad, notes included, and nothing makes the page slide */
+:is(#panel, #under) .kp-foot > .sr-only { top: 0; bottom: auto; min-height: 0 !important; height: 1px !important; margin: 0 !important; }
+.mx-s { height: clamp(108px, 16vh, 158px); }
+@media (max-height: 820px) { .mx-s { height: clamp(100px, 13vh, 158px); } .mx-si { padding: 12px 16px; } .mx-c { padding: 11px 16px; } .mx-m { margin-top: 6px; } .mx-ps { margin-top: 10px; gap: 6px; } }
+@media (max-height: 880px) { .mx:has(.iss-n) .mx-s { height: clamp(100px, 12.5vh, 158px); } .mx:has(.iss-n) .mx-si { padding: 12px 16px; } .mx:has(.iss-n) .mx-ps { margin-top: 10px; gap: 6px; } }
+@media (max-height: 760px) { html:root[data-theme] :is(#panel, #under) .mx > .pfoot.kp-foot:not(#z):not(#y) .kp button { height: 37px !important; } }
+@media (max-height: 960px) { .mx .sg-c.grow { height: 168px; } }
+@media (max-height: 880px) {
+  .mx:has(.grow) .mx-c { padding: 12px 16px; } .mx:has(.grow) .mx-m { margin-top: 6px; } .mx:has(.grow) .mx-ps { margin-top: 9px; gap: 5px; margin-bottom: 6px; } .mx .sg-w { margin-top: 10px; }
+  .mx .sg-c.grow { height: 130px; padding-top: 12px; } .mx .sg-c.grow .sg-cv { bottom: 22px; height: 28px; } .mx .sg-c.grow .sg-a { margin-top: 2px; font-size: 26px; line-height: 31px; }
+  html:root[data-theme] :is(#panel, #under) .mx:has(.grow) > .pfoot.kp-foot:not(#z):not(#y) .kp button { height: 39px !important; }
+}
+@media (max-height: 820px) { .mx .sg-c.grow { height: 94px; } .mx .sg-c.grow :is(.sg-cv, .sg-x) { display: none; } }
+@media (max-height: 760px) {
+  .mx .sg-w { margin-top: 8px; } :is(#panel, #under) .mx:has(.grow) .mx-ps .mx-p:not(#z):not(#y), :is(#panel, #under) .mx:has(.grow) .mx-ps .mv-note:not(#z):not(#y) { font: 500 14px/18px var(--font) !important; }
+  html:root[data-theme] :is(#panel, #under) .mx:has(.grow) > .pfoot.kp-foot:not(#z):not(#y) .kp button { height: 34px !important; }
+}

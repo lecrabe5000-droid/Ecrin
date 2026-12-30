@@ -4672,8 +4672,8 @@ function moveView() {
   if (isIn) return `${phead("Protect")}
   <div class="mx">
     ${top}${MX_ARW}${mxSafe(a, tv?.balance || 0, put)}
-    <div class="mx-ps">${mxNote(I.lock, S.lang === "fr" ? `<span data-notr>Pour le sortir, vous attendez <b>${delay(main.withdrawDelay).replace("day", "jour")}</b>. Vous pouvez annuler pendant ce temps.</span>` : `<span data-notr>To take it out, you wait <b>${delay(main.withdrawDelay)}</b>. You can cancel during that time.</span>`)}
-    ${v ? "" : mxNote(I.shield, `First time on ${N.name}: your Safe opens here as part of this deposit, with the same rules.`)}${valid ? suggestNote(usd) : ""}${feeNote(a)}${issuerNote(a)}</div>
+    <div class="mx-ps">${((w) => mxNote(I.lock, S.lang === "fr" ? `<span data-notr>${v ? "" : `Ce dépôt ouvre votre Safe sur ${esc(N.name)}. `}Pour le sortir, vous attendez <b>${w.replace("day", "jour")}</b>${v ? ". Vous pouvez annuler pendant ce temps." : " et pouvez annuler."}</span>`
+      : `<span data-notr>${v ? "" : `This opens your Safe on ${esc(N.name)}. `}To take it out, you wait <b>${w}</b>${v ? ". You can cancel during that time." : " and can cancel."}</span>`))(delay(main.withdrawDelay))}${valid ? suggestNote(usd) : ""}${feeNote(a)}${issuerNote(a)}</div>
     ${mxFoot(P, mxSlide("do-protect", valid, `<span data-notr>${S.lang === "fr" ? "Glissez pour protéger" : "Slide to protect"} ${amt(units, a)}\u00a0${u}</span>`, units ? T2("Slide to protect", "Glissez pour protéger") : T2("Enter an amount", "Entrez un montant"), I.lock, "Move to Safe"))}
   </div>`;
   const to = String(P.dest || e?.address || ""), nm = P.dest ? nameFor(S.net, P.dest) : acNm(curAcct().name);
