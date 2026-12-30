@@ -328,11 +328,11 @@ export function stillHereDue(r, now) {
 export function reminder(kind, { net, owner, role = "owner", at, last = false, vetoed = false, now = Math.floor(Date.now() / 1000), lang = "en" }) {
   const fr = lang === "fr", T = (en, f) => (fr ? f : en), n = esc((NETS[net] || NETS.eth).name), them = role !== "owner";
   const head = them ? `<b>Ecrin · ${n}</b> · Safe <code>${esc(short(owner))}</code>${T(" (not yours)", " (pas le vôtre)")}\n\n` : "", days = Math.round((Number(at) - now) / 86400), soon = `${Number(at) - now >= 2 * 86400 ? T(`in ${days} days`, `dans ${days} jours`) : inTime(at, now, fr)} (${when(at, fr)})`;
-  if (kind === "still") return { icon: "time", text: T(`<b>Still here?</b>\nYour heir could start a claim on your Safe ${soon}. Open Ecrin and tap I'm still here: it starts the count again. · ${n}`, `<b>Toujours là ?</b>\nVotre héritier pourrait commencer à réclamer votre Safe ${soon}. Ouvrez Ecrin et touchez Je suis toujours là : le compte repart. · ${n}`) };
-  if (kind === "ready") return { icon: "check", text: head + T("<b>You can take over this Safe</b>\nThe wait is over and its owner didn't stop your claim. Open Ecrin to finish.", "<b>Vous pouvez reprendre ce Safe</b>\nL'attente est terminée et son propriétaire n'a pas arrêté votre réclamation. Ouvrez Ecrin pour finir.") };
+  if (kind === "still") return { icon: "time", text: T(`<b>Confirm you're active</b>\nYour heir could start a claim on your Safe ${soon}. Open Ecrin and tap I'm still here: it starts the count again. · ${n}`, `<b>Confirmez que vous êtes actif</b>\nVotre héritier pourrait commencer à réclamer votre Safe ${soon}. Ouvrez Ecrin et touchez Je suis toujours là : le compte repart. · ${n}`) };
+  if (kind === "ready") return { icon: "check", text: head + T("<b>Claim ready to review</b>\nThe wait is over and its owner didn't stop your claim. Open Ecrin to take over the Safe.", "<b>Réclamation prête à vérifier</b>\nL'attente est terminée et son propriétaire n'a pas arrêté votre réclamation. Ouvrez Ecrin pour reprendre le Safe.") };
   if (!them) return { urgent: true, text: T(`<b>${last ? "Last day: your heir is claiming your Safe" : "Your heir is still claiming your Safe"}</b>\nThey can take it over ${soon}. Open Ecrin and tap I'm still here: it stops the claim. · ${n}`, `<b>${last ? "Dernier jour : votre héritier réclame votre Safe" : "Votre héritier réclame toujours votre Safe"}</b>\nIl pourra le reprendre ${soon}. Ouvrez Ecrin et touchez Je suis toujours là : la réclamation s'arrête. · ${n}`) };
-  return { urgent: true, text: head + T(`<b>${last ? "Last day of the claim on this Safe" : "Someone is still claiming this Safe"}</b>\nIts heir can take it over ${soon}. ${vetoed ? "You've already used your one stop: only its owner can stop it now, in Ecrin." : "If its owner is still here, tell them. You can also stop the claim once, in Ecrin."}`,
-    `<b>${last ? "Dernier jour de la réclamation de ce Safe" : "Quelqu'un réclame toujours ce Safe"}</b>\nSon héritier pourra le reprendre ${soon}. ${vetoed ? "Vous avez déjà utilisé votre seul arrêt : seul son propriétaire peut encore l'arrêter, dans Ecrin." : "Si son propriétaire est toujours là, prévenez-le. Vous pouvez aussi arrêter la réclamation une fois, dans Ecrin."}`) };
+  return { urgent: true, text: head + T(`<b>${last ? "Last day to review a claim" : "Review a claim"}</b>\nIts heir can take it over ${soon}. ${vetoed ? "You've already used your one stop: only its owner can stop it now, in Ecrin." : "If its owner is still here, tell them. You can also stop the claim once, in Ecrin."}`,
+    `<b>${last ? "Dernier jour pour vérifier une réclamation" : "Vérifiez une réclamation"}</b>\nSon héritier pourra le reprendre ${soon}. ${vetoed ? "Vous avez déjà utilisé votre seul arrêt : seul son propriétaire peut encore l'arrêter, dans Ecrin." : "Si son propriétaire est toujours là, prévenez-le. Vous pouvez aussi arrêter la réclamation une fois, dans Ecrin."}`) };
 }
 
 /** Turns one Safe v2 log into { owner, event }: the v1-style events through decodeEvmLog, the v2 ones here. Null otherwise. */
@@ -493,11 +493,13 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
   const own = T("To your Wallet", "Vers votre Wallet") + (owner ? ` <code>${esc(short(owner))}</code>` : ""), toWho = (d) => (!d || mine(d) ? own : to(d));
   // the email's symbol: waiting, confirmed good news, money moved, or plain news
   const icon = { requested: "time", changeQueued: "time", cancelled: "check", deposit: "check", changeCancelled: "check", created: "check", sent: "transfer", sentAny: "transfer", sentTrusted: "transfer" }[e.type] || "mail";
-  const L = (title, body, urgent, push) => ({ ...(urgent ? { urgent: true } : {}), icon, text: `<b>${title}</b>\n${body}`, ...(push ? { push: `<b>${title}</b>\n${push}` } : {}) });
+  const L = (title, body, urgent, push, pushTitle = title) => ({ ...(urgent ? { urgent: true } : {}), icon, text: `<b>${title}</b>\n${body}`, ...(push ? { push: `<b>${pushTitle}</b>\n${push}` } : {}) });
   switch (e.type) {
     case "requested": return L(e.amount ? T(`Withdrawal of ${fmt(e.amount)} started`, `Retrait de ${fmt(e.amount)} lancé`) : T("Withdrawal started", "Retrait lancé"),
       `${toWho(e.dest)} · ${net_}${ref}\n${due(T("Can be released", "Libérable le"))}\n${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${stop}`, true,
-      `${mine(e.dest) || !e.dest ? "" : `${to(e.dest)} · `}${T("Ready", "Prêt")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${e.up ? `${headsUp(e.up, esc(a.unit), { fr })} ` : ""}${notYou}`);
+      // on the phone: how long is left first, then what to do, then what's leaving and where to
+      `${notYou} ${e.amount ? `${fmt(e.amount)} ` : ""}${mine(e.dest) || !e.dest ? (e.amount ? T("to your Wallet", "vers votre Wallet") : T("To your Wallet", "Vers votre Wallet")) : `${e.amount ? T("to", "vers") : T("To", "Vers")} <code>${esc(short(e.dest))}</code>`} · ${net_}.${e.up ? ` ${headsUp(e.up, esc(a.unit), { fr })}` : ""}`,
+      `${T("Withdrawal ready", "Retrait prêt")} ${inTime(e.readyAt, now, fr)}`);
     case "cancelled": return L(e.amount ? T(`${fmt(e.amount)} kept in your Safe`, `${fmt(e.amount)} reste dans votre Safe`) : T("Withdrawal cancelled", "Retrait annulé"),
       `${e.amount ? T("Withdrawal cancelled", "Retrait annulé") : T("The money stays in your Safe", "L'argent reste dans votre Safe")} · ${net_}`);
     case "sent": case "sentAny": return L(T(`${fmt(e.amount)} left your Safe`, `${fmt(e.amount)} est sorti de votre Safe`), `${toWho(e.dest)} · ${net_}${at}`, false, `${to(e.dest)} · ${net_}`);
@@ -509,6 +511,23 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
     case "created": return L(T("Safe opened", "Safe ouvert"), `${T("Ecrin watches it from now on", "Ecrin le surveille dès maintenant")} · ${net_}`);
   }
   return null;
+}
+
+/**
+ * The same phone alert with "Show amounts" off: what kind of news it is, never an amount, a coin, a network or an
+ * address (the Lock Screen is read by whoever picks the phone up). `p` = the notification as it would have gone out.
+ */
+export function privateAlert(p, lang = "en") {
+  const fr = lang === "fr", T = (en, f) => (fr ? f : en), t = String(p.title || "").split(/[.:](?:\s|$)/)[0].trim(), is = (re) => re.test(t);
+  const out = (title, body = T("Open Ecrin to see it.", "Ouvrez Ecrin pour voir.")) => ({ ...p, title, body }), stop = T("Not you? Open Ecrin to cancel it.", "Pas vous ? Ouvrez Ecrin pour l'annuler.");
+  if (p.category === "SAFE_W" || is(/^(withdrawal (ready|requested|of|started)|retrait (prêt|demandé|de|lancé))/i)) return out(T("A withdrawal is waiting", "Un retrait est en attente"), stop);
+  if (p.category === "SAFE_C") return out(T("A rule change is waiting", "Un changement de règle est en attente"), stop);
+  if (is(/recovery key|clé de récupération/i)) return out(T("Your recovery key was used", "Votre clé de récupération a servi"), stop);
+  if (is(/kept in your safe|reste dans votre safe/i)) return out(T("A withdrawal was cancelled", "Un retrait a été annulé"));
+  if (is(/protected$|protégés?$/i)) return out(T("Money added to your Safe", "De l'argent est arrivé dans votre Safe"));
+  if (is(/left your safe|sorti de votre safe|trusted address|adresse de confiance|^withdrawal released|^retrait libéré/i)) return out(T("Money left your Safe", "De l'argent est sorti de votre Safe"));
+  if (is(/^(confirm you're active|confirmez que vous êtes actif)/i)) return out(t, T("Open Ecrin to see the date.", "Ouvrez Ecrin pour voir la date."));
+  return t && !/\d|…|0x/i.test(t) ? out(t) : out(T("News about a Safe", "Du nouveau pour un Safe"));
 }
 
 export const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);

@@ -41,14 +41,14 @@ import { faucetSend } from "./faucet.js";
 import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from "./relay.js";
 import { handlePrices } from "./prices.js";
 import { readAmount, usdOfEvent, staysQuiet } from "./alertmin.js";
-import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
+import { priceAlertInput, priceAlertDue, priceAlertText, priceAlertPrivate } from "./pricealert.js";
 import { emailFrom, emailPage, webPage } from "./email.js";
-import { RECV, goodAddr, readBalances, step as recvStep, receivedText, assetKey } from "./received.js";
+import { RECV, goodAddr, readBalances, step as recvStep, receivedText, receivedPrivate, assetKey } from "./received.js";
 import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushErr, fcmReady, realDevice } from "./push.js";
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
-import { alertLinks, lookLink, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, whenFull, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, decodeRoleTimes, GET_ROLES, GET_VAULT, GET_TOKEN_VAULT, heldNow, stillHereDue, reminder } from "./alerts.js";
+import { alertLinks, lookLink, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, privateAlert, whenFull, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, decodeRoleTimes, GET_ROLES, GET_VAULT, GET_TOKEN_VAULT, heldNow, stillHereDue, reminder } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
 // The Bitcoin and XRP Safes (kept by the co-signer, ./cosafe): alerts follow each Safe's own address on its own network.
@@ -170,6 +170,7 @@ export class AlertHub extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS relay_finish (net TEXT, owner TEXT, at INTEGER, PRIMARY KEY (net, owner))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS reports (at INTEGER, ip TEXT, text TEXT, contact TEXT, info TEXT)");
     // Price alerts: one notification when a coin goes above or below a price, then the alert is gone.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS push_private (endpoint TEXT PRIMARY KEY)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS price_alerts (endpoint TEXT, p256dh TEXT, auth TEXT, lang TEXT, cg TEXT, dir TEXT, price REAL, created INTEGER, PRIMARY KEY (endpoint, cg, dir, price))");
     try { this.sql.exec("ALTER TABLE price_alerts ADD COLUMN last TEXT"); } catch (_) {}
     this.sql.exec("CREATE TABLE IF NOT EXISTS cosafes (id TEXT PRIMARY KEY, data TEXT)");
@@ -271,7 +272,7 @@ export class AlertHub extends DurableObject {
       const send = async (p) => {
         const m = get(p.lang);
         if (!m) return;
-        const status = await sendPush(p, AlertHub.pushPayload(m.push || m.text, m.links, net), keys).catch(() => 0);
+        const full = AlertHub.pushPayload(m.push || m.text, m.links, net), status = await sendPush(p, this.hides(p.endpoint) ? privateAlert(full, p.lang) : full, keys).catch(() => 0);
         this.noteSend(p.endpoint.startsWith("fcm:") ? "app" : "web", status);
         // The browser unsubscribed or the subscription expired: forget it.
         if (status === 404 || status === 410) this.forgetDevice(p.endpoint);
@@ -424,6 +425,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/watchmin" && request.method === "POST") return this.watchMin(await request.json());
       if (url.pathname === "/pushkey") return json({ key: vapidPublic((await this.vapid()).publicJwk) });
       if (url.pathname === "/pushsub" && request.method === "POST") { const b = await request.json(); return (await this.newDevice(b.sub, request)) || this.pushSubscribe(b); }
+      if (url.pathname === "/pushprivate" && request.method === "POST") return this.pushPrivate(await request.json());
       if (url.pathname === "/pushtest" && request.method === "POST") return this.pushTest(await request.json());
       if (url.pathname === "/pushunsub" && request.method === "POST") { const { endpoint } = await request.json(); this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", String(endpoint || "")); return json({ ok: true }); }
     } catch (e) { console.error(e); return json({ error: "Something went wrong. Try again." }, 500); }
@@ -561,7 +563,7 @@ export class AlertHub extends DurableObject {
     return (await realDevice(endpoint)) ? null : json({ error: "That device can't receive notifications." }, 400);
   }
 
-  pushSubscribe({ net, owner, vault, lang, sub, also }) {
+  pushSubscribe({ net, owner, vault, lang, sub, also, hide }) {
     const bad = this.validVault(net, owner, vault);
     if (bad) return json({ error: bad }, 400);
     const endpoint = String(sub?.endpoint || ""), p256dh = String(sub?.keys?.p256dh || ""), auth = String(sub?.keys?.auth || "");
@@ -572,6 +574,7 @@ export class AlertHub extends DurableObject {
     if (!first && this.sql.exec("SELECT COUNT(*) AS n FROM push_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
     for (const t of this.targets(net, owner, vault, also))
       this.sql.exec("INSERT OR REPLACE INTO push_subs (endpoint, net, owner, vault, p256dh, auth, lang, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, t.net, t.owner, t.vault || "", p256dh, auth, lang === "fr" ? "fr" : "en", first || Date.now());
+    if (hide !== undefined) this.setHides(endpoint, !!hide);
     return json({ ok: true });
   }
 
@@ -638,11 +641,19 @@ export class AlertHub extends DurableObject {
     }
   }
 
-  forgetDevice(endpoint) { for (const t of ["push_subs", "recv_subs"]) this.sql.exec(`DELETE FROM ${t} WHERE endpoint = ?`, endpoint); }
+  /** "Show amounts" off on a phone: its alerts say what happened, never how much or to whom (see privateAlert). */
+  hides(endpoint) { return !!this.sql.exec("SELECT 1 AS n FROM push_private WHERE endpoint = ?", endpoint).toArray().length; }
+  setHides(endpoint, on) { endpoint = String(endpoint || ""); if (on) this.sql.exec("INSERT OR IGNORE INTO push_private (endpoint) VALUES (?)", endpoint); else this.sql.exec("DELETE FROM push_private WHERE endpoint = ?", endpoint); }
+  pushPrivate({ endpoint, on }) {
+    endpoint = String(endpoint || "");
+    if (!["push_subs", "recv_subs", "price_alerts"].some((t) => this.sql.exec(`SELECT 1 AS n FROM ${t} WHERE endpoint = ? LIMIT 1`, endpoint).toArray().length)) return json({ ok: false, why: "notsub" });
+    this.setHides(endpoint, !!on); return json({ ok: true });
+  }
+  forgetDevice(endpoint) { for (const t of ["push_subs", "recv_subs", "push_private"]) this.sql.exec(`DELETE FROM ${t} WHERE endpoint = ?`, endpoint); }
 
   // --- Money received in the Wallet (received.js)
   /** "Money received" on one device: replaces the wallets it follows (its accounts, real-money networks only). None: off. */
-  recvSubscribe({ sub, wallets, lang, quiet, seen, shown }) {
+  recvSubscribe({ sub, wallets, lang, quiet, seen, shown, hide }) {
     // The app was open and already said it: the same money isn't pushed a minute later (matched like a Safe's release)
     if (Array.isArray(seen)) {
       // Before 0.30.180 the app said "seen" on any screen, even when it showed nothing: only trust it when it says it was shown
@@ -658,6 +669,7 @@ export class AlertHub extends DurableObject {
     if (!first && this.sql.exec("SELECT COUNT(*) AS n FROM recv_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
     this.sql.exec("DELETE FROM recv_subs WHERE endpoint = ?", endpoint);
     for (const x of list) this.sql.exec("INSERT OR REPLACE INTO recv_subs (endpoint, fam, addr, p256dh, auth, lang, quiet, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, x.fam, x.addr, p256dh, auth, lang === "fr" ? "fr" : "en", quiet ? 1 : 0, first || Date.now());
+    if (hide !== undefined && list.length) this.setHides(endpoint, !!hide);
     return json({ ok: true, following: list.length });
   }
   /** Remembers a Safe's release to its own owner's wallet (kept 20 minutes). */
@@ -696,7 +708,7 @@ export class AlertHub extends DurableObject {
         for (const g of say) await this.recvMail(net, addr, g);
         const subs = say.length ? this.sql.exec("SELECT endpoint, p256dh, auth, lang, quiet FROM recv_subs WHERE fam = ? AND addr = ? ORDER BY created", RECV[net].fam, addr).toArray() : [];
         for (const g of say) for (let i = 0; i < subs.length; i += 10) await Promise.all(subs.slice(i, i + 10).map(async (s) => {
-          const status = await sendPush(s, { ...receivedText(net, g, s.lang, s.quiet), url: `${SITE}/wallet/?net=${net}` }, keys).catch(() => 0);
+          const status = await sendPush(s, { ...(this.hides(s.endpoint) ? receivedPrivate(s.lang) : receivedText(net, g, s.lang, s.quiet)), url: `${SITE}/wallet/?net=${net}` }, keys).catch(() => 0);
           this.noteSend(s.endpoint.startsWith("fcm:") ? "app" : "web", status);
           if (status === 404 || status === 410) this.forgetDevice(s.endpoint);
         }));
@@ -737,7 +749,7 @@ export class AlertHub extends DurableObject {
       const ch = prices[a.cg].usd_24h_change;
       if (a.dir === "move") this.sql.exec("UPDATE price_alerts SET last = ? WHERE endpoint = ? AND cg = ? AND dir = 'move'", `${day}:${ch > 0 ? "up" : "dn"}`, a.endpoint, a.cg);
       else this.sql.exec("DELETE FROM price_alerts WHERE endpoint = ? AND cg = ? AND dir = ? AND price = ?", a.endpoint, a.cg, a.dir, a.price);
-      const status = await sendPush(a, { ...priceAlertText(a, prices[a.cg].usd, a.lang, ch), url: `${SITE}/wallet/` }, keys).catch(() => 0);
+      const status = await sendPush(a, { ...(this.hides(a.endpoint) ? priceAlertPrivate(a.lang) : priceAlertText(a, prices[a.cg].usd, a.lang, ch)), url: `${SITE}/wallet/` }, keys).catch(() => 0);
       if (status === 404 || status === 410) this.sql.exec("DELETE FROM price_alerts WHERE endpoint = ?", a.endpoint);
     }
   }
@@ -748,9 +760,12 @@ export class AlertHub extends DurableObject {
     const url = links?.[0]?.url || `${SITE}/app?net=${net}&tab=vault`;
     // a withdrawal or rule change that can be cancelled: the phone shows a Cancel button on the notification
     const category = /[?&]act=cancel-w/.test(url) ? "SAFE_W" : /[?&]act=cancel-c/.test(url) ? "SAFE_C" : "";
-    // A message about someone else's Safe starts with its "Ecrin · network · Safe …" line; the others start with the title
-    const t = /^Ecrin · /.test(lines[0] || "") ? 1 : 0;
-    return { title: lines[t] || "Ecrin", body: lines.slice(t + 1).join(" ").slice(0, 220), url, category };
+    // A message about someone else's Safe starts with its "Ecrin · network · Safe …" line (a Bitcoin or XRP Safe's, with
+    // "Safe …"); the others start with the title
+    const t = /^(Ecrin · |Safe \S*…)/.test(lines[0] || "") ? 1 : 0;
+    // a Bitcoin or XRP Safe's news is one sentence: what happened is the title, the rest (amount, who, when) the text
+    const cut = t && /^Safe /.test(lines[0]) && /^([^.:]+?)\s?[.:]\s(.+)$/.exec(lines[1] || ""), rest = [...(cut ? [cut[2]] : []), ...lines.slice(t + 1)];
+    return { title: (cut ? cut[1] : lines[t]) || "Ecrin", body: rest.join(" ").slice(0, 220), url, category };
   }
 
   // --- Ecrin Wallet waitlist: double opt-in like email alerts (nothing is sent until the link is clicked).

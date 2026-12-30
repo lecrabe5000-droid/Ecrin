@@ -311,14 +311,14 @@ test("alerts are a title and one short line (the owner's own Safe)", () => {
   const M = (e, lang) => message(e, { net, owner: O, now, lang }), m = (e, lang) => (M(e, lang).push || M(e, lang).text).replace(/<[^>]+>/g, ""), full = (e, lang) => M(e, lang).text.replace(/<[^>]+>/g, "");
   eq(full({ type: "requested", id: 1, amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O, readyAt: now + 3 * 86400 }), "Withdrawal of 300 USDC started\nTo your Wallet 0x44…4444 · Arbitrum · Request #1\nCan be released Mon, 9 May 2033, 13:46\u00a0UTC\nNot you? Open Ecrin and cancel it before that date.");
   eq(full({ type: "sent", amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: "0x" + "1".repeat(40) }), "300 USDC left your Safe\nTo 0x11…1111 · Arbitrum · Fri, 6 May 2033, 13:46\u00a0UTC");
-  eq(m({ type: "requested", id: 1, amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O, readyAt: now + 3 * 86400 }), "Withdrawal of 300 USDC started\nReady in 3d 0h · Arbitrum. Not you? Cancel it, or freeze your Safe.");
+  eq(m({ type: "requested", id: 1, amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O, readyAt: now + 3 * 86400 }), "Withdrawal ready in 3d 0h\nNot you? Cancel it, or freeze your Safe. 300 USDC to your Wallet · Arbitrum.");
   eq(m({ type: "cancelled", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }), "300 USDC kept in your Safe\nWithdrawal cancelled · Arbitrum");
   eq(m({ type: "sent", amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O }), "300 USDC left your Safe\nTo your Wallet · Arbitrum");
   eq(m({ type: "deposit", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }), "300 USDC protected\nAdded to your Safe · Arbitrum");
-  ok(/^Withdrawal of 1 ETH started\nTo 0x11…1111 · Ready in 1h 0m/.test(m({ type: "requested", id: 1, amount: "1000000000000000000", dest: "0x" + "1".repeat(40), readyAt: now + 3600 })), "another address is named");
+  ok(/^Withdrawal ready in 1h 0m\nNot you\? .* 1 ETH to 0x11…1111 · Arbitrum\.$/.test(m({ type: "requested", id: 1, amount: "1000000000000000000", dest: "0x" + "1".repeat(40), readyAt: now + 3600 })), "another address is named");
   eq(m({ type: "cancelled", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }, "fr"), "300 USDC reste dans votre Safe\nRetrait annulé · Arbitrum");
   const s = message({ type: "requested", id: 2, amount: "300000000000", readyAt: now + 86400, dest: "0xffb3" }, { net: "suim", owner: "0xffb3", now }).push.replace(/<[^>]+>/g, "");
-  eq(s, "Withdrawal of 300 SUI started\nReady in 1d 0h · Sui. Not you? Cancel it.");
+  eq(s, "Withdrawal ready in 1d 0h\nNot you? Cancel it. 300 SUI to your Wallet · Sui.");
 });
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -400,7 +400,7 @@ async function eng() {
 }
 
 async function boot() {
-  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp", "openIn"]); S.noCrash = !!pr.noCrash; S.openIn = pr.openIn; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = STORE || !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
+  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "pushHide", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp", "openIn"]); S.noCrash = !!pr.noCrash; S.pushHide = !!pr.pushHide; S.openIn = pr.openIn; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = STORE || !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
   const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades", "pendingTx", "card"]);
   S.devEvm = st.dev?.evm || null; S.rescues = Array.isArray(st.rescues) ? st.rescues : [];
   S.upgrades = Array.isArray(st.upgrades) ? st.upgrades : [];
@@ -488,10 +488,10 @@ function liveSync() {
   if (x) {
     const N = NETS[x.r.k], unit = unitOfA(x.a, x.r.k), d = String(x.dest || ""), own = isOwnAddress(d);
     const name = !own && d ? nameFor(x.r.k, d) : null, fr = S.lang === "fr";
-    item = { amount: S.hide ? "•••" : `${amtOn(x.amount, x.a, x.r.k)} ${unit}`, network: N.name, dest: own ? (fr ? "votre Wallet" : "your Wallet") : name || (d.length > 12 ? `${d.slice(0, 6)}…${d.slice(-4)}` : d),
+    item = { amount: S.hide || S.pushHide ? "•••" : `${amtOn(x.amount, x.a, x.r.k)} ${unit}`, network: N.name, dest: S.pushHide ? "•••" : own ? (fr ? "votre Wallet" : "your Wallet") : name || (d.length > 12 ? `${d.slice(0, 6)}…${d.slice(-4)}` : d),
       destIsName: own || !!name, start: x.readyAt - (x.r.v.main.withdrawDelay || 86400), readyAt: x.readyAt, count: pend.length, link: `ecrin://cancel?net=${x.r.k}&id=${x.id}&asset=${x.a}` };
     // the next one waiting, shown under the first on the Lock Screen
-    const y = pend[1]; if (y) { item.nextAmount = S.hide ? "•••" : `${amtOn(y.amount, y.a, y.r.k)} ${unitOfA(y.a, y.r.k)}`; item.nextReadyAt = y.readyAt; }
+    const y = pend[1]; if (y) { item.nextAmount = S.hide || S.pushHide ? "•••" : `${amtOn(y.amount, y.a, y.r.k)} ${unitOfA(y.a, y.r.k)}`; item.nextReadyAt = y.readyAt; }
   }
   const key = JSON.stringify([item, S.lang]); if (key === liveKey) return; liveKey = key;
   LP.sync({ item, lang: S.lang === "fr" ? "fr" : "en", beta: !STORE }).catch(() => { liveKey = ""; });
@@ -563,7 +563,7 @@ async function paLoad() {
 async function paSyncMove(cg, v) {
   if (!paOk() || window.Notification?.permission !== "granted") return;
   try { const sub = await pushSub(); (await navigator.serviceWorker.ready).active?.postMessage({ type: "ecrin-open", app: "wallet" });
-    if (v) await fetch("/api/price-alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: sub.toJSON(), lang: S.lang, cg, dir: "move", price: v }) });
+    if (v) await fetch("/api/price-alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: sub.toJSON(), lang: S.lang, cg, dir: "move", price: v }) }).then(() => S.pushHide && pushHideSync());
     else for (const pc of [5, 10]) await fetch("/api/price-alert/remove", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, cg, dir: "move", price: pc }) });
   } catch (_) {}
 }
@@ -575,7 +575,7 @@ async function pushStart() {
   const { key } = await fetch("/api/push/key").then((r) => r.json());
   const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) }));
   const [first, ...also] = t;
-  const r = await fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...first, lang: S.lang, sub: sub.toJSON(), also }) });
+  const r = await fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...first, lang: S.lang, sub: sub.toJSON(), also, hide: !!S.pushHide }) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Alerts aren't available right now. Try again in a minute.");
   reg.active?.postMessage({ type: "ecrin-open", app: "wallet" }); // taps open the wallet's Safe screen
   await local.set({ pushOn: true }); S.pushOn = true;
@@ -594,8 +594,8 @@ async function recvSync() {
   if (!on && !st.recvSig) return;
   const list = on ? [...new Map([...(st.recvWallets || []), ...recvAddrs()].map((x) => [x.fam + x.addr, x])).values()].slice(-30) : [];
   const sub = on ? await pushSub() : await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-  const sig = on ? JSON.stringify([sub.endpoint, S.lang, !!S.hide, list, Math.floor(Date.now() / 604_800_000)]) : ""; if (sig === (st.recvSig || "")) return; // (renewed weekly)
-  if (sub) { const r = await recvPost({ sub: sub.toJSON(), wallets: list, lang: S.lang, quiet: !!S.hide }); if (!r.ok) throw new Error("Alerts aren't available right now. Try again in a minute."); }
+  const sig = on ? JSON.stringify([sub.endpoint, S.lang, !!S.hide, !!S.pushHide, list, Math.floor(Date.now() / 604_800_000)]) : ""; if (sig === (st.recvSig || "")) return; // (renewed weekly)
+  if (sub) { const r = await recvPost({ sub: sub.toJSON(), wallets: list, lang: S.lang, quiet: !!S.hide, hide: !!S.pushHide }); if (!r.ok) throw new Error("Alerts aren't available right now. Try again in a minute."); }
   await local.set({ recvWallets: list, recvSig: sig });
 }
 const recvSoon = () => recvSync().catch((e) => console.warn("received alerts", e));
@@ -606,6 +606,14 @@ async function recvSeen(got) {
   const seen = got.filter((x) => keyOf(x.i)).map((x) => { const fam = NETS[x.i.k]?.fam, dec = x.i.a === "usdc" ? 6 : isTokA(x.i.a) ? tokMeta(x.i.k, tokAddrOf(x.i.a)).dec : fam === "evm" ? 18 : 9;
     return { net: x.i.k, addr: recvAddrs().find((y) => y.fam === fam)?.addr, asset: keyOf(x.i), amount: String(toRaw(x.d.toFixed(Math.min(dec, 9)), dec)) }; }).filter((x) => x.addr && x.amount !== "0");
   if (seen.length) await recvPost({ sub: { endpoint: (await pushSub()).endpoint }, seen, shown: true });
+}
+/** "Show amounts": off, every alert to this phone says what happened, never how much, which coin or to whom. The server
+ *  writes them, so it has to know: if it can't be told, the switch goes back and says so. */
+async function pushHideSync() {
+  if (globalThis.ECRIN_DEMO || !globalThis.ECRIN_WEB || !pushPossible() || Notification.permission !== "granted") return; // (told when alerts are turned on)
+  const sub = await (await navigator.serviceWorker.getRegistration("/"))?.pushManager.getSubscription(); if (!sub) return;
+  const r = await fetch("/api/push/private", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, on: !!S.pushHide }) });
+  if (!r.ok) throw new Error("Couldn't change it right now. Try again in a minute.");
 }
 async function pushStop() {
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
@@ -998,11 +1006,11 @@ function testcoinsView() {
   const ks = netKeys().filter((k) => !NETS[k].real && (NETS[k].faucet || k === "sol"));
   const order = (k) => (k === "eth" ? 0 : NETS[k].fam === "evm" ? 1 : 2);
   ks.sort((a, b) => order(a) - order(b));
-  return `${phead("Get free test coins")}<div class="pad-x">
-    <p class="p-intro">Test coins are free and have no value. Pick a network: Ecrin copies your address, then opens its faucet, where you paste it.</p>
-    <div class="sets">${ks.map((k) => { const N = NETS[k], v2 = !!(N.E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address);
-      return `<button class="srow" data-act="tc-go" data-k="${k}"><span>${coin(k)}<span class="ar-t"><b>${esc(N.net ? `${N.name} ${N.net}` : N.name)}</b><small>${esc(N.unit)}${k === "sol" ? " · sent straight to your Wallet" : ""}</small></span>${v2 ? `<i class="qr-badge">Safe v2</i>` : ""}</span><span class="sv">${I.ext}</span></button>`; }).join("")}</div>
-    <p class="fine">When the coins arrive, Protect opens your Safe on that network.</p></div>`;
+  const row = (k) => { const N = NETS[k]; return kxRow(`<span class="cstack">${coin(k)}</span>`, esc(N.net ? `${N.name} ${N.net}` : N.name), k === "sol" ? T2(`${esc(N.unit)}, sent straight to your Wallet`, `${esc(N.unit)}, envoyés directement dans votre Wallet`) : T2(`${esc(N.unit)}: copy address and open faucet`, `${esc(N.unit)} : copier et ouvrir la page`), { act: `data-act="tc-go" data-k="${k}"`, end: k === "sol" ? "" : `<i class="kx-ext">${I.ext}</i>`, go: false }); };
+  const v2 = ks.filter((k) => NETS[k].E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address), rest = ks.filter((k) => !v2.includes(k));
+  return `${phead("Get free test coins")}<div class="kx tcs"><p class="kx-lead">Test coins are free and have no value. Paste your address on the faucet page that opens.</p>
+    ${v2.length ? `<h3>With the newest Safe</h3>${kxBox(v2.map(row).join(""))}<h3>Other test networks</h3>` : ""}${kxBox(rest.map(row).join(""))}
+    <p class="kx-note">When the coins arrive, Protect opens your Safe on that network.</p></div>`;
 }
 /** Nothing in the wallet yet (balances loaded, every one zero): home leads with one clear way in. */
 const isEmpty = (w) => !!w.ready && !w.total && !(w.items || []).length && !(S.extra || []).length;
@@ -1777,7 +1785,7 @@ function welcome() {
     <div class="onb-art"><div class="t3-art t3-hello">${t3Mark()}</div></div>
     <div class="onb-copy"><h1 class="t3-name">Ecrin</h1><p>Set up takes a minute, in a full tab with room for your recovery phrase.</p></div>
     <div class="onb-acts"><button class="btn primary xl" data-act="open-full">Set up in a new tab</button><button class="link center" data-act="stay-popup">Continue here instead</button></div>
-    <p class="fine">${STORE ? "Code not audited" : "Beta · not audited · starts on test networks"}</p></div>`;
+    <p class="fine onb-na"><b>Code not audited</b>${STORE ? "" : "<span>Beta. Starts on test networks.</span>"}</p></div>`;
   if (S.tour != null && S.tour < TOUR.length) return tourView();
   return `<div class="onb onb-w t3w"><div class="t3-bg" aria-hidden="true"></div>
     <div class="onb-art"><div class="t3-art t3-hello">${t3Mark()}</div></div>
@@ -1787,7 +1795,7 @@ function welcome() {
       <button class="btn ghost xl" data-act="start-import">I have a recovery phrase</button>
       ${globalThis.ECRIN_DEMO ? `<button class="link center" data-act="demo-quick">Skip setup: open a demo wallet ${I.arrow}</button>` : ""}
     </div>
-    <p class="fine">${STORE ? "Code not audited" : "Beta · not audited · starts on test networks"}</p>
+    <p class="fine onb-na"><b>Code not audited</b>${STORE ? "" : "<span>Beta. Starts on test networks.</span>"}</p>
   </div>`;
 }
 
@@ -1800,16 +1808,23 @@ function miniVault() {
 
 const steps = (n) => `<div class="steps">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>`;
 
+/** A new password: what it needs, ticked as you type, and Show. */
+const pwField = (label, extra = "") => `<div class="fld pwf"><label for="npw">${label}</label><div class="pwf-i"><input id="npw" name="pw" type="password" autocomplete="new-password" ${extra} minlength="8" required/><button type="button" class="pwf-b" data-act="pw-show">Show</button></div>
+  <ul class="pwf-r" data-pwr><li><i class="kx-tick"></i><span>8 characters or more</span></li><li><i class="kx-tick"></i><span>Letters and numbers</span></li></ul></div>`;
+function pwRules(f) {
+  const v = f.querySelector("[name=pw]")?.value || "", ok = [v.length >= 8, (/[a-z]/i.test(v) && /\d/.test(v)) || strength(v) >= 2];
+  f.querySelectorAll("[data-pwr] .kx-tick").forEach((t, i) => t.classList.toggle("on", ok[i]));
+  const again = f.querySelector("[name=pw2]"), go = f.querySelector("[data-pwgo]"); if (again && go) go.classList.toggle("wait", strength(v) < 2 || again.value !== v);
+}
 function createPw() {
   return `<div class="flow">
     <header class="fhead"><button class="ib" data-act="to-welcome" aria-label="Back">${I.back}</button>${steps(1)}<span></span></header>
-    <h2>Create a password</h2><p class="sub">It unlocks Ecrin Wallet on this device. It can't recover your wallet: your recovery phrase does that.</p>
+    <h2>Create a password</h2><p class="sub">It locks Ecrin on this device. It doesn't replace your 12 words.</p>
     <form class="stack" data-form="pw" novalidate>
-      <label class="fld"><span>Password</span><input name="pw" type="password" autocomplete="new-password" autofocus minlength="8" required/></label>
-      <div class="meter" data-meter><i></i><i></i><i></i><i></i></div>
-      <label class="fld"><span>Repeat it</span><input name="pw2" type="password" autocomplete="new-password" required/></label>
+      ${pwField("Password", "autofocus")}
+      <label class="fld"><span>Again</span><input name="pw2" type="password" placeholder="Type it once more" autocomplete="new-password" required/></label>
       <p class="err" data-err></p>
-      <button class="btn primary xl">Continue</button>
+      <div class="fl-ft"><button class="btn primary xl wait" data-pwgo>Continue</button><p class="fl-na">Code not audited</p></div>
     </form>
   </div>`;
 }
@@ -1843,19 +1858,25 @@ function createVerify() {
 }
 
 function importPhrase() {
-  return `<div class="flow">
-    <header class="fhead"><button class="ib" data-act="to-welcome" aria-label="Back">${I.back}</button><span class="ftitle">Import</span><span></span></header>
-    <h2>Enter your recovery phrase</h2><p class="sub">12 or 24 words, separated by spaces. The same phrase as in Phantom or MetaMask gives the same addresses.</p>
+  return `<div class="flow imp">
+    <header class="fhead"><button class="ib" data-act="to-welcome" aria-label="Back">${I.back}</button><span class="ftitle">Restore your wallet</span><span></span></header>
+    ${kxWarn("<b>Only enter these words to restore your wallet.</b> Never share them, even with someone who says they're from Ecrin.")}
     <form class="stack" data-form="import" novalidate>
-      <div class="fld"><span>Recovery phrase</span><div class="wl-n">${[12, 24].map((n) => `<button type="button" data-act="wn" data-n="${n}" class="${(S.wn || 12) === n ? "on" : ""}">${n} words</button>`).join("")}</div>
-        <div class="words">${Array.from({ length: S.wn || 12 }, (_, i) => `<label><span>${i + 1}</span><input data-w="${i}" autocomplete="off" autocapitalize="none" spellcheck="false" ${i === 0 ? "autofocus" : ""}/></label>`).join("")}</div>
-        <textarea name="phrase" class="sr-only" tabindex="-1" aria-hidden="true"></textarea><p class="fine">Tip: paste the whole phrase into the first box.</p></div>
-      <label class="fld"><span>New password for this device</span><input name="pw" type="password" autocomplete="new-password" minlength="8" required/></label>
-      <div class="meter" data-meter><i></i><i></i><i></i><i></i></div>
+      <div class="fld"><div class="wl-n">${[12, 24].map((n) => `<button type="button" data-act="wn" data-n="${n}" class="${(S.wn || 12) === n ? "on" : ""}">${n} words</button>`).join("")}</div>
+        <div class="words">${Array.from({ length: S.wn || 12 }, (_, i) => `<label><span>${i + 1}</span><input data-w="${i}" aria-label="Word ${i + 1}" autocomplete="off" autocapitalize="none" spellcheck="false" ${i === 0 ? "autofocus" : ""}/></label>`).join("")}</div>
+        <textarea name="phrase" class="sr-only" tabindex="-1" aria-hidden="true"></textarea><button type="button" class="imp-p" data-act="w-paste">Paste from my clipboard</button></div>
+      <div data-imppw hidden>${pwField("New password for this device")}</div>
       <p class="err" data-err></p>
-      <button class="btn primary xl">${S.busy ? "Securing…" : "Import wallet"}</button>
+      <div class="fl-ft"><button class="btn primary xl${S.busy ? "" : " wait"}" data-impgo>${S.busy ? "Securing…" : T2(`${S.wn || 12} words left`, `Encore ${S.wn || 12} mots`)}</button></div>
     </form>
   </div>`;
+}
+/** Restoring: the button counts the words left, then the password appears once the phrase is a real one. */
+function impState() {
+  const f = document.querySelector('#root form[data-form="import"]'); if (!f || S.busy) return;
+  const v = [...f.querySelectorAll("[data-w]")].map((b) => b.value.trim().toLowerCase()), left = v.filter((w) => !w).length, good = !left && isPhrase(v.join(" ")), go = f.querySelector("[data-impgo]"), pw = f.querySelector("[data-imppw]");
+  if (good && pw.hidden) { pw.hidden = false; const i = pw.querySelector("input"); if (document.activeElement?.matches?.("[data-w]") && v.every((w) => WORDS.includes(w))) { i.focus({ preventScroll: true }); pw.scrollIntoView({ block: "center", behavior: "smooth" }); } } else if (!good) pw.hidden = true;
+  go.classList.toggle("wait", !good); go.textContent = left ? (S.lang === "fr" ? `Encore ${left} mot${left > 1 ? "s" : ""}` : `${left} word${left > 1 ? "s" : ""} left`) : trText(good ? "Restore wallet" : "Check your words", S.lang);
 }
 
 function unlock() {
@@ -2358,7 +2379,7 @@ function chip() {
   return deltaHTML(d, ch, (wide() ? { 1: "1D", 7: "1W", 30: "1M", 365: "1Y" } : { 1: "today", 7: "this week", 30: "this month", 365: "this year" })[S.range], c.coinOnly);
 }
 function deltaHTML(d, ch, label, pctOnly) {
-  const up = d >= 0, sign = up ? "+" : "−";
+  const up = d >= 0, sign = up ? "+" : "−"; if (Math.abs(ch) < 0.005) return `<span class="delta" data-chg><span class="dz">—</span><span class="dl">${label}</span></span>`; // (no move, or not known yet: never a green zero)
   return `<span class="delta ${up ? "up" : "dn"}" data-chg>${pctOnly ? `${sign}${pctTxt(Math.abs(ch), 2)}` : `${sign}${mask(money(Math.abs(d)))} <span class="dp">(${pctTxt(Math.abs(ch), 2)})</span>`}<span class="dl">${label}</span></span>`;
 }
 
@@ -2614,7 +2635,7 @@ function searchRows(raw) {
   const nets = kind || name || say ? [] : netKeys().map((k) => [pageHit(typed, [NETS[k].name], `${NETS[k].net} ${NETS[k].unit} network chain reseau`), k]).filter(([n]) => n >= 1).sort((a, b) => b[0] - a[0]).map(([, k]) => k).slice(0, 5);
   const people = [...new Map([...(say?.who ? srPeople(say.who) : []), ...(say?.verb && !say.who ? srPeople(say.coin) : []), ...srPeople(typed)].map((x) => [`${x.f}:${x.a}`, x])).values()].map((x) => ({ ...x, n: netOfFam(x.f) })).filter((x) => x.n).slice(0, 5);
   const at = (c) => `data-act="srch-go" ${c.at} data-nm="${esc(c.nm)}" data-th="${esc(c.th || "")}"`;
-  const sub = (c) => c.usd > 0 && c !== top ? haveTxt(c.usd) : `${esc(c.u)}${nNets(c.u, c.nm) || (c.chain ? ` · ${esc(c.chain)}` : "")}`;
+  const sub = (c) => c.usd > 0 && c !== top ? haveTxt(c.usd) : `${esc(c.u)}${nNets(c.u, c.nm) || (c.chain ? ` · ${esc(c.chain)}` : "")}${c.m && cs.filter((x) => x.u === c.u).length > 1 ? ` · …${esc(String(c.m).slice(-4))}` : ""}`;
   const line = (c) => c.day || c.cg || null, val = (c) => (c.px != null ? pxTxt(c.px) : "");
   const one = (c) => coinLine({ at: at(c), ic: c.pic || srLogo(c.u, c.nm, c.th), name: `<span data-notr>${esc(c.nm)}</span>`, sub: sub(c), cg: line(c), ch: c.ch, val: val(c) });
   // a clear winner gets the big card: its price and its day, before you even open it
@@ -2630,7 +2651,7 @@ function searchRows(raw) {
   const adH = own ? hd("Yours") + ln(icn(I.recv), "Your address", `<span class="mono">${esc(short(typed))}</span>`, `data-act="srch-go" data-x="panel" data-p="receive"`) : fam && tn && !people.length && !cs.length && !waiting ? hd("Send") + ln(icn(I.send), name ? `Send to ${typed.toLowerCase()}` : "Send to this address", name ? NETS[tn].name : `<span class="mono">${esc(short(typed))}</span>`, `data-act="srch-go" data-x="${name ? "send-nm" : "send-to"}" data-a="${esc(typed)}" data-n="${tn}"`) : "";
   const doH = acts.length || vb ? hd("Actions") + (vb ? ln(icn(vb[0]), vb[1], "", vb[2]) : "") + acts.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "", setH = sets.length ? hd("Settings") + sets.map(([t, , ic, a]) => ln(icn(ic), t, "", a)).join("") : "";
   const manH = people.length ? hd("People") + people.map((x) => ln(personAv(x.a, x.nm), x.nm, `<span class="mono">${esc(short(x.a))}</span>`, `data-act="srch-go" data-x="send-to" data-a="${esc(x.a)}" data-n="${x.n}"`)).join("") : "";
-  const netH = nets.length ? hd("Networks") + nets.map((k) => ln(coin(k), NETS[k].name, "Your address", `data-act="srch-go" data-x="net" data-n="${k}"`)).join("") : "";
+  const netH = nets.length ? hd("Networks") + nets.map((k) => ln(coin(k), nname(NETS[k]), "Your address", `data-act="srch-go" data-x="net" data-n="${k}"`)).join("") : "";
   // "send" or "backup" means the button, "sol" means the coin: whichever starts with what you typed goes first
   const says = (l) => l.some((x) => [x[0], trText(x[0], "fr")].some((n) => { const t = plainTxt(n); return t === q || (t.startsWith(q) && !(best?.sc >= 80 && !small)); }) || (small && pt >= 1) || (say && srHit(typed, x) >= 1));
   const parts = netUp ? [netH, coinsH, manH, doH, setH] : vb || extra.length || says(acts) ? [doH, coinsH, manH, netH, setH] : says(sets) ? [setH, coinsH, doH, manH, netH] : people.length && people[0].k >= 3 && (small || !(best?.sc >= 80)) ? [manH, coinsH, doH, netH, setH] : [coinsH, manH, doH, netH, setH];
@@ -3241,19 +3262,21 @@ function reportHTML() {
   const sum = (f) => list.filter(f).reduce((t, e) => t + usdOfEntry(e), 0);
   const recv = sum((e) => e.t === "recv"), sent = sum((e) => e.t === "send"), prot = sum((e) => e.t === "protect" || e.t === "auto"), out = sum((e) => e.t === "withdraw" || e.t === "release");
   const st = S.stats?.[m] || {}, apps = list.filter((e) => e.t === "ap").length, revokes = list.filter((e) => e.t === "revoke").length, cancels = list.filter((e) => e.t === "cancel").length;
-  const { score } = safety(), w = worth(), share = w.total ? Math.round((w.sav / w.total) * 100) : 0;
+  const { items } = safety(), todo = items.filter((i) => !i.ok), done = items.length - todo.length, w = worth(), share = w.total ? Math.round((w.sav / w.total) * 100) : 0;
   const months = [...new Set([monthKey(), ...(S.activity || []).filter((e) => e.at).map((e) => monthKey(e.at))])].sort().reverse().slice(0, 12), i = months.indexOf(m);
   const big = (v) => mask(money(v));
   const moments = [[I.clock, "Cooling-off pauses", st.cool || 0], [I.ban, "Sends stopped by your limit", st.limit || 0], [I.shield, "Withdrawals you cancelled", cancels], [I.ban, "Permissions you revoked", revokes], [I.link, "Website requests you approved", apps]];
   return `${phead("Monthly report")}
     <div class="rp-nav"><button class="ib" data-act="rp-m" data-v="${months[i + 1] || ""}" ${months[i + 1] ? "" : "disabled"} aria-label="Previous month">${I.back}</button><b>${label}</b><button class="ib rp-next" data-act="rp-m" data-v="${months[i - 1] || ""}" ${i > 0 ? "" : "disabled"} aria-label="Next month">${I.back}</button></div>
-    <div class="rp-hero"><span class="lbl">Moved into your Safe</span><b>${big(prot)}</b><small>${share}% of everything you hold is in your Safe today</small>
-      <div class="rp-bar"><i style="width:${share}%"></i></div></div>
-    <div class="rp-grid"><div><span>Received</span><b>${big(recv)}</b></div><div><span>${S.lang === "fr" ? "Envoyé" : "Sent"}</span><b>${big(sent)}</b></div><div><span>Left the Safe</span><b>${big(out)}</b></div><div><span>Safety score</span><b>${score}<small>/100</small></b></div></div>
-    <div class="list-h"><b>Moments Ecrin stepped in</b><span></span></div>
-    <section class="list rp-m">${moments.map(([ic, t, n]) => `<div class="arow"><span class="act-ico">${ic}</span><span class="ar-t"><b>${t}</b></span><span class="ar-r"><b>${n}</b></span></div>`).join("")}</section>
-    <p class="fine pad">Amounts use today's prices. ${list.length ? `${list.length} event${list.length > 1 ? "s" : ""} this month.` : "No activity this month yet."}</p>`;
+    ${list.length || moments.some(([, , n]) => n) ? `<div class="rp-hero"><span class="lbl">Moved into your Safe</span><b>${big(prot)}</b><small>${T2("Amounts use today's prices.", "Les montants utilisent les prix du jour.")}</small></div>
+    <div class="rp-grid"><div><span>Received</span><b>${big(recv)}</b></div><div><span>${S.lang === "fr" ? "Envoyé" : "Sent"}</span><b>${big(sent)}</b></div><div><span>Left the Safe</span><b>${big(out)}</b></div><div><span>${T2("Events", "Mouvements")}</span><b>${list.length}</b></div></div>`
+      : `<div class="kx"><section class="kx-c rp-none"><b>Nothing moved this month</b><p>${T2(`Deposits, sends and withdrawals in ${label} show here.`, `Les dépôts, envois et retraits de ${label} s'affichent ici.`)}</p></section></div>`}
+    ${moments.some(([, , n]) => n) ? `<div class="list-h"><b>Moments Ecrin stepped in</b><span></span></div>
+    <section class="list rp-m">${moments.filter(([, , n]) => n).map(([ic, t, n]) => `<div class="arow"><span class="act-ico">${ic}</span><span class="ar-t"><b>${t}</b></span><span class="ar-r"><b>${n}</b></span></div>`).join("")}</section>` : ""}
+    <div class="kx rp-now"><h3>Your Safe today</h3>${kxBox(kxRow(KX.lock, "In your Safe", T2(`${share}% of everything you hold`, `${share} % de tout ce que vous avez`), { act: 'data-act="panel" data-p="vault"', end: `<em class="on">${big(w.sav)}</em>`, go: false }))}
+    <h3>Your setup</h3>${kxBox(kxRow(KX.sh, todo.length ? T2(`${done} of ${items.length} steps done`, `${done} étape${done > 1 ? "s" : ""} sur ${items.length} faite${done > 1 ? "s" : ""}`) : "Everything's set up", todo.length ? T2(`Next: ${lcFirst(todo[0].tip)}`, `Ensuite : ${lcFirst(trText(todo[0].tip, "fr"))}`) : "", { act: 'data-act="panel" data-p="safety"' }))}</div>`;
 }
+const lcFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 
 /** One activity in full: what, how much, who, when, where, and the explorer link. */
 function txdView() {
@@ -3308,16 +3331,29 @@ function ptxView() {
 }
 
 // ------------------------------------------------------------------ contacts
-const FAM_NAME = { sol: "Solana", evm: "Ethereum-style", tron: "Tron" };
-const famOfAddr = (a) => { a = String(a || "").trim(); if (/^0x[0-9a-fA-F]{40}$/.test(a)) return "evm"; if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return "tron"; try { new web3.PublicKey(a); return a.length >= 32 ? "sol" : null; } catch (_) { return null; } };
+const FAM_NAME = { sol: "Solana", evm: "Ethereum and its networks", tron: "Tron", sui: "Sui", btc: "Bitcoin", xrp: "XRP Ledger" };
+const famOfAddr = (a) => { a = String(a || "").trim(); if (/^0x[0-9a-fA-F]{64}$/.test(a)) return "sui"; if (/^0x[0-9a-fA-F]{40}$/.test(a)) return "evm"; if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return "tron"; try { new web3.PublicKey(a); return a.length >= 32 ? "sol" : null; } catch (_) { return null; } };
+const FAM_COIN = { sol: "sol", evm: "eth", tron: "tron", sui: "sui", btc: "btc", xrp: "xrp" };
+/** Which network a contact's address belongs to: read from the address itself, so it can't be set wrong. */
+function ctNet(a) {
+  a = String(a || "").trim(); const f = famOfAddr(a), n = f === "evm" ? evmNets().length : 0;
+  return f ? kxRow(`<span class="cstack">${coin(FAM_COIN[f])}</span>`, n > 1 ? T2(`Ethereum and ${n - 1} more`, `Ethereum et ${n - 1} autres`) : trText(FAM_NAME[f], S.lang), "From the address") : kxRow(KX.net, a.length > 24 ? "Not an address Ecrin knows" : "Found from the address", a.length > 24 ? "Solana, Ethereum, Tron and Sui addresses work here." : "");
+}
 function contactsView() {
   const P = S.panel, all = Object.entries(S.book || {}).flatMap(([f, m]) => Object.entries(m || {}).map(([a, n]) => ({ f, a, n }))).sort((x, y) => x.n.localeCompare(y.n));
+  if (P.add) { const who = (P.n || "").trim();
+    return `${phead("Add a contact")}<div class="kx ctf">
+    <label class="fld"><span>Name</span><input data-ctname placeholder="Who is it?" maxlength="24" value="${esc(P.n || "")}" autocomplete="off" ${who ? "" : "autofocus"}/></label>
+    <div class="fld pwf"><label for="cta">Address</label><div class="pwf-i"><input id="cta" data-ctaddr placeholder="Solana, 0x… or T…" value="${esc(P.a || "")}" spellcheck="false" autocapitalize="off" autocomplete="off"/><button type="button" class="pwf-b" data-act="ct-paste">Paste</button></div></div>
+    <div class="fld"><span>Network</span><div class="kx-c" data-ctnet>${ctNet(P.a)}</div></div>
+    <p class="kx-note">Before you save it, check the address with them another way: a call, or in person.</p></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="ct-add">Add contact</button></div>`; }
   return `${phead("Contacts")}
-    <div class="ct-add"><input data-ctname placeholder="Name" maxlength="24" value="${esc(P.n || "")}"/><input data-ctaddr placeholder="Address (Solana, 0x… or T…)" value="${esc(P.a || "")}" spellcheck="false" autocomplete="off"/><button class="btn primary" data-act="ct-add">${I.plus}Add contact</button></div>
-    <section class="list">${all.length ? all.map((c) => `<div class="arow ct">${acctIc({ name: c.n, logo: { s: "letter" }, c: [...c.a].reduce((h, ch) => h + ch.charCodeAt(0), 0) })}<span class="ar-t"><b>${esc(c.n)}</b><small class="mono">${short(c.a)} · ${trText(FAM_NAME[c.f] || c.f, S.lang)}</small></span>
+    <section class="list">${all.length ? all.map((c) => `<div class="arow ct">${acctIc({ name: c.n, logo: { s: "letter" }, c: [...c.a].reduce((h, ch) => h + ch.charCodeAt(0), 0) })}<span class="ar-t"><b data-notr>${esc(c.n)}</b><small class="mono">${short(c.a)} · ${c.f === "evm" ? "Ethereum" : FAM_NAME[c.f] || c.f}</small></span>
       <button class="ib sm" data-act="copy" data-v="${esc(c.a)}" aria-label="Copy">${I.copy}</button><button class="ib sm" data-act="ct-del" data-f="${c.f}" data-a="${esc(c.a)}" aria-label="Delete ${esc(c.n)}">${I.x}</button></div>`).join("")
       : `<div class="empty art">${emptyArt("contacts")}<b>No contacts yet</b><span>Save people and places you send to often. You can also save an address after you send to it.</span></div>`}</section>
-    <p class="fine pad ct-note">Contacts stay on this device. Sending to a contact still shows the full address to check.</p>`;
+    <p class="fine pad ct-note">Contacts stay on this device. Sending to a contact still shows the full address to check.</p>
+    <div class="pfoot"><button class="btn primary xl" data-act="ct-new">Add a contact</button></div>`;
 }
 
 // ------------------------------------------------------------------ export a private key
@@ -3430,7 +3466,7 @@ function pgEnd() {
 }
 /** True when Back only changes a step inside the open page (see goBack): nothing to show under it. */
 const innerBack = (P) => !!(P.picking || P.pick || P.step === "review" || P.step === "to" || P.step === "receipt" || (P.p === "earn" && (P.step === "done" || ["stake", "unstake"].includes(P.mode))) || (P.p === "acctNew" && P.st && P.st !== "words")
-  || (P.p === "send" && ((P.whoPick && !P.whoDone) || (P.step === "form" && P.whoDone))) || (P.p === "pkey" && P.keys?.length > 1 && P.ki != null) || (P.p === "backup" && P.quiz));
+  || (P.p === "send" && ((P.whoPick && !P.whoDone) || (P.step === "form" && P.whoDone))) || (P.p === "pkey" && P.keys?.length > 1 && P.ki != null) || (P.p === "backup" && P.quiz) || (P.p === "contacts" && P.add) || (P.p === "news" && P.all));
 function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !== "sending") { S.pgDir = "in"; P.backY = $("#panel .pane")?.scrollTop || 0; (S.pstack ||= []).push(P); if (S.pstack.length > 12) S.pstack.shift(); } }
 // Earn picks a network that can stake, which may differ from the one you chose. That choice belongs to Earn: when you
 // leave Earn the wallet goes back to your network, so Receive, Send and Home never change under you.
@@ -3463,6 +3499,8 @@ function goBack() {
   if (P.p === "send" && P.step === "form" && P.whoDone) { P.whoDone = false; P.anim = false; return renderPanel(); }
   if (P.p === "pkey" && P.keys?.length > 1 && P.ki != null) { P.ki = null; return renderPanel(); }
   if (P.p === "backup" && P.step === "done") P.step = "form";
+  if (P.p === "contacts" && P.add) { P.add = false; return renderPanel(); }
+  if (P.p === "news" && P.all) { P.all = false; return renderPanel(); }
   if (P.p === "backup" && P.quiz) { P.quiz = P.bad = null; return renderPanel(); } // back to the words
   if (P.step === "review" || P.step === "to") { P.step = P.p === "withdraw" && P.step === "review" && P.dest ? "form" : "form"; P.anim = false; return renderPanel(); }
   const prev = S.pstack?.pop();
@@ -3647,7 +3685,7 @@ function renderPanel(enter = false) {
   if (!P) return;
   if (FULL) deskMode(el, P, enter);
   const win0 = FULL && !enter && el._wk && el.classList.contains("in") && document.documentElement.dataset.dwp === "side" ? { width: el.offsetWidth, height: el.offsetHeight, top: el._wt } : null;
-  let body = ({ search: searchView, hist: histView, worth: worthView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, bug: bugView, scam: scamView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  let body = ({ search: searchView, hist: histView, worth: worthView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, setOpen: setOpenView, setSec: setSecView, setAcc: setAccView, setNet: setNetView, setLock: setLockView, setLang: setLangView, setLook: setLookView, card: cardView, setPref: setPrefView, setHelp: setHelpView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, invite: inviteView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: dappsView, swap: swapView, bridge: bridgeView, earn: earnView, wc: dappsView, dapp: dappView, payreq: payreqView, alerts: alertsView, alert1: alert1View, bug: bugView, scam: scamView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body != null && wide() && /^set/.test(P.p)) body = deskSettings(P.p === "settings" ? setSecView() : body, P.p === "settings" ? "setSec" : P.p);
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
@@ -3851,17 +3889,18 @@ function sendView() {
     return `${phead("Review")}
       <div class="rv">
         <div class="rv-top">${coinOn(a)}<b>${esc(amt(units, a))} <i>${esc(A(a).unit)}</i></b><small>${u != null ? money(u) : ""}</small></div>
-        ${self ? `<p class="warn-n rv-w">${I.shield}<span>That's your own address.</span></p>` : P.lookalike ? lookalikeNote(P) : P.newTo ? `<p class="warn-n rv-w">${I.shield}<span>First time sending here. Check the first and last characters against where you copied it.</span></p>` : ""}
         <dl class="rv-l">
-          <div><dt>From</dt><dd>${esc(acNm(curAcct().name))}<small class="mono">${short(e.address)}</small></dd></div>
+          <div><dt>From</dt><dd>${esc(acNm(curAcct().name))}<small class="mono">${short(e.address)}</small></dd></div></dl>
+        ${self ? `<p class="warn-n rv-w">${I.shield}<span>That's your own address.</span></p>` : P.lookalike ? lookalikeNote(P) : P.newTo ? `<p class="warn-n rv-w">${I.shield}<span>First time sending here. Check the first and last characters against where you copied it.</span></p>` : ""}
+        <dl class="rv-l to">
           <div><dt>To</dt><dd>${P.toName ? `<b>${esc(P.toName)}</b>` : ""}<span class="mono rv-to">${addrGroups(P.to.trim())}</span></dd></div>
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
           <div><dt>Network</dt><dd>${esc(nfull(NETS[S.net]))}${evm ? "" : `<small>Arrives ${arrives()}</small>`}</dd></div>
           ${evm ? `<div><dt>Network fee</dt><dd>${feeKnown ? (feeUsd ? `≈ ${feeUsd}` : esc(fee.coin)) : feeGone ? "Not available" : `<span class="rv-wait">Estimating…</span>`}</dd></div>` : `<div><dt>Network fee</dt><dd>${esc(frNum(e.feeText()))}</dd></div>`}
           ${u != null ? `<div><dt>Total</dt><dd>${fee?.usd != null ? money(u + fee.usd) : `<span class="rv-wait">${feeGone ? "The amount, plus the network fee" : "Once the fee is known"}</span>`}</dd></div>` : ""}
         </dl>
-        ${evm ? `<div class="rv-sp" role="radiogroup" aria-label="Network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = sp === k;
-          return `<button class="${on ? "on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}"><b>${l}</b><small>${speedEta(S.net, k)}</small><small>${f ? (f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : f.coin.replace("≈ ", "")) : feeGone ? "—" : `<i class="sk"></i>`}</small></button>`; }).join("")}</div>` : ""}
+        ${evm ? `<div class="rv-sp" role="radiogroup" aria-label="Speed and network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = sp === k;
+          return `<button class="${on ? "on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}">${on ? `<i class="rv-ok">${I.check}</i>` : ""}<b>${l}</b><small>${speedEta(S.net, k)}</small><small>${f ? (f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : f.coin.replace("≈ ", "")) : feeGone ? "—" : `<i class="sk"></i>`}</small></button>`; }).join("")}</div>` : ""}
       </div>
       ${coolNote(P)}
       <div class="pfoot snd-foot rv-foot">${cool ? `<button class="btn primary xl" disabled>${I.clock}Wait for the pause</button>` : `${hold("Hold to send")}<button class="sr-only" data-act="send-confirm">Confirm</button>`}</div>`;
@@ -4085,28 +4124,21 @@ function doneView(title, text, extra = "") {
 
 /** Every address this account has, network by network, like MetaMask's account view. */
 function addrsView() {
-  const sol = ACCT.sol?.publicKey.toBase58(), evm = ACCT.evm?.address, tron = ACCT.tron && !ACCT.only ? toTron(ACCT.tron.address) : null, sui = !ACCT.only ? suiOf(ACCT) : null, A0 = curAcct();
+  const P = S.panel, sol = ACCT.sol?.publicKey.toBase58(), evm = ACCT.evm?.address, tron = ACCT.tron && !ACCT.only ? toTron(ACCT.tron.address) : null, sui = !ACCT.only ? suiOf(ACCT) : null, A0 = curAcct();
   const btcN = NETS[isMain() ? "btcm" : "btc"], btcA = !ACCT.only ? btcAddress(ACCT, btcN) : null, xrpA = !ACCT.only ? xrpAddress(ACCT) : null;
-  // The full address in one piece; the first and last four characters stand out, since those are what people check.
-  const groups = (a) => `<b>${esc(a.slice(0, 4))}</b>${esc(a.slice(4, -4))}<b>${esc(a.slice(-4))}</b>`;
-  const card = (k, a, title, note, nets) => `<article class="ad-card">
-      <header class="ad-h">${coin(k)}<span><b>${title}</b><small>${note}</small></span><button class="ib sm" data-act="qr-for" data-n="${k}" aria-label="Show QR code">${I.qr}</button></header>
-      <div class="ad-a mono" data-notr>${groups(a)}</div>
-      ${nets ? `<div class="ad-nets">${nets.map((n) => `<span title="${esc(nname(NETS[n]))}">${coin(n)}<small>${esc(nname(NETS[n]))}</small></span>`).join("")}</div>` : ""}
-      <button class="ad-copy" data-act="copy" data-v="${esc(a)}">${I.copy}<span>Copy address</span></button>
-    </article>`;
-  const evmNets = netKeys().filter((k) => NETS[k].fam === "evm");
-  return `${phead("Addresses")}
-    <div class="ad-hero">${acctIc(A0, "lg")}<span><b>${esc(acNm(A0.name))}</b><small>${A0.kind === "key" ? "Imported private key" : A0.kind === "phrase" ? "From an imported recovery phrase" : "From your recovery phrase"}</small></span></div>
-    <div class="ad-list">
-      ${sol ? card("sol", sol, "Solana", "SOL, USDC and Solana tokens") : ""}
-      ${evm ? card("eth", evm, "Ethereum-style networks", `One address for all ${evmNets.length}`, evmNets) : ""}
-      ${tron ? card("tron", tron, "Tron", "TRX and USDT") : ""}
-      ${sui ? card("sui", sui, "Sui", "SUI and USDC") : ""}
-      ${btcA ? card(btcN.key, btcA, "Bitcoin", isMain() ? "BTC · native SegWit (bc1)" : "Test BTC · testnet4 (tb1)") : ""}
-      ${xrpA ? card(isMain() ? "xrpm" : "xrp", xrpA, "XRP Ledger", "XRP") : ""}
-    </div>
-    <p class="fine pad">Only send coins to the matching network. Coins sent to the right address on the wrong network may be lost.</p>`;
+  const nets = netKeys().filter((k) => NETS[k].fam === "evm"), more = nets.length - 1;
+  // Ethereum's address serves all its networks: in full, once. The others: one row each; tap one for its QR code and full address.
+  const cp = (a) => `<button class="ad-cp" data-act="copy" data-v="${esc(a)}"><span>Copy</span></button>`;
+  const row = (k, a, t) => (a ? `<div class="kx-r"><button class="ad-r" data-act="qr-for" data-n="${k}"><span class="cstack">${coin(k)}</span><span><b>${t}</b><small class="mono" data-notr>${esc(short(a))}</small></span></button>${cp(a)}</div>` : "");
+  const rest = row("sol", sol, "Solana") + row(btcN.key, btcA, "Bitcoin") + row(isMain() ? "xrpm" : "xrp", xrpA, "XRP Ledger") + row("sui", sui, "Sui") + row("tron", tron, "Tron");
+  return `${phead("Addresses")}<div class="kx ads">
+    <div class="ad-hero">${acctIc(A0, "lg")}<span><b data-notr>${esc(acNm(A0.name))}</b><small>${A0.kind === "key" ? "Imported private key" : A0.kind === "phrase" ? "From an imported recovery phrase" : "From your recovery phrase"}</small></span></div>
+    ${evm ? kxBox(`<button class="ad-r" data-act="qr-for" data-n="${nets.includes("eth") ? "eth" : nets[0]}"><span class="cstack">${coin("eth")}</span><span><b>${more > 0 ? T2(`Ethereum and ${more} more`, `Ethereum et ${more} autres`) : "Ethereum"}</b><small>One address for all of them</small></span></button>
+      <p class="ad-full mono" data-notr>${esc(evm)}</p>
+      <div class="ad-b"><button class="kx-bt" data-act="copy" data-v="${esc(evm)}"><span>Copy</span></button>${more > 0 ? `<button class="kx-bt gh" data-act="ad-nets" aria-expanded="${!!P.nets}">${P.nets ? "Hide networks" : T2(`${nets.length} networks`, `${nets.length} réseaux`)}</button>` : ""}</div>
+      ${P.nets ? `<div class="ad-nets">${nets.map((n) => `<span>${coin(n)}<small>${esc(nname(NETS[n]))}</small></span>`).join("")}</div>` : ""}`, "ad-e") : ""}
+    ${rest ? kxBox(rest) : ""}
+    <p class="kx-note">Only send coins to the matching network. Coins sent to the right address on the wrong network may be lost.</p></div>`;
 }
 
 /** A round account mark in the account's colour, with its first letter. */
@@ -4217,11 +4249,13 @@ function acctsView() {
 function acctAddView() {
   const opt = (a, ic, t, d) => `<button class="arow srow-r add-opt" ${a}><span class="sr-ic">${ic}</span><span class="ar-t"><b>${t}</b><small>${d}</small></span>${I.arrow}</button>`;
   return `${phead("Add a wallet")}
+    <p class="who-h">Covered by your recovery phrase</p>
+    <section class="list add-l">${opt('data-act="acct-add"', I.plus, "New account", "Another address from the same 12 words. Nothing more to write down.")}</section>
+    <p class="who-h">A separate wallet, with its own backup</p>
     <section class="list add-l">
-      ${opt('data-act="acct-add"', I.plus, "New account", "Another address from your recovery phrase. Your backup covers it.")}
-      ${opt('data-act="acct-new-wallet"', I.shield, "Create a new wallet", "Its own 12 words, kept apart from your Ecrin phrase.")}
-      ${opt('data-act="acct-go" data-m="phrase"', I.key, "Import with a recovery phrase", "12 or 24 words from Ecrin, MetaMask, Phantom or another wallet.")}
-      ${opt('data-act="acct-go" data-m="key"', I.copy, "Import with a private key", "One account from one key.")}
+      ${opt('data-act="acct-new-wallet"', I.shield, "Create a new wallet", "New 12 words to write down.")}
+      ${opt('data-act="acct-go" data-m="phrase"', I.key, "Import a recovery phrase", "12 or 24 words: every account of that wallet.")}
+      ${opt('data-act="acct-go" data-m="key"', I.copy, "Import a private key", "Opens that one account only.")}
     </section>
     <p class="fine pad">Accounts used before on your phrase are found and added for you when you import.</p>`;
 }
@@ -4802,7 +4836,10 @@ const vtRow = (icon, title, sub, act) => `<button class="vt-row" ${act}><span cl
 /** A plain card of rows (0.30.230): an icon or a coin, a title with one line under it, and what's on the right. */
 const kxRow = (ic, title, sub, { act = "", end = "", go = !!act } = {}) => `<${act ? `button ${act}` : "div"} class="kx-r">${ic}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span>${end}${go ? `<i class="kx-ch"></i>` : ""}</${act ? "button" : "div"}>`;
 const kxBox = (body, cls = "") => `<section class="kx-c${cls ? ` ${cls}` : ""}">${body}</section>`;
-const KX = { out: `<svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>`, net: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg>`, who: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.5-4 3.5-6 7-6s6.500 2 7 6"/></svg>`, snow: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.500l15.600 9M19.800 7.500l-15.600 9"/></svg>`, clock: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg>` };
+const kxSw = (v) => `<span class="tsw${v ? " on" : ""}" aria-hidden="true"><i></i></span><span class="vh">${v ? "On" : "Off"}</span>`;
+/** An amber box: something never to do on this page. */
+const kxWarn = (html) => `<div class="kx-warn" role="note">${I.warn}<p>${html}</p></div>`;
+const KX = { out: `<svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>`, net: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg>`, who: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.5-4 3.5-6 7-6s6.500 2 7 6"/></svg>`, snow: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.500l15.600 9M19.800 7.500l-15.600 9"/></svg>`, clock: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg>`, bell: `<svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/></svg>`, eye: `<svg viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.700"/></svg>`, sh: `<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>`, tg: `<svg viewBox="0 0 24 24"><path d="M20.500 4.500 3.500 11.300l5.200 2 2 5.700 3-3.600 4 3z"/></svg>`, mail: `<svg viewBox="0 0 24 24"><rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4 7l8 6 8-6"/></svg>`, inb: `<svg viewBox="0 0 24 24"><path d="M12 4v9m0 0-4-4m4 4 4-4M5 15v4h14v-4"/></svg>`, up: `<svg viewBox="0 0 24 24"><path d="M4 16l5-5 4 4 7-8M15 7h5v5"/></svg>`, lock: `<svg viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="9.500" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg>`, dia: `<svg viewBox="0 0 24 24"><path d="M12 2.500 20 12l-8 9.500L4 12z"/><path d="M12 8l3.400 4-3.400 4-3.400-4z"/></svg>`, search: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg>` };
 const vtFold = (key, icon, title, sub, body, cls = "") => { const on = !!S.vtOpen?.[key]; return `<article class="vt-rec vqp vq-f ${cls}${on ? " open" : ""}"><button class="vq-fb" data-act="vt-rec" data-k="${key}" aria-expanded="${on}"><span class="vt-ch0">${vtI(icon, 20)}</span><span class="vt-st"><b>${title}</b><small>${sub}</small></span><span class="vt-ch">${vtI("go", 16)}</span></button><div class="vt-det" ${on ? "" : "inert"}><div>${body}</div></div></article>`; };
 /** "24 h", "72 h", "7 days": a delay as people say it. */
 const vtDelay = (s) => delay(s);
@@ -5021,7 +5058,7 @@ function safeHoldings(pend, t, isMine, ring, hms) {
 const vaultLine = (a, units) => `<div class="vl">${assetCoin(a)}<b>${mask(fig(amt(units, a)))}</b><span>${A(a).unit}</span></div>`;
 
 function assetsView() {
-  const t = totals(), N = NETS[S.net], scope = `<p class="w-scope">${coin(S.net)}<span>On ${esc(nname(N))}</span></p>`;
+  const t = totals(), N = NETS[S.net], scope = `<p class="w-scope">${coin(S.net)}<span>${esc(nname(N))}</span></p>`;
   // Empty is said only when it's known (Astra's order): hidden balances show the list masked; a failed or unfinished
   // read is "unavailable", never "empty"; any coin, token or incoming transfer is not empty; money only in the Safe
   // says so; and only a complete read of zero everywhere here is an empty Wallet.
@@ -5042,7 +5079,7 @@ function assetsView() {
 
 /** A notification from the wallet itself (received, sent), shown when Ecrin isn't in front: a browser or the computer. */
 function notifyHere(body, hidden) {
-  if (S.hide && hidden) body = hidden; // balances hidden: the notification doesn't show amounts either
+  if (S.pushHide) body = "Something moved in your Wallet. Open Ecrin to see it."; else if (S.hide && hidden) body = hidden; // balances hidden: the notification doesn't show amounts either
   if (!document.hidden || window.Notification?.permission !== "granted" || globalThis.Capacitor?.isNativePlatform?.()) return;
   try { new Notification("Ecrin Wallet", { body, icon: "/icon2-192.png" }); } catch (_) {}
 }
@@ -5051,17 +5088,10 @@ function notifOn() {
   const perm = !globalThis.ECRIN_WEB || !window.Notification || Notification.permission === "granted";
   return perm && (recvShown() || S.sentNotify !== false || !!S.pushOn);
 }
-/** Safe alerts: when a withdrawal starts or a rule changes, on this phone, by Telegram or by email. */
+/** Safe alerts by email: when a withdrawal starts or a rule changes (this phone and Telegram are in Notifications). */
 function salertsView() {
-  const onOff = (v) => `<span class="tsw${v ? " on" : ""}" aria-hidden="true"><i></i></span><span class="vh">${v ? "On" : "Off"}</span>`;
-  const phonePush = globalThis.ECRIN_WEB && pushPossible();
-  return `${phead("Safe alerts")}
-    <p class="p-intro">A note when a withdrawal starts on your Safe or a rule changes, on every network. If it wasn't you, open your Safe and cancel it.</p>
-    <div class="sets">
-      ${phonePush ? `<button class="srow" data-act="push-toggle"><span>${I.bell}This phone</span><span class="sv">${S.pushBusy ? `<i class="spin"></i>` : onOff(S.pushOn)}</span></button>` : ""}
-      ${phonePush && S.pushOn ? `<button class="srow" data-act="push-test"><span>${I.send}Send a test alert</span><span class="sv">${S.pushTesting ? `<i class="spin"></i>` : I.arrow}</span></button>` : ""}
-      <button class="srow" data-act="al-tg"><span>${I.send}Telegram</span><span class="sv">Turn on ${I.ext}</span></button>
-    </div>
+  return `${phead("Safe alerts by email")}
+    <p class="p-intro">An email when a withdrawal starts on your Safe or a rule changes, on every network. If it wasn't you, open your Safe and cancel it.</p>
     <label class="fld al-mail"><span>Email</span><input data-mail type="email" placeholder="you@example.com" autocomplete="email" inputmode="email"/></label>
     <div class="pfoot"><button class="btn xl" data-act="al-mail" data-need="[data-mail]" disabled>Send alerts to this email</button></div>`;
 }
@@ -5072,25 +5102,23 @@ function recvmailView() {
     <label class="fld al-mail"><span>Email</span><input data-mail type="email" placeholder="you@example.com" autocomplete="email" inputmode="email"/></label>
     <div class="pfoot"><button class="btn xl" data-act="recv-mail" data-need="[data-mail]" disabled>Send alerts to this email</button></div>`;
 }
-/** Notifications, in one place: one switch for everything, then each kind. */
+/** Notifications, in one place: this phone, the Safe, the Wallet. */
 function notifsView() {
-  const row = (act, ic, label, sub, val, extra = "") => `<button class="srow nf-row" data-act="${act}" ${extra}><span>${ic}<span class="nf-t"><b>${label}</b><small>${sub}</small></span></span><span class="sv">${val}</span></button>`;
-  const onOff = (v) => `<span class="tsw${v ? " on" : ""}" aria-hidden="true"><i></i></span><span class="vh">${v ? "On" : "Off"}</span>`;
+  const row = (act, ic, label, sub, end, extra = "", go) => kxRow(ic, label, sub, { act: `data-act="${act}" ${extra}`, end, go: !!go }), em = (t) => `<em>${t}</em>`, spin = `<i class="spin"></i>`;
   const blocked = globalThis.ECRIN_WEB && window.Notification && Notification.permission === "denied", all = notifOn();
   const permOk = !globalThis.ECRIN_WEB || !window.Notification || Notification.permission === "granted";
-  const phonePush = globalThis.ECRIN_WEB && pushPossible(), pa = Object.values(S.palerts || {}).filter(Boolean).length;
-  return `${phead("Notifications")}
-    <div class="sets nf-all">${row("notifs-all", I.bell, "Notifications", blocked ? "Blocked for Ecrin. Allow them in your device's settings." : "Turn all on or off", S.pushBusy ? `<i class="spin"></i>` : onOff(all))}</div>
-    <div class="set-h">What you're told about</div>
-    <div class="sets">
-      ${row("tog", I.inbox, "Coins received", "What arrived, on which network", onOff(permOk && recvShown()), 'data-k="recvNotify"')}
-      ${row("panel", I.inbox, "Coins received by email", "When money arrives in your Wallet", I.arrow, 'data-p="recvmail"')}
-      ${row("tog", I.send, "Coins sent", "When your send is confirmed", onOff(permOk && S.sentNotify !== false), 'data-k="sentNotify"')}
-      ${row("panel", I.shield, "Safe alerts", phonePush ? "This phone, Telegram or email" : "By Telegram or email", `${phonePush ? (S.pushOn ? "On" : "Off") : ""} ${I.arrow}`, 'data-p="salerts"')}
-      ${row("panel", I.spark, "Price alerts", "The prices you chose", `${pa ? `${pa} on` : "Off"} ${I.arrow}`, 'data-p="alerts"')}
-    </div>
-    ${phonePush && (S.pushOn || (permOk && recvWanted())) ? `<div class="sets">${row("push-test", I.send, "Send a test alert", "To this device", S.pushTesting ? `<i class="spin"></i>` : I.arrow)}</div>` : ""}
-    <p class="fine pad nf-note">${phonePush ? (recvWanted() ? "Coins received, Safe alerts and price alerts reach you even when Ecrin is closed. Coins sent show while Ecrin is open." : "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open.") : "Coins received and sent show while Ecrin is open or in the background."}</p>`;
+  const phonePush = globalThis.ECRIN_WEB && pushPossible(), pa = Object.values(S.palerts || {}).filter(Boolean).length + (S.pxAl?.length || 0), dev = globalThis.ECRIN_WEB ? "phone" : "computer";
+  return `${phead("Notifications")}<div class="kx nfs">
+    <h3>This ${dev}</h3>${kxBox(`${row("notifs-all", KX.bell, "Notifications", blocked ? "Blocked for Ecrin. Allow them in your device's settings." : all ? `Allowed on this ${dev}` : "Turn all on or off", S.pushBusy ? spin : kxSw(all))}
+      ${phonePush ? row("push-amts", KX.eye, "Show amounts", "On the Lock Screen, with coins and addresses", kxSw(!S.pushHide)) : ""}
+      ${phonePush && (S.pushOn || (permOk && recvWanted())) ? row("push-test", KX.out, "Send a test alert", "", S.pushTesting ? spin : "", "", !S.pushTesting) : ""}`)}
+    <h3>Safe alerts</h3>${kxBox(`${phonePush ? row("push-toggle", KX.sh, "On this phone", "Sent even when Ecrin is closed", S.pushBusy ? spin : kxSw(S.pushOn)) : ""}
+      ${row("al-tg", KX.tg, "Telegram", "", em("Set up"), "", 1)}${row("panel", KX.mail, "Email", "", em("Set up"), 'data-p="salerts"', 1)}`)}
+    <h3>Wallet</h3>${kxBox(`${row("tog", KX.inb, "Coins received", phonePush && recvWanted() ? "Sent even when Ecrin is closed" : "While Ecrin is open", kxSw(permOk && recvShown()), 'data-k="recvNotify"')}
+      ${row("panel", KX.mail, "Coins received by email", "", "", 'data-p="recvmail"', 1)}
+      ${row("tog", KX.out, "Coins sent", "While Ecrin is open", kxSw(permOk && S.sentNotify !== false), 'data-k="sentNotify"')}
+      ${row("panel", KX.up, "Price alerts", "", em(pa ? (pa > 1 ? `${pa} on` : "1 on") : "Off"), 'data-p="alerts"', 1)}`)}
+  </div>`;
 }
 // Settings (Astra, design/security-settings): Security first, then three pages. Every row keeps the conditions, values and
 // actions it always had; a choice shows its value, a switch flips in place, an arrow opens a page.
@@ -5103,7 +5131,7 @@ const setTo = (p, ic, label, val = "") => setRow("panel", ic, label, val, `data-
 const phraseChecked = () => { const own = ownPhrase(); return !!(own ? S.wbk?.[own.id] : S.backup)?.done; }; // never "checked" from a missing record
 const setLockRow = () => setTo("setLock", I.clock, "Auto-lock", LOCK_T.find(([m]) => m === S.autolock)?.[1] || "");
 const setBioRow = () => (globalThis.ECRIN_WEB && bioPossible() ? setSw("bio-toggle", I.face, bioName() === "Face ID" ? "Face ID" : "Biometric unlock", S.bio) : "");
-const setPhraseRow = (dot) => `<button class="srow set-bk" data-act="panel" data-p="phrase"><span>${dot ? `<i class="st-dot wt"></i>` : I.words}<span class="set-2"><b>Recovery phrase</b><small>${phraseChecked() ? "Paper copy checked" : "Paper copy not checked"}</small></span></span><span class="sv">${I.arrow}</span></button>`;
+const setPhraseRow = (dot) => `<button class="srow set-bk" data-act="panel" data-p="phrase"><span>${dot ? `<i class="st-dot wt"></i>` : I.words}<span class="set-2"><b>${dot ? "Check your recovery phrase" : "Recovery phrase"}</b><small>${phraseChecked() ? "Paper copy checked" : "Paper copy not checked"}</small></span></span><span class="sv">${I.arrow}</span></button>`;
 function settingsView() {
   const ok = phraseChecked();
   return `${phead("Settings")}<div class="set2">${ok ? "" : setGrp(setPhraseRow(1))}
@@ -5116,7 +5144,7 @@ function setSecView() {
   return `${phead("Security")}<div class="set2">${ok ? "" : setGrp(setPhraseRow(1))}
     ${setGrp(`${ok ? setPhraseRow(0) : ""}${setLockRow()}${setBioRow()}${setRow("lock", I.lock, "Lock now")}${setTo("safety", I.shield, "Safety and limits")}${setTo("scam", I.search, "Scam check")}`)}
     ${setGrp(setTo("pkey", I.key, "Export private key"), "Private access")}
-    <button class="set-rm" data-act="forget">${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : "Remove wallet from this browser"}</button></div>`;
+    <button class="set-rm" data-act="forget">${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : globalThis.ECRIN_WEB && matchMedia("(pointer: coarse)").matches ? "Remove wallet from this device" : "Remove wallet from this browser"}</button></div>`;
 }
 function setAccView() {
   const people = Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0);
@@ -5203,12 +5231,12 @@ function bugView() {
   const info = bugInfo();
   return `${phead(title)}
   <div class="bug">
-    <p class="sub">${sup ? "Tell us what you need. A person from the Ecrin team reads every message." : "A bug, something confusing, or an idea: it goes straight to the Ecrin team."}</p>
-    <label class="fld"><span>What happened?</span><textarea data-bugtext rows="6" maxlength="2000" placeholder="What did you do, what did you expect, and what happened instead?">${esc(P.text || "")}</textarea></label>
-    <label class="fld"><span>${sup ? "How can we answer you?" : "How can we reach you? (optional)"}</span><input data-bugwho maxlength="80" placeholder="@telegram or email" value="${esc(P.who || "")}" autocomplete="off"/></label>
-    <div class="note">${I.shield}<span>Added to help us fix it: version ${esc(info.version)}, ${esc(info.net)}, ${esc(info.platform)}${info.error ? ", the last error" : ""}. Never your recovery phrase, keys or balances.</span></div>
+    ${kxWarn("<b>Never write your recovery phrase or a private key here.</b> We don't need them to help you.")}
+    <label class="fld"><span>${sup ? "What do you need?" : "What happened?"}</span><textarea data-bugtext rows="6" maxlength="2000" placeholder="${sup ? "A person from the Ecrin team reads every message." : "What did you do, and what did you expect?"}">${esc(P.text || "")}</textarea></label>
+    <label class="fld"><span>${sup ? "Your email or Telegram, so we can answer" : "Email or Telegram, if you'd like an answer"}</span><input data-bugwho maxlength="80" placeholder="${sup ? "you@example.com or @name" : "Optional"}" value="${esc(P.who || "")}" autocomplete="off"/></label>
+    <div class="kx"><h3>${sup ? "Sent with your message" : "Sent with your report"}</h3>${kxBox(kxRow(KX.dia, "App version and network", `${esc(info.version)} · ${esc(info.net)} · ${esc(trText(info.platform, S.lang))}${info.error ? ` · ${trText("the last error", S.lang)}` : ""}`))}<p class="kx-note">Never your balances, addresses or keys.</p></div>
   </div>
-  <div class="pfoot"><button class="btn primary xl" data-act="bug-send" ${P.busy ? "disabled" : ""}>${P.busy ? "Sending…" : "Send report"}</button></div>`;
+  <div class="pfoot"><button class="btn primary xl" data-act="bug-send" ${P.busy ? "disabled" : ""}>${P.busy ? "Sending…" : sup ? "Send message" : "Send report"}</button></div>`;
 }
 // ---- Scam check: paste a message, a link or an address (scamcheck.js). All on this device; recovery words are cleared the
 // moment they're recognised. It never says "safe": only that nothing known was found.
@@ -5244,6 +5272,9 @@ function scamText(P, text) {
 // What's new: shown once after an update (never on a fresh install), and any time from Settings → About.
 // Each item carries the version it arrived in: after an update, the card shows only what's newer than what you had.
 const NEWS = forStore([
+  ["A clearer Protect", "Your own card shows the new total before you confirm.", "0.30.231", "lock"],
+  ["Staking, coin by coin", "See what a year could bring, and what happens when you unstake.", "0.30.231", "up"],
+  ...(IS_EXT ? [["Scam check", "Paste a message, a link or an address before you act on it. Settings → Scam check.", "0.30.231", "search"]] : [["Private alerts", "Hide amounts on your Lock Screen, in Settings → Notifications.", "0.30.231", "eye"]]),
   ["Search everything", "Tap the compass in the menu: coins, people, networks, actions and settings, found as you type.", "0.30.32"],
   ...(IS_EXT ? [] : [["Feel every tap", "One set of haptics across the wallet: a tick when you pick something, a firmer tap when you confirm. Settings → Preferences → Haptics turns them off.", "0.30.31"]]), // (a computer has nothing to vibrate)
   ["Your net worth, in full", "Tap your balance: its line over a day, a week, a month or a year, your Wallet and Safe, and each coin's share.", "0.30.30"],
@@ -5292,9 +5323,10 @@ const NEWS = forStore([
   ["The Ecrin mark, everywhere", "The same diamond and wordmark as our website, on home, at start-up and in Settings."],
 ]);
 function newsView() {
-  return `${phead("What's new")}<div class="pad news"><p class="news-v">Ecrin Wallet ${VERSION}</p>
-    ${NEWS.map(([t, d], i) => `<div class="news-i" style="--n:${i}"><span class="news-d"></span><span><b>${t}</b><small>${d}</small></span></div>`).join("")}
-    <div class="pfoot"><button class="btn primary xl" data-act="close">Got it</button></div></div>`;
+  const all = S.panel.all, row = ([t, d, , ic]) => kxRow(ic ? KX[ic] : "", t, d);
+  return `${phead("What's new")}<div class="kx nws"><h2>${all ? "All changes" : "What changed for you"}</h2><p class="nws-v">${T2("Version", "Version")} ${VERSION}</p>
+    ${kxBox((all ? NEWS : NEWS.slice(0, 3)).map(row).join(""))}
+    ${all || NEWS.length <= 3 ? "" : kxBox(kxRow("", "All changes", "Everything before this", { act: 'data-act="news-all"' }))}</div>`;
 }
 /** -1, 0 or 1: "0.30.9" < "0.30.28". */
 const vcmp = (a, b) => { const x = String(a || "0").split(".").map(Number), y = String(b || "0").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1; } return 0; };
@@ -5634,11 +5666,13 @@ const actions = {
   txd: (el) => openPanel("txd", { i: el.dataset.i }),
   ptx: (el) => openPanel("ptx", { h: el.dataset.h }),
   "txd-save": async (el) => { const n = await askName("Add to contacts"); if (!n) return; const f = el.dataset.f; S.book[f] = { ...(S.book[f] || {}), [el.dataset.a]: n }; await local.set({ book: S.book }); toast(`Saved as ${n}`, "win"); renderPanel(); },
+  "ct-new": () => { S.panel.add = true; renderPanel(); },
+  "ct-paste": async () => { const i = $("#panel [data-ctaddr]"); let t = ""; try { t = (await navigator.clipboard.readText()).trim(); } catch (_) { i?.focus(); return toast("Paste into the box instead (long-press, then Paste).", "err"); } if (i) { i.value = t; i.dispatchEvent(new Event("input", { bubbles: true })); } },
   "ct-add": async () => {
     const n = ($("[data-ctname]")?.value || "").trim(), a = ($("[data-ctaddr]")?.value || "").trim(), f = famOfAddr(a);
     S.panel.n = n; S.panel.a = a;
-    if (!n) return toast("Give the contact a name.", "err"); if (!f) return toast("That isn't a Solana, Ethereum, Tron or Sui address.", "err");
-    S.book[f] = { ...(S.book[f] || {}), [a]: n }; await local.set({ book: S.book }); S.panel.n = S.panel.a = ""; toast(`${n} added`, "win"); renderPanel();
+    if (!n) return toast("Give the contact a name.", "err"); if (!f) return toast("That isn't a Solana, Ethereum, Tron or Sui address.", "err"); if (S.book?.[f]?.[a] && S.book[f][a] !== n && !(await ask(`This address is already saved as ${S.book[f][a]}. Rename it?`, { ok: "Rename" }))) return;
+    S.book[f] = { ...(S.book[f] || {}), [a]: n }; await local.set({ book: S.book }); S.panel.n = S.panel.a = ""; S.panel.add = false; toast(`${n} added`, "win"); renderPanel();
   },
   "ct-del": async (el) => { const f = el.dataset.f, a = el.dataset.a, n = S.book?.[f]?.[a]; if (!(await ask(`Delete ${n} from your contacts?`, { ok: "Delete", danger: true }))) return; delete S.book[f][a]; await local.set({ book: S.book }); renderPanel(); },
   report: async () => { S.stats = (await local.get("stats")).stats || {}; await loadActivity(); openPanel("report", { month: monthKey() }); },
@@ -5786,6 +5820,7 @@ const actions = {
       const sub = await pushSub(); (await navigator.serviceWorker.ready).active?.postMessage({ type: "ecrin-open", app: "wallet" }); // a tap opens the wallet
       const r = await fetch("/api/price-alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: sub.toJSON(), lang: S.lang, cg, dir, price }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Price alerts aren't available right now. Try again in a minute.");
+      if (S.pushHide) await pushHideSync().catch(() => {});
       S.pxAl = [...(S.pxAl || []).filter((a) => !(a.cg === cg && a.dir === dir && a.price === price)), { cg, dir, price }];
       P.paPrice = undefined; haptic("light"); toast(`We'll tell you when ${P.u} goes ${dir} ${S.lang === "fr" ? `${price.toLocaleString("fr-CA")}\u00a0$` : `$${price.toLocaleString("en-US")}`}.`, "win");
     } catch (e) { toast(e.message, "err"); }
@@ -5807,6 +5842,10 @@ const actions = {
     if (v === "name" && !P.quiz?.every((x) => x.ok)) return; P.st = v; renderPanel(); },
   "np-pick": (el) => { const P = S.panel, q = P.quiz.find((x) => !x.ok); if (!q) return; if (el.dataset.w === P.ph.split(" ")[q.i]) { q.ok = true; P.quizErr = false; } else P.quizErr = true; renderPanel(); },
   "iw-n": (el) => { const P = S.panel; P.wn = Number(el.dataset.n); renderPanel(); },
+  "w-paste": async () => { let t = ""; try { t = await navigator.clipboard.readText(); } catch (_) { return toast("Paste into the first box instead (long-press, then Paste).", "err"); }
+    const ws = normalize(t).split(" ").filter(Boolean); if (![12, 24].includes(ws.length)) return toast("Your clipboard doesn't hold 12 or 24 words.", "err");
+    if ((S.wn || 12) !== ws.length) { S.wn = ws.length; render(); } const b = document.querySelector('#root [data-w="0"]'); if (b) { b.value = ws.join(" "); b.dispatchEvent(new Event("input", { bubbles: true })); } },
+  "pw-show": (el) => { const i = el.parentElement.querySelector("input"), on = i.type === "password"; i.type = on ? "text" : "password"; el.textContent = trText(on ? "Hide" : "Show", S.lang); i.focus({ preventScroll: true }); },
   "iw-paste": async () => { let t = ""; try { t = await navigator.clipboard.readText(); } catch (_) { return toast("Paste into the first box instead (long-press, then Paste).", "err"); } iwFill(t); },
   "iw-sug": (el) => { const P = S.panel, i = P.iwF ?? 0; P.iw[i] = el.dataset.w; const b = $(`#panel [data-iw="${i}"]`); if (b) b.value = el.dataset.w; $(`#panel [data-iw="${i + 1}"]`)?.focus(); iwPaint(); },
   "iw-next": async () => { const P = S.panel, n = P.wn || 12, raw = normalize(P.iw.slice(0, n).join(" "));
@@ -6212,6 +6251,12 @@ const actions = {
     renderPanel();
     if (safeMsg) toast(`Notifications are on. Safe alerts: ${safeMsg}`, "err"); else toast("Notifications are on.", "win");
   },
+  "news-all": () => { S.panel.all = true; renderPanel(); },
+  "push-amts": async (el) => {
+    if (S.amtsBusy) return; S.amtsBusy = true; await flipSwitch(el); S.pushHide = !S.pushHide;
+    try { await pushHideSync(); await local.set({ pushHide: S.pushHide }); liveSync(); } catch (_) { S.pushHide = !S.pushHide; toast("Couldn't change it right now. Check your connection and try again.", "err"); }
+    S.amtsBusy = false; renderPanel();
+  },
   "push-toggle": async (el) => {
     if (S.pushBusy) return; await flipSwitch(el); S.pushBusy = true; renderPanel();
     try { if (S.pushOn) { await pushStop(); toast("Safe alerts are off on this phone."); } else { await pushStart(); toast("Safe alerts are on. You'll see a withdrawal the moment it starts.", "win"); } }
@@ -6425,6 +6470,7 @@ const actions = {
     const word = el.querySelector(":scope > span"); // a button with words says "Copied" itself; a bare icon can't say what it copied
     if (!copied(el) || !word) copyNote(el.dataset.v, el.dataset.what);
   },
+  "ad-nets": () => { S.panel.nets = !S.panel.nets; renderPanel(); },
   "qr-for": async (el) => { if (el.dataset.n !== S.net) { S.net = el.dataset.n; await local.set({ net: S.net }); S.bal = null; S.vault = undefined; ENG = null; await eng(); refresh(); } S.panel = { p: "receive", step: "form", asset: "native", amount: "", to: "" }; renderPanel(); },
   // (the page's buttons copy the very address the page shows)
   "copy-addr-tap": async (el) => {
@@ -6969,9 +7015,9 @@ document.addEventListener("input", (e) => {
   if (t.matches("textarea[data-pk]")) { if (S.panel) S.panel.pk = t.value; const d = $("#panel [data-pkdet]"); if (d) { d.innerHTML = pkStatus(t.value); translate(d, S.lang); } return; }
   if (t.matches("[data-w]")) {
     const boxes = [...document.querySelectorAll("[data-w]")], words = t.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length > 1) { if (words.length === 24 && boxes.length === 12) { S.wn = 24; render(); return setTimeout(() => { const b = [...document.querySelectorAll("[data-w]")]; words.forEach((w, i) => b[i] && (b[i].value = w)); sync(); }, 0); } words.forEach((w, i) => { const b = boxes[Number(t.dataset.w) + i]; if (b) b.value = w; }); boxes[Math.min(boxes.length - 1, Number(t.dataset.w) + words.length)]?.focus(); }
+    if (words.length > 1) { if (words.length === 24 && boxes.length === 12) { S.wn = 24; render(); return setTimeout(() => { const b = [...document.querySelectorAll("[data-w]")]; words.forEach((w, i) => b[i] && (b[i].value = w)); sync(); impState(); }, 0); } words.forEach((w, i) => { const b = boxes[Number(t.dataset.w) + i]; if (b) b.value = w; }); boxes[Math.min(boxes.length - 1, Number(t.dataset.w) + words.length)]?.focus(); }
     else if (/\s$/.test(t.value)) { t.value = t.value.trim(); boxes[Number(t.dataset.w) + 1]?.focus(); }
-    sync(); wMark([...document.querySelectorAll("[data-w]")]); return;
+    sync(); wMark([...document.querySelectorAll("[data-w]")]); impState(); return;
     function sync() { const ta = document.querySelector('textarea[name="phrase"]'); if (ta) ta.value = [...document.querySelectorAll("[data-w]")].map((b) => b.value.trim().toLowerCase()).filter(Boolean).join(" "); }
   }
   if (t.matches("[data-taddr]")) { S.panel.addr = t.value; S.panel.picked = null; clearTimeout(S.tokT); const v = t.value.trim(); S.tokT = setTimeout(previewTok, ethers.isAddress(v) ? 60 : /^0x/i.test(v) ? 450 : 280); return; }
@@ -6998,6 +7044,8 @@ document.addEventListener("input", (e) => {
     if (v?.kind === "reply") readReply(P, v); else if (v) { P.wAddr = ""; toast("That's an invite, not their reply. Send it to them first.", "info"); renderPanel(); }
     else if (P.wFrom && P.wAddr !== P.wFrom) { P.wFrom = null; document.querySelector("#panel .iv-got")?.remove(); } }
   else if (t.matches("[data-bugtext]")) S.panel.text = t.value;
+  else if (t.matches("[data-ctname]")) S.panel.n = t.value;
+  else if (t.matches("[data-ctaddr]")) { S.panel.a = t.value; const b = $("#panel [data-ctnet]"); if (b) { b.innerHTML = ctNet(t.value); translate(b, S.lang); } }
   else if (t.matches("[data-scam]")) scamText(S.panel, t.value);
   else if (t.matches("[data-bugwho]")) S.panel.who = t.value;
   else if (t.matches("[data-rs-i]")) rsType(t);
@@ -7005,7 +7053,7 @@ document.addEventListener("input", (e) => {
   else if (t.matches("[data-npwrote]")) { S.panel.wrote = t.checked; const b = $("#panel [data-act='acct-import-phrase']"); if (b) b.disabled = !(S.panel.shown && S.panel.wrote); }
   else if (t.matches("[data-bkwrote]")) { S.panel.wrote = t.checked; renderPanel(); }
   else if (t.matches("[data-tick]")) { S.wrote = t.checked; const b = $("#root [data-act='to-verify']"); if (b) b.disabled = !(S.revealed && S.wrote); else render(); }
-  else if (t.name === "pw" && t.closest("form")?.querySelector("[data-meter]")) { const m = t.closest("form").querySelector("[data-meter]"); m.dataset.s = strength(t.value); }
+  else if ((t.name === "pw" || t.name === "pw2") && t.closest("form")?.querySelector("[data-pwr]")) pwRules(t.closest("form"));
 });
 
 // ------------------------------------------------------------------ gestures, like a native app
@@ -7316,19 +7364,25 @@ async function checkPriceAlerts() {
   }
   if (any) local.set({ palertSeen });
 }
+const PA_LOGO = { solana: "sol", ethereum: "eth", binancecoin: "bnb", "avalanche-2": "avax", tron: "tron", "polygon-ecosystem-token": "pol", hyperliquid: "hype", sui: "sui" };
+// Only the phone app can be reached with Ecrin closed (the server sends it); in the extension, alerts show while it's open.
+const paWhen = (one) => (paOk() && Notification.permission === "granted" ? (one ? "Sent to this phone even when Ecrin is closed, once a day at most for each direction." : "Sent to this phone even when Ecrin is closed, once a day at most for each coin and direction.")
+  : one ? "Shown while Ecrin is open, once a day at most for each direction." : "Shown while Ecrin is open, once a day at most for each coin and direction.");
 function alertsView() {
-  const al = S.palerts || {}, on = Object.values(al).filter(Boolean).length;
-  const LOGO = { solana: "sol", ethereum: "eth", binancecoin: "bnb", "avalanche-2": "avax", tron: "tron", "polygon-ecosystem-token": "pol", hyperliquid: "hype", sui: "sui" };
-  // Only the phone app can be reached with Ecrin closed (the server sends it); in the extension, alerts show while it's open.
-  const canPush = paOk(), pushOn = canPush && Notification.permission === "granted";
-  return `${phead("Price alerts")}
-    <div class="pa-hero"><span class="pa-ic">${I.spark}</span><b>${on ? `${on} alert${on > 1 ? "s" : ""} on` : "No alerts yet"}</b><small>Get a note when a coin moves more than you choose in a day. Once per coin and direction, each day.</small></div>
-    <section class="list pa-list">${ALERT_COINS.map(([cg, unit]) => { const p = S.prices[cg], ch = p?.usd_24h_change, v = al[cg] || 0;
-      return `<div class="arow pa-row"><span class="cstack">${coin(LOGO[cg])}</span>
-        <span class="ar-t"><b>${COIN_NAME[unit] || unit}</b><small>${p?.usd != null ? `${money(p.usd)}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}` : unit}</small></span>
-        <span class="pa-seg" role="group" aria-label="${unit} alert">${[0, 5, 10].map((x) => `<button data-act="palert" data-cg="${cg}" data-v="${x}" aria-label="${x ? pctTxt(x, 0) : "Off"}" aria-pressed="${v === x}"${v === x ? ' class="on"' : ""}>${x ? pctTxt(x, 0) : `<svg class="pa-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M4.5 4.5l15 15"/></svg>`}</button>`).join("")}</span></div>`; }).join("")}</section>
-    ${canPush ? `<section class="list pa-push"><button class="arow" data-act="panel" data-p="notifs"><span class="pa-ic sm">${I.bell || I.check}</span>
-      <span class="ar-t"><b>Notifications</b><small>${pushOn ? "On: alerts reach you even when Ecrin is closed." : "Turn them on to get alerts with Ecrin closed."}</small></span>${I.arrow}</button></section>` : `<p class="fine pad">Alerts show while Ecrin is open. On your phone, the Ecrin app can notify you even when it's closed.</p>`}`;
+  const al = S.palerts || {};
+  return `${phead("Price alerts")}<div class="kx pas"><p class="kx-lead">${paWhen()}</p>
+    ${kxBox(ALERT_COINS.map(([cg, unit]) => { const p = S.prices[cg], v = al[cg] || 0;
+      return kxRow(`<span class="cstack">${coin(PA_LOGO[cg])}</span>`, COIN_NAME[unit] || unit, p?.usd != null ? money(p.usd) : unit, { act: `data-act="panel" data-p="alert1" data-o="${cg}"`, end: `<em${v ? ' class="on"' : ""}>${v ? T2(`${v}% a day`, `${v} % par jour`) : "Off"}</em>` }); }).join(""))}
+    ${globalThis.ECRIN_WEB && paOk() && Notification.permission !== "granted" ? kxBox(kxRow(KX.bell, "Get them with Ecrin closed", "Turn on notifications", { act: 'data-act="panel" data-p="notifs"' })) : ""}</div>`;
+}
+/** One coin's daily alert: off, 5% or 10%. */
+function alert1View() {
+  const cg = S.panel.o, unit = ALERT_COINS.find(([c]) => c === cg)?.[1] || "", p = S.prices[cg], ch = p?.usd_24h_change, v = (S.palerts || {})[cg] || 0;
+  const opt = (x, t, sub) => `<button class="kx-r" role="radio" aria-checked="${v === x}" data-act="palert" data-cg="${cg}" data-v="${x}"><span><b>${t}</b><small>${sub}</small></span><i class="kx-tick${v === x ? " on" : ""}"></i></button>`;
+  const by = (x) => (p?.usd != null ? T2(`At today's price, about ${money((p.usd * x) / 100)}`, `Au prix du jour, environ ${money((p.usd * x) / 100)}`) : "Up or down");
+  return `${phead(COIN_NAME[unit] || unit)}<div class="kx pas"><div class="pa1"><span class="cstack">${coin(PA_LOGO[cg])}</span><span><b>${p?.usd != null ? money(p.usd) : "—"}</b>${ch != null ? `<small class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)} ${T2("today", "aujourd'hui")}</small>` : ""}</span></div>
+    <h3>Tell me when it moves</h3><section class="kx-c" role="radiogroup" aria-label="Price alert">${opt(0, "Off", "No alert for this coin")}${opt(5, T2("5% or more in a day", "5 % ou plus en un jour"), by(5))}${opt(10, T2("10% or more in a day", "10 % ou plus en un jour"), by(10))}</section>
+    <p class="kx-note">${paWhen(1)}</p></div>`;
 }
 
 /* ------------------------------------------------------------------ names */
@@ -7410,7 +7464,7 @@ function payreqView() {
     <div class="rq">
       ${fromRow()}
       <div class="rq-amt"><div class="rq-in"><input data-reqamt inputmode="decimal" placeholder="0" value="${esc(numShow(P.amount || ""))}" autocomplete="off" aria-label="Amount" style="width:${Math.max(1, [...(P.amount || "")].reduce((t, c) => t + (/[.,]/.test(c) ? .45 : 1), 0)) + .12}ch"/><span>${unit}</span></div>
-        <small>${fiat ? `≈ ${fiat}` : "Leave empty to let them choose"}</small></div>
+        <small>${fiat ? `≈ ${fiat}` : n ? "" : "Any amount: they choose"}</small></div>
       <label class="rq-note">${I.pen}<input data-reqlabel placeholder="Add a note (optional)" value="${esc(P.label || "")}" maxlength="40"/></label>
       <div class="rq-card">
         <div class="qr">${qrDots(q)}<span class="qr-c">${mid}</span></div>
@@ -7419,7 +7473,7 @@ function payreqView() {
         <span class="rq-to">${S.lang === "fr" ? "à" : "to"} <span class="mono">${short(addr)}</span> · ${N.name}</span>
       </div>
       <p class="fine rq-fine">Opens in any ${N.fam === "sol" ? "Solana Pay" : N.fam === "evm" ? "Ethereum" : N.fam === "sui" ? "Sui" : N.fam === "btc" ? "Bitcoin" : N.fam === "xrp" ? "XRP" : "Tron"} wallet that scans it.</p>
-      <div class="rq-acts">${navigator.share ? `<button class="btn primary" data-act="share-req">${I.send}Share</button>` : ""}<button class="btn" data-act="copy-req">${I.copy}<span>Copy link</span></button></div>
+      <div class="rq-acts"><button class="btn primary" data-act="copy-req">${I.copy}<span>Copy payment link</span></button>${navigator.share ? `<button class="btn" data-act="share-req">${I.send}Share</button>` : ""}</div>
     </div>`;
 }
 
@@ -7497,15 +7551,13 @@ function dappsView() {
   const nets = (d) => `<span class="cx-nets">${d.nets.slice(0, 3).map((k) => coin(k)).join("")}${d.nets.length > 3 ? `<em data-notr>+${d.nets.length - 3}</em>` : ""}</span>`;
   const ph = S.phishInfo;
   return `${phead("Connected apps")}<div class="cx-pg">
-    ${web ? `<button class="cx-scan" data-act="scan"><i>${CXI.scan}</i><span><b>Connect an app</b><small>Scan its WalletConnect code</small></span>${CXI.go}</button>
-    ${P.paste ? `<div class="cx-paste"><input data-wcuri placeholder="wc:…" aria-label="WalletConnect link" autocomplete="off" autocapitalize="off" spellcheck="false"/><button class="btn primary" data-act="wc-paste">Connect</button></div>` : `<button class="cx-link" data-act="wc-link">Paste a link instead</button>`}`
-      : ""}
+    ${web && P.paste ? `<div class="cx-paste"><input data-wcuri placeholder="wc:…" aria-label="WalletConnect link" autocomplete="off" autocapitalize="off" spellcheck="false"/><button class="btn primary" data-act="wc-paste">Connect</button></div>` : ""}
     ${S.dappsOff ? `<div class="cx-b warn">${CXI.warn}<span>Couldn't reach WalletConnect right now. Check your connection.</span></div>` : ""}
     ${!L ? `<div class="cx-c cx-load"><span class="sk">&nbsp;</span><span class="sk">&nbsp;</span></div>` : L.length ? `<div class="cx-l"><span>${L.length === 1 ? "1 connected" : `${L.length} connected`}</span>${L.length > 1 ? '<button data-act="dapps-off">Disconnect all</button>' : ""}</div>
     <div class="cx-c apps">${L.map((d) => `<button class="cx-r" data-act="panel" data-p="dapp" data-o="${esc(d.id)}">${cxApp(d.host, d.icon)}<span class="g"><b data-notr>${esc(d.name)}</b>${d.name === d.host ? "" : `<small data-notr>${esc(d.host)}</small>`}</span>${nets(d)}${CXI.go}</button>`).join("")}</div>`
-      : `<div class="cx-none"><span class="cx-lone">${I.link}</span><b>No connected apps</b><span>${web ? "Scan the code an app shows to connect it." : "Open an app, press Connect and choose Ecrin Wallet. It asks you here first."}</span></div>`}
+      : `<div class="cx-none"><span class="cx-lone">${I.link}</span><b>No connected apps</b><span>${web ? "You'll see who is asking and what they can do before anything connects." : "Open an app, press Connect and choose Ecrin Wallet. It asks you here first."}</span></div>`}
     ${web ? "" : `<div class="cx-c"><button class="cx-r" data-act="lists-refresh">${CXI.shield}<span class="g"><b>Scam protection</b><small>${ph ? `${ph.count.toLocaleString(numLoc())} known scam sites · updated ${new Date(ph.at).toLocaleDateString(numLoc())}` : "Tap to download the lists of known scam sites"}</small></span><span class="cx-act">Update</span></button></div>`}
-  </div>`;
+  </div>${web ? `<div class="pfoot two-f"><button class="btn primary xl" data-act="scan">${CXI.scan}<span>Scan QR code</span></button>${P.paste ? "" : `<button class="btn xl" data-act="wc-link">Paste link</button>`}</div>` : ""}`;
 }
 function dappView() {
   const P = S.panel, d = (S.dapps || []).find((x) => x.id === P.o) || P.was; if (!d) return `${phead("")}<div class="cx-pg"><div class="cx-none"><b>No longer connected</b></div></div>`;
@@ -7705,12 +7757,13 @@ function buyView() {
       ${T ? `<div class="note">${I.shield}<span>This is MoonPay's test mode: use their test card, nothing is charged. Real purchases open with mainnet.</span></div>` : `<div class="note">${I.shield}<span>Ecrin never sees your card details: MoonPay handles payment and identity checks.</span></div>`}
       <button class="btn primary xl" data-act="buy-go"${BUY.busy ? " disabled" : ""}>${BUY.busy ? `<span class="spin"></span>` : ""}Continue to MoonPay ${I.ext}</button></div>`;
   }
+  if (!isMain()) return `${phead("Buy")}<div class="kx buy-t"><h2>Buying isn't available on Testnet</h2><p>Testnet coins are free and have no value. You can get some now to try Ecrin.</p></div>
+    <div class="pfoot two-f">${faucetBtn(N, "btn primary xl") || `<button class="btn primary xl" data-act="panel" data-p="testcoins">Get free test coins</button>`}<button class="btn xl" data-act="net-mode" data-v="main">Use Mainnet</button></div>`;
   return `${phead("Buy")}
-    <div class="soon-row"><span class="soon">${isMain() ? "Coming soon" : "Not on this network"}</span></div>
+    <div class="soon-row"><span class="soon">Coming soon</span></div>
     <div class="cv"><div class="cv-art">${I.card}</div><h2>Buy crypto with a card</h2>
       <p class="sub">Buy and sell SOL, ETH, BTC, XRP and USDC with a card or Apple Pay, through MoonPay. The coins land straight in your Wallet, and you can protect them in your Safe right away.</p>
-      <div class="note">${I.shield}<span>Ecrin never sees your card details: MoonPay handles payment and identity checks.</span></div>
-      ${isMain() ? "" : faucetBtn(N, "btn xl", `Get free test ${N.unit} for now`)}</div>`;
+      <div class="note">${I.shield}<span>Ecrin never sees your card details: MoonPay handles payment and identity checks.</span></div></div>`;
 }
 // Swaps run on Solana mainnet (real money) through Jupiter, with Ecrin's fee, via ecrinprotocol.app/api/swap. They
 // open when the server says so (/api/swap/status → "on"); until then the screen shows a preview. Before signing,
@@ -8194,9 +8247,9 @@ function backupView() {
   if (!wa && S.backup?.skipped && !S.backup.done) return backupNewView();
   if (!P.ask) { const a = new Set(); while (a.size < 3) a.add(Math.floor(Math.random() * 12)); P.ask = [...a].sort((x, y) => x - y); P.qn = 0; }
   const n = P.qn;
-  return `${phead("Check backup")}<form class="bks bk-type" data-form="bkword"><div class="bk-in">${bkMark(n + (P.ok ? 1 : 0), bkFresh(P))}<small>Check ${n + 1} of 3${wa ? ` · <span data-notr>${esc(acNm(wa.name))}</span>` : ""}</small><h2>Word ${P.ask[n] + 1}</h2><p>Type this word from your paper copy.</p></div>
+  return `${phead("Check backup")}<form class="bks bk-type" data-form="bkword"><div class="bk-in">${bkMark(n + (P.ok ? 1 : 0), bkFresh(P))}<small>${T2(`${n + 1} of 3`, `${n + 1} sur 3`)}${wa ? ` · <span data-notr>${esc(acNm(wa.name))}</span>` : ""}</small><h2>${T2(`Enter word ${P.ask[n] + 1}`, `Entrez le mot ${P.ask[n] + 1}`)}</h2><p>Read it from your paper copy.</p></div>
     <label class="bk-pw${P.ok ? " ok" : P.bad ? " no" : ""}"><input name="word" type="text" value="${esc(P.typed || "")}" placeholder="Word ${P.ask[n] + 1}" aria-label="Word ${P.ask[n] + 1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required ${P.ok ? "readonly" : ""}/>${P.ok ? I.check : ""}</label>
-    <p class="bk-res ${P.ok ? "ok" : "no"}" role="status">${P.ok ? "Correct." : P.bad ? "Check your paper and try again." : ""}</p>
+    <p class="bk-res ${P.ok ? "ok" : "no"}" role="status">${P.ok ? "Correct." : P.bad ? T2(`That isn't word ${P.ask[n] + 1}. Check the spelling on your paper.`, `Ce n'est pas le mot ${P.ask[n] + 1}. Vérifiez l'orthographe sur votre papier.`) : ""}</p>
     <div class="pfoot"><button class="btn primary xl">${!P.ok ? "Check word" : n === 2 ? "Finish" : "Continue"}</button></div></form>`;
 }
 
@@ -9023,7 +9076,7 @@ function cosafeView() {
 function corecView() {
   const P = S.panel, rows = openVaults().filter((r) => isCo(r.k));
   if (!S.all) return `${phead("Recovery key")}<div class="ap-card ap-load"><span class="sk">&nbsp;</span></div>`;
-  if (!rows.length) return `${phead("Recovery key")}<p class="sub pad">Open a Bitcoin or XRP Safe first.</p>`;
+  if (!rows.length) return `${phead("Recovery key")}<div class="kx buy-t"><h2>For a Bitcoin or XRP Safe</h2><p>Each one gets its own 12 recovery words when you open it. You don't have one yet.</p></div><div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="vault">Go to your Safe</button></div>`;
   const k = P.k && rows.some((r) => r.k === P.k) ? P.k : (rows.find((r) => r.k === S.net) || rows[0]).k, r = rows.find((x) => x.k === k), N = NETS[k];
   const chips = rows.length > 1 ? `<div class="co-nets">${rows.map((x) => `<button class="chip${x.k === k ? " on" : ""}" data-act="co-net" data-n="${x.k}">${coName(x.k)}</button>`).join("")}</div>` : "";
   const err = P.err ? `<p class="co-err" role="alert">${esc(P.err)}</p>` : "", ok = P.msg ? `<p class="co-ok" role="status">${esc(P.msg)}</p>` : "";
@@ -9736,7 +9789,7 @@ function rulesView() {
       ${sv.length ? row("strict", I.shield, "Strict options", [stOn("trustedWaits") && "Trusted wait", stOn("noExit") && "No exit"].filter(Boolean).join(" · ") || "Off") : ""}
     </div>
     ${v2s.length ? `<div class="set-h">People and keys</div><div class="sets">
-      <button class="srow" data-act="rule-open" data-k="rescue"><span>${I.key}<span class="rk-t">Rescue key <i class="qr-badge">Quantum-ready</i></span></span><span class="sv">${RL?.rescueKey ? "Set" : "Set up"} ${I.arrow}</span></button>
+      <button class="srow" data-act="rule-open" data-k="rescue"><span>${I.key}<span class="rk-t">Rescue key</span></span><span class="sv">${RL?.rescueKey ? "Set" : "Set up"} ${I.arrow}</span></button>
       ${row("watcher", I.eye, "Watcher", RL?.watcher ? short(String(RL.watcher)) : "Add")}
       ${row("heir", I.users, "Lost access protection", RL?.heir ? months(RL.inactivity) : "Set up")}
       ${row("commit", I.lock, "Commitments", (() => { const n = COMMIT_LIST.filter(([b]) => committed(b)).length; return n ? `${n} on` : "None"; })())}

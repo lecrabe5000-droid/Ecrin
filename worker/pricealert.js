@@ -29,3 +29,5 @@ export function priceAlertText(a, now, lang, ch) {
     ? { title: `${sym} ${a.dir === "above" ? "dépasse" : "passe sous"} ${f(a.price)}`, body: `Maintenant ${f(now)}. Touchez pour ouvrir Ecrin.` }
     : { title: `${sym} is ${a.dir === "above" ? "above" : "below"} ${f(a.price)}`, body: `Now ${f(now)}. Tap to open Ecrin.` };
 }
+/** The same with "Show amounts" off on that phone: not which coin, nor its price. */
+export const priceAlertPrivate = (lang) => (lang === "fr" ? { title: "Une alerte de prix", body: "Ouvrez Ecrin pour voir." } : { title: "A price alert", body: "Open Ecrin to see it." });

@@ -102,3 +102,5 @@ export function receivedText(net, { asset, amount }, lang, quiet) {
   if (quiet) return { title: fr ? `${unit} : de l'argent est arrivé` : `${unit} received`, body: `${fr ? "Dans votre Wallet" : "In your Wallet"} · ${n.name}` };
   return { title: fr ? `${v.replace(".", ",")} ${unit} ${t || Number(v) >= 2 ? "reçus" : "reçu"}` : `${v} ${unit} received`, body: `${fr ? "Dans votre Wallet" : "In your Wallet"} · ${n.name}` };
 }
+/** The same news with "Show amounts" off on that phone: no coin, amount or network. */
+export const receivedPrivate = (lang) => (lang === "fr" ? { title: "Cryptos reçues", body: "Ouvrez Ecrin pour voir." } : { title: "Coins received", body: "Open Ecrin to see them." });
