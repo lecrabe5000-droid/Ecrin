@@ -2,6 +2,11 @@
 // French version: exact phrases first, then patterns for phrases with numbers or names in them. Anything not
 // listed stays in English rather than being guessed.
 const FR = {
+  // the suggested maximum before the audit
+  "We suggest up to": "Nous suggérons",
+  "until the code is audited.": "au plus d'ici l'audit du code.",
+  "We suggest keeping up to": "Nous suggérons de garder",
+  "in your Safe until the code is audited.": "au plus dans votre Safe d'ici l'audit du code.",
   // the full-screen wallet and where Ecrin opens in Chrome
   "On Mainnet after its security audit": "Sur le Mainnet après son audit de sécurité",
   "About the Safe": "À propos du Safe",

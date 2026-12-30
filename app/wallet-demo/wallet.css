@@ -7408,3 +7408,9 @@ html:root[data-theme] #panel .scm-box textarea:not(#z):focus { outline: none; bo
 .scm-b { margin-top: 26px; } #panel .scm-b h3 { margin: 0 0 4px; font: 500 15px/1.4 var(--font); color: var(--muted); } .scm-r ul { margin: 0; padding: 0; list-style: none; } .scm-r .scm-do { margin-top: 22px; }
 .scm-r li { padding: 12px 0; border-top: 1px solid var(--ln, var(--line)); font: 400 15.5px/1.45 var(--font); color: var(--ink); overflow-wrap: anywhere; text-wrap: pretty; } .scm-r li:first-child { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .scm-r { animation: none; } }
+
+/* ---- the suggested maximum before the audit (0.30.227): one quiet line, nothing blocked */
+.op-sug { margin: 0 0 12px; text-align: center; text-wrap: balance; color: var(--he-mut); font-size: 14px; line-height: 1.45; } .op-sug b { color: var(--he-ink); font-weight: 500; white-space: nowrap; }
+.mv-sug b { white-space: nowrap; }
+html:root[data-theme="light"] #panel :is(.mv-amt.over b, .mv-amt.over input, .mv-sub .bad):not(#z) { color: #b3261e !important; }
+@media (max-height: 700px) { html:root[data-theme] #panel .kp-foot .slide .sl-k:not(#z) { width: 38px; height: 38px; } } /* the 46px slide of small phones: its handle was cut at the bottom */

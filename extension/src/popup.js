@@ -4555,6 +4555,12 @@ function issuerNote(a) {
   const u = String(A(a)?.unit || "").toUpperCase(), who = u === "USDC" ? "Circle" : u === "USDT" ? "Tether" : "";
   return who ? `<p class="mv-note iss-n"><span>${who} can freeze ${u} at any address, your Safe included.</span></p>` : "";
 }
+/** Until the audit, Ecrin suggests a maximum for the whole Safe (the owner's choice, Dec 2026): said once when it opens
+ *  and again past it. Friendly advice, never a warning (the owner's ask), and nothing is ever blocked. In another currency, the same amount to two digits. */
+const SUGGEST_USD = 500;
+const suggestMax = () => { const n = SUGGEST_USD * curRate(), d = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return { usd: SUGGEST_USD, txt: money0((Math.round(n / d) * d) / curRate(), { maximumFractionDigits: 0 }) }; };
+const pastSuggest = (usd) => { if (!(usd > 0)) return false; const s = worth().sav; return (isFinite(s) ? s : 0) + usd > SUGGEST_USD; };
+const suggestNote = (usd) => (pastSuggest(usd) ? `<p class="mv-note mv-sug">${I.shield}<span><span>We suggest keeping up to</span> <b data-notr>${suggestMax().txt}</b> <span>in your Safe until the code is audited.</span></span></p>` : "");
 function moveView() {
   // (a Safe you already have can be withdrawn from as is; putting more in asks for early access first)
   if (noSafeHere() || (S.panel.p === "protect" && !netKeys().some(safeOn))) return safeSoonView(S.panel.p === "protect" ? "Protect" : "Withdraw");
@@ -4601,7 +4607,7 @@ function moveView() {
     <div class="mv-sub">${overMax ? `<span class="bad">More than ${isIn ? "your Wallet has" : "can leave right now"}</span>` : overLim ? `<span class="bad">Over your daily limit of ${amt(lim, a)} ${u}</span>` : units && (usd != null || inFiat(P, a)) ? amtOther(P, a, units) : `${mask(amt(max, a))} ${u} available${usdOf(max, a) != null && !A(a).stable && max ? ` · ≈ ${mask(money(usdOf(max, a)))}` : ""}`}</div>
     ${fiatSw(P, a)}${feeNote(a)}${isIn ? issuerNote(a) : ""}${isIn && !v ? `<p class="mv-note first">${I.shield}<span>First time on ${NETS[S.net].name}: your Safe opens here as part of this deposit, with the same rules.</span></p>` : ""}
     ${pad ? "" : `<div class="mv-pcts">${pctBtns(P)}</div>`}
-    <p class="mv-note">${isIn ? `${I.lock}<span>Anything leaving waits <b>${delay(main.withdrawDelay)}</b>, and you can cancel it.</span>` : (main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? `${I.lock}<span>Your Safe is frozen until <b>${new Date(main.lockedUntil * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>, so this ${isCo(S.net) ? "arrives" : "is ready to release"} <b>${when}</b><small class="mv-sub">You can cancel any time before</small></span>` : isCo(S.net) ? `${I.clock}<span>Arrives <b>${when}</b>. You can cancel any time before.</span>` : `${I.clock}<span>Ready to release <b>${when}</b>. Until you release it, it stays in your Safe and you can cancel.</span>`)}</p>
+    <p class="mv-note">${isIn ? `${I.lock}<span>Anything leaving waits <b>${delay(main.withdrawDelay)}</b>, and you can cancel it.</span>` : (main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? `${I.lock}<span>Your Safe is frozen until <b>${new Date(main.lockedUntil * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>, so this ${isCo(S.net) ? "arrives" : "is ready to release"} <b>${when}</b><small class="mv-sub">You can cancel any time before</small></span>` : isCo(S.net) ? `${I.clock}<span>Arrives <b>${when}</b>. You can cancel any time before.</span>` : `${I.clock}<span>Ready to release <b>${when}</b>. Until you release it, it stays in your Safe and you can cancel.</span>`)}</p>${isIn && valid ? suggestNote(usd) : ""}
     <div class="pfoot mv-foot${pad && P.step !== "sending" ? " kp-foot" : ""}">${pad && P.step !== "sending" ? `<div class="pcts kp-pcts">${pctBtns(P)}</div>${kpHTML()}` : ""}${P.step === "sending" ? hold(isIn ? "Protecting…" : "Starting…", true) : (isIn ? `<div class="slide${valid ? "" : " off"}" data-slide="do-protect"><span class="sl-t">Slide to lock in your Safe</span><i class="sl-k">${I.lock}</i></div>
       <button class="sr-only" data-act="do-protect" ${valid ? "" : "disabled"}>Move to Safe</button>` : `<button class="btn primary xl" data-act="do-withdraw" ${valid ? "" : "disabled"}>Review</button>`)}</div>
   </div>`;
@@ -4724,7 +4730,7 @@ function createVaultView(title) {
     <div class="cd-view op-view"><div class="cd-top">${openCard(kind, busy)}</div>
       ${waitPick("kind", kind, busy)}${lookPick(busy)}
       ${poor ? `<p class="note">${I.recv}<span>Your Wallet has no ${NETS[S.net].unit} yet. Opening your Safe costs a tiny network fee. ${faucetBtn(NETS[S.net])}</span></p>` : ""}${same}</div>
-    <div class="pfoot">${busy ? hold("Opening…", true) : `<button class="btn primary xl" data-act="create-vault" ${poor ? "disabled" : ""}>Open my Safe</button>`}</div>`;
+    <div class="pfoot">${busy ? hold("Opening…", true) : `<p class="op-sug"><span>We suggest up to</span> <b data-notr>${suggestMax().txt}</b> <span>until the code is audited.</span></p><button class="btn primary xl" data-act="create-vault" ${poor ? "disabled" : ""}>Open my Safe</button>`}</div>`;
 }
 
 /** One Safe for everything (Astra's Safe screen, Dec 2026): the diamond and its total, two actions, each withdrawal in
