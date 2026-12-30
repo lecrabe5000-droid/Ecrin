@@ -5,8 +5,7 @@ const { time } = require("@nomicfoundation/hardhat-network-helpers");
 const W = require("./wots");
 const DAY = 86400, ZERO = ethers.ZeroAddress, eth = (n) => ethers.parseEther(String(n)), S1 = ethers.id("one");
 async function deployV2() {
-  const wots = await (await ethers.getContractFactory("Wots")).deploy(), stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-  return (await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } })).deploy(ZERO, ZERO, ZERO, 0);
+  return require("./vault").deployV2();
 }
 it("a rescue to the guardian's own address: report of Dec 26", async () => {
   const [owner, guardian, dest] = await ethers.getSigners(), v = await deployV2();

@@ -8,8 +8,7 @@ const DAY = 86400, Strong = 1, ZERO = ethers.ZeroAddress, ONE = ethers.parseEthe
 const K = { SetLockedUntil: 3, SetGuardian: 4, AddTrusted: 5, RemoveTrusted: 6, SetNoExit: 8 };
 const ch = (kind, value = 0, addr = ZERO) => ({ kind, value, addr });
 async function deployV2() {
-  const wots = await (await ethers.getContractFactory("Wots")).deploy(), stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-  return (await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } })).deploy(ZERO, ZERO, ZERO, 0);
+  return require("./vault").deployV2();
 }
 
 for (const [name, make] of [["EcrinVault", deployVault], ["EcrinSafe", deployV2]]) describe(`${name}: a later lock holds queued changes`, () => {

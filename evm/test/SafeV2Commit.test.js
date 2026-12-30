@@ -18,9 +18,7 @@ const later = (s) => time.increase(s);
 
 async function setup(preset = Gentle) {
   const [owner, guardian, guardian2, thief, heir, heirNew, newWallet, watcher, anyone] = await ethers.getSigners();
-  const wots = await (await ethers.getContractFactory("Wots")).deploy();
-  const stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-  const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } });
+  const F = await ethers.getContractFactory("EcrinSafe", { libraries: await require("./vault").v2Libs() });
   const safe = await F.deploy(ZERO, ZERO, ZERO, 0);
   const usdc = await (await ethers.getContractFactory("TestToken")).deploy("USDC", 0);
   await usdc.mint(owner.address, 1_000_000n);

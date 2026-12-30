@@ -21,9 +21,7 @@ describe("worker/relay.js on Safe v2", () => {
     RK = (await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "rescuekey.js")).href)).createRescueKey(ethers);
     const evm = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "evm.js")).href);
     [owner] = await ethers.getSigners();
-    const lib = async (n) => (await (await ethers.getContractFactory(n)).deploy()).getAddress();
-    const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await lib("Wots"), SafeStake: await lib("SafeStake") } });
-    address = await (await F.deploy(ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress, 0)).getAddress();
+    address = await (await require("./vault").deployV2()).getAddress();
     me = evm.createEvmClient({ ethers, EVM: { chainId: 31337, address, v2: true }, readProvider: ethers.provider, getSigner: async () => owner });
     N = { chainId: 31337, safe: address };
     rpc = (m, p) => ethers.provider.send(m, p);

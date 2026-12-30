@@ -1,5 +1,5 @@
-// Deploys Safe v2 (EcrinSafe and its two libraries, Wots and SafeStake) to a TEST network and records it in
-// app/deployments-evm-v2.js, which the current app doesn't read: v1 Safes and the app are untouched.
+// Deploys Safe v2 (EcrinSafe and its libraries: Wots, SafeStake, SafeRules) to a TEST network and records it in
+// app/deployments-evm-v2.js: the app opens new test Safes there (Testnet mode); v1 Safes are untouched.
 //   npx hardhat run scripts/deploy-v2.js --network baseSepolia
 // Refuses every real network: Safe v2 reaches mainnet only through its own, confirmed workflow (phase 5).
 const { ethers, network } = require("hardhat");
@@ -62,18 +62,19 @@ async function main() {
   };
   const wots = await deploy("Wots", {});
   const stake = await deploy("SafeStake", {});
-  const libraries = { Wots: await wots.c.getAddress(), SafeStake: await stake.c.getAddress() };
+  const rules = await deploy("SafeRules", {});
+  const libraries = { Wots: await wots.c.getAddress(), SafeStake: await stake.c.getAddress(), SafeRules: await rules.c.getAddress() };
   const safe = await deploy("EcrinSafe", { libraries }, ...lidoArgs, feeBps);
   const address = await safe.c.getAddress();
   if ((await safe.c.safeCount()) !== 0n) throw new Error("Unexpected Safe on a fresh contract");
 
   const all = read();
-  all[network.name] = { address, fromBlock: safe.rc.blockNumber, v: 7, libraries, args: [...lidoArgs, feeBps], staking: !!cfg.lidoLocator };
+  all[network.name] = { address, fromBlock: safe.rc.blockNumber, v: 8, libraries, args: [...lidoArgs, feeBps], staking: !!cfg.lidoLocator };
   fs.writeFileSync(OUT, `// Safe v2 on test networks (phase 2), written by the deploy-evm-v2 workflow (evm/scripts/deploy-v2.js).
-// The app doesn't read this yet; v1 Safes stay in deployments-evm.js.
+// The app opens new test Safes on these (Testnet mode); v1 Safes stay in deployments-evm.js.
 export const DEPLOYED_V2 = ${JSON.stringify(all, null, 2)};
 `);
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Safe v2 on ${cfg.name} ${cfg.net}\n\nEcrinSafe [\`${address}\`](${cfg.explorer}/address/${address}) · Wots \`${libraries.Wots}\` · SafeStake \`${libraries.SafeStake}\`\n\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Safe v2 on ${cfg.name} ${cfg.net}\n\nEcrinSafe [\`${address}\`](${cfg.explorer}/address/${address}) · Wots \`${libraries.Wots}\` · SafeStake \`${libraries.SafeStake}\` · SafeRules \`${libraries.SafeRules}\`\n\n`);
 }
 
 main().catch((e) => { console.error(e.message || e); process.exit(1); });

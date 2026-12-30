@@ -7,9 +7,7 @@ const ZERO = ethers.ZeroAddress, DAY = 86400, eth = (n) => ethers.parseEther(Str
 describe("Safe v2: gas per action", () => {
   it("measures", async () => {
     const [owner, watcher, heir, newWallet, dest, heirNew] = await ethers.getSigners();
-    const wots = await (await ethers.getContractFactory("Wots")).deploy();
-    const stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-    const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } });
+    const F = await ethers.getContractFactory("EcrinSafe", { libraries: await require("./vault").v2Libs() });
     const safe = await F.deploy(ZERO, ZERO, ZERO, 0);
     const rows = [];
     const g = async (name, p) => { const rc = await (await p).wait(); rows.push([name, rc.gasUsed]); return rc; };

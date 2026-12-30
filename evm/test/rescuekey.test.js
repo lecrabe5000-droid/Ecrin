@@ -10,9 +10,7 @@ const DAY = 86400;
 describe("app/rescuekey.js on Safe v2", () => {
   let RK, RESCUE, me, anyone, address, owner, relayer, fresh, words, freshW, evm2;
   const deploy = async () => {
-    const lib = async (n) => (await (await ethers.getContractFactory(n)).deploy()).getAddress();
-    const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await lib("Wots"), SafeStake: await lib("SafeStake") } });
-    return (await F.deploy(ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress, 0)).getAddress();
+    return (await require("./vault").deployV2()).getAddress();
   };
   before(async () => {
     const m = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "rescuekey.js")).href);

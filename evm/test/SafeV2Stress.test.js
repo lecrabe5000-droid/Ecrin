@@ -32,9 +32,7 @@ async function run(seed, steps) {
   const [first, watcher, heir, stranger, ...rest] = signers;
   const dests = rest.slice(0, 4).map((s) => s.address);
   const fresh = rest.slice(4); // wallets a rescue or a takeover can move the Safe to
-  const wots = await (await ethers.getContractFactory("Wots")).deploy();
-  const stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-  const safe = await (await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } })).deploy(ZERO, ZERO, ZERO, 0);
+  const safe = await require("./vault").deployV2();
   await safe.connect(first).createVault(0, ZERO, 0, { value: eth(50) });
   const bySigner = Object.fromEntries(signers.map((s) => [s.address, s]));
   // The rescue keys this test can sign with: the owner's chain and a "thief's" chain the wallet key may try to plant.

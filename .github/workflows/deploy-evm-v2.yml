@@ -1,8 +1,8 @@
 name: deploy-evm-v2
 
 # Safe v2, phase 2: TEST networks only (the scripts refuse real networks). Run by hand: Actions → deploy-evm-v2.
-#   deploy : tests, then deploys EcrinSafe and its two libraries where v2 isn't yet (or to one network, again), records
-#            them in app/deployments-evm-v2.js (the app doesn't read it yet) and publishes the source on the explorers.
+#   deploy : tests, then deploys EcrinSafe and its libraries where v2 isn't yet (or to one network, again), records
+#            them in app/deployments-evm-v2.js (the app opens new test Safes there) and publishes the source on the explorers.
 #   live   : one step of the live run on every network with v2 (see evm/scripts/v2-live.js); it also runs by itself
 #            every day until each network reports "complete".
 # Needs EVM_DEPLOYER_KEY (the testnet-only deployer, never the mainnet one) and ETHERSCAN_API_KEY.
@@ -15,7 +15,7 @@ on:
         options: [deploy, live, record]
         default: deploy
       record:
-        description: 'For record: "network:deployTx:wotsAddress:safeStakeAddress" entries, space-separated'
+        description: 'For record: "network:deployTx:wotsAddress:safeStakeAddress:safeRulesAddress" entries, space-separated'
         required: false
       network:
         description: Where (all = every test network; recorded = a new version everywhere v2 already is)
@@ -84,10 +84,11 @@ jobs:
           [ -n "$ETHERSCAN_API_KEY" ] && [ -f /tmp/deployed ] || { echo "Skipping."; exit 0; }
           sleep 30
           for n in $(cat /tmp/deployed); do
-            node -e 'const t=require("fs").readFileSync("../app/deployments-evm-v2.js","utf8");const d=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))[process.argv[1]];require("fs").writeFileSync("/tmp/libs.js","module.exports="+JSON.stringify(d.libraries));console.log([d.address,d.libraries.Wots,d.libraries.SafeStake,...d.args].join(" "))' "$n" > /tmp/v
-            read addr wots stake a1 a2 a3 a4 < /tmp/v
+            node -e 'const t=require("fs").readFileSync("../app/deployments-evm-v2.js","utf8");const d=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))[process.argv[1]];require("fs").writeFileSync("/tmp/libs.js","module.exports="+JSON.stringify(d.libraries));console.log([d.address,d.libraries.Wots,d.libraries.SafeStake,d.libraries.SafeRules,...d.args].join(" "))' "$n" > /tmp/v
+            read addr wots stake rules a1 a2 a3 a4 < /tmp/v
             npx hardhat verify --network "$n" "$wots" || true
             npx hardhat verify --network "$n" "$stake" || true
+            npx hardhat verify --network "$n" "$rules" || true
             npx hardhat verify --network "$n" --libraries /tmp/libs.js "$addr" "$a1" "$a2" "$a3" "$a4" || echo "::warning::Couldn't verify on $n yet."
           done
       - name: Live run (one step per network)
@@ -110,8 +111,8 @@ jobs:
           ENTRIES: ${{ inputs.record }}
         run: |
           for e in $ENTRIES; do
-            IFS=: read n tx wots stake <<< "$e"
-            RECORD="$tx $wots $stake" npx hardhat run scripts/v2-record.js --network "$n" && echo "$n" >> /tmp/deployed
+            IFS=: read n tx wots stake rules <<< "$e"
+            RECORD="$tx $wots $stake $rules" npx hardhat run scripts/v2-record.js --network "$n" && echo "$n" >> /tmp/deployed
           done
       - name: Record the deployment
         if: always() && (env.MODE == 'deploy' || env.MODE == 'record')

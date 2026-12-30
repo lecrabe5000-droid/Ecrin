@@ -19,8 +19,7 @@ const OTHER_SEED = ethers.keccak256(ethers.toUtf8Bytes("someone else's seed"));
 async function setup() {
   const [owner, watcher, heir, thief, guardian, newWallet, dest, anyone, heirNew] = await ethers.getSigners();
   const wots = await (await ethers.getContractFactory("Wots")).deploy();
-  const stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-  const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } });
+  const F = await ethers.getContractFactory("EcrinSafe", { libraries: await require("./vault").v2Libs() });
   const safe = await F.deploy(ZERO, ZERO, ZERO, 0);
   const usdc = await (await ethers.getContractFactory("TestToken")).deploy("USDC", 0);
   await usdc.mint(owner.address, 1_000_000n);
@@ -539,8 +538,7 @@ describe("Safe v2: staked ETH follows the Safe", () => {
     const wst = await (await ethers.getContractFactory("MockWstETH")).deploy(await st.getAddress());
     const q = await (await ethers.getContractFactory("MockQueue")).deploy(await st.getAddress(), await wst.getAddress());
     const wots = await (await ethers.getContractFactory("Wots")).deploy();
-    const stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-    const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } });
+    const F = await ethers.getContractFactory("EcrinSafe", { libraries: await require("./vault").v2Libs() });
     const safe = await F.deploy(await st.getAddress(), await wst.getAddress(), await q.getAddress(), 500);
     await st.connect(other).submit(ZERO, { value: eth(100) });
     await safe.connect(owner).createVault(Gentle, ZERO, 0, { value: eth(10) });

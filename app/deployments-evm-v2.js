@@ -1,5 +1,5 @@
 // Safe v2 on test networks (phase 2), written by the deploy-evm-v2 workflow (evm/scripts/deploy-v2.js).
-// The app doesn't read this yet; v1 Safes stay in deployments-evm.js.
+// The app opens new test Safes on these (Testnet mode); v1 Safes stay in deployments-evm.js.
 export const DEPLOYED_V2 = {
   "sepolia": {
     "address": "0x365adDFDc2F3437291d2eeDa10709DbADbEf5123",

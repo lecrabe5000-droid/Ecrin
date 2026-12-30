@@ -10,8 +10,7 @@ const K = { SetWithdrawDelay: 0, SetRuleDelay: 1, SetDailyLimit: 2, SetLockedUnt
 const ch = (kind, value = 0, addr = ZERO) => ({ kind, value, addr });
 const S1 = ethers.id("one"), S2 = ethers.id("two"), HEIR = BigInt(90 * DAY) + (BigInt(90 * DAY) << 64n);
 async function deployV2() {
-  const wots = await (await ethers.getContractFactory("Wots")).deploy(), stake = await (await ethers.getContractFactory("SafeStake")).deploy();
-  return (await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await wots.getAddress(), SafeStake: await stake.getAddress() } })).deploy(ZERO, ZERO, ZERO, 0);
+  return require("./vault").deployV2();
 }
 let v, owner, guardian, thief, out, fresh, heir;
 const last = async (o = owner) => (await v.getVault(o.address)).changes.at(-1);

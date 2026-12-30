@@ -8,13 +8,12 @@ const { pathToFileURL } = require("url");
 const DAY = 86400;
 
 describe("app/evm.js client on Safe v2", () => {
-  let mod, owner, watcher, heir, bank, me, wc, hc;
+  let mod, owner, watcher, heir, bank, me, wc, hc, safe;
   before(async () => {
     mod = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "evm.js")).href);
     [owner, watcher, heir, bank] = await ethers.getSigners();
-    const lib = async (n) => (await (await ethers.getContractFactory(n)).deploy()).getAddress();
-    const F = await ethers.getContractFactory("EcrinSafe", { libraries: { Wots: await lib("Wots"), SafeStake: await lib("SafeStake") } });
-    const address = await (await F.deploy(ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress, 0)).getAddress();
+    safe = await require("./vault").deployV2();
+    const address = await safe.getAddress();
     const EVM = { chainId: 31337, address, v2: true };
     const mk = (s) => mod.createEvmClient({ ethers, EVM, readProvider: ethers.provider, getSigner: async () => s });
     me = mk(owner); wc = mk(watcher); hc = mk(heir);
