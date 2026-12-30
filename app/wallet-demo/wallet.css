@@ -7648,3 +7648,11 @@ html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) .th-o[aria-checked="true"
 #panel { --scm-bg: #08090c; } html[data-skin="ecrin"] #panel { --scm-bg: #070d33; } html[data-theme="light"] #panel { --scm-bg: #f4f6fa; }
 html:root[data-theme]:not([data-fp-dash="1"]) #panel .pane > .scm-f:not(#z):not(#y) { z-index: 4; margin: 14px -18px 0 !important; padding: 26px 18px calc(14px + env(safe-area-inset-bottom, 0px)) !important; background: linear-gradient(to bottom, transparent, var(--scm-bg) 24px) !important; }
 @media (max-height: 700px) { #panel .scm-f:has([data-act="close"]) { grid-template-columns: minmax(0, .62fr) minmax(0, 1fr) !important; } }
+/* 0.30.234: the green check in a notice: the pill lands, the check is drawn, the diamond gives a small beat and its outline opens once */
+#ntf .nt .nt-d.d-ok .nt-ck { animation: nt-ck2 .44s .2s cubic-bezier(.3, .7, .2, 1) backwards; }
+#ntf .nt .nt-d.d-ok { animation: nt-beat .52s .34s cubic-bezier(.3, .7, .2, 1) backwards; }
+#ntf .nt .nt-d.d-ok .nt-w { stroke: var(--nt-ok); stroke-dasharray: none; transform-box: fill-box; transform-origin: center; animation: nt-open .62s .42s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes nt-ck2 { from { stroke-dashoffset: 100; opacity: 0; } 12% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes nt-beat { 0% { transform: scale(1); } 42% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes nt-open { 0% { opacity: 0; transform: scale(1); } 25% { opacity: .75; } 100% { opacity: 0; transform: scale(1.42); } }
+@media (prefers-reduced-motion: reduce) { #ntf .nt .nt-d.d-ok, #ntf .nt .nt-d.d-ok :is(.nt-ck, .nt-w) { animation: none; } }
