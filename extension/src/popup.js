@@ -3453,8 +3453,8 @@ function goBack() {
   // A transaction on its way: its X (and Android's back) closes the sheet, as it promises. It keeps going in the
   // background, and a small notice follows it until it lands. Sheets without an X (a step that must finish here) stay.
   if (P.step === "sending") { if (!P.mo) return; closePanel(); txNote(P); return; }
-  if (P.p === "earn" && P.step === "done") { P.step = "form"; P.mo = null; P.mode = "home"; P.st = undefined; return renderPanel(); }
-  if (P.p === "earn" && (P.mode === "stake" || P.mode === "unstake")) { P.mode = "home"; P.amount = ""; P.pct = null; return renderPanel(); }
+  if (P.p === "earn" && P.step === "done") { Object.assign(P, { step: "form", mo: null, mode: "home", got: null, seal: false, sealDone: false, sealing: false, sig: null, amount: "", famt: "", pct: null }); loadAll(); return renderPanel(); }
+  if (P.p === "earn" && (P.mode === "stake" || P.mode === "unstake")) { P.mode = "home"; P.amount = P.famt = ""; P.pct = null; return renderPanel(); }
   if (P.p === "bridge" && P.pick) return actions["br-pick-close"]();
   if (P.picking) return actions["pick-close"]();
   if (P.p === "bridge" && P.step === "review") { P.step = "form"; return renderPanel(); }
@@ -3470,7 +3470,7 @@ function goBack() {
   if (prev) {
     const wasDone = P.step === "done";
     S.panel = prev; if (prev.step === "done") prev.step = "form"; prev.snap = null; S.pgDir = S.pgSwiped ? null : "out";
-    if (prev.p === "earn") { prev.st = undefined; prev.mode = prev.mode === "stake" || prev.mode === "unstake" ? "home" : prev.mode; }
+    if (prev.p === "earn") { prev.got = null; prev.mode = prev.mode === "stake" || prev.mode === "unstake" ? "home" : prev.mode; }
     if (wasDone || ["all", "vault", "rules"].includes(prev.p)) loadAll();
     if (S.earnNet != null && prev.p !== "earn" && !S.pstack.some((x) => x.p === "earn")) earnLeave();
     renderPanel();
@@ -4572,6 +4572,29 @@ const SUGGEST_USD = 500;
 const suggestMax = () => { const n = SUGGEST_USD * curRate(), d = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return { usd: SUGGEST_USD, txt: money0((Math.round(n / d) * d) / curRate(), { maximumFractionDigits: 0 }) }; };
 const pastSuggest = (usd) => { if (!(usd > 0)) return false; const s = worth().sav; return (isFinite(s) ? s : 0) + usd > SUGGEST_USD; };
 const suggestNote = (usd) => (pastSuggest(usd) ? `<p class="mv-note mv-sug">${I.shield}<span><span>We suggest keeping up to</span> <b data-notr>${suggestMax().txt}</b> <span>in your Safe until the code is audited.</span></span></p>` : "");
+/* ---- the two cards shared by Protect, Withdraw and Stake: what you take from on top, where it goes below */
+/** A few words in the wallet's language, already translated (never touched again by the translator). */
+const T2 = (en, fr) => `<span data-notr>${S.lang === "fr" ? fr : en}</span>`;
+const MX_ARW = `<i class="mx-g" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></i>`;
+/** The top card: a label and what's available, then the coin, the amount and its value in the other unit (tap to type in it). */
+function mxFrom(P, a, units, { lead, max, bad = "", tok }) {
+  const v = numShow(amtShown(P, a)), fi = inFiat(P, a), code = fi ? `<i>${curCode()}</i>` : "", n = Math.max(1, v.length) + (fi ? 2.6 : 0);
+  const other = units ? amtOther(P, a, units) : fi ? `0 ${A(a).unit}` : usdOf(1, a) != null ? money(0) : "";
+  const sw = other ? (fiatOk(a) ? `<button class="mx-f" data-act="fx-sw" aria-label="${fi ? `Type in ${A(a).unit}` : `Type in ${curCode()}`}"><span data-notr>${esc(other)}</span><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>` : `<span class="mx-f"><span data-notr>${esc(other)}</span></span>`) : "";
+  return `<section class="mx-c${bad ? " bad" : ""}"><div class="mx-t">${lead}<span class="mx-av" data-notr><b>${mask(amt(Math.max(0, max), a))}</b> ${S.lang === "fr" ? "disponible" : "available"}</span></div>
+    <div class="mx-m">${tok}<div class="mx-n" style="--n:${n}"><div>${globalThis.ECRIN_WEB ? `<b class="${v ? "" : "z"}" data-notr>${esc(v || "0")}</b>` : `<input data-amount inputmode="decimal" placeholder="0" aria-label="Amount" value="${esc(v)}" autocomplete="off" autofocus/>`}${code}</div>${sw}</div></div>${bad ? `<p class="mx-bad" role="alert">${bad}</p>` : ""}</section>`;
+}
+const mxTok = (ic, unit, net, act) => (act ? `<button class="mx-k" ${act}>` : `<span class="mx-k">`) + `${ic}<span><b data-notr>${esc(unit)}${act ? I.chev : ""}</b><small data-notr>${esc(net)}</small></span>` + (act ? "</button>" : "</span>");
+/** Your own Safe card, holding what it will hold once this is done. */
+function mxSafe(a, before, add) {
+  const after = before + add, usd = usdOf(after, a), c = CARDS[S.card], u = esc(A(a).unit);
+  return `<section class="mx-s crd${cardLight(S.card) ? " lt" : ""}${c.img ? " im" : ""}" style="${cardVars(S.card)}">${cardFace(S.card, "m")}<div class="mx-si"><p class="mx-sh">${DIA}<span>Your Safe</span>${add ? `<em data-notr>+${amt(add, a)} ${u}</em>` : ""}</p>
+    <b class="mx-sb" data-notr>${mask(amt(after, a))} <small>${u}</small></b><p class="mx-ss">${add ? T2("after protecting", "après le dépôt") : T2("in your Safe now", "dans votre Safe")}${usd != null ? `<span data-notr> · ${mask(money(usd))}</span>` : ""}</p></div></section>`;
+}
+/** The foot: 25 / 50 / Max, the keypad on a phone, then the slide (blue only once it can act). */
+const mxSlide = (act, ok, on, off, ic, say) => `<div class="slide${ok ? "" : " off"}" data-slide="${act}"><span class="sl-t">${ok ? on : off}</span><i class="sl-k">${ic}</i></div><button class="sr-only" data-act="${act}" ${ok ? "" : "disabled"}>${say}</button>`;
+const mxFoot = (P, end) => `<div class="pfoot mv-foot kp-foot">${`<div class="pcts kp-pcts">${pctBtns(P)}</div>`}${globalThis.ECRIN_WEB ? kpHTML() : ""}${end}</div>`;
+const mxNote = (ic, html, cls = "") => `<p class="mx-p${cls}">${ic}<span>${html}</span></p>`;
 function moveView() {
   // (a Safe you already have can be withdrawn from as is; putting more in asks for early access first)
   if (noSafeHere() || (S.panel.p === "protect" && !netKeys().some(safeOn))) return safeSoonView(S.panel.p === "protect" ? "Protect" : "Withdraw");
@@ -4597,30 +4620,27 @@ function moveView() {
   const overMax = tok ? xr > tokMaxRaw(P) : units > max, valid = units > 0 && (tok ? xr > 0n : true) && !overMax && !overLim;
   if (!isIn && P.step === "to") return wdToView(P);
   if (!isIn && P.step === "review" && valid) return wdReviewView(P, { units, main, a });
-  // Rail + keypad: where the money goes, how much, what each side holds after, then slide to confirm.
   const walN = isTokA(a) ? Number(tokWalletRaw(a)) : S.bal?.[a] || 0; // the Wallet's side, in base units (display)
-  const bal = isIn ? walN : (tv?.balance || 0), other = isIn ? (tv?.balance || 0) : walN, u = esc(A(a).unit);
-  const f = max ? Math.min(1, units / max) : 0, usd = usdOf(units, a);
+  const u = esc(A(a).unit), usd = usdOf(units, a), N = NETS[S.net], put = valid ? units : 0;
   const arrive = new Date(Math.max(Date.now() + main.withdrawDelay * 1000, (main.lockedUntil || 0) * 1000));
-  const when = arrive.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const side = (k, name, b, after, ic) => `<div class="rt rt-${k}"><span class="rt-ic">${ic}</span><span class="rt-n">${name}</span><b>${mask(amt(Math.max(0, after), a))}</b><small>${units && valid ? `was ${mask(amt(b, a))}` : u}</small></div>`;
-  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"], pad = !!globalThis.ECRIN_WEB; // phone: our keypad; desktop: type
-  return `${phead(isIn ? "Protect" : "Withdraw")}
-  <div class="mv2 ${isIn ? "in" : "out"}">
-    <div class="rail" style="--f:${f.toFixed(3)}">
-      ${side("from", isIn ? "Wallet" : "Safe", bal, bal - (valid ? units : 0), isIn ? I.card : I.lock)}
-      <div class="rl"><i class="rl-t"></i><i class="rl-f"></i><i class="rl-d"></i></div>
-      ${side("to", isIn ? "Safe" : "Wallet", other, other + (valid ? units : 0), isIn ? I.lock : I.card)}
-    </div>
-    <div class="mv-src">${fromRow()}</div>
-    ${isIn ? "" : `<div class="mv-dst" role="radiogroup" aria-label="Withdraw to"><button role="radio" aria-checked="${!P.dest}" class="${P.dest ? "" : "on"}" data-act="wd-mine">${P.dest ? "" : I.check}<span>Your Wallet</span></button><button role="radio" aria-checked="${!!P.dest}" class="${P.dest ? "on" : ""}" data-act="wd-to">${P.dest ? I.check : ""}<span>Another address</span></button><p data-notr>${P.dest ? "" : `${esc(acNm(curAcct().name))} · `}<span class="mono">${esc(short(P.dest || String(e?.address || "")))}</span> · ${esc(nfull(NETS[S.net]))}</p></div>`}
-    <div class="mv-amt${overMax || overLim ? " over" : ""}">${pad ? `<b>${esc(numShow(amtShown(P, a) || "0"))}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(numShow(amtShown(P, a)))}" autocomplete="off" autofocus style="width:${Math.max(1, (amtShown(P, a) || "0").length) + 0.6}ch"/>`}<span>${amtUnit(P, a)}</span></div>
-    <div class="mv-sub">${overMax ? `<span class="bad">More than ${isIn ? "your Wallet has" : "can leave right now"}</span>` : overLim ? `<span class="bad">Over your daily limit of ${amt(lim, a)} ${u}</span>` : units && (usd != null || inFiat(P, a)) ? amtOther(P, a, units) : `${mask(amt(max, a))} ${u} available${usdOf(max, a) != null && !A(a).stable && max ? ` · ≈ ${mask(money(usdOf(max, a)))}` : ""}`}</div>
-    ${fiatSw(P, a)}${feeNote(a)}${isIn ? issuerNote(a) : ""}${isIn && !v ? `<p class="mv-note first">${I.shield}<span>First time on ${NETS[S.net].name}: your Safe opens here as part of this deposit, with the same rules.</span></p>` : ""}
-    ${pad ? "" : `<div class="mv-pcts">${pctBtns(P)}</div>`}
-    <p class="mv-note">${isIn ? `${I.lock}<span>Withdrawals wait <b>${delay(main.withdrawDelay)}</b>, and you can cancel them.</span>` : (main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? `${I.lock}<span>Your Safe is frozen until <b>${new Date(main.lockedUntil * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>, so this ${isCo(S.net) ? "arrives" : "can be released"} <b>${when}</b><small class="mv-sub">${isCo(S.net) ? "You can cancel any time before" : "You can cancel until it's released"}</small></span>` : isCo(S.net) ? `${I.clock}<span>Arrives <b>${when}</b>. You can cancel any time before.</span>` : `${I.clock}<span>Can be released <b>${when}</b>. You can cancel until it's released.</span>`)}</p>${isIn && valid ? suggestNote(usd) : ""}
-    <div class="pfoot mv-foot${pad && P.step !== "sending" ? " kp-foot" : ""}">${pad && P.step !== "sending" ? `<div class="pcts kp-pcts">${pctBtns(P)}</div>${kpHTML()}` : ""}${P.step === "sending" ? hold(isIn ? "Protecting…" : "Starting…", true) : (isIn ? `<div class="slide${valid ? "" : " off"}" data-slide="do-protect"><span class="sl-t">Slide to lock in your Safe</span><i class="sl-k">${I.lock}</i></div>
-      <button class="sr-only" data-act="do-protect" ${valid ? "" : "disabled"}>Move to Safe</button>` : `<button class="btn primary xl" data-act="do-withdraw" ${valid ? "" : "disabled"}>Review</button>`)}</div>
+  const dt = (d) => `<b data-notr>${d.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>`, when = dt(arrive);
+  const bad = overMax ? `More than ${isIn ? "your Wallet has" : "can leave right now"}` : overLim ? `Over your daily limit of ${amt(lim, a)} ${u}` : "";
+  const top = mxFrom(P, a, units, { lead: `<span>${isIn ? T2("From your Wallet", "De votre Wallet") : T2("From your Safe", "De votre Safe")}</span>`, max, bad, tok: mxTok(coinOn(a), unitOfA(a), nfull(N), 'data-act="pick-coin"') });
+  if (isIn) return `${phead("Protect")}
+  <div class="mx">
+    ${top}${MX_ARW}${mxSafe(a, tv?.balance || 0, put)}
+    <div class="mx-ps">${mxNote(I.lock, S.lang === "fr" ? `<span data-notr>Pour le sortir, vous attendez <b>${delay(main.withdrawDelay).replace("day", "jour")}</b>. Vous pouvez annuler pendant ce temps.</span>` : `<span data-notr>To take it out, you wait <b>${delay(main.withdrawDelay)}</b>. You can cancel during that time.</span>`)}
+    ${v ? "" : mxNote(I.shield, `First time on ${N.name}: your Safe opens here as part of this deposit, with the same rules.`)}${valid ? suggestNote(usd) : ""}${feeNote(a)}${issuerNote(a)}</div>
+    ${mxFoot(P, mxSlide("do-protect", valid, `<span data-notr>${S.lang === "fr" ? "Glissez pour protéger" : "Slide to protect"} ${amt(units, a)}\u00a0${u}</span>`, units ? T2("Slide to protect", "Glissez pour protéger") : T2("Enter an amount", "Entrez un montant"), I.lock, "Move to Safe"))}
+  </div>`;
+  const to = String(P.dest || e?.address || ""), nm = P.dest ? nameFor(S.net, P.dest) : acNm(curAcct().name);
+  return `${phead("Withdraw")}
+  <div class="mx out">
+    ${top}${MX_ARW}
+    <section class="mx-c mx-to"><div class="mx-t"><div class="mx-seg" role="radiogroup" aria-label="Withdraw to"><button role="radio" aria-checked="${!P.dest}" data-act="wd-mine">${T2("Your Wallet", "Votre Wallet")}</button><button role="radio" aria-checked="${!!P.dest}" data-act="wd-to">Another address</button></div></div>
+      <div class="mx-m"><span class="mx-w"><b data-notr>${esc(nm || short(to))}</b><small data-notr>${nm ? `${esc(short(to))} · ` : ""}${esc(nfull(N))}</small></span>${P.dest ? "" : `<span class="mx-a"><b data-notr>${mask(amt(walN + put, a))} ${u}</b><small>${put ? T2("after it arrives", "une fois arrivé") : T2("in it now", "dedans maintenant")}</small></span>`}</div></section>
+    <div class="mx-ps">${main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? mxNote(I.lock, `Your Safe is frozen until ${dt(new Date(main.lockedUntil * 1000))}, so this ${isCo(S.net) ? "arrives" : "can be released"} ${when}. <span>${isCo(S.net) ? "You can cancel any time before." : "You can cancel until it's released."}</span>`) : mxNote(I.clock, isCo(S.net) ? `Arrives ${when}. You can cancel any time before.` : `Can be released ${when}. You can cancel until it's released.`)}${feeNote(a)}</div>
+    ${mxFoot(P, `<button class="btn primary xl" data-act="do-withdraw" ${valid ? "" : "disabled"}>Review</button>`)}
   </div>`;
 }
 /* ------------------------------------------------------------------ one Safe, every network
@@ -6460,7 +6480,7 @@ const actions = {
   "snd-activity": () => ntActivity(),
   "snd-receipt": () => { S.panel.step = "receipt"; renderPanel(); },
   "snd-edit": () => { const P = S.panel; P.step = "review"; P.err = null; P.broadcast = false; P.sig = null; renderPanel(); }, // everything you entered is kept
-  "pr-view": () => { const P = S.panel; S.panel = null; S.pstack = []; openPanel("vault"); void P; },
+  "pr-view": () => { if (S.earnNet != null) earnLeave(); S.panel = null; S.pstack = []; openPanel("vault"); },
   "pr-activity": () => ntActivity(),
   "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; S.allWait = new Set(netKeys()); S.allSlow = new Set(); render(); refresh(); loadAll(); if (S.panel) renderPanel(); }, // (the Safe page shows it's loading again at once)
   asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); softPanel(); },
@@ -6660,21 +6680,21 @@ const actions = {
   },
   "ramp-hide": async (el) => { const r = (S.ramp || []).find((x) => x.ext === el.dataset.ext); if (r) r.status = "hidden-completed"; await local.set({ ramp: S.ramp }); render(); },
   "earn-open": (el) => { earnKeep(); openPanel("earn", { k: el.dataset.n }); },
-  "earn-net": async (el) => { const P = S.panel, k = el.dataset.n; if (k === S.net) return; P.k = k; P.st = undefined; renderPanel(); await useNet(k); P.st = undefined; loadEarn(true); },
-  "earn-stake": async () => { const P = S.panel; P.mode = "stake"; P.amount = ""; P.pct = null; P.asset = "native";
-    P.reserve = await (await eng()).reserve("native"); P.src = sendMaxProtect() > 0 && !(P.v?.main?.available > sendMaxProtect()) ? "wallet" : "safe"; renderPanel(); },
-  "earn-src": (el) => { const P = S.panel; P.src = el.dataset.v === "safe" ? "safe" : "wallet"; P.amount = ""; P.pct = null; patchPanel(); },
-  "earn-unstake": (el) => { const P = S.panel; if (!el.dataset.id) return; P.mode = "unstake"; P.id = el.dataset.id; renderPanel(); },
-  "do-stake": () => { const P = S.panel, units = parseAmt(P.amount, "native"), from = P.src || "safe"; if (!units || units > stakeMax(P)) return;
-    P.kind = "stake"; P.sent = units;
+  "earn-home": () => { const P = S.panel; P.mode = "home"; P.amount = P.famt = ""; P.pct = null; renderPanel(); },
+  "earn-stake": async (el) => { const P = S.panel; if (!await earnTo(el.dataset.n || S.net)) return; P.amount = P.famt = ""; P.pct = null;
+    const res = await (await eng()).reserve("native"); if (S.panel !== P) return; P.reserve = res; const w = depOff(S.net) ? 0 : sendMaxProtect(); P.src = w > 0 && !(P.v?.main?.available > w) ? "wallet" : "safe"; P.mode = "stake"; renderPanel(); },
+  "earn-src": (el) => { const P = S.panel; P.src = el.dataset.v === "safe" ? "safe" : "wallet"; P.amount = P.famt = ""; P.pct = null; patchPanel(); },
+  "earn-unstake": async (el) => { const P = S.panel, id = el.dataset.id; if (!id || !await earnTo(el.dataset.n || S.net)) return; P.mode = "unstake"; P.id = id; renderPanel(); },
+  "do-stake": () => { const P = S.panel, units = parseAmt(P.amount, "native"), from = P.src || "safe"; if (!units || units > stakeMax(P) || (NETS[S.net].fam === "sui" && units < BASE)) return;
+    P.kind = "stake"; P.sent = units; P.from = from;
     txRun(async () => { const e = await eng();
       if (from === "wallet" && !S.vault && !P.v) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); }
-      return e.staking.stake(units, from); }, () => { P.mode = "home"; P.st = undefined; }, { t: "stake", a: "native", n: units }); },
+      return e.staking.stake(units, from); }, () => { P.mode = "home"; P.got = null; }, { t: "stake", a: "native", n: units }); },
   "do-unstake": () => { const P = S.panel, x = (P.st?.items || []).find((y) => String(y.id) === String(P.id)); if (!x) return;
-    P.kind = "unstake"; P.sent = x.amount; txRun(async () => (await eng()).staking.unstake(x), () => { P.mode = "home"; P.st = undefined; }, { t: "unstake", a: "native", n: x.amount }); },
-  "earn-reclaim": (el) => { const P = S.panel, x = (P.st?.items || []).find((y) => String(y.id) === el.dataset.id); if (!x) return;
-    const to = el.dataset.to === "wallet" ? "wallet" : "safe"; P.kind = to === "wallet" ? "reclaimW" : "reclaim"; P.sent = x.amount;
-    txRun(async () => (await eng()).staking.reclaim(x, to), () => { P.mode = "home"; P.st = undefined; }, { t: to === "wallet" ? "withdraw" : "reclaim", a: "native", n: x.amount }); },
+    P.kind = "unstake"; P.sent = x.amount; txRun(async () => (await eng()).staking.unstake(x), () => { P.mode = "home"; P.got = null; }, { t: "unstake", a: "native", n: x.amount }); },
+  "earn-reclaim": async (el) => { const P = S.panel, id = el.dataset.id, dest = el.dataset.to; if (!await earnTo(el.dataset.n || S.net)) return; const x = (P.st?.items || []).find((y) => String(y.id) === id); if (!x) return;
+    const to = dest === "wallet" ? "wallet" : "safe"; P.kind = to === "wallet" ? "reclaimW" : "reclaim"; P.sent = x.amount;
+    txRun(async () => (await eng()).staking.reclaim(x, to), () => { P.mode = "home"; P.got = null; }, { t: to === "wallet" ? "withdraw" : "reclaim", a: "native", n: x.amount }); },
   // The Safe screen: a withdrawal's details and a rule's explanation open in place (nothing is redrawn)
   "vt-rec": (el) => { const c = el.closest(".vt-rec"), on = c.classList.toggle("open"); (S.vtOpen ||= {})[el.dataset.k] = on; el.setAttribute("aria-expanded", on); c.querySelector(".vt-det").toggleAttribute("inert", !on); },
   "vt-tile": (el) => { S.vtTile = S.vtTile === el.dataset.k ? null : el.dataset.k; haptic("select"); patchPanel(); },
@@ -7838,28 +7858,30 @@ async function swapSearch(q) {
 // Lido's wstETH held by the Safe contract. Unstaked money can only come back into the Safe.
 // Real money stakes only with early access on (Settings → Mainnet or Testnet), like the Safe itself on mainnet.
 const stakeable = (k) => (!!NETS[k]?.staking && (!NETS[k].real || !!S.earlySafe)) || (!!globalThis.ECRIN_DEMO && (k === "sol" || k === "hoodi"));
-/** How each network stakes: its name, how long unstaking takes, and Ecrin's share of the rewards (from the contract). */
-const STAKE_KIND = { evm: ["Staked with Lido", "1–5 days"], sol: ["Native Solana staking", "2–3 days"], sui: ["Native Sui staking", "right away"] };
-const stakeFeeLine = (st) => (st?.feePct ? `Ecrin keeps ${st.feePct}% of the rewards, never what you stake` : "no Ecrin fee");
 const stakeNets = () => netKeys().filter(stakeable);
-const ST_TXT = { activating: ["Starting", "Earns from the next epoch"], active: ["Earning", "Rewards add up every few days"], cooling: ["Unstaking", "Coming back to your Safe"], ready: ["Unstaked", "Ready to use"] };
-/** Loads (or reloads) the stakes for the Earn screen, moving to a network that has staking first. */
-async function loadEarn(force) {
-  const P = S.panel; if (!P || P.p !== "earn" || (P.loading && !force)) return;
-  const nets = stakeNets(); if (!nets.length) return;
-  P.loading = true;
-  try {
-    const want = P.k && nets.includes(P.k) ? P.k : stakeable(S.net) ? S.net : nets[0];
-    if (want !== S.net) await useNet(want);
-    const e = await eng(); P.k = S.net;
-    const [st, v] = await Promise.all([e.staking ? e.staking.fetch() : null, e.vault().catch(() => null)]);
-    if (S.panel !== P) return;
-    P.st = st; P.v = v; P.err = null; if (st) (S.stakes ||= {})[S.net] = st;
-  } catch (err) { if (S.panel === P) P.err = errText(err); }
-  finally { P.loading = false; }
-  if (S.panel === P && P.step !== "sending") (P.mode === "stake" ? patchPanel() : renderPanel());
-  // Countdowns and rewards move: refresh every 20 s while the screen is open (5 s in the demo, where time runs fast).
-  clearTimeout(S.earnT); S.earnT = setTimeout(() => { if (S.panel === P && P.mode !== "stake" && P.step !== "sending") loadEarn(); }, globalThis.ECRIN_DEMO ? 5000 : 20000);
+/** Reads what's staked on every network that stakes. Each card shows the moment its network answers. */
+const earnIdle = (P) => S.panel === P && (!P.mode || P.mode === "home") && P.step !== "sending" && P.step !== "done";
+async function loadEarn() {
+  const P = S.panel; if (!P || P.p !== "earn" || P.loading) return;
+  const nets = stakeNets(), at = ACCT; if (!nets.length) return;
+  P.loading = true; const { dev } = await local.get("dev");
+  await Promise.all(nets.map(async (k) => {
+    try { const e = k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: k, dev: dev || {} }), st = e.staking ? await e.staking.fetch() : null;
+      if (ACCT !== at) return; if (st) (S.stakes ||= {})[k] = st; (P.got ||= {})[k] = 1; }
+    catch (err) { console.warn("stakes", k, err); (P.got ||= {})[k] = 2; }
+    if (earnIdle(P)) patchPanel();
+  }));
+  P.loading = false;
+  // Countdowns and rewards move: refresh every 20 s while the page is open (5 s in the demo, where time runs fast).
+  clearTimeout(S.earnT); S.earnT = setTimeout(() => { if (earnIdle(P)) loadEarn(); }, globalThis.ECRIN_DEMO ? 5000 : 20000);
+}
+/** Moves to a network before staking or unstaking there, with its fresh balance and Safe. False when the page changed meanwhile. */
+async function earnTo(k) {
+  const P = S.panel; if (P.busyK) return false;
+  try { if (k !== S.net || !ENG || !S.bal) { P.busyK = k; patchPanel(); if (k !== S.net) await useNet(k); else { await eng(); if (!S.bal) await refresh(); } } }
+  catch (err) { toast(errText(err), "err"); return false; } finally { P.busyK = null; if (S.panel === P && S.net !== k) patchPanel(); }
+  if (S.panel !== P || S.net !== k) return false;
+  P.k = k; P.asset = "native"; P.st = S.stakes?.[k] || null; P.v = S.vault || null; return true;
 }
 /** Home: everything you have staked, on every network, in one place. Tap a row to manage it in Earn. */
 /** Keeps Home's Staked section current (status, rewards): at most every 20 s while Home is open. */
@@ -7888,133 +7910,105 @@ function stakedCard() {
         <span class="stk-rv"><b>${mask(money(usd(k, x.amount)))}</b>${x.rewards ? `<small class="pos">+${mask(fmt(k, x.rewards))}</small>` : `<small>&nbsp;</small>`}</span></button>`; }).join("")}
   </section>`;
 }
+/** How each kind of staking works, in the person's terms: the rate, when it starts, how long unstaking takes. */
+const SK = { sol: { u: "SOL", name: "Solana", rate: STAKE_APY, apy: STAKE_APY_TEXT, on: ["1–2 days", "1 à 2 jours"], off: ["2–3 days", "2 à 3 jours"], fee: 8 }, evm: { u: "ETH", name: "Ethereum", rate: 0.03, apy: "3%", on: ["right away", "tout de suite"], off: ["1–5 days", "1 à 5 jours"], fee: 5 }, sui: { u: "SUI", name: "Sui", rate: 0.03, apy: "3%", on: ["within a day", "d'ici un jour"], off: ["right away", "tout de suite"], fee: 8 } };
+const skOf = (k) => SK[NETS[k]?.fam] || SK.sol, skT = (x) => T2(x[0], x[1]), skApy = (K) => (S.lang === "fr" ? K.apy.replace("%", " %") : K.apy);
+/** Ecrin's share of the rewards, in %: what the contract says, or the most it takes when nothing's been staked there yet. */
+const skFee = (K, st) => (st?.feePct != null ? st.feePct : st?.open ? 0 : K.fee);
+/** What an amount could earn in a year, after Ecrin's share. An estimate, and always said as one. */
+const skYear = (K, st, units) => units * K.rate * (1 - skFee(K, st) / 100);
+const skN = (v) => { const x = v / BASE; return x.toLocaleString(numLoc(), { maximumFractionDigits: x >= 100 ? 2 : x >= 1 ? 3 : 5 }); };
+const skMoney = (n) => (Math.abs(n * curRate()) >= 10 ? money0(n, { maximumFractionDigits: 0 }) : money(n));
+const skPx = (k) => S.prices[NETS[k].cg]?.usd;
+const skCurve = (id) => `<svg class="sg-cv" viewBox="0 0 361 66" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sgc${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M0 50C120 41 240 29 361 14V66H0Z" fill="url(#sgc${id})"/><path d="M0 50C120 41 240 29 361 14" fill="none" stroke="#fff" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`;
+const skMark = (c) => `<span class="sg-wm" aria-hidden="true">${coin(c)}</span>`;
+const skRate = (K) => `<b class="sg-r" data-notr>${skApy(K)}<small>${S.lang === "fr" ? "par an" : "a year"}</small></b>`;
+/** Mainnet before the audit (or nothing to stake on yet): what's coming, with nothing to tap that wouldn't work. */
 function earnSoonView() {
-  const main = isMain();
-  return `${phead("Earn")}
-    <div class="soon-row"><span class="soon">${main ? "After the audit" : "Coming soon"}</span></div>
-    <div class="ern ern-soon">
-      <div class="ern-stage">${earnGem(0, true)}<div class="ern-mid"><span class="ern-ic">${I.spark}</span><span class="lbl">Earn</span><b class="ern-big">${STAKE_APY_TEXT}</b><small>a year on SOL</small><small class="ern-est">estimate</small></div></div>
-      <div class="ap-card ern-how">
-        <div class="ap-li">${I.lock}<span>Your money stays inside your Safe while it earns. Every delay still applies.</span></div>
-        <div class="ap-li">${I.spark}<span>Native Solana and Sui staking, and Ethereum staking through Lido. Rates change; nothing is guaranteed.</span></div>
-        <div class="ap-li">${I.shield}<span>Ecrin keeps a small share of the rewards (8%, 5% on ETH), never what you stake.</span></div>
-      </div>
-      <p class="fine pad">${main ? "Staking on Mainnet opens after Ecrin's independent security audit." : "Staking opens on test networks with the next update."}</p>
-    </div>`;
-}
-/** The Earn diamond: the outer edge fills with how much of the Safe is staked; a point of light circles while it earns. */
-function earnGem(f, idle) {
-  return `<svg class="ern-gem${idle ? " idle" : ""}" viewBox="0 0 260 260" aria-hidden="true">
-    <defs><linearGradient id="erg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8d3ff"/><stop offset=".5" stop-color="#5b7cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
-      <radialGradient id="erc" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#3d63ff" stop-opacity=".5"/><stop offset=".65" stop-color="#18205a" stop-opacity=".3"/><stop offset="1" stop-color="#0b0d1c" stop-opacity="0"/></radialGradient></defs>
-    <g transform="rotate(45 130 130)">
-      <rect class="eg-tk" x="30" y="30" width="200" height="200" rx="46" pathLength="100"/>
-      <rect class="eg-base" x="46" y="46" width="168" height="168" rx="38"/>
-      <rect class="eg-arc" x="46" y="46" width="168" height="168" rx="38" pathLength="100" style="--p:${Math.max(0, Math.min(100, f * 100)).toFixed(2)}"/>
-      <rect class="eg-run" x="46" y="46" width="168" height="168" rx="38" pathLength="100"/>
-      <rect class="eg-core" x="60" y="60" width="140" height="140" rx="30"/>
-    </g></svg>`;
-}
-function earnView() {
-  const nets = stakeNets();
-  if (!nets.length) return earnSoonView();
-  const P = S.panel;
-  if (P.step === "sending" || P.step === "done") return earnMotion(P);
-  if (P.st === undefined) { queueMicrotask(() => loadEarn()); return earnShell(nets, true); }
-  if (P.mode === "stake") return earnStakeView(P);
-  if (P.mode === "unstake") return earnUnstakeView(P);
-  return earnShell(nets);
-}
-function earnShell(nets, loading) {
-  const P = S.panel, N = NETS[S.net], st = P.st, e = ENG?.staking, unit = N.unit, lido = N.fam === "evm";
-  const px = S.prices[N.cg]?.usd, fiat = (u) => (px != null ? money((u / BASE) * px) : "");
-  const free = P.v?.main?.available || 0, wal = S.bal?.native || 0, staked = st?.staked || 0, items = st?.items || [];
-  const apy = (e?.apy || (lido ? "3%" : STAKE_APY_TEXT)).replace(/^about /, ""), rate = N.fam === "sol" ? STAKE_APY : 0.03, yr = (staked / BASE) * rate;
-  const earning = items.filter((x) => x.status === "active" || x.status === "activating"), out = items.filter((x) => x.status === "cooling" || x.status === "ready");
-  const status = !items.length ? null : earning.some((x) => x.status === "active") ? ["on", "Earning"] : earning.length ? ["wait", "Starting"] : ["wait", "Unstaking"];
-  const nets2 = nets.length > 1 ? `<div class="seg ern-nets">${nets.map((k) => `<button data-act="earn-net" data-n="${k}" aria-pressed="${k === S.net}">${coin(k, "sm")}${NETS[k].name}</button>`).join("")}</div>`
-    : `<span class="ern-chip">${coin(S.net, "sm")}${N.name} · ${N.net}</span>`;
-  const canStake = (free || wal) && (!st || st.room);
-  const unstakeable = earning.find((x) => x.wst || N.fam !== "evm");
-  const row = (x) => {
-    const [t] = ST_TXT[x.status] || ST_TXT.active, eta = x.eta > 0 ? (x.eta < 60 ? "<1m" : dur(x.eta)) : "";
-    const who = x.who && !/\s/.test(x.who) && x.who.length > 20 ? short(x.who) : x.who || "";
-    const right = x.status === "ready" ? `<span class="er-pill">Ready</span>` : x.status === "cooling" ? `<span class="er-when">${eta ? `back in ${eta}` : lido ? "in Lido's queue" : "this epoch"}</span>`
-      : (x.wst || N.fam !== "evm") && earning.length > 1 ? `<button class="er-link" data-act="earn-unstake" data-id="${esc(String(x.id))}">Unstake</button>` : "";
-    return `<article class="er2 s-${x.status}"><div class="er2-top"><b>${mask(amt(x.amount, "native"))} ${unit}</b>${right}</div>
-      <small class="er2-sub"><i class="er2-dot"></i>${t}${who ? ` · ${esc(who)}` : ""}${x.rewards ? ` · <em>+${amt(x.rewards, "native")}</em>` : ""}</small>
-      ${x.status === "ready" ? `<div class="er2-btns"><button class="btn" data-act="earn-reclaim" data-to="safe" data-id="${esc(String(x.id))}">Keep in Safe</button><button class="btn primary" data-act="earn-reclaim" data-to="wallet" data-id="${esc(String(x.id))}">To Wallet</button></div>` : ""}</article>`;
-  };
-  const line = staked ? `${st?.rewards ? `<em>+${amt(st.rewards, "native")} ${unit} earned</em> · ` : status && status[1] !== "Earning" ? `${status[1]} · ` : ""}~${apy} a year` : `${mask(amt(free + wal, "native"))} ${unit} available`;
-  return `${phead("Earn")}
-  <div class="ern ern3${loading ? " loading" : ""}">
-    ${nets.length > 1 ? nets2 : ""}
-    <section class="e3${out.length || earning.length > 1 ? " tight" : ""}">
-      ${coin(S.net, "e3-coin")}
-      <span class="e3-lbl">${staked || loading ? `<span>Staked</span>${status ? ` · <i class="${status[0]}">${status[1]}</i>` : ""}` : `Earn on ${unit}`}</span>
-      ${staked || loading ? `<b class="e3-amt${loading ? " sk" : ""}">${loading ? "&nbsp;" : `${mask(amt(staked, "native"))} <small>${unit}</small>`}</b><span class="e3-fiat">${staked ? mask(fiat(staked)) : "&nbsp;"}</span>`
-        : `<b class="e3-amt">~${apy}<small> a year</small></b><span class="e3-fiat">without it leaving your Safe</span>`}
-      <p class="e3-line">${loading ? "&nbsp;" : line}</p>
-    </section>
-    <div class="e3-acts${staked ? "" : " one"}"><button class="btn primary xl" data-act="earn-stake"${canStake ? "" : " disabled"}>${staked ? "Stake more" : `Stake ${unit}`}</button>
-      ${staked ? `<button class="btn xl" data-act="earn-unstake" data-id="${unstakeable ? esc(String(unstakeable.id)) : ""}"${unstakeable ? "" : " disabled"}>Unstake</button>` : ""}</div>
-    ${out.length || earning.length > 1 ? `<div class="er-list">${[...out, ...(earning.length > 1 ? earning : [])].map(row).join("")}</div>` : ""}
-    ${!canStake && !staked && !loading ? `<p class="e3-note">${N.faucet ? `Need ${unit}? <button class="link" data-act="faucet">Get free test ${unit}</button>` : `Receive some ${unit} first.`}</p>` : ""}
-    ${P.err ? `<p class="note bad-n">${I.shield}<span>${esc(P.err)}</span></p>` : ""}
-    <p class="e3-fine">${(STAKE_KIND[N.fam] || STAKE_KIND.sol)[0]} · stays in your Safe · unstaking ${(STAKE_KIND[N.fam] || STAKE_KIND.sol)[1]} · ${stakeFeeLine(st)}</p>
+  const main = isMain(), tag = main ? "After the audit" : "Coming soon";
+  return `${phead(T2("Staking", "Staking"))}
+  <div class="sg">
+    <h2 class="sg-h">${T2("Earn while protected", "Gagnez en toute protection")}</h2><p class="sg-l">${T2("Your coins earn rewards inside your Safe.", "Vos cryptos rapportent à l'intérieur de votre Safe.")}</p>
+    ${["sol", "eth", "sui"].map((c) => { const K = SK[c === "eth" ? "evm" : c]; return `<article class="sg-c ${c}">${skMark(c)}<div class="sg-t">${coin(c)}<b data-notr>${K.name}</b><em>${tag}</em></div><div class="sg-b"><div>${skRate(K)}<p>${T2("unstaking:", "retrait :")} ${skT(K.off)}</p></div></div></article>`; }).join("")}
+    <div class="mx-ps">${mxNote(I.shield, main ? "Staking on Mainnet opens after Ecrin's independent security audit." : "Staking opens on test networks with the next update.")}${mxNote(I.spark, `<span>${T2("Rates are estimates and change.", "Les taux sont des estimations et changent.")}</span> <span>Ecrin keeps a small share of the rewards (8%, 5% on ETH), never what you stake.</span>`)}</div>
   </div>`;
 }
-/** How much can be staked from each place: the Wallet (keeping the network fee back) or what's free in the Safe. */
-const stakeMax = (P) => (P.src === "wallet" ? sendMaxProtect() : P.v?.main?.available || 0);
+function earnView() {
+  const P = S.panel;
+  if (P.step === "sending" || P.step === "done") return earnMotion(P);
+  if (!stakeNets().length) return earnSoonView();
+  if (P.mode === "stake") return earnStakeView(P);
+  if (P.mode === "unstake") return earnUnstakeView(P);
+  if (!P.got && !P.loading) queueMicrotask(loadEarn);
+  return earnHome(P);
+}
+/** Staking's own page: what you have staked first, then a card for every coin you can stake. */
+function earnHome(P) {
+  const nets = stakeNets().map((k) => { const r = k === S.net && S.bal ? { b: S.bal, v: S.vault } : (S.all || []).map((x) => (x.ok ? x : x.last)).find((x) => x?.k === k); const st = S.stakes?.[k];
+    return { k, K: skOf(k), st, items: st?.items || [], known: !!r?.b, wait: !st && !P.got?.[k], free: (r?.v?.main?.available || 0) + (r?.b?.native || 0) }; });
+  const mine = nets.filter((x) => x.items.length), rest = nets.filter((x) => !x.items.length), priced = mine.every((x) => skPx(x.k) != null);
+  const tot = mine.reduce((t, x) => t + ((x.st.staked || 0) / BASE) * (skPx(x.k) || 0), 0), won = mine.reduce((t, x) => t + ((x.st.rewards || 0) / BASE) * (skPx(x.k) || 0), 0);
+  const head = mine.length && priced ? `<div class="sg-tot"><small>${T2("Staked in your Safe", "En staking dans votre Safe")}</small><b data-notr>${mask(fig(money(tot)))}</b>${won > 0 ? `<em data-notr>+${mask(money(won))} ${S.lang === "fr" ? "gagnés jusqu'ici" : "earned so far"}</em>` : ""}</div>`
+    : mine.length ? "" : `<h2 class="sg-h">${T2("Earn while protected", "Gagnez en toute protection")}</h2><p class="sg-l">${T2("Your coins earn rewards inside your Safe.", "Vos cryptos rapportent à l'intérieur de votre Safe.")}</p>`;
+  const busy = (x) => P.busyK === x.k, lock = P.busyK ? " disabled" : "";
+  const row = (x, y) => { const eta = y.eta > 0 ? (y.eta < 60 ? "<1m" : dur(y.eta)) : "", id = `data-n="${x.k}" data-id="${esc(String(y.id))}"${lock}`, lido = NETS[x.k].fam === "evm";
+    const sub = y.status === "ready" ? T2("Ready to collect", "Prêt à récupérer") : y.status === "cooling" ? `<span>Unstaking</span>${eta ? ` · <span>back in ${eta}</span>` : lido ? ` · ${T2("in Lido's queue", "dans la file de Lido")}` : ""}` : y.status === "activating" ? `<span>Starting</span>${eta ? ` · <span data-notr>${eta}</span>` : ""}` : "Earning";
+    return `<div class="sg-i ${y.status}"><div class="sg-il"><i></i><span><b data-notr>${mask(amtOn(y.amount, "native", x.k))} ${x.K.u}</b><small>${sub}</small></span>${["active", "activating"].includes(y.status) && (y.wst || !lido) ? `<button data-act="earn-unstake" ${id}>Unstake</button>` : ""}</div>${y.status === "ready" ? `<div class="sg-2"><button class="gh" data-act="earn-reclaim" data-to="wallet" ${id}>To Wallet</button><button data-act="earn-reclaim" data-to="safe" ${id}>Keep in Safe</button></div>` : ""}</div>`; };
+  const live = (x) => { const on = x.items.filter((y) => y.status === "active"), going = on.length ? on : x.items.filter((y) => y.status === "activating"), one = x.items.length === 1 && going.length === 1, y = one ? x.items[0] : null, can = x.free > 0 && x.st.room !== false;
+    const say = on.length ? ["on", "Earning"] : going.length ? ["", "Starting"] : x.items.some((z) => z.status === "ready") ? ["on", "Ready"] : ["", "Unstaking"], un = one && (y.wst || NETS[x.k].fam !== "evm");
+    const more = `<button data-act="earn-stake" data-n="${x.k}"${can && !lock ? "" : " disabled"}>${busy(x) ? T2("One moment…", "Un instant…") : "Stake more"}</button>`;
+    return `<article class="sg-c ${x.K.u.toLowerCase()} live">${skMark(x.K.u.toLowerCase())}<div class="sg-t">${coin(x.k)}<b data-notr>${esc(nname(NETS[x.k]))}</b><em class="${say[0]}"><i></i><span>${say[1]}</span></em></div>
+      <b class="sg-a" data-notr>${mask(amtOn(x.st.staked, "native", x.k))}<small>${x.K.u}</small></b><p class="sg-s" data-notr>${x.st.rewards > 0 ? `+${mask(amtOn(x.st.rewards, "native", x.k))} ${x.K.u} ${S.lang === "fr" ? "gagnés" : "earned"} · ` : ""}${going.length ? `${skApy(x.K)} ${S.lang === "fr" ? "par an" : "a year"}` : skPx(x.k) != null ? mask(money(((x.st.staked || 0) / BASE) * skPx(x.k))) : ""}</p>
+      ${one ? "" : `<div class="sg-is">${x.items.map((z) => row(x, z)).join("")}</div>`}${going.length && one ? skCurve(x.k) : ""}<div class="sg-2">${un ? `<button class="gh" data-act="earn-unstake" data-n="${x.k}" data-id="${esc(String(y.id))}"${lock}>Unstake</button>` : ""}${more}</div></article>`; };
+  const card = (x) => { const px = skPx(x.k), yr = (skYear(x.K, x.st, x.free) / BASE) * (px || 0), u = x.K.u, off = x.st && !x.st.open && x.st.room === false, can = x.free > 0 && !off;
+    const sub = x.wait || !x.known ? `<span class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>` : off ? T2("Not open on this Safe yet", "Pas encore ouvert sur ce Safe") : !x.free ? T2(`Receive ${u} to start`, `Recevez des ${u} pour commencer`)
+      : `<span data-notr>${px != null && !S.hide && yr * curRate() >= 0.01 ? `≈ ${skMoney(yr)} ${S.lang === "fr" ? "sur vos" : "on your"} ${skN(x.free)} ${u}` : `${mask(skN(x.free))} ${u} ${S.lang === "fr" ? "disponibles" : "available"}`}</span>`;
+    return `<article class="sg-c ${u.toLowerCase()}">${skMark(u.toLowerCase())}<div class="sg-t">${coin(x.k)}<b data-notr>${esc(nname(NETS[x.k]))}</b></div><div class="sg-b"><div>${skRate(x.K)}<p>${sub}</p></div>${can ? `<button data-act="earn-stake" data-n="${x.k}" aria-label="Stake ${u}"${lock || (x.wait ? " disabled" : "")}>${busy(x) ? T2("One moment…", "Un instant…") : T2("Stake", "Staker")}</button>` : ""}</div></article>`; };
+  return `${phead(T2("Staking", "Staking"))}
+  <div class="sg">${head}${mine.map(live).join("")}${mine.length && rest.length ? `<h3 class="sg-h3">${T2("Your other coins", "Vos autres cryptos")}</h3>` : ""}${rest.map(card).join("")}
+    <div class="mx-ps">${mxNote(I.shield, T2("Unstake when you want. Rates are estimates and change. Code not audited.", "Retirez du staking quand vous voulez. Les taux sont des estimations et changent. Code non audité."))}</div>
+  </div>`;
+}
+/** How much can be staked from each place: the Wallet (keeping the network fee back) or what's free in the Safe. From the
+ *  Wallet it goes through your Safe, so not while that network's deposits are paused. */
+const stakeMax = (P) => (P.src === "wallet" ? (depOff(S.net) ? 0 : sendMaxProtect()) : P.v?.main?.available || 0);
 function earnStakeView(P) {
-  const N = NETS[S.net], u = N.unit, max = stakeMax(P), units = parseAmt(P.amount, "native"), valid = units > 0 && units <= max;
-  const usd = usdOf(units, "native"), pad = !!globalThis.ECRIN_WEB, rate = N.fam === "sol" ? STAKE_APY : 0.03, yr = (units / BASE) * rate;
-  const wal = sendMaxProtect(), safe = P.v?.main?.available || 0;
-  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"];
-  const src = (k, name, bal) => `<button data-act="earn-src" data-v="${k}" aria-pressed="${P.src === k}"${bal ? "" : " disabled"}>${name} <em>${mask(amt(bal, "native"))}</em></button>`;
-  const len = (amtShown(P, "native") || "0").length, big = len > 8 ? " xs" : len > 6 ? " sm" : "";
+  const N = NETS[S.net], K = skOf(S.net), u = K.u, a = "native", max = stakeMax(P), units = parseAmt(P.amount, a), low = N.fam === "sui" && units > 0 && units < BASE, valid = units > 0 && units <= max && !low, fr = S.lang === "fr";
+  const wait = P.v?.main?.withdrawDelay || (safeKind() === "gentle" ? 86400 : 259200), yr = skYear(K, P.st, units), usd = usdOf(yr, a), fee = skFee(K, P.st);
+  const seg = `<div class="mx-seg" role="radiogroup" aria-label="Stake from">${[["wallet", "Wallet"], ["safe", "Safe"]].map(([k, n]) => `<button role="radio" aria-checked="${P.src === k}" data-act="earn-src" data-v="${k}" data-notr>${n}</button>`).join("")}</div>`;
+  const grow = units ? `<b class="sg-a" data-notr>≈ ${skN(units + yr)}<small>${u} ${fr ? "dans un an" : "in a year"}</small></b><p class="sg-s" data-notr>${usd != null ? `${fr ? "environ" : "about"} +${skMoney(usd)}` : `+${skN(yr)} ${u}`}, ${fr ? "une estimation" : "an estimate"}</p>`
+    : `${skRate(K).replace("sg-r", "sg-a")}<p class="sg-s">${T2("Enter an amount to see what it could earn", "Entrez un montant pour voir l'estimation")}</p>`;
   return `${phead(`Stake ${u}`)}
-  <div class="es2">
-    <div class="seg es-seg">${src("wallet", "Wallet", wal)}${src("safe", "Safe", safe)}</div>
-    <div class="mv-amt es-amt${big}${units > max ? " over" : ""}">${pad ? `<b>${esc(numShow(amtShown(P, "native") || "0"))}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(numShow(amtShown(P, "native")))}" autocomplete="off" autofocus style="width:${Math.max(1, len) + 0.6}ch"/>`}<span class="u">${amtUnit(P, "native")}</span></div>
-    <div class="mv-sub">${units > max ? `<span class="bad">More than your ${P.src === "wallet" ? "Wallet" : "Safe"} has</span>` : units && (usd != null || inFiat(P, "native")) ? amtOther(P, "native", units) : `${mask(amt(max, "native"))} ${u} available`}</div>${fiatSw(P, "native")}
-    <div class="mv-pcts">${[25, 50, 100].map((v) => `<button data-act="pct" data-v="${v}" class="${P.pct === v ? "on" : ""}">${v === 100 ? "Max" : pctTxt(v, 0)}</button>`).join("")}</div>
-    <p class="es-line"><span>${valid ? `≈ <b>${yr.toLocaleString(numLoc(), { maximumFractionDigits: 4 })} ${u}</b> a year` : `~${(ENG?.staking?.apy || STAKE_APY_TEXT).replace(/^about /, "")} a year`}</span></p>
-    ${P.st?.feePct ? `<p class="es-fee">Ecrin keeps ${P.st.feePct}% of the rewards, never what you stake.</p>` : ""}
-    ${pad ? `<div class="kp">${keys.map((k) => `<button data-act="key" data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? `<svg viewBox="0 0 24 24"><path d="M9 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5-6z"/><path d="M12.5 10l4 4M16.5 10l-4 4"/></svg>` : numShow(k)}</button>`).join("")}</div>` : ""}
-    <div class="es-foot"><button class="btn primary xl" data-act="do-stake"${valid ? "" : " disabled"}>${valid ? `Stake ${amt(units, "native")} ${u}` : `Stake ${u}`}</button></div>
+  <div class="mx">
+    ${mxFrom(P, a, units, { lead: seg, max, bad: units > max ? (P.src === "wallet" && depOff(S.net) ? "New deposits are paused for now." : `More than your ${P.src === "wallet" ? "Wallet" : "Safe"} has`) : low ? "Sui stakes 1 SUI or more." : "", tok: mxTok(coin(S.net), u, nname(N), stakeNets().length > 1 ? 'data-act="earn-home"' : "") })}${MX_ARW}
+    <article class="sg-c ${u.toLowerCase()} grow"><div class="sg-t"><b>${T2("Staked in your Safe", "En staking dans votre Safe")}</b>${units ? `<em data-notr>${skApy(K)} ${fr ? "par an" : "a year"}</em>` : ""}</div>${grow}${skCurve("f")}<p class="sg-x" aria-hidden="true">${T2("Today", "Aujourd'hui")}${T2("1 year", "1 an")}</p></article>
+    <div class="sg-w"><div><b>${skT(K.on)}</b><span>${T2("to start earning", "pour démarrer")}</span></div><div><b>${skT(K.off)}</b><span>${T2("to unstake", "pour retirer")}</span></div><div><b data-notr>+ ${fr ? delay(wait).replace("day", "jour") : delay(wait)}</b><span>${T2("to your Wallet", "vers le Wallet")}</span></div></div>
+    <div class="mx-ps">${fee ? mxNote(I.spark, T2(`Ecrin keeps ${P.st?.feePct ? "" : "up to "}${fee}% of the rewards only.`, `Ecrin garde ${P.st?.feePct ? "" : "au plus "}${fee} % des récompenses.`)) : ""}${valid && P.src === "wallet" ? suggestNote(usdOf(units, a)) : ""}</div>
+    ${mxFoot(P, mxSlide("do-stake", valid, `<span data-notr>${fr ? "Glissez pour staker" : "Slide to stake"} ${amt(units, a)}\u00a0${u}</span>`, units ? T2("Slide to stake", "Glissez pour staker") : T2("Enter an amount", "Entrez un montant"), `<svg viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 6-8M15 7h5v5"/></svg>`, `Stake ${u}`))}
   </div>`;
 }
 function earnUnstakeView(P) {
-  const N = NETS[S.net], x = (P.st?.items || []).find((y) => String(y.id) === String(P.id)); if (!x) { P.mode = "home"; return earnShell(stakeNets()); }
-  const usd = usdOf(x.amount, "native"), lido = N.fam === "evm", sui = N.fam === "sui", days = (STAKE_KIND[N.fam] || STAKE_KIND.sol)[1];
-  return `${phead("Unstake")}
-  <div class="ern3 eu">
-    <section class="e3">
-      ${coin(S.net, "e3-coin")}
-      <span class="e3-lbl">Unstake</span>
-      <b class="e3-amt">${amt(x.amount, "native")} <small>${N.unit}</small></b><span class="e3-fiat">${usd != null ? money(usd) : "&nbsp;"}</span>
-    </section>
-    <div class="eu-rows">
-      <div><span>Back in your Safe</span><b>${sui ? "right away" : `in ${days}`}</b></div>
-      <div><span>Stops earning</span><b>${lido ? "when Lido pays out" : sui ? "now" : "at the end of the epoch"}</b></div>
-      ${P.st?.feePct ? `<div><span>Ecrin's share</span><b>${P.st.feePct}% of the rewards</b></div>` : ""}
-      <div><span>From</span><b>${lido || /\s/.test(x.who || "") ? esc(x.who || "Lido") : `<span class="mono">${esc(short(x.who))}</span>`}</b></div>
-    </div>
-    <p class="e3-fine">It comes back into your Safe only. To take it out after, withdraw as usual.</p>
-    <div class="e3-acts one"><button class="btn primary xl" data-act="do-unstake">Unstake ${amt(x.amount, "native")} ${N.unit}</button></div>
+  const N = NETS[S.net], K = skOf(S.net), x = (P.st?.items || []).find((y) => String(y.id) === String(P.id)); if (!x) { P.mode = "home"; return earnHome(P); }
+  const usd = usdOf(x.amount, "native"), fam = N.fam, w = delay(P.v?.main?.withdrawDelay || 259200), step = (on, t, d) => `<li class="${on ? "on" : ""}"><b>${t}</b><p>${d}</p></li>`, wF = w.replace("day", "jour");
+  return `${phead(T2(`Unstake ${K.u}`, "Retirer du staking"))}
+  <div class="sg un">
+    <article class="sg-c ${K.u.toLowerCase()}">${skMark(K.u.toLowerCase())}<div class="sg-t">${coin(S.net)}<b data-notr>${esc(nname(N))}</b>${x.rewards > 0 ? `<em data-notr>+${mask(amt(x.rewards, "native"))} ${S.lang === "fr" ? "gagnés" : "earned"}</em>` : ""}</div><b class="sg-a" data-notr>${mask(amt(x.amount, "native"))}<small>${K.u}</small></b><p class="sg-s" data-notr>${usd != null ? mask(money(usd)) : "&nbsp;"}</p></article>
+    <ol class="sg-tl">${step(1, T2("Today", "Aujourd'hui"), fam === "sui" ? T2("It's back in your Safe right away, with its rewards.", "Vos SUI reviennent tout de suite dans votre Safe, avec les récompenses.") : fam === "evm" ? T2("You ask Lido to unstake. It stops earning from now.", "Vous demandez le retrait à Lido. Plus de récompenses à partir de maintenant.") : T2("You ask to unstake. It keeps earning until the end of this period, up to 2 days.", "Vous demandez le retrait. Les récompenses continuent jusqu'à la fin de la période, 2 jours au plus."))}
+      ${fam === "sui" ? "" : step(0, T2(`In ${K.off[0]}`, `Dans ${K.off[1]}`), T2("It's ready, with its rewards. Come back here to collect it.", "C'est prêt, avec les récompenses. Revenez ici pour les récupérer."))}
+      ${step(0, T2("Then, your choice", "Ensuite, à vous de choisir"), T2(`Keep it in your Safe, or send it to your Wallet. That takes your usual ${w}, and you can cancel.`, `Gardez-les dans votre Safe, ou envoyez-les à votre Wallet. Cela prend votre délai habituel de ${wF}, et vous pouvez annuler.`))}</ol>
+    <div class="pfoot"><button class="btn primary xl" data-act="do-unstake">Unstake ${mask(amt(x.amount, "native"))} ${K.u}</button></div>
   </div>`;
 }
+/** While it goes through, then the receipt: the same confirmation as Protect. */
 function earnMotion(P) {
-  const N = NETS[S.net], k = P.kind || "stake", n = P.sent || 0, usd = usdOf(n, "native"), lido = N.fam === "evm";
-  const days = (STAKE_KIND[N.fam] || STAKE_KIND.sol)[1], sui = N.fam === "sui";
-  const o = {
-    stake: { title: ["Staking", "Staked"], line: "Safe → Staked", note: lido ? "Earning now through Lido. It stays in your Safe." : sui ? "Earning starts next epoch, within a day. It stays in your Safe." : "Earning starts next epoch, in a day or two. It stays in your Safe." },
-    unstake: sui ? { title: ["Unstaking", "Back in your Safe"], line: "Staked → Safe", note: "Back in your Safe now, rewards included." } : { title: ["Unstaking", "Unstaking started"], line: "Staked → Safe", note: `Back in your Safe in ${days}. Then choose To Wallet or Keep in Safe in Earn.` },
-    reclaim: { title: ["Bringing it back", "Back in your Safe"], line: "Staked → Safe", note: "Back in your Safe, rewards included." },
-    reclaimW: { title: ["Starting your withdrawal", "Withdrawal started"], line: "Staked → Safe → Wallet", note: `It can be released to your Wallet in ${P.v?.main?.withdrawDelay ? delay(P.v.main.withdrawDelay) : "your Safe's delay"}. Until you release it, it stays in your Safe and you can cancel it.` },
+  const N = NETS[S.net], K = skOf(S.net), k = P.kind || "stake", n = P.sent || 0, usd = usdOf(n, "native"), sui = N.fam === "sui", d = P.v?.main?.withdrawDelay;
+  const Safe = T2("Your Safe", "Votre Safe"), o = {
+    stake: { title: [T2("Staking", "Mise en staking"), T2("Staked", "En staking")], cap: T2("Starts earning", "Commence à rapporter"), sum: /\d/.test(K.on[0]) ? T2(`in ${K.on[0]}`, `dans ${K.on[1]}`) : skT(K.on), note: T2("It stays in your Safe. Unstake when you want.", "Vos cryptos restent dans votre Safe. Retirez-les quand vous voulez."), rows: [["From", P.from === "wallet" ? T2("Your Wallet", "Votre Wallet") : Safe]] },
+    unstake: sui ? { title: [T2("Unstaking", "Retrait du staking"), "Back in your Safe"], note: "Back in your Safe now, rewards included." } : { keep: true, title: [T2("Unstaking", "Retrait du staking"), T2("Unstaking started", "Retrait du staking lancé")], cap: T2("Ready to collect", "Prêt à récupérer"), sum: T2(`in ${K.off[0]}`, `dans ${K.off[1]}`), note: T2("Then keep it in your Safe, or send it to your Wallet.", "Ensuite, gardez-les dans votre Safe ou envoyez-les à votre Wallet.") },
+    reclaim: { title: [T2("Bringing it back", "Retour en cours"), "Back in your Safe"], note: "Back in your Safe, rewards included." },
+    reclaimW: { keep: true, title: ["Starting your withdrawal", "Withdrawal started"], ...(d ? { cap: "Ready to release", sum: esc(whenZ(new Date(Date.now() + d * 1000))) } : {}), note: "It stays in your Safe until it's released. You can cancel until then.", rows: [["To", T2("Your Wallet", "Votre Wallet")]] },
   }[k];
-  return motionView(P, { kind: k === "stake" ? "stake" : k === "reclaimW" ? "withdraw" : "keep", N, title: o.title, amount: `${amt(n, "native")} ${N.unit}`, usd: usd != null ? money(usd) : "", line: o.line, note: o.note, rows: [] });
+  return sealView(P, { head: T2("Staking", "Staking"), what: `<span data-notr>${mask(amt(n, "native"))} ${K.u}${usd != null ? `  ·  ${mask(money(usd))}` : ""}</span>`, ...o });
 }
 
 /* ------------------------------------------------------------------ updates and backup check */
