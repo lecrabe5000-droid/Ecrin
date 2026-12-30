@@ -4,7 +4,7 @@ let bad = 0; const eq = (n, a, b) => { if (JSON.stringify(a) !== JSON.stringify(
 const A = "0xAb58012345678901234567890123456789aB9999", B = "0xab58ffffffffffffffffffffffffffffffff9999", U = "ETH";
 eq("twin", [twinOf(B, [A]), twinOf(A, [A.toLowerCase()]), twinOf(A, []), twinOf("0xAb58", [A])], [A, null, null, null]);
 eq("solana letters keep their case", twinOf("AbCd" + "1".repeat(36) + "WxYz", ["abcd" + "2".repeat(36) + "WxYz"]), null);
-eq("imitation first", headsUp({ twin: A, most: true, unit: U }), { look: true, text: "This address looks like one you use, but it's a different one. Cancel if you're not sure." });
+eq("imitation first", headsUp({ twin: A, most: true, unit: U }), { look: true, odd: true, text: "This address looks like one you use, but it's a different one. Cancel if you're not sure." });
 eq("new and nearly all", headsUp({ most: true, unit: U }).text, "You've never sent to this address, and it's almost all the ETH in this Safe.");
 eq("new", headsUp({ unit: U }), { look: true, text: "You've never sent to this address." });
 eq("own is calm", [headsUp({ own: true, most: true, unit: U }).look, headsUp({ own: true, twin: A, unit: U }).look], [false, false]);

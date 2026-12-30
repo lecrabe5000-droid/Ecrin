@@ -12,9 +12,9 @@ export function twinOf(addr, known) {
 export function headsUp(o, fr = false) {
   if (!o) return null;
   const T = (en, f) => (fr ? f : en), all = T(`almost all the ${o.unit} in this Safe`, `presque tous les ${o.unit} de ce Safe`);
-  if (o.twin && !o.own) return { look: true, text: T("This address looks like one you use, but it's a different one. Cancel if you're not sure.", "Cette adresse ressemble à une adresse que vous utilisez, mais elle est différente. Annulez en cas de doute.") };
+  if (o.twin && !o.own) return { look: true, odd: true, text: T("This address looks like one you use, but it's a different one. Cancel if you're not sure.", "Cette adresse ressemble à une adresse que vous utilisez, mais elle est différente. Annulez en cas de doute.") };
   if (o.own) return { look: false, text: o.most ? T(`It's ${all}, going to your own Wallet.`, `Ce sont ${all}, vers votre propre Wallet.`) : T("It's going to your own Wallet.", "Direction votre propre Wallet.") };
-  if (!o.seen && !o.name) return { look: true, text: o.most ? T(`You've never sent to this address, and it's ${all}.`, `Vous n'avez jamais envoyé à cette adresse, et ce sont ${all}.`) : T("You've never sent to this address.", "Vous n'avez jamais envoyé à cette adresse.") };
+  if (!o.seen && !o.name) return { look: true, ...(o.most ? { odd: true } : {}), text: o.most ? T(`You've never sent to this address, and it's ${all}.`, `Vous n'avez jamais envoyé à cette adresse, et ce sont ${all}.`) : T("You've never sent to this address.", "Vous n'avez jamais envoyé à cette adresse.") };
   if (o.most) return { look: true, text: T(`It's ${all}.`, `Ce sont ${all}.`) };
   return { look: false, text: o.name ? T("This address is in your contacts.", "Cette adresse est dans vos contacts.") : T("You've sent to this address before.", "Vous avez déjà envoyé à cette adresse.") };
 }

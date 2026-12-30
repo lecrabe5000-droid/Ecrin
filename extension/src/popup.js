@@ -2177,9 +2177,8 @@ function homeView() {
   if (wide()) return deskHome(w, { loading, sumWait, conn, savedAt, stale });
   return `<div class="home${introCls()}${acIn}${conn ? ` conn-${conn}` : ""}${short ? " short" : ""}${S.hide ? " masked" : ""}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
     <header class="top">
-      <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(acNm(curAcct().name))}</span><span class="top-total">${sumWait ? "" : mask(money(w.total))}</span>${I.chev}</button>
+      <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(acNm(curAcct().name))}${isMain() ? "" : `<small class="ac-net">Testnet</small>`}</span><span class="top-total">${sumWait ? "" : mask(money(w.total))}</span>${I.chev}</button>
       <div class="top-r">
-        ${isMain() ? "" : `<i class="top-net" title="Test networks: these coins have no value">Testnet</i>`}
         ${IS_EXT && !FULL ? `<button class="ib" data-act="open-full" aria-label="Open full screen" title="Full screen">${EXPAND}</button>` : ""}
         <button class="ib" data-act="panel" data-p="hist" aria-label="Activity" title="Activity">${I.clock}</button>
         <button class="ib" data-act="settings" aria-label="Settings">${I.gear}</button>
@@ -3367,7 +3366,7 @@ function activityList(two = false) {
   // not loaded yet: shimmering rows, never "Nothing here yet" for someone who has history
   if (S.activity == null) return `${pendingRows()}<div class="sk-list">${[0, 1, 2, 3].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
   const list = S.activity || [];
-  if (!list.length) return `${pendingRows()}${actLive() ? `<section class="hv-l">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
+  if (!list.length) return `${pendingRows()}${actLive() ? `<section class="hv-l">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>${safePend().length ? "No completed activity" : "Nothing here yet"}</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
   const rep = `<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${(() => { const m = new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" }); return S.lang === "fr" ? `${m[0].toUpperCase()}${m.slice(1)} en cours` : `${m} so far`; })()}</small></span>${I.arrow}</button>`, find = `<label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label>`, rows = `<section class="hv-l" id="actl">${actRows()}</section>`;
   return two ? `<div class="dh-l">${pendingRows()}${rows}</div><aside class="dh-r">${find}${rep}</aside>` : `${pendingRows()}${rep}${find}${rows}`;
 }
@@ -3393,7 +3392,7 @@ function dur(s) { if (s <= 0) return "ready"; const d = Math.floor(s / 86400), h
 // A page comes in from the right, solid, and the one under it moves back a little and dims; Back is the exact reverse,
 // and a swipe from the edge shows the real page underneath. The same movement from Home and between inner pages.
 // If fresh numbers arrive halfway, the page is redrawn and the movement carries on from where it was.
-const PG = { in: 400, out: 340, ease: "cubic-bezier(.32, .72, 0, 1)", back: 24, dim: 0.34 };
+const PG = { in: 320, out: 270, ease: "cubic-bezier(.32, .72, 0, 1)", back: 24, dim: 0.34 };
 const PG_SECRET = /^(phrase|reveal|pkey|backup|acctNew|numbers|corec)$/; // never kept once left
 const pgOn = () => !pressReduced.matches && !wide() && !document.hidden;
 function pgStart(el, P, enter) {
@@ -3946,13 +3945,13 @@ function safety() {
   const w = worth(), G = S.guard, vaults = (S.all || []).filter((r) => r.v).length;
   const share = w.total ? w.sav / w.total : 0, perms = (S.delegs || []).length;
   const items = [
-    { ok: phraseChecked(), pts: 25, t: "Recovery phrase checked", tip: "Check your 12 words are written down", act: "panel", p: "backup" },
-    { ok: vaults > 0, pts: 20, t: "Safe set up", tip: "Set up your Safe", act: "panel", p: "vault" },
-    { ok: share >= 0.5, pts: 15, t: "Most of your money is in the Safe", tip: `Move more into your Safe (${Math.round(share * 100)}% now)`, act: "panel", p: "protect" },
-    { ok: S.alertsOn, pts: 10, t: "Safe alerts on", tip: "Turn on Telegram or email alerts", act: "panel", p: "rules" },
-    { ok: S.autolock > 0 && S.autolock <= 15, pts: 10, t: "Auto-lock in 15 minutes or less", tip: "Lock the wallet sooner", act: "panel", p: "setLock" },
-    { ok: perms === 0, pts: 10, t: "No open token permissions", tip: `Revoke ${perms} token permission${perms > 1 ? "s" : ""}`, act: "perms" },
-    { ok: !!(G.daily || G.cool), pts: 10, t: "Spending limit or cooling-off on", tip: "Add a spending limit", act: "go-limit" },
+    { ok: phraseChecked(), pts: 25, t: "Recovery phrase checked", tip: "Check your 12 words", why: "They're the only way back into your wallet. It takes a minute.", go: "Check now", act: "panel", p: "backup" },
+    { ok: vaults > 0, pts: 20, t: "Safe set up", tip: "Set up your Safe", why: "Money in it waits before it can leave, and you can cancel.", go: "Set it up", act: "panel", p: "vault" },
+    { ok: share >= 0.5, pts: 15, t: "Most of your money is in the Safe", tip: "Move more into your Safe", why: !share ? "Nothing in it yet." : share < 0.01 ? T2("Less than 1% of what you hold is in it", "Moins de 1 % de ce que vous avez y est") : T2(`${Math.round(share * 100)}% of what you hold is in it`, `${Math.round(share * 100)} % de ce que vous avez y est`), go: "Protect", act: "panel", p: "protect" },
+    { ok: S.alertsOn, pts: 10, t: "Safe alerts on", tip: "Turn on Telegram or email alerts", why: "Hear about a withdrawal the moment it starts.", go: "Turn on", act: "panel", p: "rules" },
+    { ok: S.autolock > 0 && S.autolock <= 15, pts: 10, t: "Auto-lock in 15 minutes or less", tip: "Lock the wallet sooner", why: "15 minutes or less without use.", go: "Change", act: "panel", p: "setLock" },
+    { ok: perms === 0, pts: 10, t: "No open token permissions", tip: `Revoke ${perms} token permission${perms > 1 ? "s" : ""}`, why: "Sites you allowed to move your tokens.", go: "Review", act: "perms" },
+    { ok: !!(G.daily || G.cool), pts: 10, t: "Spending limit or cooling-off on", tip: "Set a daily limit", why: "Sends from your Wallet stop at an amount you choose.", go: "Set it", act: "go-limit" },
   ];
   // Your answer to "What brings you to Ecrin?" decides which step is suggested first.
   const first = S.goal === "discipline" ? ["Spending limit or cooling-off on", "Safe set up"] : S.goal === "savings" ? ["Safe set up", "Safe alerts on", "No open token permissions"] : [];
@@ -3965,14 +3964,20 @@ function safetyCard() {
   return `<button class="sscore" data-act="panel" data-p="safety"><span class="ss-ring" style="--v:${score}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"/><circle class="ss-p" cx="18" cy="18" r="15.5"/></svg><b>${score}</b></span>
     <span class="ss-t"><b>Safety score</b><small>${next ? esc(next.tip) : "You're well protected"}</small></span>${I.arrow}</button>`;
 }
+/** What's set up, the one thing to do next, Freeze on its own row, then the rest. */
+function safetySteps(items) {
+  const todo = items.filter((i) => !i.ok), done = items.filter((i) => i.ok), next = todo[0], to = (i) => `data-act="${i.act}"${i.p ? ` data-p="${i.p}"` : ""}`, tick = (on) => `<i class="kx-tick${on ? " on" : ""}"></i>`, on = !!S.vtOpen?.steps;
+  return `<div class="kx ss"><div class="ss-pg"><span>Setup progress</span><em>${T2(`${done.length} of ${items.length} done`, `${done.length} sur ${items.length}`)}</em></div><div class="ss-bar" aria-hidden="true"><i style="width:${Math.round((done.length / items.length) * 100)}%"></i></div>
+    ${next ? kxBox(`<small>Next step</small><h2>${next.tip}</h2><p>${next.why}</p><button class="kx-bt lg" ${to(next)}>${next.go}</button>`, "ss-n") : kxBox(kxRow(tick(true), "Everything's set up", "Come back any time to change a limit."))}
+    ${!(S.all || []).some((r) => r.v) ? "" : kxBox(kxRow(KX.snow, "Freeze my Safe", "Nothing leaves for 24 hours. You confirm first.", { act: `data-act="freeze-now"` }))}
+    ${todo.length > 1 ? `<h3>Still to do</h3>${kxBox(todo.slice(1).map((i) => kxRow(tick(false), i.tip, i.why, { act: to(i) })).join(""))}` : ""}
+    ${done.length ? `<article class="kx-c vt-rec ss-d${on ? " open" : ""}"><button class="kx-r" data-act="vt-rec" data-k="steps" aria-expanded="${on}">${tick(true)}<span><b>${T2(`${done.length} step${done.length > 1 ? "s" : ""} done`, `${done.length} étape${done.length > 1 ? "s" : ""} faite${done.length > 1 ? "s" : ""}`)}</b></span><i class="kx-ch dn"></i></button><div class="vt-det" ${on ? "" : "inert"}><div>${done.map((i) => `<p class="ss-ok">${i.t}</p>`).join("")}</div></div></article>` : ""}</div>`;
+}
 function safetyView() {
-  const { score, items } = safety(), G = S.guard;
+  const { items } = safety(), G = S.guard;
   const lim = [0, 100, 250, 500, 1000, 5000], cool = [[0, "Off"], [60, "1 min"], [300, "5 min"], [900, "15 min"]], auto = [0, 10, 25, 50];
   return `${phead("Safety and limits")}
-    <div class="ss-hero"><span class="ss-ring lg" style="--v:${score}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"/><circle class="ss-p" cx="18" cy="18" r="15.5"/></svg><b>${score}</b></span>
-      <span><b>${score >= 85 ? "Well protected" : score >= 55 ? "Getting there" : "At risk"}</b><small>Each step makes a drainer's job harder.</small></span></div>
-    <section class="list">${items.map((i) => `<${i.ok ? "div" : `button data-act="${i.act}"${i.p ? ` data-p="${i.p}"` : ""}`} class="arow ss-i ${i.ok ? "ok" : ""}"><span class="ss-c">${i.ok ? I.check : ""}</span><span class="ar-t"><b>${esc(i.ok ? i.t : i.tip)}</b></span><span class="ss-pts">+${i.pts}</span></${i.ok ? "div" : "button"}>`).join("")}</section>
-    <button class="freeze-btn" data-act="freeze-now">${I.snow}<span><b>Freeze my Safe now</b><small>Nothing leaves your Safe on any network for 24 hours. Use it the moment something feels wrong.</small></span></button>
+    ${safetySteps(items)}
     <div class="list-h"><b>Protect automatically</b><span>${G.auto ? `${G.auto}% of each payment` : "Off"}</span></div>
     <p class="fine">When coins arrive in your Wallet, this share goes straight into your Safe on that network (while Ecrin is open).</p>
     <span class="seg wide">${auto.map((v) => `<button data-act="guard" data-k="auto" data-v="${v}" aria-pressed="${G.auto === v}">${v ? pctTxt(v, 0) : "Off"}</button>`).join("")}</span>
@@ -4246,8 +4251,8 @@ function sealView(P, o) {
   <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}${arrows ? " pr-send" : ""}">
     <div class="pr-art">${sealArt}</div>
     ${done ? `<div class="pr-copy"><h2 class="pr-title">${o.title[1]}</h2><p class="pr-what">${o.what}</p>
-      <div class="pr-receipt">${o.cap ? `<span class="pr-cap">${o.cap}</span><b class="pr-sum">${o.sum}</b>` : ""}<p class="pr-note">${o.note}</p>
-        ${rows.length ? `<div class="pr-rows">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>` : ""}${link ? `<a class="pr-ln" href="${link}" target="_blank" rel="noopener">View on the explorer ${I.ext}</a>` : ""}</div>${o.extra || ""}</div>`
+      ${o.plain ? `<div class="pr-receipt pl">${o.card}</div>` : `<div class="pr-receipt">${o.cap ? `<span class="pr-cap">${o.cap}</span><b class="pr-sum">${o.sum}</b>` : ""}<p class="pr-note">${o.note}</p>
+        ${rows.length ? `<div class="pr-rows">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>` : ""}${link ? `<a class="pr-ln" href="${link}" target="_blank" rel="noopener">View on the explorer ${I.ext}</a>` : ""}</div>`}${o.extra || ""}</div>`
       : `<div class="pr-copy"><h2 class="pr-title">${o.title[0]}</h2><p class="pr-what">${o.what}</p><p class="pr-note">${o.runNote || "Waiting for network confirmation."}</p></div>`}
   </div>
   <div class="pfoot ${done ? "two snd-foot pr-acts" : o.runTwo ? "two snd-foot" : "snd-foot"}">${done ? (o.doneBtns || `<button class="btn xl ghost" data-act="pr-view">View Safe</button><button class="btn primary xl" data-act="close">Done</button>`) : (o.runBtns || `<button class="btn xl ghost" data-act="pr-activity">View activity</button>`)}</div>`;
@@ -4712,7 +4717,7 @@ function wdReviewView(P, { units, main, a }) {
   const trusted = (main.trusted || []).some((t) => String(t).toLowerCase() === dest.toLowerCase());
   const row = (k, v) => `<div class="rv-r"><span>${k}</span><b>${v}</b></div>`;
   return `<header class="phead"><button class="ib" data-act="wd-back" aria-label="Back">${I.back}</button><b>Review withdrawal</b><span></span></header>
-  <div class="rv">
+  <div class="rv wv">
     <div class="rv-amt"><b>${amt(units, a)} ${u}</b>${usd != null ? `<small>${money(usd)}</small>` : ""}</div>
     <div class="rv-card">
       ${row("From", "Your Safe")}
@@ -4724,7 +4729,7 @@ function wdReviewView(P, { units, main, a }) {
     ${P.dest && !trusted ? `<div class="note warn">${I.shield}<span>Check this address carefully: once it's released it can't come back. You can cancel until then.</span></div>`
       : `<p class="mv-note">${I.clock}<span>${isCo(S.net) ? "The countdown starts when you confirm. You can cancel until it ends." : "The countdown starts when you confirm. You can cancel until it's released."}</span></p>`}
   </div>
-  <div class="pfoot mv-foot"><div class="slide" data-slide="do-withdraw"><span class="sl-t">Slide to request ${amt(units, a)} ${esc(u)}</span><i class="sl-k">${I.out}</i></div>
+  <div class="pfoot mv-foot mx wv-foot"><div class="slide" data-slide="do-withdraw"><span class="sl-t">Slide to request ${amt(units, a)} ${esc(u)}</span><i class="sl-k">${I.out}</i></div>
     <button class="sr-only" data-act="do-withdraw">Request this withdrawal</button></div>`;
 }
 function safeKind() { const r = S.vault ? { v: S.vault } : openRows()[0]; return r?.v ? (r.v.main.withdrawDelay >= 72 * 3600 ? "strong" : "gentle") : null; }
@@ -4794,6 +4799,10 @@ const vtLeft = (at, t) => at <= t ? "Ready" : `<span data-until="${at}" data-fmt
 const vtSec = (title, side, body, cls = "") => `<section class="vt-sec ${cls}"><div class="vt-ln vt-sh"><h2>${title}</h2>${side}</div>${body}</section>`;
 const vtRow = (icon, title, sub, act) => `<button class="vt-row" ${act}><span class="vt-bdg">${vtI(icon, 19)}</span><span class="vt-st"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="vt-ch">${vtI("go", 16)}</span></button>`;
 /** One row that opens: a title and one line, the rest inside. */
+/** A plain card of rows (0.30.230): an icon or a coin, a title with one line under it, and what's on the right. */
+const kxRow = (ic, title, sub, { act = "", end = "", go = !!act } = {}) => `<${act ? `button ${act}` : "div"} class="kx-r">${ic}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span>${end}${go ? `<i class="kx-ch"></i>` : ""}</${act ? "button" : "div"}>`;
+const kxBox = (body, cls = "") => `<section class="kx-c${cls ? ` ${cls}` : ""}">${body}</section>`;
+const KX = { out: `<svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>`, net: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg>`, who: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.5-4 3.5-6 7-6s6.500 2 7 6"/></svg>`, snow: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.500l15.600 9M19.800 7.500l-15.600 9"/></svg>`, clock: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg>` };
 const vtFold = (key, icon, title, sub, body, cls = "") => { const on = !!S.vtOpen?.[key]; return `<article class="vt-rec vqp vq-f ${cls}${on ? " open" : ""}"><button class="vq-fb" data-act="vt-rec" data-k="${key}" aria-expanded="${on}"><span class="vt-ch0">${vtI(icon, 20)}</span><span class="vt-st"><b>${title}</b><small>${sub}</small></span><span class="vt-ch">${vtI("go", 16)}</span></button><div class="vt-det" ${on ? "" : "inert"}><div>${body}</div></div></article>`; };
 /** "24 h", "72 h", "7 days": a delay as people say it. */
 const vtDelay = (s) => delay(s);
@@ -4909,8 +4918,19 @@ function vaultView() {
       lines: `${up && !up.look ? upLine(up) : ""}${line("Amount", `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unit)}`)}${usd ? line("Value", mask(money(usd))) : ""}${own || who ? line("Going to", own ? trText("Your Wallet", S.lang) : `${nm ? `${who} ` : ""}${x.dest === undefined ? "" : `<span class="mono vq-ad">${twinOn ? addrDiff(String(x.dest), twinOn) : addrGroups(String(x.dest))}</span>`}` || who) : ""}${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}${co ? "" : `${line("Request number", `#${x.id}`)}<p>The funds stay in your Safe until this is released. You can cancel until then.</p>`}`,
       side: rel ? "" : cancel, btns: rel ? vtActs(cancel + vtBtn("Release", `data-act="execute" ${at} data-d="${esc(String(x.dest))}"`, { pri: true, off })) : "" });
   };
-  const rowsIn = safeListRows(coins, pend, (x) => unitOfA(x.a, x.r.k), numOf), apart = wide() && pend.length > 0;
+  const rowsIn = safeListRows(coins, pend, (x) => unitOfA(x.a, x.r.k), numOf), many = !wide() && pend.length > 1, apart = pend.length > 0 && (wide() || many);
   const inSafe = rowsIn.filter((o) => o.c || !apart).map((o) => (o.c ? coinRow(o.c) : wdRow(o.w, o.part))).join("");
+  // (something odd about one of them comes before the clock: a look-alike address, or a new one taking almost everything)
+  const firstW = many ? pend.find((x) => x.readyAt > t && upOf(x)?.odd) || pend[0] : null, nextW = many ? pend.find((x) => x !== firstW) : null;
+  const firstCard = (x) => {
+    const left = x.readyAt - t, co = isCo(x.r.k), go = left <= 0 && !co, off = !!x.r.stale, unit = esc(unitOfA(x.a, x.r.k)), own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null, up = upOf(x), key = `first:${pendKey(x)}`, on = isOpen(key), fr = S.lang === "fr";
+    const to = own ? (fr ? "vers votre Wallet" : "to your Wallet") : nm ? `${fr ? "vers" : "to"} ${esc(nm)}` : x.dest == null ? esc(x.ds || "") : `${fr ? "vers" : "to"} ${shortAmong(String(x.dest), near)} · ${fr ? "pas dans vos contacts" : "not in your contacts"}`, at = `data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"`, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
+    return `<article class="kx-c vt-rec fw${on ? " open" : ""}"><div class="fw-h"><b>${go ? "Ready to release" : left <= 0 ? "Ready to leave" : up?.odd ? "Check this one first" : co ? "Leaves first" : "Ready first"}</b>${left > 0 ? `<em data-notr>${fr ? "dans" : "in"} <span data-until="${x.readyAt}" data-fmt="until">${esc(trText(untilTxt(left), S.lang))}</span></em>` : ""}</div>
+      ${kxRow(assetCoinOn(x), `<span data-notr>${mask(amtShort(x))} ${unit}</span>`, `<span data-notr>${to}</span>`, usd ? { end: `<em class="w" data-notr>${mask(money(usd))}</em>` } : {})}${up?.odd ? `<p class="fw-up" data-notr>${esc(up.text)}</p>` : ""}
+      <div class="vt-det" ${on ? "" : "inert"}><div>${line("Amount", `${mask(amtOn(x.amount, x.a, x.r.k))} ${unit}`)}${!own && x.dest ? line("Going to", `<span class="mono vq-ad">${addrGroups(String(x.dest))}</span>`) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}${line("Network", netOf(x.r.k))}${up && !up.odd ? `<p data-notr>${esc(up.text)}</p>` : ""}<p>${co ? "You can cancel until it leaves." : "The funds stay in your Safe until this is released. You can cancel until then."}</p></div></div>
+      <div class="kx-b"><button class="kx-bt${go ? " gh" : ""}" data-act="cancel-w" ${at} ${off ? "disabled" : ""}>${go ? "Cancel" : "Cancel it"}</button>${go ? `<button class="kx-bt" data-act="execute" ${at} data-d="${esc(String(x.dest))}" ${off ? "disabled" : ""}>Release</button>` : `<button class="kx-bt gh" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${on}"><span class="fw-a">Details</span><span class="fw-z">Hide details</span></button>`}</div></article>`;
+  };
+  const firstSec = many ? `${firstCard(firstW)}${vtFold("allw", "clock", T2(`See all ${pend.length} withdrawals`, `Voir les ${pend.length} retraits`), nextW.readyAt <= t ? (isCo(nextW.r.k) ? "The next one is ready to leave" : "The next one is ready to release") : `<span data-notr>${isCo(nextW.r.k) ? (S.lang === "fr" ? "Le suivant part" : "The next one leaves") : S.lang === "fr" ? "Le suivant est prêt" : "The next one is ready"} ${esc(relWhen(nextW.readyAt))}</span>`, pend.map((x) => wdRow(x, false)).join(""), "allw")}` : "";
   const asked = apart ? `<section class="vt-al" aria-label="Requested withdrawals"><div class="vqp">${rowsIn.filter((o) => o.w).map((o) => wdRow(o.w, o.part)).join("")}</div></section>` : "";
   const recsDone = done.map((e) => {
     const c = e.t === "cancel", a = e.a || "native", own = isMine(e.w.dest);
@@ -4948,13 +4968,14 @@ function vaultView() {
     ${hero}
     ${urgent}${protection}${people}${foot}</div>`;
   }
-  const assetSec = vtSec("In your Safe", pend.length ? `<span class="vt-dim">${pend.length} requested</span>` : "", `${inSafe ? `<div class="vqp">${inSafe}</div>` : `<div class="vqp"><p class="vt-hint">${apart ? "Everything in it is in the requests above." : "No assets yet"}</p></div>`}${doneSec}`);
+  const assetSec = vtSec("In your Safe", pend.length && !many ? `<span class="vt-dim">${pend.length} requested</span>` : "", `${inSafe ? `<div class="vqp">${inSafe}</div>` : `<div class="vqp"><p class="vt-hint">${apart ? "Everything in it is in the withdrawals above." : "No assets yet"}</p></div>`}${doneSec}`);
   const histSec = hist ? vtFold("hist", "clock", "History", `<span>${lastE.t === "release" && lastE.w?.dest && !isMine(lastE.w.dest) ? "Released" : K[lastE.t][0]}</span>${lastE.at ? ` · <span data-notr>${dayLabel(lastE.at)}</span>` : ""}`, hist + kept, "hist") : "";
   if (wide()) return `<div class="vt vt-w">${vtHead("")}${asked}<div class="vt-L">${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}${acts}${urgent}${protNote}${foot}</div><div class="vt-R">${assetSec}${protection}<div class="vq-s">${upgradeCard("offer")}${histSec}</div>${people}</div></div>`;
   return `<div class="vt">${vtHead(mask(totTxt))}
     ${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}
     ${urgent ? `${urgent}<div class="vt-late">${acts}</div>` : acts}
     ${protNote}
+    ${firstSec}
     ${assetSec}
     ${protection}
     <div class="vq-s">${upgradeCard("offer")}${histSec}</div>
@@ -5199,14 +5220,14 @@ const SCAM_SAY = { // what it says, and what to do about it
 };
 function scamView() {
   const P = S.panel, fr = S.lang === "fr", head = phead("Scam check");
-  if (P.words) return `${head}<div class="scm-r scam"><span class="scm-i">${I.key}</span><h2>Those are recovery words</h2><p class="sub">Ecrin removed them from this page. They weren't kept or sent.</p>
-      <ul class="scm-do"><li>Did someone ask you for them? It's a scam. Don't send them.</li><li>Type them only to restore your own wallet, in the wallet app itself.</li><li>Already gave them to someone? Create a new wallet and move your money to it now.</li></ul></div>
-    <div class="pfoot"><button class="btn primary xl" data-act="scam-again">Check something else</button></div>`;
+  if (P.words) { const n = (i) => `<b class="kx-n">${i}</b>`; return `${head}<div class="scm-r scam scm-w" role="status"><h2>Your recovery words may be exposed</h2><p class="sub">Ecrin removed them from this page and didn't keep or send them. But anyone else who has seen them can take what's in your Wallet. No one from Ecrin will ever ask for them.</p>
+      <div class="kx">${kxBox(`${kxRow(n(1), "Create a new wallet", "With 12 new words, on paper only")}${kxRow(n(2), "Send your coins to it", "Start with the largest amount")}${kxRow(n(3), "Check your Safe", "Cancel any withdrawal you didn't start")}`)}</div><p class="scm-t">Did someone ask you for them? Don't reply, and don't open any link they sent.</p></div>
+    <div class="pfoot scm-f"><button class="btn primary xl" data-act="acct-new-wallet">Create a new wallet</button><button class="btn ghost xl" data-act="scam-again">Check something else</button></div>`; }
   if (P.res) { const [title, sub, todo] = SCAM_SAY[P.res.level], why = P.res.why.map(([id, d]) => scamSay(id, d, fr, short)).filter(Boolean);
     return `${head}<div class="scm-r ${P.res.level}" role="status"><span class="scm-i">${P.res.level === "none" ? I.search : I.warn}</span><h2>${title}</h2><p class="sub">${sub}</p>
       <div class="scm-b"><h3>What Ecrin noticed</h3>${why.length ? `<ul data-notr>${why.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<ul><li>No link, no address and no wording Ecrin knows from scams.</li></ul>`}</div>
       <div class="scm-b"><h3>What to do</h3><ul>${todo.map((t) => `<li>${t}</li>`).join("")}</ul></div></div>
-    <div class="pfoot"><button class="btn primary xl" data-act="scam-again">Check something else</button></div>`; }
+    <div class="pfoot scm-f">${P.res.level === "none" ? `<button class="btn primary xl" data-act="scam-again">Check something else</button>` : `<button class="btn primary xl" data-act="close">Done</button><button class="btn ghost xl" data-act="scam-again">Check something else</button>`}</div>`; }
   return `${head}<div class="scm-in"><h2>Not sure about it?</h2><p class="sub">Paste a message, a link or an address before you answer, tap or send.</p>
       <p class="scm-no">${I.key}<span>Never paste recovery words or private keys, here or anywhere else.</span></p>
       <label class="scm-box"><textarea data-scam rows="7" maxlength="5000" aria-label="Message, link or address" placeholder="Paste it here" spellcheck="false" autocomplete="off" autocapitalize="off">${esc(P.text || "")}</textarea><button type="button" class="scm-paste" data-act="scam-paste">${I.copy}Paste</button></label>
@@ -6133,6 +6154,7 @@ const actions = {
     if (S.panel) { if (best) S.panel.asset = best.a; const e = await eng(); S.panel.reserve = await Promise.resolve().then(() => e.reserve(S.panel.asset)).catch(() => 0); }
     renderPanel(); render();
   },
+  "book-open": () => { const P = S.panel; P.saveOn = true; renderPanel(); $("#panel [data-bookname]")?.focus(); },
   "book-save": async () => { const n = ($("#panel [data-bookname]")?.value || "").trim(); if (!n) return; const f = NETS[S.net].fam; S.book[f] = { ...(S.book[f] || {}), [S.panel.to.trim()]: n }; await local.set({ book: S.book }); toast(`Saved as ${n}`, "win"); renderPanel(); },
   "share-addr": async (el) => { try { await navigator.share({ title: trText(`My ${NETS[S.net].name} address`, S.lang), text: el.dataset.v }); } catch (_) {} },
   "ob-hide": async () => { S.obHide = true; await local.set({ obHide: true }); render(); },
@@ -6859,14 +6881,15 @@ function sendStatusView(P) {
   if (P.step === "receipt") {
     const e = ENG, link = P.sig && !/^demo/.test(P.sig) && N.explorer ? N.explorer("tx", P.sig) : null, row = (k, v) => `<div class="rv-r"><span>${k}</span><b>${v}</b></div>`;
     return `${phead("Receipt")}<div class="pr pr-rc"><div class="rc-amt">${assetCoin(a, "lg")}<b>${what}</b><small class="ok-dot">Confirmed</small></div>
-      <div class="rv-card">${row("From", esc(acNm(curAcct().name)))}${row("To", nm ? esc(nm) : `<span class="mono">${esc(short(to))}</span>`)}${row("Network", esc(nname(N)))}${row("Network fee", esc(frNum(e?.feeText?.() || "")))}</div></div>
-      ${foot([link ? `<a class="btn xl ghost" href="${esc(link)}" target="_blank" rel="noopener">View transaction</a>` : `<button class="btn xl ghost" data-act="close">Done</button>`])}`;
+      <div class="rv-card">${row("From", esc(acNm(curAcct().name)))}${row("To", nm ? esc(nm) : `<span class="mono">${esc(short(to))}</span>`)}${row("Network", esc(nname(N)))}${row("Network fee", esc(frNum(e?.feeText?.() || "")))}${P.sig && !/^demo/.test(P.sig) ? row("Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-what="Transaction ID copied" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`) : ""}</div></div>
+      ${foot([link ? `<a class="btn xl ghost" href="${esc(link)}" target="_blank" rel="noopener">View transaction</a>` : `<button class="btn primary xl" data-act="close">Done</button>`])}`;
   }
   if (P.step === "sending" || P.step === "done") {
-    const save = P.step === "done" && !nm ? `<div class="book-save"><input data-bookname placeholder="Name this address (optional)" maxlength="24" autocomplete="off"/><button class="btn sm" data-act="book-save">Save</button></div>` : "";
-    return sealView(P, { icon: "send", head: "Send", title: [P.broadcast ? "Transfer submitted" : "Sending", "Transfer confirmed"], what: `${what} · ${who}`,
-      runNote: P.broadcast ? `Waiting for confirmation on ${esc(nname(N))}.` : "Signing on this device.", note: `It's in ${nm ? esc(nm) : "the recipient"}'s wallet now.`,
-      rows: [["To", nm ? esc(nm) : `<span class="mono">${esc(short(to))}</span>`]], extra: save,
+    const usd = usdOf(P.sent, a), secs = P.mo?.t1 ? Math.max(1, Math.round((P.mo.t1 - P.mo.t0) / 1000)) : 0, fr = S.lang === "fr", worth1 = usd != null ? mask(money(usd)) : "", took = secs && secs < 600 ? (secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`) : "";
+    const saveRow = nm ? "" : P.saveOn ? `<div class="kx-r kx-save">${KX.who}<input data-bookname placeholder="Name" maxlength="24" autocomplete="off" aria-label="Name this address"/><button class="kx-bt sm" data-act="book-save">Save</button></div>` : kxRow(KX.who, "Save recipient", "Keep this address under a name", { act: `data-act="book-open"` });
+    return sealView(P, { icon: "send", head: "Send", title: [P.broadcast ? "Transfer submitted" : "Sending", `<span data-notr>${what} ${fr ? (numOn(P.sent, a, S.net) >= 2 ? "envoyés" : "envoyé") : "sent"}</span>`], what: P.step === "done" ? `<span data-notr>${[worth1, took ? (fr ? `confirmé en ${took}` : `confirmed in ${took}`) : fr ? "confirmé" : "confirmed"].filter(Boolean).join(" · ")}</span>` : `${what} · ${who}`,
+      runNote: P.broadcast ? `Waiting for confirmation on ${esc(nname(N))}.` : "Signing on this device.", noLink: true, plain: true,
+      card: kxBox(`${kxRow(KX.out, "To", nm ? `<span data-notr>${esc(nm)} · ${esc(short(to))}</span>` : `<span data-notr>${esc(short(to))}</span>`)}${kxRow(KX.net, "Network", esc(nfull(N)))}${saveRow}`),
       runBtns: `<button class="btn xl ghost" data-act="snd-activity">View activity</button>`,
       doneBtns: `<button class="btn xl ghost" data-act="snd-receipt">View receipt</button><button class="btn primary xl" data-act="close">Done</button>` });
   }
@@ -8567,8 +8590,8 @@ function bridgeView() {
   const ldg = quoting && P.dir !== "out" ? " ld" : "";
   const getAmt = pad ? `<button class="sc-n get${P.kf === "out" ? " on" : ""}${outV ? "" : " zero"}${ldg}" style="--n:${getTxt.length}" data-act="br-kf" data-v="out" aria-label="Amount you get">${esc(getTxt)}</button>`
     : `<input class="sc-n get${ldg}" style="--n:${Math.max(1, getTxt.length)}" data-brout inputmode="decimal" placeholder="0" aria-label="Amount you get" value="${outV ? esc(getTxt) : ""}" autocomplete="off"/>`;
-  const held = brHeld(fa), usdTxt = over ? `<b class="bad">More than you have</b>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : inUsd != null ? money(inUsd) : "";
-  const sub = `${brFiatOk(fa) && !over ? `<button class="sc-fx" data-act="br-fx" aria-label="${fiat ? `Type in ${esc(sym)}` : `Type in ${curCode()}`}">${usdTxt}<svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>` : usdTxt ? `<span>${usdTxt}</span>` : ""}<span class="sc-of" data-notr>${S.lang === "fr" ? `${nf(held, fa)} ${esc(sym)} disponible${held >= 2 ? "s" : ""} sur ${esc(NETS[from].name)}` : `${nf(held, fa)} ${esc(sym)} available on ${esc(NETS[from].name)}`}</span>`;
+  const held = brHeld(fa), usdTxt = over ? (held > 0 ? `<button class="sc-fix" data-act="br-pct" data-v="100">Use available amount</button>` : `<b class="bad">More than you have</b>`) : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : inUsd != null ? money(inUsd) : "";
+  const sub = `${brFiatOk(fa) && !over ? `<button class="sc-fx" data-act="br-fx" aria-label="${fiat ? `Type in ${esc(sym)}` : `Type in ${curCode()}`}">${usdTxt}<svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>` : usdTxt ? `<span>${usdTxt}</span>` : ""}<span class="sc-of" data-notr>${S.lang === "fr" ? `${nf(held, fa)} ${esc(sym)} disponible${held >= 2 ? "s" : ""}${over ? "" : `<span class="sc-on"> sur ${esc(NETS[from].name)}</span>`}` : `${nf(held, fa)} ${esc(sym)} available${over ? "" : `<span class="sc-on"> on ${esc(NETS[from].name)}</span>`}`}</span>`;
   const pcts = `<div class="sc-pct">${[25, 50, 100].map((n) => `<button data-act="br-pct" data-v="${n}" class="${P.pct === n && raw ? "on" : ""}"${held > 0 ? "" : " disabled"}>${n === 100 ? "Max" : pctTxt(n, 0)}</button>`).join("")}</div>`;
   const feeS = fees > 0 ? (fees < 0.01 ? "< " + money(0.01) : money(fees)) : "";
   const line = gas ? `<button class="sc-line warn" data-act="br-gas"><span>Not enough ${esc(gas.unit)} on ${esc(gas.net)} for the fee</span>${I.chev}</button>`
@@ -9162,7 +9185,7 @@ function tokenView() {
     line = `${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}`,
     does = `<nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>${list.length > 1 && P.sel ? (() => { const free = list.filter((i) => i.k === P.sel).reduce((x, i) => x + i.chq, 0), q = `${mask(n(free, dec))} ${esc(P.u)}`, on = esc(nfull(NETS[P.sel])); return `<p class="tk-av" data-notr>${S.lang === "fr" ? `${q} dans votre Wallet sur ${on}` : `${q} in your Wallet on ${on}`}</p>`; })() : ""}`,
     info = `<div class="tk-bal"><span class="lbl">${list.length > 1 ? "Your balance on all networks" : "Your balance"}</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
-      ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
+      ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}${list.some((i) => i.sav > 0 && !i.tok) ? `<button class="tk-wd" data-act="tok-do" data-p="withdraw">${I.lock}<span>Withdraw from Safe</span><i class="kx-ch"></i></button>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}
     ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${list.map((i) => `<div class="arow">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b><small data-notr>${i.sav ? `<span class="tk-sv">Wallet ${mask(n(i.chq, i.dec))} · ${I.lock}Safe ${mask(n(i.sav, i.dec))}${i.stk ? ` · ${mask(n(i.stk, i.dec))} ${S.lang === "fr" ? "en staking" : "staked"}` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
     <div class="tk-mkt"${P.x && px == null ? " hidden" : ""}>
