@@ -2252,7 +2252,7 @@ function homeSafe(w, loading, conn) {
   const next = shut || loading || conn || out.length || !(w.sav > 0) ? "" : nextStep(w) /* nothing in it yet: the Protect button beside it says it */, note = loading || conn === "none" ? "" : rd ? "Ready to release" : out.length ? "Withdrawal waiting" : "";
   // the delay your Safe keeps, when it's the same everywhere (each network has its own)
   const dl = [...new Set((S.all || []).filter((x) => x.ok).map((x) => (x.k === S.net && S.vault !== undefined ? S.vault : x.v || x.sv)?.main?.withdrawDelay).filter((d) => d > 0))], wait = !note && !next && !loading && dl.length === 1 && !shut ? delay(dl[0]) : "";
-  return `<div class="hs-w${cardLight(S.card) ? " lt" : ""}"><button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${out.length ? (rd ? " go" : " wait") : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}${ringSVG(out, t)}<span class="hs-t"><small>${I.lock}${note ? `<em>${note}</em>` : `<span>Safe</span>`}${note ? "" : next ? `<i class="nx"> · <span>${next}</span></i>` : wait ? ` · <span>${wait} delay</span>` : ""}${!note && shut ? ` · <span>Deposits paused</span>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>${shut ? "" : `<button class="hs-p" data-act="panel" data-p="protect">${I.protect}<span>Protect</span></button>`}</div>`;
+  return `<div class="hs-w${cardLight(S.card) ? " lt" : ""}"><button class="hs crd${cardLight(S.card) ? " lt" : ""}${CARDS[S.card].img ? " im" : ""}${out.length ? (rd ? " go" : " wait") : ""}" data-act="panel" data-p="vault" style="${cardVars(S.card)}">${cardFace(S.card, "h", { tone: out.length && !rd ? "wait" : "", small: true })}${ringSVG(out, t)}<span class="hs-t"><small>${I.lock}${note ? `<em>${note}</em>` : `<span>${next || "Safe"}</span>` /* a thing to try takes the label's place, so it never runs under the Protect button */}${note || next ? "" : wait ? ` · <span>${wait} delay</span>` : ""}${!note && shut ? ` · <span>Deposits paused</span>` : ""}</small><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></span></button>${shut ? "" : `<button class="hs-p" data-act="panel" data-p="protect">${I.protect}<span>Protect</span></button>`}</div>`;
 }
 /** While a withdrawal waits, the card's edge fills with the time already passed (the next one due); full once it's ready. */
 function ringSVG(list, t) {
@@ -2450,7 +2450,7 @@ function worthView() {
     <div class="nw">
       <div class="nw-hero"><div class="big">${w.ready ? mask(fig(money(w.total))) : "&nbsp;"}</div>${chip()}</div>
       ${chartView(150)}
-      <div class="nw-split" style="--s:${safe}%"><div><span>Wallet</span><b>${mask(money(w.chq))}</b></div><div><span>${I.lock}Safe</span><b>${mask(money(w.sav))}</b></div><i><i></i></i><small>${safe}% of your money is in your Safe</small></div>
+      <div class="nw-split" style="--s:${safe}%"><div><span>Wallet</span><b>${mask(money(w.chq))}</b></div><div><span>${I.lock}Safe</span><b>${mask(money(w.sav))}</b></div><i><i></i></i><button class="nw-how" data-act="panel" data-p="protect"><span>Protect moves money from your Wallet to your Safe. It still counts in your total.</span><i class="kx-ch"></i></button></div>
       ${sh.length ? `<p class="who-h">By coin</p><section class="list nw-coins">${sh.map(({ u, f }) => `<div class="arow"><span class="cstack">${face(u)}</span><span class="ar-t"><b>${of[u]?.t || of[u]?.tok ? esc(of[u].name) : COIN_NAME[u] || u}</b><small><i class="nw-bar" style="--cc:${COIN_COL[u] || "#9aa0b4"};--f:${(f * 100).toFixed(1)}%"></i></small></span><span class="ar-r"><b>${mask(money(by[u] || 0))}</b><small>${f > 0 && f < 0.0005 ? "&lt;" + pctTxt(0.1, 1) : pctTxt(f * 100, f < 0.1 ? 1 : 0)}</small></span></div>`).join("")}</section>` : ""}
     </div>`;
 }
@@ -5185,7 +5185,7 @@ const OPEN_T = [["side", "Side panel", "Beside the page you're on. It stays open
 const setOpenView = () => `${phead("Open Ecrin in")}<div class="set2"><p class="set-note">What the Ecrin button in Chrome's toolbar opens.</p>${setPick("open-in", sideOk() ? OPEN_T : OPEN_T.slice(1), openIn(S.openIn))}</div>`;
 function setHelpView() {
   const W = "https://ecrinprotocol.app/";
-  return `${phead("Help & about")}<div class="set2">${setGrp(`${setTo("help", "", "Help & support")}${setTo("bug", "", "Report a problem or an idea")}${setTo("news", "", "What's new", `${VERSION}${typeof __ECRIN_BUILD__ !== "undefined" ? ` · ${__ECRIN_BUILD__}` : ""}`)}`)}
+  return `${phead("Help & about")}<div class="set2">${setGrp(`${setTo("help", "", "Help & support")}${setTo("bug", "", "Report a problem or an idea")}${setTo("news", "", "What's new", VERSION)}`)}
     ${setGrp(`${setLink(W + "how-it-works/", "", "How the Safe works")}${setLink(W + "security/", "", "Security and audits", "Not audited")}${setSw("tog", "", "Send crash reports", !S.noCrash, 'data-k="noCrash"')}${setLink(W, "", "Website")}${setLink(W + "privacy/", "", "Privacy")}${setLink(W + "terms/", "", "Terms")}`)}</div>`;
 }
 // ---- Report a problem: straight to the team, with what helps fix it (never keys, the phrase or balances).
@@ -5328,7 +5328,7 @@ const NEWS = forStore([
 ]);
 function newsView() {
   const all = S.panel.all, row = ([t, d, , ic]) => kxRow(ic ? KX[ic] : "", t, d);
-  return `${phead("What's new")}<div class="kx nws"><h2>${all ? "All changes" : "What changed for you"}</h2><p class="nws-v">${T2("Version", "Version")} ${VERSION}</p>
+  return `${phead("What's new")}<div class="kx nws"><h2>${all ? "All changes" : "What changed for you"}</h2><p class="nws-v">${T2("Version", "Version")} ${VERSION}${typeof __ECRIN_BUILD__ !== "undefined" ? ` · ${__ECRIN_BUILD__}` : ""}</p>
     ${kxBox((all ? NEWS : NEWS.slice(0, 3)).map(row).join(""))}
     ${all || NEWS.length <= 3 ? "" : kxBox(kxRow("", "All changes", "Everything before this", { act: 'data-act="news-all"' }))}</div>`;
 }
@@ -9218,6 +9218,10 @@ function tokenView() {
   }
   const rl = { 1: "today", 7: "this week", 30: "this month", 365: "this year" }[S.range];
   const ranges = `<div class="ranges">${[["1", "1D"], ["7", "1W"], ["30", "1M"], ["365", "1Y"]].map(([x, l]) => `<button data-act="range" data-d="${x}" aria-pressed="${S.range === x}">${l}</button>`).join("")}</div>`;
+  // The lowest and highest price of the range, from every point we have (the line itself is smoothed).
+  const all = h && P.u !== "USDC" ? h.pts.map((x) => x[1]).concat(px ?? []) : [], hiLo = all.length > 1 ? [Math.min(...all), Math.max(...all)] : null;
+  const still = !!v && P.u !== "USDC" && Math.abs(pc) < 0.005; // a move too small to show is "No change", never a green zero
+  const pxf = (x) => (P.x && x < 1 ? tokPx(x) : money(x));
   const icon = P.thumb && P.x ? `<span class="coin img"><img src="${esc(P.thumb)}" alt="" data-l="${esc(P.u.charAt(0).toUpperCase())}" referrerpolicy="no-referrer"/></span>` : P.thumb ? `<img class="coin" src="${esc(P.thumb.replace("/thumb/", "/large/"))}" alt="">` : P.name && !COIN_NAME[P.u] ? `<span class="coin" style="display:grid;place-items:center;background:#3360ff;color:#fff;font-weight:600">${esc(P.u.slice(0, 1))}</span>` : coin({ USDC: "usdc", USDT: "usdt", ETH: "eth", SOL: "sol", POL: "pol", BNB: "bnb", AVAX: "avax", TRX: "tron", HYPE: "hype", SUI: "sui", BTC: "btc", XRP: "xrp" }[P.u] || "eth");
   // Each coin's own brand colour on its page (the home diamond keeps Ecrin's blue palette).
   const BRAND = { SOL: "#9b6bff", ETH: "#7f96ff", USDC: "#3b8ff0", USDT: "#26a17b", POL: "#8f5cf0", BNB: "#f0b90b", AVAX: "#e84142", TRX: "#ff3b4e", SUI: "#4da2ff", HYPE: "#50d2c1", BTC: "#f7931a", XRP: "#8fa3ff" };
@@ -9239,7 +9243,7 @@ function tokenView() {
   const head = `${phead(`<span class="tk-ht">${icon}${esc(name)}</span>`)}
     <div class="tk-top">${icon}<span><b>${esc(name)}</b>${onNets.length > 1 ? `<small class="tk-sub2">${esc(P.u)} · ${netBtn}</small>` : `<small>${esc(P.u)}${nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small>`}</span>${netPick}</div>
     <div class="tk-px" data-tkpx>${px != null ? fig(P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
-    <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${rl}</span>` : "&nbsp;"}</div>`,
+    <div class="tk-ch ${still ? "same" : dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : still ? `No change <span>${rl}</span>` : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${rl}</span>` : "&nbsp;"}</div>`,
     line = `${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}`,
     does = `<nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>${list.length > 1 && P.sel ? (() => { const free = list.filter((i) => i.k === P.sel).reduce((x, i) => x + i.chq, 0), q = `${mask(n(free, dec))} ${esc(P.u)}`, on = esc(nfull(NETS[P.sel])); return `<p class="tk-av" data-notr>${S.lang === "fr" ? `${q} dans votre Wallet sur ${on}` : `${q} in your Wallet on ${on}`}</p>`; })() : ""}`,
     info = `<div class="tk-bal"><span class="lbl">${list.length > 1 ? "Your balance on all networks" : "Your balance"}</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
@@ -9251,6 +9255,7 @@ function tokenView() {
     <div class="tk-stats">
       <div><span>Price</span><b>${px != null ? (P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</b></div>
       <div><span>24h change</span><b class="${(pr.usd_24h_change ?? 0) >= 0 ? "up" : "dn"}">${pr.usd_24h_change != null ? `${pr.usd_24h_change >= 0 ? "+" : "−"}${pctTxt(Math.abs(pr.usd_24h_change), 2)}` : "—"}</b></div>
+      ${hiLo ? `<div><span>Low ${rl}</span><b>${pxf(hiLo[0])}</b></div><div><span>High ${rl}</span><b>${pxf(hiLo[1])}</b></div>` : ""}
       ${pr.usd_market_cap && pr.usd_24h_vol ? `<div><span>Market cap</span><b>${big(pr.usd_market_cap)}</b></div><div><span>24h volume</span><b>${big(pr.usd_24h_vol)}</b></div>` : ""}
       <div><span>You hold</span><b>${mask(money(tot.usd))}</b></div>
       <div><span>In your Safe</span><b>${tot.amt ? pctTxt(savPct, 0) : "—"}</b></div>

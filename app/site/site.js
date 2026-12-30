@@ -11,7 +11,7 @@ const ic=k=>platforms[k]||`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true
 const logo=()=>`<a href="#top" class="logo"><i>${mark}</i>Ecrin</a>`
 const notice=()=>T('Public beta · Code not audited','Bêta publique · Code non audité')
 const get=()=>T('Get Ecrin','Obtenir Ecrin')
-const shot=name=>window.previewMedia?.screens?.[(fr?'fr':'en')+name] || `/site/screens/${fr?'fr':'en'}/${name}.webp?v=2`
+const shot=name=>window.previewMedia?.screens?.[(fr?'fr':'en')+name] || `/site/screens/${fr?'fr':'en'}/${name}.webp?v=3`
 
 // Each capture includes the system bars. Only the hardware stays above the fade.
 const device=content=>`<span class="glass"><span class="displayMask">

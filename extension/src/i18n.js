@@ -1548,3 +1548,8 @@ Object.assign(FR, {
   "Import a recovery phrase": "Importer une phrase de récupération", "12 or 24 words: every account of that wallet.": "12 ou 24 mots : tous les comptes de ce portefeuille.", "Import a private key": "Importer une clé privée", "Opens that one account only.": "N'ouvre que ce compte.",
   "Remove wallet from this device": "Retirer le portefeuille de cet appareil", "For a Bitcoin or XRP Safe": "Pour un Safe Bitcoin ou XRP", "Each one gets its own 12 recovery words when you open it. You don't have one yet.": "Chacun reçoit ses propres 12 mots de récupération à l'ouverture. Vous n'en avez pas encore.", "Go to your Safe": "Aller à votre Safe" });
 FR_RE.unshift([/^(\d+) on$/, "$1 actives"], [/^This address is already saved as (.+)\. Rename it\?$/, "Cette adresse est déjà enregistrée sous le nom $1. La renommer ?"]);
+Object.assign(FR, {
+  "Protect moves money from your Wallet to your Safe. It still counts in your total.": "Protéger déplace l'argent de votre Wallet vers votre Safe. Il compte toujours dans votre total.",
+  "No change": "Aucun changement", "today": "aujourd'hui", "this month": "ce mois-ci", "this year": "cette année", "Low today": "Plus bas du jour", "High today": "Plus haut du jour", "Low this week": "Plus bas de la semaine", "High this week": "Plus haut de la semaine",
+  "Low this month": "Plus bas du mois", "High this month": "Plus haut du mois", "Low this year": "Plus bas de l'année", "High this year": "Plus haut de l'année",
+});

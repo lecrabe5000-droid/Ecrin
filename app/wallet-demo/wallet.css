@@ -7640,3 +7640,7 @@ html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d)[data-dwp="place"] #panel 
 html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) .dw-set { grid-template-columns: 264px minmax(0, 620px) !important; }
 .th-o[aria-checked="true"] .th-prev::after { content: ""; position: absolute; right: 8px; top: 8px; z-index: 2; width: 22px; height: 22px; border-radius: 50%; background: #2f5bff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.4l3.3 3.3L17 9'/%3E%3C/svg%3E") center / 20px no-repeat; }
 html[data-fp-dash="1"]:not(#a):not(#b):not(#c):not(#d) .th-o[aria-checked="true"] .th-prev { box-shadow: 0 0 0 2px var(--dw-ink) !important; }
+/* 0.30.233: Net worth explains Protect (and opens it); a coin that didn't move is neither green nor red */
+#panel .nw-split .nw-how { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 2px 0 -4px; padding: 6px 0 0; border: 0; background: none; color: var(--mx-soft, var(--muted)); font: 500 14px/1.4 var(--font); text-align: left; cursor: pointer; }
+#panel .nw-split .nw-how span { flex: 1; min-width: 0; display: block; font-size: 14px; color: inherit; text-wrap: pretty; } #panel .nw-split .nw-how i { flex: none; }
+#panel .tk-page .tk-ch.same { color: var(--mx-soft, var(--muted)) !important; }
