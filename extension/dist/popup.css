@@ -7656,3 +7656,5 @@ html:root[data-theme]:not([data-fp-dash="1"]) :is(#panel, #under) .pane > .scm-f
 @keyframes nt-beat { 0% { transform: scale(1); } 42% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @keyframes nt-open { 0% { opacity: 0; transform: scale(1); } 25% { opacity: .75; } 100% { opacity: 0; transform: scale(1.42); } }
 @media (prefers-reduced-motion: reduce) { #ntf .nt .nt-d.d-ok, #ntf .nt .nt-d.d-ok :is(.nt-ck, .nt-w) { animation: none; } }
+/* 0.30.234: Stake on a coin's page */
+:is(#panel, #under) .tk-wd.tk-st { margin-top: 0; } :is(#panel, #under) .tk-wd + .tk-wd.tk-st { margin-top: 0; } .tk-st em { flex: none; font: 500 15px/20px var(--font); font-style: normal; color: var(--mx-soft, var(--muted)); }

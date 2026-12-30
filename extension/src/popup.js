@@ -2077,7 +2077,7 @@ function deskWin(el, P, from) {
 if (FULL) addEventListener("resize", () => { const el = $("#panel"); if (el?._ws && S.panel) { el._wt = 0; el._ws(); } });
 /** Every action worth its own page, on Home's right side. */
 function deskShortcuts() {
-  const sc = [...(stakeNets().length ? [["Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["Buy", I.card, 'data-act="panel" data-p="buy"']]), ["Request", I.recv, 'data-act="home-req"'], ["Contacts", I.users, 'data-act="panel" data-p="contacts"'],
+  const sc = [...(stakeNets().length ? [["Stake", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["Buy", I.card, 'data-act="panel" data-p="buy"']]), ["Request", I.recv, 'data-act="home-req"'], ["Contacts", I.users, 'data-act="panel" data-p="contacts"'],
     ...(IS_EXT ? [["Sites", I.link, 'data-act="panel" data-p="sites"']] : []), ["Price alerts", I.bell, 'data-act="panel" data-p="alerts"']];
   return `<div class="dw-sc">${sc.map(([l, ic, a]) => `<button ${a}><span>${ic}</span>${l}</button>`).join("")}</div>`;
 }
@@ -2357,7 +2357,7 @@ function tokenList(w) {
 const MARKET = [["bitcoin", "BTC", "btc", "Bitcoin"], ["ethereum", "ETH", "eth", "Ethereum"], ["solana", "SOL", "sol", "Solana"], ["ripple", "XRP", "xrp", "XRP"], ["hyperliquid", "HYPE", "hype", "Hyperliquid"], ["binancecoin", "BNB", "bnb", "BNB"], ["tron", "TRX", "tron", "TRON"], ["sui", "SUI", "sui", "Sui"], ["avalanche-2", "AVAX", "avax", "Avalanche"], ["polygon-ecosystem-token", "POL", "pol", "Polygon"]];
 /** Below your coins: the actions that have no button at the top. */
 function homeMore() {
-  const sc = [...(stakeNets().length ? [["earn", "Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["buy", "Buy", I.card, 'data-act="panel" data-p="buy"']]), ["req", "Request", I.recv, 'data-act="home-req"'],
+  const sc = [...(stakeNets().length ? [["earn", "Stake", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["buy", "Buy", I.card, 'data-act="panel" data-p="buy"']]), ["req", "Request", I.recv, 'data-act="home-req"'],
     ["ct", "Contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', 'data-act="panel" data-p="contacts"'], ...(globalThis.ECRIN_WEB ? [["wc", "Apps", I.link, 'data-act="panel" data-p="wc"']] : globalThis.ECRIN_DEMO ? [] : [["sites", "Sites", I.link, 'data-act="panel" data-p="sites"']]), ["al", "Price alerts", I.bell, 'data-act="panel" data-p="alerts"']];
   return `<div class="hx-h"><b>Shortcuts</b></div>
     <div class="shortcuts">${sc.map(([k, l, ic, a]) => `<button class="sc sc-${k}" ${a}><span>${ic}</span>${l}</button>`).join("")}</div>`;
@@ -2461,7 +2461,7 @@ const SRCH_ACTS = () => [
   ["Send", "send pay transfer", I.send, 'data-act="srch-go" data-x="panel" data-p="send"'], ["Receive", "receive deposit my address qr", I.recv, 'data-act="srch-go" data-x="panel" data-p="receive"'],
   ...(STORE ? [] : [["Swap", "swap exchange trade convert bridge", I.swap, 'data-act="srch-go" data-x="panel" data-p="swap"'], ["Buy", "buy card moonpay purchase add money credit debit apple pay ajouter argent carte", I.card, 'data-act="srch-go" data-x="panel" data-p="buy"']]),
   ["Protect", "protect move into safe savings", I.protect, 'data-act="srch-go" data-x="panel" data-p="protect"'], ["Safe", "safe vault withdraw countdown leaving cancel retrait retirer annuler coffre", I.lock, 'data-act="srch-go" data-x="panel" data-p="vault"'],
-  ...(stakeNets().length ? [["Earn", "earn stake staking yield rewards", I.spark, 'data-act="srch-go" data-x="panel" data-p="earn"']] : []),
+  ...(stakeNets().length ? [["Stake", "earn stake staking yield rewards", I.spark, 'data-act="srch-go" data-x="panel" data-p="earn"']] : []),
   ["Net worth", "net worth portfolio chart total balance", I.bars || I.spark, 'data-act="srch-go" data-x="panel" data-p="worth"'], ["Activity", "activity history transactions sent received", I.clock, 'data-act="srch-go" data-x="activity"'],
   ["Monthly report", "monthly report summary month", I.spark, 'data-act="srch-go" data-x="report"'], ["Contacts", "contacts address book people names", I.users, 'data-act="srch-go" data-x="panel" data-p="contacts"'],
   ["Accounts", "accounts wallets switch add import new wallet", I.key, 'data-act="srch-go" data-x="panel" data-p="accts"'], ...(STORE ? [] : [["Mainnet or Testnet", "networks mainnet testnet chains reseaux switch change test mode", I.globe, 'data-act="srch-go" data-x="panel" data-p="setNet"']]),
@@ -2497,7 +2497,7 @@ function exploreList(coins) {
     <h2 class="hx-h"><b>Market</b></h2>
     ${live.length ? `<div class="ex-f" role="group" aria-label="Market">${[["top", "Top"], ["up", "Up"], ["down", "Down"], ...(held ? [["mine", "Yours"]] : [])].map(([k, l]) => `<button data-act="ex-f" data-v="${k}" aria-pressed="${F === k}">${l}</button>`).join("")}</div>
     <div class="ex-l">${rows.length ? rows.map((c) => coinLine({ at: at(c), ic: coin(c.logo), name: c.name, sub: `<span data-notr>${c.unit}</span>`, cg: c.cg, ch: chOf(c), val: money(S.prices[c.cg].usd), pk: `m:${c.cg}` })).join("") : `<p class="ex-0">${F === "up" ? "Nothing is up today." : "Nothing is down today."}</p>`}</div>` : wait}
-    ${stakeNets().length ? `<button class="ex-e" data-act="srch-go" data-x="panel" data-p="earn"><span class="ex-cs">${[...new Set(stakeNets().map((k) => NETS[k].unit.toLowerCase()))].slice(0, 2).map((u) => coin(u)).join("")}</span><span><b>Earn on your coins</b><small>Stake from your Safe</small></span>${I.arrow}</button>` : ""}`;
+    ${stakeNets().length ? `<button class="ex-e" data-act="srch-go" data-x="panel" data-p="earn"><span class="ex-cs">${[...new Set(stakeNets().map((k) => NETS[k].unit.toLowerCase()))].slice(0, 2).map((u) => coin(u)).join("")}</span><span><b>Stake your coins</b><small>Earn rewards inside your Safe</small></span>${I.arrow}</button>` : ""}`;
 }
 /** New prices or history while Explore is open: only its list changes, in place, at the same scroll. */
 let exT = 0;
@@ -4811,7 +4811,7 @@ function createVaultView(title) {
 /** One Safe for everything (Astra's Safe screen, Dec 2026): the diamond and its total, two actions, each withdrawal in
  *  its own card, the assets, the rules in force, the Safes you look after, and what happened. Everything shown is read
  *  from the networks or this device's own record; what can't be known (a backup, an old request's time) isn't claimed. */
-const VT_PATH = {
+const VT_PATH = { spark: "M5 16l5-5 3 3 6-7M14 7h5v5",
   back: "M15 5l-7 7 7 7", eye: "M2 12Q12 -2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0", closed: "M4 4l16 16M3 12q2-4 5-5M11 5q7 0 11 7l-3 4M3 12q5 8 12 6",
   lock: "M6 10h12v10H6zM8 10V7a4 4 0 0 1 8 0v3M12 14v2", shield: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM9 12l2 2 4-5", down: "M12 3v17m-7-7 7 7 7-7", plus: "M5 12h14M12 5v14", go: "M10 6l6 6-6 6",
   key: "M10 14a6 6 0 1 1 4 1l-2 2h-3v3H4v-4l5-5M16 8h.2", undo: "M4 10h10a5 5 0 0 1 0 10H9M9 5l-5 5 5 5", up: "M6 18 18 6M7 6h11v11", heir: "M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5",
@@ -5009,7 +5009,7 @@ function vaultView() {
     ${hero}
     ${urgent}${protection}${people}${foot}</div>`;
   }
-  const assetSec = vtSec("In your Safe", pend.length && !many ? `<span class="vt-dim">${pend.length} requested</span>` : "", `${inSafe ? `<div class="vqp">${inSafe}</div>` : `<div class="vqp"><p class="vt-hint">${apart ? "Everything in it is in the withdrawals above." : "No assets yet"}</p></div>`}${doneSec}`);
+  const assetSec = vtSec("In your Safe", pend.length && !many ? `<span class="vt-dim">${pend.length} requested</span>` : "", `${inSafe ? `<div class="vqp">${inSafe}</div>` : `<div class="vqp"><p class="vt-hint">${apart ? "Everything in it is in the withdrawals above." : "No assets yet"}</p></div>`}${stakeNets().length ? `<div class="vqp vq-one">${vtRow("spark", `<span data-notr>Staking</span>`, Object.values(S.stakes || {}).some((x) => x?.items?.length) ? "Earning inside your Safe" : "Earn rewards inside your Safe", `data-act="panel" data-p="earn"`)}</div>` : ""}${doneSec}`);
   const histSec = hist ? vtFold("hist", "clock", "History", `<span>${lastE.t === "release" && lastE.w?.dest && !isMine(lastE.w.dest) ? "Released" : K[lastE.t][0]}</span>${lastE.at ? ` · <span data-notr>${dayLabel(lastE.at)}</span>` : ""}`, hist + kept, "hist") : "";
   if (wide()) return `<div class="vt vt-w">${vtHead("")}${asked}<div class="vt-L">${stage(`<b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>${status}`)}${acts}${urgent}${protNote}${foot}</div><div class="vt-R">${assetSec}${protection}<div class="vq-s">${upgradeCard("offer")}${histSec}</div>${people}</div></div>`;
   return `<div class="vt">${vtHead(mask(totTxt))}
@@ -7939,6 +7939,8 @@ async function swapSearch(q) {
 // Real money stakes only with early access on (Settings → Mainnet or Testnet), like the Safe itself on mainnet.
 const stakeable = (k) => (!!NETS[k]?.staking && (!NETS[k].real || !!S.earlySafe)) || (!!globalThis.ECRIN_DEMO && (k === "sol" || k === "hoodi"));
 const stakeNets = () => netKeys().filter(stakeable);
+/** On a coin's page: the way to stake it, with its rate. Only for a coin that can be staked in this mode. */
+const stakeRow = (P, list) => { const k = P.x ? "" : stakeNets().find((q) => NETS[q].unit === P.u && list.some((i) => i.k === q)); return k ? `<button class="tk-wd tk-st" data-act="earn-open" data-n="${k}">${I.spark}<span data-notr>${S.lang === "fr" ? `Staker des ${esc(P.u)}` : `Stake ${esc(P.u)}`}</span><em data-notr>${skApy(skOf(k))} ${S.lang === "fr" ? "par an" : "a year"}</em><i class="kx-ch"></i></button>` : ""; };
 /** Reads what's staked on every network that stakes. Each card shows the moment its network answers. */
 const earnIdle = (P) => S.panel === P && (!P.mode || P.mode === "home") && P.step !== "sending" && P.step !== "done";
 async function loadEarn() {
@@ -9247,7 +9249,7 @@ function tokenView() {
     line = `${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}`,
     does = `<nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>${list.length > 1 && P.sel ? (() => { const free = list.filter((i) => i.k === P.sel).reduce((x, i) => x + i.chq, 0), q = `${mask(n(free, dec))} ${esc(P.u)}`, on = esc(nfull(NETS[P.sel])); return `<p class="tk-av" data-notr>${S.lang === "fr" ? `${q} dans votre Wallet sur ${on}` : `${q} in your Wallet on ${on}`}</p>`; })() : ""}`,
     info = `<div class="tk-bal"><span class="lbl">${list.length > 1 ? "Your balance on all networks" : "Your balance"}</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
-      ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}${list.some((i) => i.sav > 0 && !i.tok) ? `<button class="tk-wd" data-act="tok-do" data-p="withdraw">${I.lock}<span>Withdraw from Safe</span><i class="kx-ch"></i></button>` : ""}` : ""}</div>
+      ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}${list.some((i) => i.sav > 0 && !i.tok) ? `<button class="tk-wd" data-act="tok-do" data-p="withdraw">${I.lock}<span>Withdraw from Safe</span><i class="kx-ch"></i></button>` : ""}${stakeRow(P, list)}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}
     ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${(wide() ? [...list].sort((a, b) => (b.k === P.sel) - (a.k === P.sel)) : list).map((i) => `<div class="arow${wide() && i.k === P.sel ? " cur" : ""}">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}${wide() && i.k === P.sel ? `<em class="tk-cur">Selected</em>` : ""}</b><small data-notr>${i.sav ? `<span class="tk-sv">Wallet ${mask(n(i.chq, i.dec))} · ${I.lock}Safe ${mask(n(i.sav, i.dec))}${i.stk ? ` · ${mask(n(i.stk, i.dec))} ${S.lang === "fr" ? "en staking" : "staked"}` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
     <div class="tk-mkt"${P.x && px == null ? " hidden" : ""}>
