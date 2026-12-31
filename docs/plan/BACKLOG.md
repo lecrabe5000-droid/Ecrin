@@ -21,6 +21,15 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- **Thu Dec 31, checked 12:50 UTC:** Google Play public is 0.30.225, Chrome Web Store public is 0.30.223. App Store: 0.30.110 still rejected, nothing sent since; its texts are corrected. 0.30.234 is on the web, TestFlight and Google Play internal testing. Alerts: every main network up to date. No new pull request, nothing new on Astra's fork. New Safe deposits are paused on every main network.
+  Why the deposits lead: the App Store version waits for a Safe that accepts deposits, so the reviewer can use it.
+  1. **[P1] 0.30.235:** more room in the withdrawals and history rows of the Safe page. Built and tested, waits for the owner's yes; then the App Store version is built from it.
+  2. **[P1] Afternoon, with the owner:** the Sui and Arbitrum steps, then which networks reopen deposits (owner decides, network by network).
+  3. **[P1] Website:** take "paused" off in both languages for the networks that reopened, right after.
+  4. **[P1] App Store:** screen recording of the Safe (owner), then submit 0.30.235 with the owner's yes. Manual release.
+  5. **[P1] Google Play and Chrome:** 0.30.235, after the owner's phone check and yes.
+  6. **[P1] Avalanche and Ethereum contracts:** approved, wait for the network fees. No date.
+  7. **Moves to Fri Jan 1 or later:** Astra's second look (Chrome extension and full screen), watcher invite test, then the guardian test.
 - **Wed Dec 30, checked 12:55 UTC. The owner starts at noon today:** Google Play public is now 0.30.225 and Chrome Web Store public is now 0.30.223: both reviews are over. App Store: 0.30.110 still rejected; the newest version goes in on Thursday. 0.30.226 is on TestFlight and Google Play internal testing. Alerts: every main network up to date; only Polygon Amoy (test) lags a little. No new pull request, nothing new on Astra's fork. The daily Safe v2 test run still fails on Hoodi and Base Sepolia (no test coins there).
   Why the contracts lead: new Safe deposits stay paused until the updated contracts are on every main network and checked.
   1. **[P1] Avalanche and Ethereum contracts: the owner said yes (Dec 30, 1 PM).** The network fees arrive around 6 PM; then Claude deploys, checks the code on the network, and pauses new deposits. The app version after 0.30.227 gets the two addresses.
