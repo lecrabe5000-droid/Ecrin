@@ -1,6 +1,16 @@
 // Written by tools/changelog/build.mjs (changelog workflow): every Safe contract deployment, with the date the chain records.
 export const CHANGES = [
  {
+  "chain": "avalanche",
+  "network": "Avalanche",
+  "mainnet": true,
+  "what": "Safe, tighter rule changes",
+  "v": 6,
+  "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+  "url": "https://snowtrace.io/address/0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+  "date": "2026-12-31"
+ },
+ {
   "chain": "arbitrum",
   "network": "Arbitrum",
   "mainnet": true,
