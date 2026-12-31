@@ -11,6 +11,16 @@ export const CHANGES = [
   "date": "2026-12-31"
  },
  {
+  "chain": "ethereum",
+  "network": "Ethereum",
+  "mainnet": true,
+  "what": "Safe, tighter rule changes",
+  "v": 6,
+  "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+  "url": "https://etherscan.io/address/0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+  "date": "2026-12-31"
+ },
+ {
   "chain": "arbitrum",
   "network": "Arbitrum",
   "mainnet": true,
