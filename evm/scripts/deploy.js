@@ -52,9 +52,10 @@ async function main() {
 
   // Staking: Lido's addresses come from its on-chain directory, never typed in, and must point at each other.
   let lidoArgs = [ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress];
-  // Staking stays off on every real network until the audit.
-  // On mainnet too (early access): the deploy still checks that Lido's three contracts point at each other.
-  if (cfg.lidoLocator) {
+  // Staking stays off on every real network until the audit: a mainnet contract never gets Lido's addresses, whatever the
+  // network list says. On test networks the deploy checks that Lido's three contracts point at each other.
+  const staking = !!cfg.lidoLocator && !cfg.real;
+  if (staking) {
     const loc = new ethers.Contract(cfg.lidoLocator, LOCATOR, ethers.provider);
     const [lido, queue] = await Promise.all([loc.lido(), loc.withdrawalQueue()]);
     const q = new ethers.Contract(queue, QUEUE, ethers.provider);
@@ -86,7 +87,7 @@ async function main() {
 
   const text = fs.readFileSync(OUT, "utf8");
   const deployed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-  deployed[network.name] = { address, fromBlock: receipt.blockNumber, v: VERSION, staking: !!cfg.lidoLocator, args: [...lidoArgs, feeBps], feeBps,
+  deployed[network.name] = { address, fromBlock: receipt.blockNumber, v: VERSION, staking, args: [...lidoArgs, feeBps], feeBps,
     ...(cfg.real && have ? { prev: [{ address: have.address, fromBlock: have.fromBlock, v: have.v }, ...(have.prev || [])] } : {}) };
   fs.writeFileSync(OUT, `// Written by the deploy-evm workflow after each deploy (evm/scripts/deploy.js). v 2 = holds tokens too; v 3 = has the deposit brake; v 4 = staking (on where staking: true); v 6 = older requests can't undo a stricter rule. prev = replaced contracts, still reachable and watched.
 export const DEPLOYED = ${JSON.stringify(deployed, null, 2)};

@@ -151,22 +151,20 @@ export const DEPLOYED = {
     ]
   },
   "ethereum": {
-    "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
-    "fromBlock": 26753629,
-    "v": 6,
-    "staking": true,
+    "address": "0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2",
+    "fromBlock": 26452920,
+    "v": 4,
+    "staking": false,
     "args": [
-      "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84",
-      "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0",
-      "0x889edC2eDab5f40e902b864aD4d7AdE8E412F9B1",
-      500
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000"
     ],
-    "feeBps": 500,
     "prev": [
       {
-        "address": "0x27D22cEAe73eb0c70E0157849C22F3E98f538bA2",
-        "fromBlock": 26452920,
-        "v": 4
+        "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
+        "fromBlock": 26753629,
+        "v": 6
       }
     ]
   },
