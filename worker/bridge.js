@@ -92,11 +92,11 @@ export async function handleBridge(request, env) {
       const ck = new Request(`https://cache.ecrin/price/${id}`), cache = typeof caches !== "undefined" ? caches.default : null;
       const hit = cache && (await cache.match(ck)); if (hit) { const v = Number(await hit.text()); if (v > 0) prices[id] = v; return; }
       const [t, err] = await lifi(env, `/token?chain=${N.chain}&token=${c}`); const v = Number(t?.priceUSD) || 0, lk = new Request(`https://cache.ecrin/price-last/${id}`);
-      if (v > 0) { prices[id] = v; if (cache) { await cache.put(ck, new Response(String(v), { headers: { "cache-control": "public, max-age=120" } })); await cache.put(lk, new Response(String(v), { headers: { "cache-control": "public, max-age=21600" } })); } return; }
+      if (v > 0) { prices[id] = v; if (cache) { await cache.put(ck, new Response(String(v), { headers: { "cache-control": "public, max-age=45" } })); await cache.put(lk, new Response(String(v), { headers: { "cache-control": "public, max-age=21600" } })); } return; }
       // LI.FI busy or out of reach: its last price (6 hours at most) beats no price at all
       if (err) { const was = cache && (await cache.match(lk)), n = was ? Number(await was.text()) : 0; if (n > 0) prices[id] = n; else missed = true; }
     }));
-    return Response.json({ prices, ...(missed ? { missed } : {}) }, { headers: { "Cache-Control": missed ? "no-store" : "public, max-age=60", ...CORS } }); // a missing price is never remembered
+    return Response.json({ prices, ...(missed ? { missed } : {}) }, { headers: { "Cache-Control": missed ? "no-store" : "public, max-age=15", ...CORS } }); // a missing price is never remembered
   }
   if (!bridgeOn(env)) return json({ error: "Bridges are coming soon.", code: "BRIDGE_SOON" }, 503);
   const q = url.searchParams;

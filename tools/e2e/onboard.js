@@ -5,4 +5,4 @@ module.exports.onboard=async h=>{const p=h.p;await p.goto('http://localhost:7777
  await h.btn('Skip');await h.text('I have a recovery phrase');
  await p.locator('[data-w="0"]').fill('test test test test test test test test test test test junk');await h.W(500);
  await p.locator('input[type=password]').first().fill('correct horse battery 9');await h.W(300);
- await h.btn('Import wallet',6000);};
+ await h.btn('Restore wallet',6000);};

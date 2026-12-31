@@ -1545,14 +1545,14 @@ function scrollWatch() {
   sc.addEventListener("scroll", () => { const h = document.querySelector(".home .hero"); sc.classList.toggle("scrolled", !!h && sc.scrollTop > h.offsetTop + h.offsetHeight * 0.5); }, { passive: true });
 }
 // Prices refresh every 30 seconds while the home screen is open.
-setInterval(() => { if (S.screen === "home" && !document.hidden && ACCT) loadPrices(); }, 30_000);
+setInterval(() => { if (S.screen === "home" && !document.hidden && ACCT) { loadPrices(); heldPx(); } }, 30_000);
 // The Safe screen keeps itself current: every 30 s while it's open (never mid-transaction)
-setInterval(() => { if (document.hidden || !ACCT || S.panel?.p !== "vault" || S.panel?.step === "sending") return; Promise.allSettled([loadAll(), S.screen === "home" ? null : loadPrices()]); }, 30_000); // Home's own timer already loads prices
+setInterval(() => { if (document.hidden || !ACCT || S.panel?.p !== "vault" || S.panel?.step === "sending") return; Promise.allSettled([loadAll(), S.screen === "home" ? null : loadPrices(), S.screen === "home" ? null : heldPx()]); }, 30_000); // Home's own timer already loads prices
 // Balances stay fresh while the wallet is open, so money arriving shows (and animates) within seconds:
 // this network every 15 s, every network every minute, and straight away when you come back to the app.
 let polls = 0;
 setInterval(() => { if (S.screen !== "home" || document.hidden || !ACCT || S.panel?.step === "sending") return; polls++; refresh(); if (polls % 4 === 0) loadAll(); }, 15_000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.screen === "home" && ACCT) { refresh(); loadAll(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.screen === "home" && ACCT) { refresh(); loadAll(); loadPrices(); heldPx(); } });
 // Web app: a phone keeps a home-screen app's page alive for days, so it can run an old version long after a new one is
 // live. Coming back to the app, it checks the build it's running against the server's and reloads when there's a new
 // one (never in the middle of a transaction).
@@ -2748,11 +2748,14 @@ async function loadAllNow() {
   S.allWait = new Set(keys); S.allSlow = new Set();
   if (!S.extra && isMain()) loadExtras(dev, true).catch(() => {}); // (nothing kept from a last visit: the Wallet's tokens are read now, not after the slowest network)
   let painting = 0; const repaint = () => { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; if (same() && S.panel?.p === "vault") bgDraw("panel", () => S.panel?.p === "vault" && renderPanel()); }); };
+  // Home too: a network already counted there is brought up to date the moment it answers (a few at once, one redraw), never
+  // after the slowest one. A network never read before waits for the others, so the total doesn't climb in steps.
+  let homeT = 0; const homeSoon = () => { homeT ||= setTimeout(() => { homeT = 0; if (same() && S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render()); }, 250); };
   const slowT = setTimeout(() => { if (!same()) return; for (const k of S.allWait) S.allSlow.add(k); if (S.allSlow.size) { repaint(); if (S.screen === "home" && !S.lnOk) bgDraw("root", () => S.screen === "home" && render()); } }, SLOW_MS);
   const arrive = (row) => { if (!same()) return; S.allWait.delete(row.k); S.allSlow.delete(row.k);
     if (!row.ok) { const was = (S.all || []).find((r) => r.k === row.k), l = was?.ok ? was : was?.last; if (l) row.last = l; } // (for the total only: nothing acts on it)
     if (!row.ok && (S.all || []).some((r) => r.k === row.k && r.ok)) { repaint(); return; } // keep what we had until the final sweep result
-    const cur = (S.all || []).slice(), i = cur.findIndex((r) => r.k === row.k); if (i >= 0) cur[i] = row; else cur.push(row); S.all = cur; if (row.v?.toks) heldSoon(); repaint(); };
+    const cur = (S.all || []).slice(), i = cur.findIndex((r) => r.k === row.k); if (i >= 0) cur[i] = row; else cur.push(row); S.all = cur; if (row.v?.toks) heldSoon(); repaint(); if (i >= 0) homeSoon(); };
   const rows = await Promise.all(keys.map(async (k) => {
     const row = await Promise.race([readNet(k, dev), new Promise((r) => setTimeout(() => r({ k, ok: false, slow: true }), GIVE_UP_MS))]);
     arrive(row); return row;
@@ -8833,13 +8836,18 @@ const bxRedraw = (P) => { const fb = $("#panel .bx-fb"); if (fb) { fb.outerHTML 
 /** Live prices for tokens (LI.FI), so amounts show their value. PX_ANS: tokens the price service has answered for (a price,
  *  or none known); the others are asked again, and until then the last price seen stays. */
 const PX_ANS = new Set();
+let heldAt = 0;
+/** Every held token's price again, at most every 10 seconds (coming back to the app and the 30-second clock can meet). */
+function heldPx() { if (Date.now() - heldAt < 10_000) return; heldAt = Date.now(); return heldPrices().catch(() => {}); }
 async function bxPrices(ids) {
   const want = [...new Set(ids)].filter((id) => brIsTok(id)).slice(0, 30); if (!want.length || globalThis.ECRIN_DEMO || !isMain()) return;
   try {
-    const r = await fetch(`${BRIDGE.api}/price?ids=${encodeURIComponent(want.join(","))}`, { signal: AbortSignal.timeout?.(12_000) }); if (!r.ok) return; const d = await r.json(); if (!d.prices) return;
+    const r = await fetch(`${BRIDGE.api}/price?ids=${encodeURIComponent(want.join(","))}`, { cache: "no-store", signal: AbortSignal.timeout?.(12_000) }); if (!r.ok) return; const d = await r.json(); if (!d.prices) return;
+    let moved = false; for (const id of want) { if (d.prices[id] !== undefined && d.prices[id] !== S.tokPx?.[id]) moved = true; if (!PX_ANS.has(id.toLowerCase())) moved = true; }
     for (const id of want) if (d.prices[id] != null || !d.missed) PX_ANS.add(id.toLowerCase());
     S.tokPx = { ...(S.tokPx || {}), ...d.prices };
-    if (S.panel?.p === "bridge" && !S.panel.pick && S.panel.step === "form") patchPanel(); else if (S.screen === "home" && !S.panel && !S.scrubbing) render();
+    if (S.panel?.p === "bridge" && !S.panel.pick && S.panel.step === "form") patchPanel(); else if (!moved) return; else if (S.panel?.p === "vault") bgDraw("panel", () => S.panel?.p === "vault" && renderPanel());
+    else if (S.screen === "home" && !S.panel && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
   } catch (_) {}
 }
 let pxSoon = null; const heldSoon = () => { clearTimeout(pxSoon); pxSoon = setTimeout(() => heldPrices(true), 120); };
