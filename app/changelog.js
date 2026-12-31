@@ -16,6 +16,16 @@ export const CHANGES = [
   "mainnet": true,
   "what": "Safe, tighter rule changes",
   "v": 6,
+  "address": "0xB4C707Cb1812Fc6C8D4d6c5847CA591b457A55D0",
+  "url": "https://etherscan.io/address/0xB4C707Cb1812Fc6C8D4d6c5847CA591b457A55D0",
+  "date": "2026-12-31"
+ },
+ {
+  "chain": "ethereum",
+  "network": "Ethereum",
+  "mainnet": true,
+  "what": "Safe, tighter rule changes",
+  "v": 6,
   "address": "0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
   "url": "https://etherscan.io/address/0xEA6CbC6EFDB31192413Ed9FcD05037E129fCf40B",
   "date": "2026-12-31"
