@@ -7675,3 +7675,6 @@ html:root[data-theme]:not([data-fp-dash="1"]) #panel .pane > .scm-f:not(#z):not(
   .mx .sg-w { margin-top: 8px; } #panel .mx:has(.grow) .mx-ps .mx-p:not(#z):not(#y), #panel .mx:has(.grow) .mx-ps .mv-note:not(#z):not(#y) { font: 500 13px/18px var(--font) !important; }
   html:root[data-theme] #panel .mx:has(.grow) > .pfoot.kp-foot:not(#z):not(#y) .kp button { height: 34px !important; }
 }
+
+/* 0.30.235 · folding rows keep air above and below when their text takes a second or third line */
+.vq-fb.vq-fb { padding-block: 13px; } .vq-fb .vt-st > small { line-height: 1.35; text-wrap: balance; }

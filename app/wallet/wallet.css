@@ -7676,6 +7676,9 @@ html:root[data-theme]:not([data-fp-dash="1"]) #panel .pane > .scm-f:not(#z):not(
   html:root[data-theme] #panel .mx:has(.grow) > .pfoot.kp-foot:not(#z):not(#y) .kp button { height: 34px !important; }
 }
 
+/* 0.30.235 · folding rows keep air above and below when their text takes a second or third line */
+.vq-fb.vq-fb { padding-block: 13px; } .vq-fb .vt-st > small { line-height: 1.35; text-wrap: balance; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,
