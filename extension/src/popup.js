@@ -5933,6 +5933,7 @@ const actions = {
       } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
     }
     if (done.length) { S.upgrades = [...(S.upgrades || []).filter((u) => !done.some((d) => d.k === u.k && d.owner === u.owner)), ...done]; await local.set({ upgrades: S.upgrades }); toast("Upgrade started. Your coins wait your usual delay, then move to your new Safe.", "win"); }
+    if (opened) ENG = null; // the screen follows the new Safe right away (the kept engine still reads the older contract)
     if (opened && !done.length) toast(short ? UP_SHORT : "Your new Safe is open, with your rules.", "win");
     if (fails.length) toast(fails[0], "err");
     S.all = null; await refresh(); await loadAll(); renderPanel();
@@ -5972,6 +5973,7 @@ const actions = {
       } catch (e) { fails.push(`${NETS[u.k].name}: ${errText(e)}`); }
     }
     S.upgrades = (S.upgrades || []).filter((u) => !moved.includes(u)); await local.set({ upgrades: S.upgrades });
+    ENG = null; // from here on the screen reads the new Safe
     toast(fails[0] || (short ? UP_SHORT : moved.length && moved.every((u) => NETS[u.k].real) ? "Your Safe has moved, with your rules." : "Your Safe is upgraded. Set up your rescue key in Safe settings → People and keys."), fails.length ? "err" : "win");
     S.all = null; await refresh(); await loadAll(); render();
   },
