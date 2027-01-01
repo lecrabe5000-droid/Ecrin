@@ -3485,6 +3485,11 @@ function openPanel(p, opts = {}) {
   if (p === "protect" && isCo(S.net) && !S.vault && !(S.all || []).find((r) => r.k === S.net)?.v) { p = "cosafe"; opts = { k: S.net, a: opts.a || "native" }; }
   if (isTab(p) && (!S.panel || atTab()) && !Object.values(opts).some((v) => v != null)) return openTab(p);
   const fresh = !S.panel; pushPanel(p); S.panel = { p, step: "form", asset: opts.a || "native", amount: "", to: "", ...opts }; renderPanel(fresh); if (p === "hist") loadActivity(); }
+/** Send a token: the same pages as ETH and USDC, on that token's own network. keep: who you were already sending to. */
+async function openTokSend(t, keep = {}) {
+  await useNet(t.k); const e = await eng(), k2 = keep.to && e.isAddress(keep.to.trim()) ? keep : {};
+  openPanel("send", { a: `tok:${t.mint}`, ...k2 });
+}
 /** Back: first a step back inside the current screen, then the previous screen, then home. */
 function goBack() {
   const P = S.panel; if (!P) return;
@@ -3813,7 +3818,7 @@ function kpApply(v, k, dec) {
 }
 const pctBtns = (P) => [25, 50, 100].map((p) => `<button data-act="pct" data-v="${p}" class="${P.pct === p ? "on" : ""}">${p === 100 ? "Max" : pctTxt(p, 0)}</button>`).join("");
 function amountBlock(max, label) {
-  const P = S.panel, a = P.asset, units = parseAmt(P.amount, a), u = usdOf(units, a), over = a !== "native" && P.p === "send" ? sendRaw(P, a) > tokWalletRaw() : units > max;
+  const P = S.panel, a = P.asset, units = parseAmt(P.amount, a), u = usdOf(units, a), over = a !== "native" && P.p === "send" ? sendRaw(P, a) > tokWalletRaw(a) : units > max;
   return `<div class="amt ${over ? "over" : ""}">
     <div class="amt-in">${usePad() ? `<b class="amt-pad${amtShown(P, a) ? "" : " zero"}">${esc(numShow(amtShown(P, a) || "0"))}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(numShow(amtShown(P, a)))}" autocomplete="off" autofocus style="width:${Math.max(1, [...String(amtShown(P, a))].reduce((t, c) => t + (/[.,]/.test(c) ? .45 : 1), 0)) + .12}ch"/>`}<span>${amtUnit(P, a)}</span></div>
     <div class="amt-usd">${units && (u != null || inFiat(P, a)) ? amtOther(P, a, units) : "&nbsp;"}</div>${fiatSw(P, a)}
@@ -3870,6 +3875,13 @@ function personAv(addr, name) {
 /** The person you're about to send to, once: both ends of the address stand out and all of it is there to check. */
 const toCard = (to, typed = "") => { const n = bookName(to); return `<div class="rcp-card"><div class="rcp-h"><span class="rcp-k">To</span>${typed ? "" : `<button class="rcp-x" data-act="to-clear">Change</button>`}</div>
       <div class="rcp-r">${personAv(to, n || typed)}<span class="ar-t"><b>${n || typed ? esc(n || typed) : (usedAddrs().some((x) => addrEq(x, to)) ? "Used before" : "New address")}</b><small data-notr>${esc(nfull(NETS[S.net]))}</small></span></div><p class="mono rcp-a" data-notr>${addrGroups(to)}</p></div>`; };
+/** The address typed is a coin's own contract (the one being sent, USDC, or any token held here): its symbol, or "". */
+function tokContractHit(v) {
+  if (!v) return ""; const N = NETS[S.net], a = S.panel?.asset;
+  if (isTokA(a) && addrEq(v, tokAddrOf(a))) return A(a).unit;
+  if (N.E?.usdc && addrEq(v, N.E.usdc)) return "USDC";
+  const t = (S.extra || []).find((x) => x.k === S.net && addrEq(v, x.mint)); return t ? tokMeta(t.k, t.mint).sym : "";
+}
 function sendView() {
   const P = S.panel, e = ENG, a = P.asset, units = parseAmt(P.amount, a);
   if (P.whoDone === undefined) P.whoDone = !!P.to; // opened with a recipient (contact, payment link): straight to the amount
@@ -3902,20 +3914,22 @@ function sendView() {
         <dl class="rv-l to">
           <div><dt>To</dt><dd>${P.toName ? `<b>${esc(P.toName)}</b>` : ""}<span class="mono rv-to">${addrGroups(P.to.trim())}</span></dd></div>
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
+          ${isTokA(a) && !S.tokLogoIx?.has(`${S.net}:${tokAddrOf(a)}`) ? `<div><dt>Token</dt><dd>${esc(tokMeta(S.net, tokAddrOf(a)).name)}<small class="mono">${esc(short(tokMeta(S.net, tokAddrOf(a)).x?.mint || tokAddrOf(a)))}</small></dd></div>` : ""}
           <div><dt>Network</dt><dd>${esc(nfull(NETS[S.net]))}${evm ? "" : `<small>Arrives ${arrives()}</small>`}</dd></div>
-          ${evm ? `<div><dt>Network fee</dt><dd>${feeKnown ? (feeUsd ? `≈ ${feeUsd}` : esc(fee.coin)) : feeGone ? "Not available" : `<span class="rv-wait">Estimating…</span>`}</dd></div>` : `<div><dt>Network fee</dt><dd>${esc(frNum(e.feeText()))}</dd></div>`}
+          ${evm ? `<div><dt>Network fee</dt><dd>${feeKnown ? (feeUsd ? (fee.usd < 0.01 ? feeUsd : `≈ ${feeUsd}`) : esc(fee.coin)) : feeGone ? "Not available" : `<span class="rv-wait">Estimating…</span>`}</dd></div>` : `<div><dt>Network fee</dt><dd>${esc(frNum(e.feeText()))}</dd></div>`}
           ${u != null ? `<div><dt>Total</dt><dd>${fee?.usd != null ? money(u + fee.usd) : `<span class="rv-wait">${feeGone ? "The amount, plus the network fee" : "Once the fee is known"}</span>`}</dd></div>` : ""}
         </dl>
-        ${evm ? `<div class="rv-sp" role="radiogroup" aria-label="Speed and network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = sp === k;
+        ${evm && !(["slow", "normal", "fast"].every((k) => { const f = sendFee(a, k); return f?.usd != null && f.usd < 0.01; })) ? `<div class="rv-sp" role="radiogroup" aria-label="Speed and network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = sp === k;
           return `<button class="${on ? "on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}">${on ? `<i class="rv-ok">${I.check}</i>` : ""}<b>${l}</b><small>${speedEta(S.net, k)}</small>${f ? `<small>${f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : f.coin.replace("≈ ", "")}</small>` : feeGone ? "" : `<small><i class="sk"></i></small>`}</button>`; }).join("")}</div>` : ""}
       </div>
       ${coolNote(P)}
       <div class="pfoot snd-foot rv-foot">${cool ? `<button class="btn primary xl" disabled>${I.clock}Wait for the pause</button>` : `${hold("Hold to send")}<button class="sr-only" data-act="send-confirm">Confirm</button>`}</div>`;
   }
+  const ownC = tokContractHit(P.to.trim());
   const nm = P.named && P.named.name === P.to.trim() ? P.named : null, nmOk = !!(nm?.addr && e.isAddress(nm.addr));
   // 1. Who: an address, a name, a contact or someone you sent to before (like MetaMask's "Send to").
   if (!P.whoDone) {
-    const to = nmOk ? nm.addr : P.to.trim(), ok = !!to && e.isAddress(to), mine = String(e.address);
+    const to = nmOk ? nm.addr : P.to.trim(), ok = !!to && e.isAddress(to) && !ownC, mine = String(e.address);
     const recent = [...new Set((S.activity || []).filter((x) => (x.t === "send" || x.t === "tsend") && x.to && x.to !== mine && e.isAddress(x.to)).map((x) => x.to))].slice(0, 8);
     // One tap to send again: the people you sent to most recently, then your contacts, as faces along the top.
     const quick = recent.filter((ad) => e.isAddress(ad)).slice(0, 10), inQuick = new Set(quick);
@@ -3925,7 +3939,8 @@ function sendView() {
       ${fromRow()}${P.switched ? `<p class="sw-note">${I.check || ""}<span>That's ${esc(P.switched)} address, so Ecrin switched to ${esc(NETS[S.net].name)}. Tap the coin above to send another one.</span></p>` : ""}
       ${ok && !nm ? toCard(to) : `<label class="fld to who-in"><span>To</span><div class="in-btn"><input data-to placeholder="${addrHint(NETS[S.net])}" value="${esc(P.to)}" spellcheck="false" autocomplete="off" autofocus/><button type="button" class="in-paste" data-act="paste">Paste</button></div></label>`}
       ${P.pasteErr ? `<p class="paste-err"><i></i>Couldn't read the clipboard. Paste straight into the field.</p>` : ""}
-      ${nm ? (nm.addr && !nmOk ? `<p class="err">${esc(nm.name)} is ${nm.fam === "sol" ? "a Solana" : "an Ethereum"} address. Switch to that network to send to it.</p>` : namedLine()) : P.to && !ok ? `<p class="err">${otherAddr(P.to.trim()) || `That isn't ${NETS[S.net].fam === "sol" ? "a Solana" : NETS[S.net].fam === "evm" ? "an Ethereum-style" : `a ${NETS[S.net].name}`} address.`}</p>` : ""}
+      ${ownC ? "" : nm ? (nm.addr && !nmOk ? `<p class="err">${esc(nm.name)} is ${nm.fam === "sol" ? "a Solana" : "an Ethereum"} address. Switch to that network to send to it.</p>` : namedLine()) : P.to && !ok ? `<p class="err">${otherAddr(P.to.trim()) || `That isn't ${NETS[S.net].fam === "sol" ? "a Solana" : NETS[S.net].fam === "evm" ? "an Ethereum-style" : `a ${NETS[S.net].name}`} address.`}</p>` : ""}
+      ${ownC ? `<div class="note bad-n snd-ct">${I.shield}<span><b>That's the ${esc(ownC)} coin itself, not a person.</b> ${esc(ownC)} sent there is lost for good. Ask for the person's own address.</span></div>` : ""}
       ${ok && nm ? toCard(to, nm.name) : ""}
       ${!ok ? `${globalThis.ECRIN_WEB ? `<div class="who-pills"><button class="btn" data-act="scan">${I.qr}Scan</button></div>` : ""}
         ${NETS[S.net].fam === "evm" || NETS[S.net].fam === "sol" ? `<p class="who-help">A name works too, like ${NETS[S.net].fam === "sol" ? "alice.sol" : "alice.eth"}.</p>` : ""}
@@ -3936,16 +3951,23 @@ function sendView() {
       ${ok ? `<div class="pfoot"><button class="btn primary xl" data-act="send-to" data-a="${esc(to)}">Continue</button></div>` : ""}`;
   }
   // 2. How much: the recipient stays on top (tap to change), the amount is the screen.
-  const valid = units > 0 && (a === "native" ? units <= sendMax() : sendRaw(P, a) > 0n && sendRaw(P, a) <= tokWalletRaw()) && e.isAddress(P.to.trim());
-  const bn = bookName(P.to.trim()) || P.toName || "";
+  const valid = units > 0 && (a === "native" ? units <= sendMax() : sendRaw(P, a) > 0n && sendRaw(P, a) <= tokWalletRaw(a)) && e.isAddress(P.to.trim());
+  const bn = bookName(P.to.trim()) || P.toName || "", gas = gasShort(a);
   return `${phead("Send")}
     ${P.payLabel ? `<p class="pay-for">${I.recv}<span>Payment request: <b>${esc(P.payLabel)}</b></span></p>` : ""}
     <button class="who-chip" data-act="send-who"><span class="who-k">To</span>${personAv(P.to.trim(), bookName(P.to.trim()) || P.toName || "")}<span class="who-t"><b>${bn ? esc(bn) : `<span class="mono">${esc(short(P.to.trim()))}</span>`}</b>${bn ? `<small class="mono">${esc(short(P.to.trim()))}</small>` : ""}</span><span class="who-x">Change</span></button>
     ${fromRow()}
     ${amountBlock(sendMax(), "Wallet")}
     ${NETS[S.net].fam === "xrp" ? `<label class="fld xtag"><span>Destination tag <small>(optional)</small></span><input data-xtag inputmode="numeric" maxlength="10" placeholder="Only if the exchange gave you one" value="${esc(P.tag || "")}" autocomplete="off"/></label>` : ""}
-    ${feeLine(a)}${feeNote(a)}
-    <div class="pfoot${usePad() ? " kp-foot" : ""}">${usePad() ? `<div class="pcts kp-pcts">${pctBtns(P)}</div>${kpHTML()}` : ""}<button class="btn primary xl" data-act="review" ${valid ? "" : "disabled"}>Continue</button></div>`;
+    ${gas ? gasCard(a) : feeLine(a)}
+    <div class="pfoot${usePad() ? " kp-foot" : ""}">${usePad() ? `<div class="pcts kp-pcts">${pctBtns(P)}</div>${kpHTML()}` : ""}<button class="btn primary xl" data-act="review" ${valid && !gas ? "" : "disabled"}>${gas ? `Add ${NETS[S.net].unit} to continue` : "Continue"}</button></div>`;
+}
+/** A token's fee is paid in the network's own coin: true when this Wallet doesn't hold enough of it. */
+const gasShort = (a) => a !== "native" && !!S.bal && (S.bal.native || 0) < feeNeed(NETS[S.net], S.panel);
+function gasCard(a) {
+  const N = NETS[S.net], none = !(S.bal?.native > 0);
+  return `<section class="gas-c"><div class="gas-t">${coinOn("native")}<span><b>You need a little ${N.unit} on ${esc(N.name)}</b><small>${esc(A(a).unit)} moves on ${esc(N.name)}, and its network fee is paid in ${N.unit}. You have ${none ? "none" : "too little"}.</small></span></div>
+    <div class="gas-b">${faucetBtn(N, "btn sm") || `<button class="btn sm" data-act="panel" data-p="receive">Receive ${N.unit}</button>${STORE ? "" : `<button class="btn sm" data-act="panel" data-p="swap">Swap for ${N.unit}</button>`}`}</div></section>`;
 }
 
 // ------------------------------------------------------------------ guard rails on the Wallet side (this device)
@@ -6159,7 +6181,7 @@ const actions = {
   "tok-do": async (el) => { const P = S.panel, w = worth(), list = w.items.filter((i) => i.unit === P.u), p = el.dataset.p;
     if (P.x) { // a token outside the main coins: its own send form, the network's receive page, a swap into it, or Protect
       const xt = (S.extra || []).find((t) => t.k === P.x.k && String(t.mint).toLowerCase() === String(P.x.mint).toLowerCase());
-      if (p === "send") return xt ? openPanel("xtok", { m: xt.mint, n: xt.k }) : toast(`No ${P.u} in your Wallet to send. What's in your Safe leaves with Withdraw.`);
+      if (p === "send") return xt ? openTokSend(xt) : toast(`No ${P.u} in your Wallet to send. What's in your Safe leaves with Withdraw.`);
       if (p === "swap" && isMain()) return swapToCoin(P);
       // Protect is always there: where the Safe can't take this token, it says why and opens no deposit
       if (p === "protect" && canSafe(P.x.k) && !tokSafeOk(P.x.k, P.x.mint)) return toast(`The Safe can't hold ${P.u} on ${NETS[P.x.k].name} yet.`, "info");
@@ -6176,7 +6198,7 @@ const actions = {
       const mint = await listedTok(P.u, P.name, k); if (S.panel !== P) return;
       const xt = mint && (S.extra || []).find((t) => t.k === k && String(t.mint).toLowerCase() === mint.toLowerCase());
       if (!xt) return toast(`You don't have any ${P.u} on ${NETS[k].name} in your Wallet yet.`, "info");
-      if (p === "send") return openPanel("xtok", { m: xt.mint, n: k });
+      if (p === "send") return openTokSend(xt);
       if (!tokSafeOk(k, xt.mint)) return toast(`The Safe can't hold ${P.u} on ${NETS[k].name} yet.`, "info");
       await useNet(k); openPanel("protect", { a: `tok:${mint.toLowerCase()}` }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel();
     }
@@ -6190,7 +6212,7 @@ const actions = {
   "pick-go": async (el) => {
     if (isTokA(el.dataset.a) && el.dataset.p !== "protect" && el.dataset.p !== "withdraw") { // a token sends (and is received) through its own screen
       const t = (S.extra || []).find((x) => x.k === el.dataset.n && String(x.mint).toLowerCase() === tokAddrOf(el.dataset.a));
-      S.panel = null; return t ? openPanel("xtok", { m: t.mint, n: t.k }) : openPanel("receive"); }
+      const c0 = S.panel, kp = c0?.p === "send" && c0.to ? { to: c0.to, whoDone: c0.whoDone } : {}; S.panel = null; return t ? openTokSend(t, kp) : openPanel("receive"); }
     const cur = S.panel, keep = cur?.keep || (cur?.p === "send" && cur.to ? { to: cur.to, whoDone: cur.whoDone } : null); await useNet(el.dataset.n);
     // Send keeps who you were sending to, if that address works on the coin's network.
     const k2 = keep && (await eng()).isAddress(keep.to.trim()) ? keep : {};

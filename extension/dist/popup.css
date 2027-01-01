@@ -7678,3 +7678,13 @@ html:root[data-theme]:not([data-fp-dash="1"]) :is(#panel, #under) .pane > .scm-f
 
 /* 0.30.235 · folding rows keep air above and below when their text takes a second or third line */
 .vq-fb.vq-fb { padding-block: 13px; } .vq-fb .vt-st > small { line-height: 1.35; text-wrap: balance; }
+
+/* Send: the fee's coin is missing (Jan 2027) */
+:is(#panel, #under) .gas-c { margin: 14px 0 0; padding: 14px; border-radius: 18px; background: var(--card, rgba(255,255,255,.05)); border: 1px solid var(--line, rgba(255,255,255,.09)); }
+:is(#panel, #under) .gas-t { display: flex; gap: 12px; align-items: flex-start; }
+:is(#panel, #under) .gas-t > span:last-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
+:is(#panel, #under) .gas-t b { font-size: 16px; line-height: 1.3; }
+:is(#panel, #under) .gas-t small { font-size: 14px; line-height: 1.4; opacity: .72; }
+:is(#panel, #under) .gas-b { display: flex; gap: 8px; margin-top: 12px; }
+:is(#panel, #under) .gas-b .btn { flex: 1; }
+:is(#panel, #under) .snd-ct { margin-top: 12px; }
