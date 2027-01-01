@@ -205,6 +205,7 @@ export function suiBridgeCheck(changes, me, fromToken, fromAmount) {
   }
   return "";
 }
+const STALE = /needs to be rebuilt|not available for consumption|ObjectVersionUnavailable/i;
 export function suiEngine({ acct, dev = {}, N = SUI }) {
   const apis = dev.suiApi ? [dev.suiApi] : viaProxy(N.key, N.api), priv = acct.sui, me = dev.as || suiAddress(ed25519.getPublicKey(priv));
   async function gql(query, variables = {}) {
@@ -355,8 +356,12 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       spentDay: Number(j.spent_day || 0), spentToday: Number(j.spent_today || 0),
     };
   }
+  // Right after a transaction, the public servers can still list a coin or the Safe as it was before it. Sui refuses
+  // what is built on that, before anything runs: built again from a fresh reading, up to 6 times.
+  const fresh = async (go) => { for (let i = 0; ; i++) { try { return await go(); } catch (e) { if (!e?.stale || i >= 5) throw e; await new Promise((ok) => setTimeout(ok, 1500)); } } };
   /** Builds, checks (dry run), signs and sends one Safe call. Gas from the address balance when it can, else SUI coins. */
-  async function safeRun(fn, args, depositAmount = 0n) {
+  const safeRun = (fn, args, dep) => (fn === "send_to_trusted" ? safeRun1(fn, args, dep) : fresh(() => safeRun1(fn, args, dep))); // (money going out to someone is never sent twice on a guess)
+  async function safeRun1(fn, args, depositAmount = 0n) {
     if (!pkg) throw new Error("The Safe isn't on this Sui network yet.");
     const [sc, sb, ep] = await Promise.all([coins(SUI_COIN), balance(SUI_COIN), gql(`{epoch{epochId referenceGasPrice} chainIdentifier}`)]);
     const price = BigInt(ep.epoch.referenceGasPrice), dep = BigInt(depositAmount);
@@ -372,10 +377,11 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
     const target = fn === "create" ? pkg : safePkg || pkg; // a Safe is run by the package it was opened on
     const build = (budget) => safeTx({ sender: me, pkg: target, fn, args: typeof args === "function" ? args() : args, gas: { ...gas, budget } });
     try { return await execute(await finish(build, cap)); }
-    catch (e) { const w = explainSuiSafe(e?.message); if (w) throw new Error(w); throw e; }
+    catch (e) { const w = !e?.stale && explainSuiSafe(e?.message); if (w) throw new Error(w); throw e; }
   }
   /** Like safeRun, for several calls in one transaction (staking). */
-  async function callsRun(calls, depositAmount = 0n) {
+  const callsRun = (calls, dep) => fresh(() => callsRun1(calls, dep));
+  async function callsRun1(calls, depositAmount = 0n) {
     const [sc, sb, ep] = await Promise.all([coins(SUI_COIN), balance(SUI_COIN), gql(`{epoch{epochId referenceGasPrice} chainIdentifier}`)]);
     const price = BigInt(ep.epoch.referenceGasPrice), dep = BigInt(depositAmount);
     let gas, cap;
@@ -389,7 +395,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
     }
     const build = (budget) => callsTx({ sender: me, calls: typeof calls === "function" ? calls() : calls, gas: { ...gas, budget } });
     try { return await execute(await finish(build, cap)); }
-    catch (e) { const w = explainSuiSafe(e?.message); if (w) throw new Error(w); throw e; }
+    catch (e) { const w = !e?.stale && explainSuiSafe(e?.message); if (w) throw new Error(w); throw e; }
   }
   /** The Safe's stakes: its Stakes record and each StakedSui, read from the Safe's dynamic fields. */
   async function readStakes() {
@@ -434,7 +440,15 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
   async function execute(tx) {
     const { signature, digest } = signTx(tx, priv);
     emitSent(digest);
-    const d = await gql(`mutation($t:Base64!,$s:[Base64!]!){executeTransaction(transactionDataBcs:$t,signatures:$s){effects{digest status executionError{message}}}}`, { t: b64(tx), s: [signature] });
+    let d; try { d = await gql(`mutation($t:Base64!,$s:[Base64!]!){executeTransaction(transactionDataBcs:$t,signatures:$s){effects{digest status executionError{message}}}}`, { t: b64(tx), s: [signature] }); }
+    catch (e) {
+      if (!STALE.test(String(e?.message))) throw e;
+      // refused as out of date: make sure this very transaction didn't go through before anything is built again
+      await new Promise((ok) => setTimeout(ok, 1500));
+      const t = await gql(`query($d:String!){transaction(digest:$d){effects{status}}}`, { d: digest });
+      if (t.transaction?.effects) { if (t.transaction.effects.status === "SUCCESS") return digest; throw e; }
+      throw Object.assign(new Error("Sui's servers were a few seconds behind. Nothing was sent: try again."), { stale: true });
+    }
     const e = d.executeTransaction?.effects;
     if (e?.status && e.status !== "SUCCESS") throw new Error(`Sui refused the transaction: ${e.executionError?.message || e.status}`);
     return e?.digest || digest;
