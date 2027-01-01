@@ -289,7 +289,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
     if (N.noDeposits) throw Object.assign(new Error("New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected."), { code: "DepositsPaused" });
   };
   const onOld = () => !!safePkg && safePkg !== pkg;
-  let forced = false; // moving to the newest package: from then on, only that one is read
+  let foundAt = 0, forced = false; // moving to the newest package: from then on, only that one is read
   let safeId = null, safePkg = null, safeStrict = false, strictIds = new Set(), safeLine = null;
   const isvCache = {};
   async function sharedRef(id) {
@@ -300,7 +300,8 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
   }
   /** This wallet's Safe: found from the SafeCreated event it emitted (one Safe per owner and coin). */
   async function findSafe() {
-    if (safeId || !pkg) return safeId;
+    // (an older Safe is looked up again after a few seconds: the new one may have opened since, here or on another device)
+    if (!pkg || (safeId && !(N.moveOld && onOld() && Date.now() - foundAt > 4000))) return safeId;
     const hits = [];
     for (const P of forced ? PKGS.slice(0, 1) : PKGS) {
       const d = await gql(`query($t:String!,$s:SuiAddress!){events(last:20,filter:{type:$t,sender:$s}){nodes{contents{json}}}}`, { t: `${P.package}::safe::SafeCreated`, s: me });
@@ -315,7 +316,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       const d = await gql(`query($a:SuiAddress!){object(address:$a){asMoveObject{contents{json}}}}`, { a: h.id }), j = d.object?.asMoveObject?.contents?.json;
       if (num(j?.balance) > 0) { at = h; break; }
     }
-    safePkg = at.P.package; safeStrict = !!at.P.strict; safeLine = at.P; return (safeId = at.id);
+    safePkg = at.P.package; safeStrict = !!at.P.strict; safeLine = at.P; foundAt = Date.now(); return (safeId = at.id);
   }
   /** The strict options, kept in a dynamic field of the Safe (none yet = both off). */
   async function readStrict(id) {
@@ -486,7 +487,8 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       safeId = null; if (await findSafe()) throw new Error(SAFE_ERRORS[14]);
       const [wd, rd] = SUI_PRESETS[kind] || SUI_PRESETS.strong;
       const r = await safeRun("create", [{ obj: await sharedRef(normAddr(SAFE.registry)) }, { pure: u64(wd) }, { pure: u64(rd) }, { pure: optU64(null) }, { pure: optU64(until) }, { pure: optAddr(guardian) }, { clock: true }]);
-      safeId = null; await findSafe().catch(() => {});
+      // Sui's index lists the new Safe a few seconds after it opens: wait for it, so what comes next (your rules, a deposit) goes into it
+      safeId = null; for (let i = 0; i < 16; i++) { if (await findSafe().catch(() => null)) break; await new Promise((ok) => setTimeout(ok, 1500)); }
       // A new Safe starts with "Trusted sends also wait" on, where the package has the strict options: stricter, so at once.
       if (safeStrict) await propose({ kind: "SetTrustedWaits", value: true }).catch((e) => console.warn("trusted waits", e));
       return r;

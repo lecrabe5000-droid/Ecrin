@@ -91,6 +91,9 @@ console.log("sui ok");
   await assert.rejects(e.createVault("strong"), (x) => !move.test(x.message));
   has = { [OLD]: idO, [NEW]: idN }; e = mk(); v = await e.vault(); // moved: the new one shows
   assert.equal(v.main.address.toBase58(), idN); assert.equal(v.renew, false); assert.equal(await e.depPaused(), false);
+  { // opened meanwhile, on another device or just now: a connection that saw the older one finds the new one by itself
+    const T = Date.now; has = { [OLD]: idO }; e = mk(); assert.equal((await e.vault()).renew, true); has = { [OLD]: idO, [NEW]: idN };
+    Date.now = () => T() + 5000; assert.equal((await e.vault()).main.address.toBase58(), idN); assert.equal(await e.depPaused(), false); Date.now = T; }
   bal = { [idO]: 5e9 }; e = mk(); v = await e.vault(); assert.equal(v.main.address.toBase58(), idO); assert.equal(v.main.balance, 5e9); assert.equal(v.renew, true); // money left in the older one: shown
   has = { [OLD]: idO }; e = mk(SUI); assert.equal((await e.vault()).renew, false); await assert.rejects(e.protect("native", 1e9), (x) => !move.test(x.message)); // the test network keeps its older Safes as they are
   srv.close(); console.log("sui: an older Safe moves first, its money always shows ✓");
