@@ -349,6 +349,8 @@ fun propose<T>(safe: &mut Safe<T>, change: Change, clock: &Clock, ctx: &TxContex
     owner_only(safe, ctx);
     let now = now(clock);
     check_change(safe, &change, now);
+    // The newest request is the only one that counts: an older one for the same setting never comes back later.
+    drop_older(safe, &change);
     if (is_stricter(&safe.policy, &change)) {
         apply(safe, change);
         event::emit(ChangeApplied { safe: object::id(safe), id: 0, change });
@@ -385,6 +387,8 @@ public fun apply_change<T>(safe: &mut Safe<T>, id: u64, clock: &Clock) {
 /// everything else that loosens the Safe always waits.
 public fun guardian_approve_change<T>(safe: &mut Safe<T>, id: u64, ctx: &TxContext) {
     guardian_only(safe, ctx);
+    // Trusting an address early, then sending to it, would be an early exit.
+    assert!(!no_exit(safe), ENoExit);
     let i = find_change(safe, id);
     let c = safe.changes[i];
     let is_add = match (&c.change) { Change::AddTrusted(_) => true, _ => false };
@@ -408,8 +412,12 @@ fun propose_strict<T>(safe: &mut Safe<T>, which: u8, on: bool, clock: &Clock, ct
     let now = now(clock);
     let sid = object::id(safe);
     let current = if (which == TRUSTED_WAITS) trusted_waits(safe) else no_exit(safe);
+    let s = strict_mut(safe);
+    // As in `drop_older`: a new request ends the older one for the same option.
+    let mut i = s.pending.length();
+    while (i > 0) { i = i - 1; if (s.pending[i].which == which) { let old = s.pending.remove(i); event::emit(ChangeCancelled { safe: sid, id: old.id }); } };
     if (on || !current) {
-        set_flag(strict_mut(safe), which, on);
+        set_flag(s, which, on);
         event::emit(StrictApplied { safe: sid, id: 0, which, on });
         return
     };
@@ -564,6 +572,33 @@ fun find_change<T>(safe: &Safe<T>, id: u64): u64 {
         i = i + 1;
     };
     abort ENotFound
+}
+
+/// One waiting change per setting: a new request ends the older one of the same kind (for a trusted address, the same
+/// address), whether it applies at once or waits. Otherwise an older change could quietly win later.
+fun drop_older<T>(safe: &mut Safe<T>, change: &Change) {
+    let sid = object::id(safe);
+    let mut i = safe.changes.length();
+    while (i > 0) {
+        i = i - 1;
+        if (same_setting(&safe.changes[i].change, change)) {
+            let old = safe.changes.remove(i);
+            event::emit(ChangeCancelled { safe: sid, id: old.id });
+        };
+    };
+}
+
+/// Is `queued` about the same setting as `now`?
+fun same_setting(queued: &Change, now: &Change): bool {
+    match (now) {
+        Change::SetWithdrawDelay(_) => match (queued) { Change::SetWithdrawDelay(_) => true, _ => false },
+        Change::SetRuleDelay(_) => match (queued) { Change::SetRuleDelay(_) => true, _ => false },
+        Change::SetDailyLimit(_) => match (queued) { Change::SetDailyLimit(_) => true, _ => false },
+        Change::SetLockedUntil(_) => match (queued) { Change::SetLockedUntil(_) => true, _ => false },
+        Change::SetGuardian(_) => match (queued) { Change::SetGuardian(_) => true, _ => false },
+        Change::AddTrusted(a) => match (queued) { Change::AddTrusted(b) => a == b, _ => false },
+        Change::RemoveTrusted(a) => match (queued) { Change::AddTrusted(b) => a == b, _ => false },
+    }
 }
 
 fun check_change<T>(safe: &Safe<T>, change: &Change, now: u64) {

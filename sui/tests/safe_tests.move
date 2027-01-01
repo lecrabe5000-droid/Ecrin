@@ -820,6 +820,100 @@ fun a_lock_added_after_a_change_still_holds_it() {
     done(sc, c);
 }
 
+// ---- Found in our own review of Dec 25, 2026: each is the attack as it worked before the fix
+
+#[test]
+fun a_stricter_rule_ends_an_older_change_that_would_loosen_it() {
+    let (mut sc, c) = start(option::some(GUARD), option::none());
+    sc.next_tx(OWNER);
+    let mut s = sc.take_shared<Safe<SUI>>();
+    s.set_guardian(option::some(STRANGER), &c, sc.ctx()); // a different kind: it keeps waiting
+    s.set_daily_limit(option::some(500), &c, sc.ctx());
+    s.set_daily_limit(option::some(800), &c, sc.ctx());
+    s.set_withdraw_delay(HOUR, &c, sc.ctx());
+    s.set_rule_delay(HOUR, &c, sc.ctx());
+    assert!(s.change_count() == 4);
+    s.set_daily_limit(option::some(100), &c, sc.ctx());
+    s.set_withdraw_delay(30 * DAY, &c, sc.ctx());
+    s.set_rule_delay(30 * DAY, &c, sc.ctx());
+    assert!(s.change_count() == 1);
+    assert!(s.daily_limit() == option::some(100) && s.withdraw_delay() == 30 * DAY && s.rule_delay() == 30 * DAY);
+    s.set_no_exit(true, &c, sc.ctx());
+    s.set_no_exit(false, &c, sc.ctx());
+    s.set_trusted_waits(true, &c, sc.ctx());
+    s.set_trusted_waits(false, &c, sc.ctx());
+    assert!(s.strict_pending_count() == 2);
+    s.set_no_exit(true, &c, sc.ctx());
+    assert!(s.strict_pending_count() == 1 && s.no_exit());
+    ts::return_shared(s);
+    done(sc, c);
+}
+
+#[test]
+fun a_removed_address_cannot_come_back_through_an_older_request() {
+    let (mut sc, mut c) = start(option::none(), option::none());
+    sc.next_tx(OWNER);
+    let mut s = sc.take_shared<Safe<SUI>>();
+    s.add_trusted(STRANGER, &c, sc.ctx());
+    s.add_trusted(STRANGER, &c, sc.ctx());
+    s.add_trusted(GUARD, &c, sc.ctx());
+    later(&mut c, 7 * DAY);
+    assert!(s.change_count() == 2); // asking twice for the same address leaves one request, the newest
+    s.apply_change(2, &c);
+    s.remove_trusted(STRANGER, &c, sc.ctx());
+    assert!(s.change_count() == 1);
+    s.apply_change(3, &c);
+    assert!(s.trusted() == vector[GUARD]);
+    ts::return_shared(s);
+    done(sc, c);
+}
+
+#[test]
+fun a_new_guardian_request_replaces_the_one_waiting() {
+    let (mut sc, mut c) = start(option::none(), option::none());
+    sc.next_tx(OWNER);
+    let mut s = sc.take_shared<Safe<SUI>>();
+    s.set_guardian(option::some(STRANGER), &c, sc.ctx());
+    s.add_trusted(STRANGER, &c, sc.ctx());
+    s.set_guardian(option::some(GUARD), &c, sc.ctx());
+    assert!(s.change_count() == 2); // the first guardian request is gone; the trusted address still waits
+    later(&mut c, 7 * DAY);
+    s.apply_change(3, &c);
+    assert!(s.guardian() == option::some(GUARD) && s.change_count() == 1);
+    s.set_no_exit(true, &c, sc.ctx());
+    s.set_no_exit(false, &c, sc.ctx());
+    s.set_no_exit(false, &c, sc.ctx());
+    assert!(s.strict_pending_count() == 1);
+    ts::return_shared(s);
+    done(sc, c);
+}
+
+#[test, expected_failure(abort_code = 9, location = ecrin_safe::safe)]
+fun a_replaced_guardian_request_cannot_be_applied() {
+    let (mut sc, mut c) = start(option::none(), option::none());
+    sc.next_tx(OWNER);
+    let mut s = sc.take_shared<Safe<SUI>>();
+    s.set_guardian(option::some(STRANGER), &c, sc.ctx());
+    s.set_guardian(option::some(GUARD), &c, sc.ctx());
+    later(&mut c, 7 * DAY);
+    s.apply_change(1, &c);
+    ts::return_shared(s);
+    done(sc, c);
+}
+
+#[test, expected_failure(abort_code = 16, location = ecrin_safe::safe)]
+fun no_exit_also_stops_the_guardian_trusting_an_address_early() {
+    let (mut sc, c) = start(option::some(GUARD), option::none());
+    sc.next_tx(OWNER);
+    let mut s = sc.take_shared<Safe<SUI>>();
+    s.set_no_exit(true, &c, sc.ctx());
+    s.add_trusted(STRANGER, &c, sc.ctx());
+    sc.next_tx(GUARD);
+    s.guardian_approve_change(1, sc.ctx());
+    ts::return_shared(s);
+    done(sc, c);
+}
+
 #[test, expected_failure(abort_code = 6, location = ecrin_safe::safe)]
 fun a_lock_extended_after_a_strict_change_still_holds_it() {
     let (mut sc, mut c) = start(option::some(GUARD), option::none());
