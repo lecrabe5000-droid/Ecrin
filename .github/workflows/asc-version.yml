@@ -57,7 +57,9 @@ jobs:
           if (bd.attributes.processingState !== "VALID") { console.log("ERROR the build isn't processed yet; try again in a few minutes"); process.exit(1); }
           if (MODE === "check") { console.log(`CHECK would set ${edit.attributes.versionString} → ${VER} and attach ${BUILD}`); process.exit(0); }
           if (edit.attributes.versionString !== VER) { await api(`/v1/appStoreVersions/${edit.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "appStoreVersions", id: edit.id, attributes: { versionString: VER } } }) }); console.log(`SET version ${VER}`); }
-          await api(`/v1/appStoreVersions/${edit.id}/relationships/build`, { method: "PATCH", body: JSON.stringify({ data: { type: "builds", id: bd.id } }) });
+          // attaching again makes the version "not ready" for a moment, so only when it's another build
+          const cur = (await api(`/v1/appStoreVersions/${edit.id}/build`)).data;
+          if (cur?.id !== bd.id) await api(`/v1/appStoreVersions/${edit.id}/relationships/build`, { method: "PATCH", body: JSON.stringify({ data: { type: "builds", id: bd.id } }) });
           console.log(`ATTACHED build ${BUILD} to version ${VER}`);
           if (MODE !== "submit") process.exit(0);
           // the rejected submission is resumed if there is one, otherwise a new one is made, then sent to App Review
@@ -69,7 +71,14 @@ jobs:
           for (const it of items) console.log(`ITEM ${it.id} state=${it.attributes.state} version=${it.relationships?.appStoreVersion?.data?.id}`);
           if (!items.some((it) => it.relationships?.appStoreVersion?.data?.id === edit.id))
             await api("/v1/reviewSubmissionItems", { method: "POST", body: JSON.stringify({ data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: sub.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: edit.id } } } } }) });
-          const done = (await api(`/v1/reviewSubmissions/${sub.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "reviewSubmissions", id: sub.id, attributes: { submitted: true } } }) })).data;
+          // an item Apple rejected is marked as fixed first
+          for (const it of items) if (it.attributes.state === "REJECTED") { await api(`/v1/reviewSubmissionItems/${it.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "reviewSubmissionItems", id: it.id, attributes: { resolved: true } } }) }); console.log(`RESOLVED ${it.id}`); }
+          // "not ready, try again later": Apple needs a moment after a change
+          let done; for (let i = 0; i < 9 && !done; i++) {
+            const q = await fetch(`https://api.appstoreconnect.apple.com/v1/reviewSubmissions/${sub.id}`, { method: "PATCH", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: JSON.stringify({ data: { type: "reviewSubmissions", id: sub.id, attributes: { submitted: true } } }) }), t = await q.text();
+            if (q.ok) { done = JSON.parse(t).data; break; }
+            if (q.status !== 409 || !/try again later/i.test(t) || i === 8) { console.log(`ERROR ${q.status} ${t}`); process.exit(1); }
+            console.log("WAIT Apple isn't ready yet"); await new Promise((r) => setTimeout(r, 20000)); }
           console.log(`SUBMITTED ${VER} (build ${BUILD}) to App Review: state=${done.attributes.state}`);
           JS
           node s.mjs
