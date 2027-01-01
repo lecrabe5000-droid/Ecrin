@@ -58,7 +58,7 @@ module.exports = {
     arbitrum: { url: rpc("arbitrum", "https://arbitrum.drpc.org"), chainId: 42161, accounts: mainAccounts },
     optimism: { url: rpc("optimism", "https://optimism.drpc.org"), chainId: 10, accounts: mainAccounts },
     polygon: { url: rpc("polygon", "https://polygon.drpc.org"), chainId: 137, accounts: mainAccounts },
-    bsc: { url: rpc("bsc", "https://bsc.drpc.org"), chainId: 56, accounts: mainAccounts },
+    bsc: { url: rpc("bsc", "https://bsc-rpc.publicnode.com"), chainId: 56, accounts: mainAccounts },
     avalanche: { url: rpc("avalanche", "https://avalanche.drpc.org"), chainId: 43114, accounts: mainAccounts },
     hyperevm: { url: rpc("hyperevm", "https://rpc.hyperliquid.xyz/evm"), chainId: 999, accounts: mainAccounts, timeout: 300_000 },
     hyperevmTestnet: { url: rpc("hyperevmTestnet", "https://rpc.hyperliquid-testnet.xyz/evm"), chainId: 998, accounts, timeout: 300_000 },
