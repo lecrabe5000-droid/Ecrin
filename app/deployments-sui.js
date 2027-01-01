@@ -1,12 +1,19 @@
 // Written by the sui-safe workflow after each publish (sui/): Sui Testnet and Sui mainnet.
 export const SUI_SAFE = {
   "testnet": {
-    "package": "0xf443a363f445f60ab782b03c6e12a8baf09d630742adffeec720ec464c0d7a8b",
-    "registry": "0x528f9d3135a09fd83a307e3e7fc4e11ccf78ec8bed9a5761023ab5670f9548e5",
-    "digest": "BUFkWYL6LnfxsyC5jaB5L7vXFp6RMr8uqnMpRAvGrC4m",
-    "upgradeCap": "0xb3896522ed6dd998141933228a0fc2d4eb0cbd14876da5e739189253c517bff1",
+    "package": "0x30e948442bb850db9c69ee55c99cc140ff9e753782d8ce1ff2f0c86358cdefdd",
+    "registry": "0x30e1605844a0ca7f609694e636e0bdde35b6e46a59adcd5e4933a46899e61950",
+    "digest": "4wAKkUUsCuf9o3zDynsPVGUQBNe1xg9NqZRuuDoi5bcQ",
+    "upgradeCap": "0xad9ad167bb7823c4589cae1b6b8b045ebea4d3bd4de589d392fd0f4a6036fc58",
     "strict": true,
     "older": [
+      {
+        "package": "0xf443a363f445f60ab782b03c6e12a8baf09d630742adffeec720ec464c0d7a8b",
+        "registry": "0x528f9d3135a09fd83a307e3e7fc4e11ccf78ec8bed9a5761023ab5670f9548e5",
+        "digest": "BUFkWYL6LnfxsyC5jaB5L7vXFp6RMr8uqnMpRAvGrC4m",
+        "upgradeCap": "0xb3896522ed6dd998141933228a0fc2d4eb0cbd14876da5e739189253c517bff1",
+        "strict": true
+      },
       {
         "package": "0x021d6506e504f9b53518c011d2f9de846bb6abc472042a0e4dc1bff669559d00",
         "registry": "0xb242617cd5be2e3bf19d572ba0ff2973d72e2fdc6409f7caf263f11acd2386bf",
