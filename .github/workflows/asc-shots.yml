@@ -1,0 +1,55 @@
+name: asc-shots
+# App Store pictures through App Store Connect's API (same key as the uploads), for the version being prepared.
+#   mode=list    : prints the pictures Apple has, with a link to each (read only).
+#   mode=replace : puts store/screenshots/ios-6.9/en in place (6.9" iPhone set), then removes the older sets once all are ready.
+# Nothing is submitted for review.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "list or replace", default: "list" }
+permissions: { contents: read }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: App Store pictures
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          cat > "$RUNNER_TEMP/s.mjs" <<'JS'
+          import crypto from "node:crypto"; import fs from "node:fs";
+          const b = process.env.ASC_KEY_P8.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+          const key = crypto.createPrivateKey({ key: `-----BEGIN PRIVATE KEY-----\n${b.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`, format: "pem" });
+          const u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+          const tok = () => { const now = Math.floor(Date.now() / 1000), h = u({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" }), p = u({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" }); return `${h}.${p}.${crypto.sign("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`; };
+          const api = async (path, method = "GET", body) => { const r = await fetch("https://api.appstoreconnect.apple.com" + path, { method, headers: { authorization: `Bearer ${tok()}`, "content-type": "application/json" }, body: body && JSON.stringify(body) }); const t = await r.text(), j = t ? JSON.parse(t) : {}; if (!r.ok) throw new Error(`${method} ${path} ${r.status} ${JSON.stringify(j.errors || j).slice(0, 600)}`); return j; };
+          const app = (await api("/v1/apps?filter[bundleId]=app.ecrinprotocol.wallet")).data[0];
+          const v = (await api(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=10`)).data.find((x) => ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(x.attributes.appStoreState));
+          if (!v) throw new Error("No version can be edited right now");
+          const loc = (await api(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data[0];
+          const sets = async () => (await api(`/v1/appStoreVersionLocalizations/${loc.id}/appScreenshotSets`)).data, shots = async (id) => (await api(`/v1/appScreenshotSets/${id}/appScreenshots`)).data;
+          const show = async () => { for (const st of await sets()) { console.log(`P set ${st.attributes.screenshotDisplayType}`); for (const x of await shots(st.id)) { const a = x.attributes, i = a.imageAsset; console.log(`P   ${a.fileName} ${a.assetDeliveryState?.state} ${i ? `${i.width}x${i.height} ${i.templateUrl.replace("{w}", "390").replace("{h}", "844").replace("{f}", "png")}` : ""}`); } } };
+          console.log(`P version ${v.attributes.versionString} ${loc.attributes.locale}`); await show();
+          if (process.env.MODE !== "replace") process.exit(0);
+          const TYPE = "APP_IPHONE_67", dir = "store/screenshots/ios-6.9/en", files = fs.readdirSync(dir).filter((f) => f.endsWith(".png")).sort();
+          if (!files.length || files.length > 10) throw new Error(`${files.length} pictures`);
+          const old = await sets(); let set = old.find((x) => x.attributes.screenshotDisplayType === TYPE);
+          if (set) for (const x of await shots(set.id)) await api(`/v1/appScreenshots/${x.id}`, "DELETE");
+          else set = (await api("/v1/appScreenshotSets", "POST", { data: { type: "appScreenshotSets", attributes: { screenshotDisplayType: TYPE }, relationships: { appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: loc.id } } } } })).data;
+          for (const f of files) { const buf = fs.readFileSync(`${dir}/${f}`);
+            const r = (await api("/v1/appScreenshots", "POST", { data: { type: "appScreenshots", attributes: { fileName: f, fileSize: buf.length }, relationships: { appScreenshotSet: { data: { type: "appScreenshotSets", id: set.id } } } } })).data;
+            for (const o of r.attributes.uploadOperations) { const q = await fetch(o.url, { method: o.method, headers: Object.fromEntries(o.requestHeaders.map((h) => [h.name, h.value])), body: buf.subarray(o.offset, o.offset + o.length) }); if (!q.ok) throw new Error(`upload ${f} ${q.status}`); }
+            await api(`/v1/appScreenshots/${r.id}`, "PATCH", { data: { type: "appScreenshots", id: r.id, attributes: { uploaded: true, sourceFileChecksum: crypto.createHash("md5").update(buf).digest("hex") } } }); console.log("P sent", f); }
+          let L = []; for (let i = 0; i < 40; i++) { L = await shots(set.id); if (L.some((x) => x.attributes.assetDeliveryState?.state === "FAILED")) break; if (L.length === files.length && L.every((x) => x.attributes.assetDeliveryState?.state === "COMPLETE")) break; await new Promise((r) => setTimeout(r, 6000)); }
+          if (!(L.length === files.length && L.every((x) => x.attributes.assetDeliveryState?.state === "COMPLETE"))) { await show(); throw new Error("The new pictures aren't all ready; the older sets were kept"); }
+          for (const st of old) if (st.id !== set.id) { await api(`/v1/appScreenshotSets/${st.id}`, "DELETE"); console.log(`P removed the older set ${st.attributes.screenshotDisplayType}`); }
+          await show();
+          JS
+          node "$RUNNER_TEMP/s.mjs"

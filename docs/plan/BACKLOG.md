@@ -23,7 +23,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Dated
 - **Fri Jan 1, in order (no P0: alerts and builds are healthy, no open problem report):**
   1. **[P1] Google Play and Chrome:** send 0.30.238, after the owner's phone check and yes. Public today: Google Play 0.30.225, Chrome 0.30.223, both without the new Ethereum and Avalanche Safes and the move to the new Safe.
-  2. **[P1] App Store:** the owner's short recording of the Safe, then submit 0.30.238 (store build 3238.204, ready) with the owner's yes. Manual release.
+  2. **[P1] App Store:** submit 0.30.238 (store build 3238.204, ready) with the owner's yes. Manual release. The recording is optional: Apple never asked for one. New pictures go up first (asc-shots).
   3. **[P1] Sui Safe on mainnet:** ready; waits for the publish fee, no deadline.
   4. **[P1] Send flow:** Claude writes the plan and drawings, then the owner's yes.
   - Next days: Astra's second look, watcher invite test, guardian test last, then the audit quotes.

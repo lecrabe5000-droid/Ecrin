@@ -26,7 +26,11 @@ No login is needed. To review:
    the coins in the Safe.
 
 The app works with real networks only, so opening a Safe and sending need a small amount of real cryptocurrency.
-The attached screen recording shows the whole Safe flow: open, protect, withdraw, cancel.
+New Safe deposits are open on Ethereum, Base, Arbitrum, Optimism, BNB Chain, Polygon, HyperEVM and Avalanche.
+If you would like a screen recording of the whole Safe flow (open, protect, withdraw, cancel), we can send one.
+
+Changes since 0.30.110 was reviewed: the description no longer calls the app a beta, and no longer mentions
+purchases or swaps, which this version does not have.
 
 This version has no purchase, sale, swap or exchange of cryptocurrency. It does not mine, offer ICOs, lending or
 margin trading, and does not take custody of funds.
