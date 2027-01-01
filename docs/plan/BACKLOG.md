@@ -25,7 +25,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   1. **[P1] With the owner:** first small deposit on Arbitrum, then the Sui step.
   2. **[P1] App Store:** screen recording of the Safe (owner), then submit the newest App Store build with the owner's yes. Manual release.
   3. **[P1] Google Play and Chrome:** 0.30.236, after the owner's phone check and yes.
-  4. **Fri Jan 1 or later:** Astra's second look (Chrome extension and full screen), watcher invite test, then the guardian test.
+  4. **[P1] Send flow:** improve it, especially for contract coins (tokens such as USDC and ARB). Owner's request, Dec 31. Plan and drawings first, then the owner's yes.
+  5. **[P1] Move to the new Safe:** after the move, the app keeps showing the older Safe until it is closed and reopened. Refresh it right away. Waits for the owner's yes.
+  6. **Fri Jan 1 or later:** Astra's second look (Chrome extension and full screen), watcher invite test, then the guardian test.
   - **Website (Dec 28): updated.** Homepage phones show the current app in English and French. Support, Security and Roadmap said new Safe deposits were paused on every main network (updated Dec 31: open again, except on Sui). Roadmap lists 13 networks, the rescue key, watcher and Tron Safe in testing. Official places to get Ecrin now include Google Play and TestFlight. Questions open smoothly, pages fade into each other (off with reduced motion), lighter shadows on phones. Next wallet polish: the double outline around a waiting request in Activity, and the early access page, which still says the Safe works on networks where deposits are paused.
 - **0.30.236 (Dec 31):** the app uses the new Safe contracts on Avalanche and Ethereum. Website: new deposits are open on eight main networks, in both languages.
 - **0.30.235 (Dec 31, owner's yes):** the Safe page's withdrawals and history rows keep room above and below when their text takes more lines, and the line about the next withdrawal is shorter.
