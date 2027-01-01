@@ -23,10 +23,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Dated
 - **Fri Jan 1, in order (no P0: alerts and builds are healthy, no open problem report):**
   1. **[P1] Google Play and Chrome:** send 0.30.238, after the owner's phone check and yes. Public today: Google Play 0.30.225, Chrome 0.30.223, both without the new Ethereum and Avalanche Safes and the move to the new Safe.
-  2. **[P1] App Store:** submit 0.30.238 (store build 3238.204, ready) with the owner's yes. Manual release. The recording is optional: Apple never asked for one. New pictures go up first (asc-shots).
+  2. **[P1] App Store:** 0.30.238 (store build 3238.204) submitted Jan 1 with the owner's yes, new pictures, texts and reviewer notes. Waiting for review; check every morning, answer the same day. Manual release: nothing goes public without the owner.
   3. **[P1] Sui Safe on mainnet:** ready; waits for the publish fee, no deadline.
   4. **[P1] Send flow:** Claude writes the plan and drawings, then the owner's yes.
   - Next days: Astra's second look, watcher invite test, guardian test last, then the audit quotes.
+- **Fri Jan 1:** 0.30.238 submitted to Google Play (all users), the Chrome Web Store and the App Store (manual release); all three in review.
 - **Thu Dec 31, evening:** the updated Safe contract is on all eight Ethereum-style main networks and takes deposits there; every older contract stays paused, and so does Sui. Checked on each network: same code as our published source, no staking, no fee; then a full deposit, cancel, wait and release on a private copy of each one. Ethereum was deployed twice: the first copy had staking switched on by the deploy script, so it was paused before anyone used it and replaced, and the script now keeps staking off on every main network. Google Play public is 0.30.225, Chrome Web Store public is 0.30.223, App Store: 0.30.110 rejected, nothing sent since.
   1. **[P1] Sui Safe on mainnet:** the contract, the app's move and the website texts are ready; the whole flow passed live on Sui Testnet. It waits for the publish fee: about 1.2 SUI in one coin (since protocol 147, Sui charges a fixed 1 SUI to publish). Then: publish, check, destroy the UpgradeCap (owner's yes, Dec 31), and release 0.30.239 with Sui deposits open.
   2. **[P1] App Store:** screen recording of the Safe (owner), then submit the newest App Store build with the owner's yes. Manual release.
