@@ -304,8 +304,8 @@ export const CHANGES = [
   "network": "Sui Testnet",
   "mainnet": false,
   "what": "Safe (Move package)",
-  "address": "0xf443a363f445f60ab782b03c6e12a8baf09d630742adffeec720ec464c0d7a8b",
-  "url": "https://suiscan.xyz/testnet/object/0xf443a363f445f60ab782b03c6e12a8baf09d630742adffeec720ec464c0d7a8b",
+  "address": "0x30e948442bb850db9c69ee55c99cc140ff9e753782d8ce1ff2f0c86358cdefdd",
+  "url": "https://suiscan.xyz/testnet/object/0x30e948442bb850db9c69ee55c99cc140ff9e753782d8ce1ff2f0c86358cdefdd",
   "date": null
  }
 ];
