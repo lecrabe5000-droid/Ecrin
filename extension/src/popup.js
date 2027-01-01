@@ -4598,6 +4598,7 @@ const earlyList = () => { const n = Object.entries(NETS).filter(([k, N]) => N.re
 const noSafeHere = () => !netKeys().some(hasSafe);
 // The selected network has no Safe (none deployed there, or not in this mode): Protect never opens on it.
 function notHereView(title) {
+  if (moveFirst(S.net)) return moveFirstView(title);
   const where = earlyList(), all = allDepOff(), off = all || (hasSafe(S.net) && depOff(S.net)), more = netKeys().some(canSafe);
   if (off) recheckDep();
   if (off) return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>${all ? "New deposits are paused" : `Deposits are paused on ${esc(NETS[S.net].name)}`}</h2>
@@ -4606,6 +4607,15 @@ function notHereView(title) {
   return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
     <p class="sub">${where ? `Your Safe works on ${where}. Choose a coin there to protect it.` : "The Safe isn't available on this network yet."} Nothing was moved.</p></div>
     <div class="pfoot">${where ? `<button class="btn primary xl" data-act="safe-pick" data-p="protect">Choose a coin</button>` : ""}</div>`;
+}
+/** Your Safe here is on the older contract, which takes no new money: what to do comes first, with its button. */
+function moveFirstView(title) {
+  recheckDep();
+  const nets = upNets(), on = andList(nets.map((r) => esc(NETS[r.k].name))), other = netKeys().some(canSafe), run = upsHere().some((u) => u.k === S.net);
+  const scr = (h, p, btn) => `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>${h}</h2><p class="sub">${p}</p></div><div class="pfoot">${btn}</div>`;
+  if (run) return scr("Your Safe is on its way", "Your coins come back to your Wallet first, then go into your new Safe. You can protect more once the move is finished.", `<button class="btn primary xl" data-act="panel" data-p="vault">See the move</button>`);
+  return scr("Move to your new Safe first", `${nets.length > 1 ? `Your Safes on ${on} have a newer contract` : `Your Safe on ${on} has a newer contract`}, and new deposits go there. ${nets.every(safeEmpty) ? "Your current Safe is empty, so the new one opens right away, with your rules." : "Your coins wait your usual delay, then one tap moves them in, with your rules."}`,
+    `<button class="btn primary xl" data-act="up-start">Move my Safe</button>${other ? `<button class="btn ghost" data-act="safe-pick" data-p="protect">Choose another coin</button>` : ""}`);
 }
 /** Protecting a stablecoin: its issuer can freeze it at any address, a Safe included. A quiet note, never a block. */
 function issuerNote(a) {
@@ -4702,7 +4712,7 @@ const REBASING = new Set(["0xae7ab96520de3a18e5e111b5eaab095312d7fe84" /* stETH 
 const REBASING_RE = /^(stETH|AMPL|sOHM|USDM|rUSDY|eUSD|a(Eth|Arb|Pol|Bas|Opt|Ava|Bnb|Gno|Lin|Scr|Zks|Sca|Met|Son)[A-Z0-9].*|aWETH|aUSDC|aUSDT|aDAI)$/;
 const tokRebases = (ad, sym) => REBASING.has(String(ad).toLowerCase()) || REBASING_RE.test(String(sym || ""));
 /** A token that can go in this network's Safe: an Ethereum-style Safe that holds tokens, and not a rebasing token. */
-const tokSafeOk = (k, ad) => { const N = NETS[k]; return N?.fam === "evm" && !!N.tokens && canSafe(k) && !tokRebases(ad, tokMeta(k, ad).sym); };
+const tokSafeOk = (k, ad) => { const N = NETS[k]; return N?.fam === "evm" && !!N.tokens && (canSafe(k) || moveFirst(k)) && !tokRebases(ad, tokMeta(k, ad).sym); };
 const safeOn = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || STORE || !!S.earlySafe); };
 /** You already have a Safe there (as last read): it shows and can be withdrawn from, whether early access is on or not. */
 const safeOpen = (k) => (k === S.net && !!S.vault?.main) || (S.all || []).some((r) => r.k === k && !!(r.v || r.sv)?.main);
@@ -4712,6 +4722,8 @@ const canSafe = (k) => safeOn(k) && !depOff(k);
 /** New deposits are off there: by Ecrin's own list, or because its contract says so. Withdrawals always work. */
 const depOff = (k) => !!NETS[k]?.noDeposits || dpOf(k)?.p === true;
 /** Every network with a Safe has its deposits off for now. */
+/** Deposits are off here only because your Safe is still on the older contract: moving it is the way on. */
+const moveFirst = (k) => depOff(k) && !isCo(k) && ((upReal(upNets()) && upNets().some((r) => r.k === k)) || upsHere().some((u) => u.k === k));
 const allDepOff = () => { const l = netKeys().filter((k) => safeOn(k) && !isCo(k)); return l.length > 0 && l.every(depOff); };
 const DEP_OFF = "New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected.", DEP_WAIT = "You can open a Safe as soon as deposits are back. Your Wallet works as usual.";
 /** The "paused" page asks again while it's open, so it goes away by itself when deposits are back. */
@@ -5915,7 +5927,8 @@ const actions = {
   },
   "up-start": async () => {
     const nets = upNets(); if (!nets.length) return;
-    if (!yesNo(`${upReal(nets) ? "Move to the new Safe?" : "Upgrade your Safe to Safe v2?"}\n\nEverything in your Safe on ${andList(nets.map((r) => NETS[r.k].name))} starts coming back to your Wallet. It waits your usual delay, and you can cancel the whole time. Then one tap moves it into the new Safe, with your rules.`)) return;
+    if (upReal(nets) && nets.every(safeEmpty)) { if (!yesNo(`Move to the new Safe?\n\nYour Safe on ${andList(nets.map((r) => NETS[r.k].name))} is empty, so the new one opens right away, with your rules.`)) return; }
+    else if (!yesNo(`${upReal(nets) ? "Move to the new Safe?" : "Upgrade your Safe to Safe v2?"}\n\nEverything in your Safe on ${andList(nets.map((r) => NETS[r.k].name))} starts coming back to your Wallet. It waits your usual delay, and you can cancel the whole time. Then one tap moves it into the new Safe, with your rules.`)) return;
     const me = ACCT.evm.address, done = [], fails = []; let opened = 0, short = 0;
     for (const r of nets) {
       try {
@@ -5936,7 +5949,9 @@ const actions = {
     if (opened) ENG = null; // the screen follows the new Safe right away (the kept engine still reads the older contract)
     if (opened && !done.length) toast(short ? UP_SHORT : "Your new Safe is open, with your rules.", "win");
     if (fails.length) toast(fails[0], "err");
-    S.all = null; await refresh(); await loadAll(); renderPanel();
+    S.all = null; await refresh(); await loadAll();
+    const P = S.panel; if (opened && P?.p === "protect") { const fee = await (await eng()).reserve(P.asset).catch(() => 0); if (S.panel === P) P.reserve = fee; } // (straight on to the amount)
+    renderPanel();
   },
   "up-cancel": async () => {
     if (!yesNo("Cancel the upgrade?\n\nEverything stays in your current Safe.")) return;
@@ -6521,7 +6536,7 @@ const actions = {
     }
     if (["send", "protect", "withdraw"].includes(p) && !S.panel) {
       // Protect and Withdraw only make sense where a Safe can live (on mainnet: Base, in early access).
-      const ok = (k) => p === "send" || (p === "withdraw" ? hasSafe(k) : canSafe(k)), w = worth(), here = ok(S.net) ? w.items.filter((i) => i.k === S.net && (p === "withdraw" ? i.sav : i.chq) > 0) : [];
+      const ok = (k) => p === "send" || (p === "withdraw" ? hasSafe(k) : canSafe(k) || moveFirst(k)), w = worth(), here = ok(S.net) ? w.items.filter((i) => i.k === S.net && (p === "withdraw" ? i.sav : i.chq) > 0) : [];
       const best = w.items.filter((i) => ok(i.k) && (p === "withdraw" ? i.sav : i.chq) > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0];
       if (p === "send") { /* chosen above */ }
       else if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
@@ -9123,7 +9138,7 @@ const sendToks = (all) => (S.extra || []).filter((t) => !t.nft && netKeys().incl
 function pickView() {
   const P = S.panel, w = worth(), need = P.back === "withdraw" ? "sav" : P.back === "payreq" ? null : "chq";
   // Protect only offers coins on networks where a Safe can live (the Safe program or contract is deployed there).
-  let list = need ? w.items.filter((i) => i[need] > 0 && (P.back !== "send" || hasSome(i)) && (P.back !== "protect" || (i.tok ? tokSafeOk(i.k, tokAddrOf(i.a)) : canSafe(i.k)))) : [];
+  let list = need ? w.items.filter((i) => i[need] > 0 && (P.back !== "send" || hasSome(i)) && (P.back !== "protect" || (i.tok ? tokSafeOk(i.k, tokAddrOf(i.a)) : canSafe(i.k) || moveFirst(i.k)))) : [];
   // Protect: every token the Wallet holds that a Safe can take, likely spam behind "Show all tokens".
   let hiddenTok = 0;
   if (P.back === "protect" || P.back === "send") {
@@ -9524,6 +9539,8 @@ function ownerCards() {
 // skips the delay: so an upgrade is a normal withdrawal of everything to your own Wallet (it waits your delay, and you can
 // cancel it the whole time), then one tap moves it into a new v2 Safe, with your rules.
 const upNets = () => openVaults().filter((r) => r.v && !r.v.v2 && (r.v.v2avail || r.v.renew) && famOf(r.k) === "evm");
+/** Nothing in it and nothing leaving it, as last read. */
+const safeEmpty = (r) => [r.v.main, r.v.usdc, ...Object.values(r.v.toks || {})].every((x) => !x || (!(Number(x.raw?.balance ?? x.balance) > 0) && !(x.withdrawals || []).length));
 const UP_SHORT = "Your new Safe is ready. Add your remaining trusted addresses again in Safe settings.";
 const upReal = (nets) => nets.length > 0 && nets.every((r) => r.v.renew); // a real network's newer contract (same Safe, a fixed rule), not Safe v2
 const upsHere = () => (S.upgrades || []).filter((u) => u.owner?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
