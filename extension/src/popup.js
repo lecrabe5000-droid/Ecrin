@@ -5929,9 +5929,10 @@ const actions = {
     const nets = upNets(); if (!nets.length) return;
     if (upReal(nets) && nets.every(safeEmpty)) { if (!yesNo(`Move to the new Safe?\n\nYour Safe on ${andList(nets.map((r) => NETS[r.k].name))} is empty, so the new one opens right away, with your rules.`)) return; }
     else if (!yesNo(`${upReal(nets) ? "Move to the new Safe?" : "Upgrade your Safe to Safe v2?"}\n\nEverything in your Safe on ${andList(nets.map((r) => NETS[r.k].name))} starts coming back to your Wallet. It waits your usual delay, and you can cancel the whole time. Then one tap moves it into the new Safe, with your rules.`)) return;
-    const me = ACCT.evm.address, done = [], fails = []; let opened = 0, short = 0;
+    const done = [], fails = []; let opened = 0, short = 0;
     for (const r of nets) {
       try {
+        const me = addrOn(r.k);
         const e = await v2Eng(r.k), m = r.v.main, rules = { withdrawDelay: m.withdrawDelay, ruleDelay: m.ruleDelay, dailyLimit: m.dailyLimit, trusted: (m.trusted || []).map(String), guardian: m.guardian ? String(m.guardian) : null };
         if (m.available > 0) await e.request("native", me, m.available);
         if (r.v.usdc?.available > 0) await e.request("usdc", me, r.v.usdc.available);
@@ -9538,12 +9539,12 @@ function ownerCards() {
 // ---- Upgrading a v1 Safe to Safe v2 (where v2 is deployed). Nobody can move a Safe's money but its owner, and nothing
 // skips the delay: so an upgrade is a normal withdrawal of everything to your own Wallet (it waits your delay, and you can
 // cancel it the whole time), then one tap moves it into a new v2 Safe, with your rules.
-const upNets = () => openVaults().filter((r) => r.v && !r.v.v2 && (r.v.v2avail || r.v.renew) && famOf(r.k) === "evm");
+const upNets = () => openVaults().filter((r) => r.v && !r.v.v2 && (r.v.v2avail || r.v.renew) && ["evm", "sui"].includes(famOf(r.k)));
 /** Nothing in it and nothing leaving it, as last read. */
 const safeEmpty = (r) => [r.v.main, r.v.usdc, ...Object.values(r.v.toks || {})].every((x) => !x || (!(Number(x.raw?.balance ?? x.balance) > 0) && !(x.withdrawals || []).length));
 const UP_SHORT = "Your new Safe is ready. Add your remaining trusted addresses again in Safe settings.";
 const upReal = (nets) => nets.length > 0 && nets.every((r) => r.v.renew); // a real network's newer contract (same Safe, a fixed rule), not Safe v2
-const upsHere = () => (S.upgrades || []).filter((u) => u.owner?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
+const upsHere = () => (S.upgrades || []).filter((u) => u.owner && ACCT && u.owner.toLowerCase() === String(addrOn(u.k) || "").toLowerCase());
 function upgradeCard(want) { // "running": an upgrade under way (it comes first); "offer": the optional upgrade
   if (globalThis.ECRIN_DEMO) return "";
   const t = now() + (S.clockOff || 0), ups = upsHere();

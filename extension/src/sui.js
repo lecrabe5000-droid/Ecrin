@@ -20,7 +20,8 @@ export const SUI = {
 // Mainnet, real money. USDC is Circle's (developers.circle.com), checked on-chain (symbol USDC, 6 decimals).
 export const SUI_MAIN = {
   ...SUI, key: "suim", net: "Mainnet", real: true, api: "https://graphql.mainnet.sui.io/graphql", faucet: null, contract: SUI_SAFE.mainnet?.package || null, safe: SUI_SAFE.mainnet || null,
-  noDeposits: true, // new Safes and deposits are off until the next contract; withdrawals, cancels and rules work as before
+  noDeposits: true, // off until the next contract is live
+  moveOld: true, // a Safe on an older package takes no new money: it moves to the newest one first (withdrawals, cancels and rules work as before)
   usdc: "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
   explorer: (k, id) => `https://suiscan.xyz/mainnet/${k === "tx" ? "tx" : k === "token" ? "coin" : "account"}/${id}`,
 };
@@ -283,7 +284,12 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
   const SAFE = N.safe, pkg = SAFE?.package;
   const PKGS = SAFE ? [{ ...SAFE, older: undefined }, ...(SAFE.older || [])].filter((x) => x?.package) : [];
   // New deposits can be off on a network (never withdrawals): said before anything is signed, so no fee is spent.
-  const open = () => { if (N.noDeposits) throw Object.assign(new Error("New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected."), { code: "DepositsPaused" }); };
+  const open = async () => {
+    if (N.moveOld && !forced) { await findSafe(); if (onOld()) throw Object.assign(new Error("New deposits go to your new Safe. Move your Safe first."), { code: "DepositsPaused" }); }
+    if (N.noDeposits) throw Object.assign(new Error("New deposits are paused for now. Your Safe still works: withdrawals, cancels and rules are unaffected."), { code: "DepositsPaused" });
+  };
+  const onOld = () => !!safePkg && safePkg !== pkg;
+  let forced = false; // moving to the newest package: from then on, only that one is read
   let safeId = null, safePkg = null, safeStrict = false, strictIds = new Set(), safeLine = null;
   const isvCache = {};
   async function sharedRef(id) {
@@ -295,12 +301,21 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
   /** This wallet's Safe: found from the SafeCreated event it emitted (one Safe per owner and coin). */
   async function findSafe() {
     if (safeId || !pkg) return safeId;
-    for (const P of PKGS) {
+    const hits = [];
+    for (const P of forced ? PKGS.slice(0, 1) : PKGS) {
       const d = await gql(`query($t:String!,$s:SuiAddress!){events(last:20,filter:{type:$t,sender:$s}){nodes{contents{json}}}}`, { t: `${P.package}::safe::SafeCreated`, s: me });
       const hit = (d.events?.nodes || []).map((n) => n.contents?.json).find((j) => j && normAddr(j.owner) === normAddr(me) && /::sui::SUI$/.test(String(j.coin?.name || j.coin || "")));
-      if (hit) { safePkg = P.package; safeStrict = !!P.strict; safeLine = P; return (safeId = normAddr(hit.safe)); }
+      if (hit) hits.push({ P, id: normAddr(hit.safe) });
+      if (hit && !N.moveOld) break;
     }
-    return null;
+    if (!hits.length) return null;
+    // the newest one, unless an older one still holds something: that money is never out of sight
+    let at = hits[0];
+    for (const h of hits.slice(1)) {
+      const d = await gql(`query($a:SuiAddress!){object(address:$a){asMoveObject{contents{json}}}}`, { a: h.id }), j = d.object?.asMoveObject?.contents?.json;
+      if (num(j?.balance) > 0) { at = h; break; }
+    }
+    safePkg = at.P.package; safeStrict = !!at.P.strict; safeLine = at.P; return (safeId = at.id);
   }
   /** The strict options, kept in a dynamic field of the Safe (none yet = both off). */
   async function readStrict(id) {
@@ -444,7 +459,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
         return { open: true, staked: items.reduce((t, x) => t + x.amount, 0), rewards: null, items, room: items.length < 4, feePct: 8 };
       },
       async stake(amount, from = "safe") {
-        if (from === "wallet") open();
+        if (from === "wallet") await open();
         const s = await safeObj(); if (!safeLine?.staking) throw new Error("Staking isn't on for this Safe yet.");
         if (amount < 1e9) throw new Error("Sui stakes 1 SUI or more.");
         const v = await pickValidator(), at = safeLine.latest || safeLine.package;
@@ -458,10 +473,15 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       },
       async reclaim() { throw new Error("On Sui, unstaking already brings it back into your Safe."); },
     } : null,
-    async vault() { const v = pkg ? await readSafe() : null; return v ? { main: v, usdc: null } : null; },
+    async vault() { const v = pkg ? await readSafe() : null; return v ? { main: v, usdc: null, renew: !!N.moveOld && onOld() } : null; },
     vaultAddress: () => safeId,
+    get safeAt() { return safePkg ? { address: safePkg } : null; },
+    /** Is this wallet's Safe on an older package, which takes no new money? */
+    depPaused: N.moveOld ? async () => { await findSafe(); return !forced && onOld(); } : null,
+    /** Moving to the newest package: from now on this network's Safe actions go there (the older Safe is being emptied into it). */
+    useNew() { forced = true; safeId = null; safePkg = null; safeStrict = false; safeLine = null; return PKGS.length > 1; },
     async createVault(kind = "strong", { guardian = null, until = null } = {}) {
-      open();
+      await open();
       // one Safe per wallet: an older package's Safe counts too (each package has its own registry)
       safeId = null; if (await findSafe()) throw new Error(SAFE_ERRORS[14]);
       const [wd, rd] = SUI_PRESETS[kind] || SUI_PRESETS.strong;
@@ -471,7 +491,7 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       if (safeStrict) await propose({ kind: "SetTrustedWaits", value: true }).catch((e) => console.warn("trusted waits", e));
       return r;
     },
-    async protect(asset, amount) { if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); open(); return safeRun("deposit", [await safeObj(), { deposit: BigInt(Math.round(amount)) }], BigInt(Math.round(amount))); },
+    async protect(asset, amount) { if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); await open(); return safeRun("deposit", [await safeObj(), { deposit: BigInt(Math.round(amount)) }], BigInt(Math.round(amount))); },
     async request(asset, dest, amount) { if (!fullSuiAddr(dest)) throw new Error("That isn't a full Sui address (64 characters after 0x)."); if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); return safeRun("request_withdrawal", [await safeObj(), { pure: addr(String(dest)) }, { pure: u64(BigInt(Math.round(amount))) }, { clock: true }]); },
     async sendTrusted(asset, dest, amount) { if (!fullSuiAddr(dest)) throw new Error("That isn't a full Sui address (64 characters after 0x)."); return safeRun("send_to_trusted", [await safeObj(), { pure: addr(String(dest)) }, { pure: u64(BigInt(Math.round(amount))) }, { clock: true }]); },
     async cancel(asset, id) { return safeRun("cancel_withdrawal", [await safeObj(), { pure: u64(id) }]); },

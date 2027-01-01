@@ -105,4 +105,22 @@ if (SUI.safe.strict) {
   await fv((x) => !x.main.changes.some((c) => c.id === sc.id), "the cancelled strict change");
   say("cancelled ✓");
 }
+// Moving from an older package to the newest one, as on mainnet: a fresh wallet opens a Safe on the older one, then moves.
+if (SUI.safe.older?.length) {
+  const priv3 = ed25519.utils.randomPrivateKey(), me3 = suiAddress(ed25519.getPublicKey(priv3)), [older] = SUI.safe.older;
+  say("fund another fresh wallet with 0.12 SUI:", await e.send("native", me3, 120_000_000));
+  const was = suiEngine({ acct: { sui: priv3 }, dev, N: { ...SUI, safe: older } }), mk = () => suiEngine({ acct: { sui: priv3 }, dev, N: { ...SUI, moveOld: true } });
+  const see = async (x, check, what) => { for (let i = 0; i < 20; i++) { const s = await x.vault().catch(() => null); if (s && check(s)) return s; await wait(1500); } throw new Error("never saw: " + what); };
+  for (let i = 0; i < 20 && (await was.balances()).native < 120_000_000; i++) await wait(1500);
+  say("open its Safe on the older package:", await was.createVault("gentle"));
+  const o = await see(was, () => true, "the older Safe"), m = mk(), s0 = await see(m, (x) => x.renew, "the Safe to move");
+  assert.equal(s0.main.address.toBase58(), o.main.address.toBase58()); assert.equal(await m.depPaused(), true);
+  await assert.rejects(m.protect("native", 1_000_000), /Move your Safe first/); say("a deposit into the older Safe is refused ✓");
+  m.useNew(); assert.equal(await m.vault(), null);
+  say("open the new Safe:", await m.createVault("gentle"));
+  const n = await see(mk(), (x) => !x.renew, "the new Safe"); assert.notEqual(n.main.address.toBase58(), o.main.address.toBase58());
+  const z = mk(); say("protect 0.01 SUI, from a fresh connection:", await z.protect("native", 10_000_000));
+  const n2 = await see(z, (x) => x.main.balance === 10_000_000, "the deposit in the new Safe"); assert.equal(n2.main.address.toBase58(), n.main.address.toBase58());
+  say("the new Safe holds it ✓");
+}
 console.log("sui-safe live: every step passed on Sui Testnet");

@@ -1,7 +1,7 @@
 name: sui-safe
 # Builds and tests the Sui Safe (sui/), and on request publishes it to Sui Testnet or Sui mainnet.
 # Testnet publishing uses the SUI_DEPLOYER_KEY secret (a TESTNET-ONLY key). Mainnet publishing uses its own secret,
-# SUI_MAINNET_DEPLOYER_KEY (suiprivkey..., the "Sui" line of Ecrin's Export private key), holding about 0.3 SUI or more (the publish costs about 0.2 SUI there).
+# SUI_MAINNET_DEPLOYER_KEY (suiprivkey..., the "Sui" line of Ecrin's Export private key), holding one coin of about 1.2 SUI (since protocol 147 a publish costs about 1.15 SUI: a fixed charge of 1 SUI, plus storage).
 on:
   push:
     paths: ["sui/**", ".github/workflows/sui.yml"]
@@ -101,7 +101,7 @@ jobs:
           echo "Balance: $bal"
           total=$(echo "$bal" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).data?.address?.balance?.totalBalance||0))')
           # Testnet gas costs ten times mainnet's (reference price 1000 vs 100), so a publish there needs more SUI.
-          need=$([ "$NET" = mainnet ] && echo 300000000 || echo 1400000000)
+          need=$([ "$NET" = mainnet ] && echo 1180000000 || echo 1400000000)
           if [ "$total" -lt "$need" ]; then echo "::error::The deployer $addr holds $total MIST; it needs at least $need MIST on $NET."; exit 1; fi
           # The CLI pays gas with coin objects. When SUI sits in the address balance, the wallet's own code sends that
           # part (less a little for the send's own fee) to this same address, where it arrives as one coin.
@@ -117,7 +117,7 @@ jobs:
           fi
           # Pay with the largest coin, named explicitly: left to choose, the CLI can pick a small leftover coin and
           # run out of gas. Wait until the new coin is visible to it (up to a minute).
-          gas=""; MIN=$(( need * 8 / 10 )); export MIN
+          gas=""; MIN=1160000000; export MIN
           for i in $(seq 1 20); do
             gas=$(curl -sS https://graphql.$NET.sui.io/graphql -H 'content-type: application/json' --data "{\"query\":\"{address(address:\\\"$addr\\\"){objects(filter:{type:\\\"0x2::coin::Coin<0x2::sui::SUI>\\\"}){nodes{address contents{json}}}}}\"}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let c=null;try{c=(JSON.parse(s).data?.address?.objects?.nodes||[]).map((x)=>({id:x.address,v:BigInt(x.contents?.json?.balance||0)})).sort((a,b)=>(b.v>a.v?1:-1))[0]}catch(e){}console.log(c&&c.v>=BigInt(process.env.MIN)?c.id+" "+c.v:"")})')
             [ -n "$gas" ] && break; sleep 3
@@ -180,7 +180,7 @@ jobs:
           sed -i "/^\[package\]/a published-at = \"$LATEST\"" Move.toml
           cat Move.toml
           # Testnet gas costs ten times mainnet's (reference price 1000 vs 100)
-          BUDGET=$([ "$NET" = mainnet ] && echo 600000000 || echo 1900000000)
+          BUDGET=$([ "$NET" = mainnet ] && echo 1300000000 || echo 1900000000)
           sui client upgrade --upgrade-capability "$CAP" --gas-budget "$BUDGET" --json > /tmp/up.json || { cat /tmp/up.json; exit 1; }
           NEWPKG=$(node -e 'const r=JSON.parse(require("fs").readFileSync("/tmp/up.json","utf8"));if(r.effects?.status?.status!=="success"){console.error(JSON.stringify(r.effects?.status));process.exit(1)}console.log(r.objectChanges.find((c)=>c.type==="published").packageId)')
           echo "Upgraded: new version $NEWPKG"

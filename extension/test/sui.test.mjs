@@ -66,16 +66,32 @@ console.log("sui ok");
   console.log("sui: Ethereum addresses refused ✓");
 }
 
-// Sui mainnet takes no new Safe and no new deposit for now: refused in plain words before anything is built or signed.
-// The test network, and everything that takes money out or manages the Safe, is not concerned.
+// Sui mainnet: a Safe on an older package takes no new money and moves to the newest one first. Taking money out and
+// managing it never depend on that, and money still in an older Safe is never out of sight.
 {
-  const { suiEngine, SUI_MAIN } = await import("../src/sui.js");
-  const mk = (N) => suiEngine({ acct: { sui: new Uint8Array(32).fill(7) }, dev: { suiApi: "http://127.0.0.1:9/none" }, N: { ...N, safe: { package: "0x2", registry: "0x3" } } });
-  const m = mk(SUI_MAIN), t = mk(SUI), paused = /New deposits are paused for now/, ad = "0x" + "ab".repeat(32);
-  assert.equal(SUI_MAIN.noDeposits, true); assert.ok(!SUI.noDeposits);
-  await assert.rejects(m.createVault("strong"), paused); await assert.rejects(m.protect("native", 1e9), paused);
-  for (const [n, f] of [["withdraw", () => m.request("native", ad, 1)], ["cancel", () => m.cancel("native", 1)], ["release", () => m.execute("native", 1)], ["rules", () => m.propose({ kind: "SetWithdrawDelay", value: 3600 })],
-    ["testnet deposit", () => t.protect("native", 1e9)], ["testnet open", () => t.createVault("strong")]])
-    await assert.rejects(f(), (e) => !paused.test(e.message), `${n} must not be paused`);
-  console.log("sui: mainnet deposits off, withdrawals and rules untouched ✓");
+  const { suiEngine, SUI_MAIN } = await import("../src/sui.js"), { createServer } = await import("node:http");
+  const NEW = "0x" + "c1".repeat(32), OLD = "0x" + "b2".repeat(32), ad = "0x" + "ab".repeat(32), idN = "0x" + "11".repeat(32), idO = "0x" + "22".repeat(32);
+  let has = {}, bal = {};
+  const srv = createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)).on("end", () => {
+    const { query, variables: v = {} } = JSON.parse(b); let data = {};
+    if (/events\(/.test(query)) { const p = v.t.split("::")[0]; data = { events: { nodes: has[p] ? [{ contents: { json: { owner: v.s, safe: has[p], coin: { name: "0x2::sui::SUI" } } } }] : [] } }; }
+    else if (/asMoveObject/.test(query)) data = { object: { asMoveObject: { contents: { json: { owner: ad, balance: String(bal[v.a] || 0), policy: { withdraw_delay: "259200", rule_delay: "604800" }, withdrawals: [], changes: [], trusted: [] } } } } };
+    r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ data })); }); });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const mk = (N = SUI_MAIN) => suiEngine({ acct: { sui: new Uint8Array(32).fill(7) }, dev: { suiApi: `http://127.0.0.1:${srv.address().port}/` }, N: { ...N, noDeposits: false, safe: { package: NEW, registry: "0x3", strict: true, older: [{ package: OLD, registry: "0x4" }] } } });
+  const move = /Move your Safe first/;
+  assert.equal(SUI_MAIN.moveOld, true);
+  let e = mk(); assert.equal(await e.vault(), null); assert.equal(await e.depPaused(), false); // no Safe yet: free to open one
+  has = { [OLD]: idO }; e = mk();
+  let v = await e.vault(); assert.equal(v.main.address.toBase58(), idO); assert.equal(v.renew, true); assert.equal(await e.depPaused(), true); assert.equal(e.safeAt.address, OLD);
+  await assert.rejects(e.protect("native", 1e9), move); await assert.rejects(e.createVault("strong"), move); await assert.rejects(mk().protect("native", 1e9), move);
+  for (const [n, f] of [["withdraw", () => e.request("native", ad, 1)], ["cancel", () => e.cancel("native", 1)], ["release", () => e.execute("native", 1)], ["rules", () => e.propose({ kind: "SetWithdrawDelay", value: 3600 })]])
+    await assert.rejects(f(), (x) => !move.test(x.message), `${n} must not be paused`);
+  e.useNew(); assert.equal(await e.vault(), null); assert.equal(await e.depPaused(), false); // moving: the newest package only
+  await assert.rejects(e.createVault("strong"), (x) => !move.test(x.message));
+  has = { [OLD]: idO, [NEW]: idN }; e = mk(); v = await e.vault(); // moved: the new one shows
+  assert.equal(v.main.address.toBase58(), idN); assert.equal(v.renew, false); assert.equal(await e.depPaused(), false);
+  bal = { [idO]: 5e9 }; e = mk(); v = await e.vault(); assert.equal(v.main.address.toBase58(), idO); assert.equal(v.main.balance, 5e9); assert.equal(v.renew, true); // money left in the older one: shown
+  has = { [OLD]: idO }; e = mk(SUI); assert.equal((await e.vault()).renew, false); await assert.rejects(e.protect("native", 1e9), (x) => !move.test(x.message)); // the test network keeps its older Safes as they are
+  srv.close(); console.log("sui: an older Safe moves first, its money always shows ✓");
 }
