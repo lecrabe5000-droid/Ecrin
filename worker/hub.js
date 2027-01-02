@@ -26,6 +26,8 @@ const LOG_RPC2 = { arbm: true };
 // minutes: enough when it's asked every minute. Checked Dec 21 against publicnode: same logs.
 // Polygon's test network: publicnode refuses this server and dRPC's free plan times out, for minutes at a time (Jan 2).
 const LOG_NEAR = { bnbm: { url: "https://rpc-bsc.48.club", span: 240 }, pol: { url: "https://polygon-amoy.api.onfinality.io/public", span: 900 } };
+// Requests the second RPC gets in one minute where it answers only now and then: when it does, catch up at once.
+const LOG_CATCH = { pol: 8 };
 // Tron: the Safe (EcrinVaultTron) logs the same events, and TronGrid answers the same JSON-RPC (eth_getLogs, eth_call).
 // Followed by the owner's address in hex; shown in Tron's T… form.
 const WATCH_TRON = Object.fromEntries(Object.entries({ tron: ["nile", "https://nile.trongrid.io/jsonrpc"], tronm: ["mainnet", "https://api.trongrid.io/jsonrpc"] })
@@ -1214,7 +1216,7 @@ export class AlertHub extends DurableObject {
     // Each source in turn, this same minute, until one reads to the end of its share. dRPC takes 100 blocks at a time, so
     // it gets enough requests for two minutes of the network's blocks: Base makes 300 a minute, and a fixed 200 fell
     // further behind every minute while health showed no error (Dec 21).
-    const near = LOG_NEAR[net], catchUp = Math.min(8, Math.max(2, Math.ceil(120 / (BLOCK_SEC[net] || 2) / 100)));
+    const near = LOG_NEAR[net], catchUp = LOG_CATCH[net] || Math.min(8, Math.max(2, Math.ceil(120 / (BLOCK_SEC[net] || 2) / 100)));
     const sources = [[url, Math.min(top, Number(this.get(`span:${ck}`)) || top), reqs, true], near && [near.url, near.span, 1, false], spare && [spare, Math.min(top, 100), catchUp, false]].filter(Boolean);
     const holes = near ? JSON.parse(this.get(`holes:${ck}`) || "[]") : [], old = holes.length; // left by an earlier minute
     let via = 0, refused = null;
@@ -1230,7 +1232,7 @@ export class AlertHub extends DurableObject {
         }
         if (await read(u, span, max, learn)) break;
       } catch (e) { err = String(e?.message || e).slice(0, 160); }
-      refused ||= err;
+      if (err && !String(refused || "").includes(err)) refused = [refused, err].filter(Boolean).join(" / ").slice(0, 300); // why each one that didn't answer, didn't
     }
     if (old && head) {
       const tooOld = head - (KEEP_H[net] || 6) * 3600 / (BLOCK_SEC[net] || 2);
