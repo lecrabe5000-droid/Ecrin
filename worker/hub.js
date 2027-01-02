@@ -24,7 +24,8 @@ const LOG_RPC2 = { arbm: true };
 // Read before the second RPC when the first refuses. BNB: publicnode turns this server away for minutes at a time, and
 // dRPC's free plan refuses most BNB requests. 48 Club (a BNB Chain validator) answers its latest 250 blocks, about two
 // minutes: enough when it's asked every minute. Checked Dec 21 against publicnode: same logs.
-const LOG_NEAR = { bnbm: { url: "https://rpc-bsc.48.club", span: 240 } };
+// Polygon's test network: publicnode refuses this server and dRPC's free plan times out, for minutes at a time (Jan 2).
+const LOG_NEAR = { bnbm: { url: "https://rpc-bsc.48.club", span: 240 }, pol: { url: "https://polygon-amoy.api.onfinality.io/public", span: 900 } };
 // Tron: the Safe (EcrinVaultTron) logs the same events, and TronGrid answers the same JSON-RPC (eth_getLogs, eth_call).
 // Followed by the owner's address in hex; shown in Tron's T… form.
 const WATCH_TRON = Object.fromEntries(Object.entries({ tron: ["nile", "https://nile.trongrid.io/jsonrpc"], tronm: ["mainnet", "https://api.trongrid.io/jsonrpc"] })

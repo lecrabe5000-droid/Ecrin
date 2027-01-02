@@ -22,11 +22,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 
 ## Dated
 - **Sat Jan 2, in order (no P0: every main network's alerts are up to date, no open problem report):**
-  1. **[P1] 0.30.239, the new Send:** on the web, TestFlight and Android testing since Jan 1, all checks passed. Next: the owner's phone check (10 min), then Google Play and Chrome with the owner's yes. The App Store keeps 0.30.238 while Apple reviews it.
+  1. **[P1] 0.30.239, the new Send:** DONE: phone test passed Jan 2 (owner), sent to Google Play (all users) and the Chrome Web Store the same morning, in review. The App Store keeps 0.30.238 while Apple reviews it.
   2. **[P1] App Store:** 0.30.238 waiting for review since Jan 1. Check every morning, answer the same day. Manual release, with the owner's go.
   3. **[P1] Watcher invite test** (owner, 25 min, Testnet mode).
   4. **[P1] Astra's second look** (Chrome extension and full screen): Claude prepares the pictures and the message, handed over in the evening with the owner's yes.
-  5. **[P3] Polygon's test network (Amoy):** its alerts run late because the free servers refuse or time out. Test money only. Fix: another server in the list; waits for the owner's yes.
+  5. **[P3] Polygon's test network (Amoy):** its alerts ran late because the free servers refused or timed out. A third server was added Jan 2 (test money only).
   - **Sun Jan 3:** guardian test on Sepolia (30 min), the last test by hand. **Mon Jan 4:** audit quote emails to 2 or 3 firms. **Tue Jan 5:** follow up with Banxa if they haven't answered (form sent Dec 28).
   - **No date:** Sui Safe on mainnet, ready, waits for the publish fee.
 - **Sat Jan 2, morning:** 0.30.238 is public on Google Play (updated Jan 1) and on the Chrome Web Store. Both now have the new Ethereum and Avalanche Safes and the move to the new Safe.
