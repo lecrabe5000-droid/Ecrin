@@ -80,6 +80,7 @@ export function engine({ acct, net }) {
     feeText: () => (sol ? "≈ 0.000005 SOL" : `a little ${N.unit} for the network`) + " · demo",
     opFee: async () => 0.00042, // a Safe operation's fee, for the review screens (demo)
     send: (a, to, amount) => act(() => { B[a] -= amount; }),
+    sendToken: () => act(() => {}), // (a token held only by the test switch above)
     bridgeSend: ({ asset, units }) => act(() => { B[asset] = Math.max(0, B[asset] - Math.round(units)); }),
     // Staking, pretend: a stake activates in ~20 s, earns at Solana's ~6.5% a year sped up so it visibly grows, and
     // comes back ~30 s after unstaking. Only where the real wallet has staking (Solana, Ethereum Hoodi).

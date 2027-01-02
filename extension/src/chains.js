@@ -345,6 +345,14 @@ function solEngine({ web3, acct, N, dev }) {
       });
       return out;
     },
+    /** What sending a token really costs in SOL (lamports): the signature, plus the receiver's account for that coin when
+     *  they don't have one yet. `keep`: an account above Solana's minimum can't end below it, or the network refuses. */
+    async tokenFee(t, to) {
+      const dest = key(to), pid = t?.prog ? new web3.PublicKey(t.prog) : TOKEN, m = t ? new web3.PublicKey(t.mint) : mint;
+      const ata = web3.PublicKey.findProgramAddressSync([dest.toBytes(), pid.toBytes(), m.toBytes()], ATA)[0];
+      const has = await conn.getAccountInfo(ata), open = has ? 0 : pid.equals(TOKEN) ? 2_039_280 : 2_100_000;
+      return { fee: 5_000 + open, open, keep: 890_880 };
+    },
     async sendToken(t, to, raw) {
       const dest = key(to), m = new web3.PublicKey(t.mint), pid = new web3.PublicKey(t.prog);
       const ata = (o) => web3.PublicKey.findProgramAddressSync([o.toBytes(), pid.toBytes(), m.toBytes()], ATA)[0];
@@ -643,6 +651,8 @@ function evmEngine({ ethers, acct, N, dev }) {
       emitSent(t.hash); return t.hash;
     },
     /** Slow, normal or fast: the network fee you offer (normal = the network's own suggestion). */
+    /** Is there a contract at this address? (A wallet with delegated code, EIP-7702, is still a person's wallet.) */
+    async isContract(a) { const c = String(await provider.getCode(ethers.getAddress(a))).toLowerCase(); return c !== "0x" && !c.startsWith("0xef0100"); },
     async send(asset, to, amount, opts = {}) {
       const ov = await feeFor(opts.speed);
       if (asset === "native") return done(await wallet.sendTransaction({ to: ethers.getAddress(to), value: BigInt(amount) * GWEI, ...ov }));

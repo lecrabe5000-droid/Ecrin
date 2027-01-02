@@ -165,6 +165,16 @@ export function tronEngine({ ethers, acct, dev = {}, N = TRON }) {
       const raw = await usdtBal(); // (a failed read is an error, never "no USDT")
       return raw > 0n ? [{ mint: N.usdt, raw: String(raw), dec: 6, symbol: "USDT", name: N.real ? "Tether USD" : "Tether USD (test)", prog: "trc20" }] : [];
     },
+    /** What sending USDT costs in TRX right now: the energy this very transfer uses, less the energy this account has. */
+    async tokenFee(t, to, raw) {
+      const to21 = fromTron(to); if (!to21) throw new Error("That isn't a Tron address.");
+      const [r, acc, pr] = await Promise.all([
+        call("/wallet/triggerconstantcontract", { owner_address: me, contract_address: t.mint, function_selector: "transfer(address,uint256)", parameter: hex(trc20Data(to21, raw)).slice(8), visible: true }),
+        call("/wallet/getaccountresource", { address: me, visible: true }), call("/wallet/getchainparameters", {})]);
+      const used = r.result?.message ? 0 : Number(r.energy_used || 0), price = Number(pr.chainParameter?.find((x) => x.key === "getEnergyFee")?.value || 0); if (!used || !price) throw new Error("no estimate");
+      const own = Math.max(0, Number(acc.EnergyLimit || 0) - Number(acc.EnergyUsed || 0)), band = Math.max(Number(acc.freeNetLimit || 0) - Number(acc.freeNetUsed || 0), Number(acc.NetLimit || 0) - Number(acc.NetUsed || 0)) >= 350 ? 0 : 350_000;
+      const sun = Math.max(0, used - own) * price + band; return { fee: sun * 1000, open: 0, keep: 0 };
+    },
     async sendToken(t, to, raw) {
       const to21 = fromTron(to); if (!to21) throw new Error("That isn't a Tron address.");
       return send(rawTx({ block: await block(), contractType: 31, typeName: "TriggerSmartContract", value: triggerValue(me21, fromTron(t.mint), trc20Data(to21, raw)), feeLimit: 30 * SUN }));

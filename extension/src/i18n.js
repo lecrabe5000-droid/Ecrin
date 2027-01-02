@@ -1563,3 +1563,17 @@ Object.assign(FR, {
   "No change": "Aucun changement", "today": "aujourd'hui", "this month": "ce mois-ci", "this year": "cette année", "Low today": "Plus bas du jour", "High today": "Plus haut du jour", "Low this week": "Plus bas de la semaine", "High this week": "Plus haut de la semaine",
   "Low this month": "Plus bas du mois", "High this month": "Plus haut du mois", "Low this year": "Plus bas de l'année", "High this year": "Plus haut de l'année",
 });
+
+// Send, the same pages for every coin (0.30.239)
+Object.assign(FR, {
+  "Coins sent there are almost always lost for good. Ask for the person's own address.": "Ce qui y est envoyé est presque toujours perdu pour de bon. Demandez l'adresse de la personne.",
+  "This looks like a scam airdrop, so Ecrin won't send it. Leave it alone.": "Cela ressemble à une arnaque, alors Ecrin ne l'envoie pas. N'y touchez pas.",
+  "Not confirmed yet. Check Activity before you send it again.": "Pas encore confirmé. Regardez l'Activité avant de renvoyer.",
+});
+FR_RE.push([/^That's the (\S+) coin itself, not a person\.$/, "C'est l'adresse de la crypto $1, pas celle d'une personne."],
+  [/^You need a little (\S+) on (.+)$/, (m, a, n) => `Il vous faut un peu ${/^[AEIOUH]/.test(a) ? "d'" : "de "}${a} sur ${n}`],
+  [/^(\S+) moves on (.+), and its network fee is paid in (\S+)\. You have none\.$/, "$1 circule sur $2, et les frais de réseau se paient en $3. Vous n'en avez pas."],
+  [/^(\S+) moves on (.+), and its network fee is paid in (\S+)\. You have too little\.$/, "$1 circule sur $2, et les frais de réseau se paient en $3. Vous n'en avez pas assez."],
+  [/^Swap for ([A-Z]+)$/, "Convertir en $1"], [/^Add ([A-Z]+) to continue$/, "Ajoutez des $1 pour continuer"],
+  [/^Opens their (\S+) account, once$/, "Ouvre son compte $1, une seule fois"],
+  [/^This address is a contract, not a regular wallet\. Send only if you know it accepts (\S+)\.$/, "Cette adresse est un contrat, pas un portefeuille ordinaire. Envoyez seulement si vous savez qu'elle accepte $1."]);
